@@ -224,6 +224,8 @@ class JevCredentialsTest {
     var corruptReads = false
     val returned = mutableListOf<ByteArray>()
 
+    override suspend fun authenticate(prompt: VaultPrompt) = Unit
+
     override suspend fun store(slot: WalletSecretSlot, secret: ByteArray, prompt: VaultPrompt) {
       secrets.put(slot, secret.copyOf())?.fill(0)
     }

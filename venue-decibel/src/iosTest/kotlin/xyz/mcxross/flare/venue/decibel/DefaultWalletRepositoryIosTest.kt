@@ -176,8 +176,13 @@ internal fun testPreferences(): AppPreferences {
 
 internal class IosTestMemoryVault : WalletVault {
   val entries = mutableMapOf<WalletSecretSlot, ByteArray>()
+  val authenticatePrompts = mutableListOf<VaultPrompt>()
   val readPrompts = mutableListOf<VaultPrompt>()
   var lockCount = 0
+
+  override suspend fun authenticate(prompt: VaultPrompt) {
+    authenticatePrompts += prompt
+  }
 
   override suspend fun store(slot: WalletSecretSlot, secret: ByteArray, prompt: VaultPrompt) {
     entries[slot] = secret.copyOf()

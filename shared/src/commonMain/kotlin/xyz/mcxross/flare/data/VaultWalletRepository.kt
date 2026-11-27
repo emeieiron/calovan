@@ -53,15 +53,8 @@ abstract class VaultWalletRepository(
 
   override fun lock() = venueVault.lock()
 
-  override suspend fun confirmIdentity(prompt: VaultPrompt) {
-    val saved = preferences.values.first()
-    val signing =
-      if (saved.apiWalletAddress != null) WalletSecretSlot.API_PRIVATE_KEY
-      else WalletSecretSlot.OWNER_MNEMONIC
-    venueVault
-      .read(signing, saved.activeProfileId, prompt.copy(requireFreshAuthorization = true))
-      .fill(0)
-  }
+  override suspend fun confirmIdentity(prompt: VaultPrompt) =
+    venueVault.authenticate(prompt.copy(requireFreshAuthorization = true))
 
   protected suspend fun storeProfileText(
     base: WalletSecretSlot,
@@ -77,15 +70,25 @@ abstract class VaultWalletRepository(
     }
   }
 
+  protected suspend fun storeActiveBytes(
+    slot: WalletSecretSlot,
+    value: ByteArray,
+    prompt: VaultPrompt,
+  ) = venueVault.store(slot, preferences.values.first().activeProfileId, value, prompt)
+
   protected suspend fun storeActiveText(
     slot: WalletSecretSlot,
     value: String,
     prompt: VaultPrompt,
   ) = storeProfileText(slot, preferences.values.first().activeProfileId, value, prompt)
 
-  protected suspend fun readActiveText(slot: WalletSecretSlot, prompt: VaultPrompt): String {
+  protected suspend fun readActiveBytes(slot: WalletSecretSlot, prompt: VaultPrompt): ByteArray {
     val profileId = preferences.values.first().activeProfileId
-    val bytes = venueVault.read(slot, profileId, prompt)
+    return venueVault.read(slot, profileId, prompt)
+  }
+
+  protected suspend fun readActiveText(slot: WalletSecretSlot, prompt: VaultPrompt): String {
+    val bytes = readActiveBytes(slot, prompt)
     return try {
       bytes.decodeToString()
     } finally {
@@ -112,6 +115,7 @@ abstract class VaultWalletRepository(
     address: String,
     phrase: String,
     prompt: VaultPrompt,
+    ownerPublicKey: String? = null,
   ): OwnerBackup {
     val id = "owner_$address"
     storeProfileText(WalletSecretSlot.OWNER_MNEMONIC, id, phrase, prompt)
@@ -119,6 +123,7 @@ abstract class VaultWalletRepository(
       AccountProfile(
         id,
         ownerAddress = address,
+        ownerPublicKey = ownerPublicKey,
         ownerBackupConfirmed = false,
         createdInApp = true,
       ),
@@ -130,12 +135,17 @@ abstract class VaultWalletRepository(
     address: String,
     credential: String,
     prompt: VaultPrompt,
+    ownerPublicKey: String? = null,
   ): String {
     val saved = preferences.values.first().profiles.firstOrNull { it.ownerAddress == address }
     val id = saved?.id ?: "owner_$address"
     storeProfileText(WalletSecretSlot.OWNER_MNEMONIC, id, credential, prompt)
     preferences.registerProfile(
-      (saved ?: AccountProfile(id)).copy(ownerAddress = address, ownerBackupConfirmed = true),
+      (saved ?: AccountProfile(id)).copy(
+        ownerAddress = address,
+        ownerPublicKey = ownerPublicKey ?: saved?.ownerPublicKey,
+        ownerBackupConfirmed = true,
+      ),
     )
     return address
   }

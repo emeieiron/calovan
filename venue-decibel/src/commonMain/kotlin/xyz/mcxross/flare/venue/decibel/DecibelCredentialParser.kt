@@ -41,7 +41,8 @@ object DecibelCredentialParser : CredentialParser {
 
   override fun keyAddress(input: String): String? =
     if (detect(input) != CredentialFormat.PRIVATE_KEY) null
-    else runCatching { keyAccount(normalize(input)).accountAddress.toString() }.getOrNull()
+    else
+      runCatching { keyAccount(normalize(input)).use { it.accountAddress.toString() } }.getOrNull()
 
   override fun sameAddress(first: String, second: String): Boolean = runCatching {
     first.sameAptosAddress(second)

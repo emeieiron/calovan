@@ -12,10 +12,14 @@ import xyz.mcxross.kaptos.account.Account
 import xyz.mcxross.kaptos.account.Ed25519Account
 import xyz.mcxross.kaptos.account.SingleKeyAccount
 import xyz.mcxross.kaptos.core.crypto.Aip80PrivateKey
+import xyz.mcxross.kaptos.core.crypto.AnyPublicKey
 import xyz.mcxross.kaptos.core.crypto.Ed25519PrivateKey
+import xyz.mcxross.kaptos.core.crypto.Ed25519PublicKey
 import xyz.mcxross.kaptos.core.crypto.MnemonicPhrase
 import xyz.mcxross.kaptos.core.crypto.MnemonicWordCount
+import xyz.mcxross.kaptos.core.crypto.PublicKey
 import xyz.mcxross.kaptos.core.crypto.Secp256k1PrivateKey
+import xyz.mcxross.kaptos.core.crypto.Secp256k1PublicKey
 
 /**
  * Aptos keys in the platform vault: the owner as a recovery phrase (or AIP-80 key) and the trading
@@ -36,7 +40,12 @@ class DefaultWalletRepository(
     val phrase = mnemonic.reveal()
     val account = Ed25519Account.fromMnemonic(mnemonic)
     return try {
-      saveCreatedOwner(account.accountAddress.toString(), phrase, prompt)
+      saveCreatedOwner(
+        address = account.accountAddress.toString(),
+        phrase = phrase,
+        prompt = prompt,
+        ownerPublicKey = encodeAptosPublicKey(account.publicKey),
+      )
     } finally {
       account.close()
     }
@@ -46,7 +55,12 @@ class DefaultWalletRepository(
     val credential = DecibelCredentialParser.normalize(phrase)
     val account = ownerAccount(credential)
     return try {
-      saveImportedOwner(account.accountAddress.toString(), credential, prompt)
+      saveImportedOwner(
+        address = account.accountAddress.toString(),
+        credential = credential,
+        prompt = prompt,
+        ownerPublicKey = encodeAptosPublicKey(account.publicKey),
+      )
     } finally {
       account.close()
     }
@@ -57,11 +71,18 @@ class DefaultWalletRepository(
       return it
     }
     val privateKey = Ed25519PrivateKey.generate()
-    val account = Ed25519Account(privateKey)
+    val account =
+      try {
+        Ed25519Account(privateKey)
+      } catch (error: Throwable) {
+        privateKey.clear()
+        throw error
+      }
     return try {
       saveActiveApiWallet(account.accountAddress.toString(), privateKey.toAip80().value, prompt)
     } finally {
       account.close()
+      privateKey.clear()
     }
   }
 
@@ -132,9 +153,12 @@ class DefaultWalletRepository(
     return try {
       if (slot == WalletSecretSlot.OWNER_MNEMONIC) {
         val actualAddress = account.accountAddress.toString()
+        val encodedPubKey = encodeAptosPublicKey(account.publicKey)
         val current = preferences.values.first()
         if (current.ownerAddress != actualAddress && current.activeProfileId.startsWith("owner_")) {
-          preferences.setOwnerWallet(actualAddress, current.ownerBackupConfirmed)
+          preferences.setOwnerWallet(actualAddress, current.ownerBackupConfirmed, encodedPubKey)
+        } else if (current.ownerPublicKey == null && encodedPubKey != null) {
+          preferences.setOwnerPublicKey(encodedPubKey)
         }
       }
       venueVault.whileAuthorized(generation) { block(account) }
@@ -157,3 +181,27 @@ internal fun keyAccount(aip80: String): Account =
   } else {
     Ed25519Account(Ed25519PrivateKey.fromAip80(aip80))
   }
+
+internal fun encodeAptosPublicKey(publicKey: PublicKey): String? =
+  when (publicKey) {
+    is Ed25519PublicKey -> "ed25519:$publicKey"
+    is AnyPublicKey ->
+      when (val inner = publicKey.publicKey) {
+        is Ed25519PublicKey -> "any_ed25519:$inner"
+        is Secp256k1PublicKey -> "any_secp256k1:$inner"
+        else -> null
+      }
+    else -> null
+  }
+
+internal fun decodeAptosPublicKey(encoded: String): PublicKey? = runCatching {
+  when {
+    encoded.startsWith("ed25519:") -> Ed25519PublicKey(encoded.removePrefix("ed25519:"))
+    encoded.startsWith("any_ed25519:") ->
+      AnyPublicKey(Ed25519PublicKey(encoded.removePrefix("any_ed25519:")))
+    encoded.startsWith("any_secp256k1:") ->
+      AnyPublicKey(Secp256k1PublicKey(encoded.removePrefix("any_secp256k1:")))
+    else -> null
+  }
+}
+  .getOrNull()

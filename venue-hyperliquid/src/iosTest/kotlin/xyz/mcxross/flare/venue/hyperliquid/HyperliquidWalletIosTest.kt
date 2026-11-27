@@ -232,7 +232,12 @@ private fun testPreferences(): AppPreferences {
 
 private class MemoryVault : WalletVault {
   val entries = mutableMapOf<WalletSecretSlot, ByteArray>()
+  val authenticatePrompts = mutableListOf<VaultPrompt>()
   val readPrompts = mutableListOf<VaultPrompt>()
+
+  override suspend fun authenticate(prompt: VaultPrompt) {
+    authenticatePrompts += prompt
+  }
 
   override suspend fun store(slot: WalletSecretSlot, secret: ByteArray, prompt: VaultPrompt) {
     entries[slot] = secret.copyOf()

@@ -3,6 +3,8 @@ package xyz.mcxross.flare.data
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.request.get
+import io.ktor.http.URLProtocol
+import io.ktor.http.parseUrl
 import kotlin.time.Clock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -14,12 +16,14 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
+import xyz.mcxross.flare.core.normalizeSha256
 import xyz.mcxross.flare.store.AssetCatalogDao
 import xyz.mcxross.flare.store.AssetCatalogSyncEntity
 import xyz.mcxross.flare.store.AssetMetadataEntity
 
 private const val ASSET_CATALOG_URL = "https://flare.mcxross.xyz/api/assets/v1/manifest.json"
 private const val ASSET_CATALOG_ORIGIN = "https://flare.mcxross.xyz"
+private const val ASSET_CATALOG_HOST = "flare.mcxross.xyz"
 
 @Serializable
 data class AssetManifest(
@@ -93,26 +97,79 @@ class DefaultAssetCatalogRepository(
 
 fun assetKey(symbol: String): String = symbol.trim().uppercase()
 
-fun resolveAssetIconUrl(path: String?): String? =
-  path
-    ?.trim()
-    ?.takeIf { it.isNotEmpty() }
-    ?.let { icon ->
-      if (icon.startsWith("https://") || icon.startsWith("http://")) icon
-      else "$ASSET_CATALOG_ORIGIN/${icon.trimStart('/')}"
-    }
+fun resolveAssetIconUrl(path: String?): String? {
+  val raw = path?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+  if (raw.any { it.isWhitespace() || it.isISOControl() } || '\\' in raw || '@' in raw) {
+    return null
+  }
+  if (raw.startsWith("//")) return null
 
-private fun AssetManifestEntry.toEntity(revision: String, updatedAtMs: Long) =
-  AssetMetadataEntity(
+  val schemeDelimiter = raw.indexOf(':')
+  val firstPathBoundary =
+    listOf(raw.indexOf('/'), raw.indexOf('?'), raw.indexOf('#')).filter { it >= 0 }.minOrNull()
+      ?: raw.length
+  val hasScheme = schemeDelimiter in 1 until firstPathBoundary
+
+  val resolved =
+    if (hasScheme) {
+      val parsed = parseUrl(raw) ?: return null
+      if (parsed.protocol != URLProtocol.HTTPS || parsed.host.isBlank()) return null
+      if (parsed.user != null || parsed.password != null) return null
+      if (hasUnsafePath(parsed.encodedPath)) return null
+      parsed.toString()
+    } else {
+      if (hasUnsafePath(raw)) return null
+      val candidate = "$ASSET_CATALOG_ORIGIN/${raw.trimStart('/')}"
+      val parsed = parseUrl(candidate) ?: return null
+      if (
+        parsed.protocol != URLProtocol.HTTPS ||
+          !parsed.host.equals(ASSET_CATALOG_HOST, ignoreCase = true) ||
+          parsed.user != null ||
+          parsed.password != null ||
+          hasUnsafePath(parsed.encodedPath)
+      ) {
+        return null
+      }
+      parsed.toString()
+    }
+  return resolved
+}
+
+private fun hasUnsafePath(value: String): Boolean {
+  val lower = value.lowercase()
+  if ("%2e" in lower || "%2f" in lower || "%5c" in lower) return true
+  val pathOnly = value.substringBefore('?').substringBefore('#')
+  return pathOnly.split('/').any { segment -> segment == "." || segment == ".." }
+}
+
+private fun sanitizeAssetIcon(rawIcon: String?, rawSha256: String?): Pair<String?, String?> {
+  val resolvedUrl = resolveAssetIconUrl(rawIcon) ?: return null to null
+  if (rawSha256 == null) return resolvedUrl to null
+  val digest = normalizeSha256(rawSha256) ?: return null to null
+  return resolvedUrl to digest
+}
+
+private fun AssetManifestEntry.toEntity(revision: String, updatedAtMs: Long): AssetMetadataEntity {
+  val (resolvedIconUrl, validSha256) = sanitizeAssetIcon(icon, sha256)
+  return AssetMetadataEntity(
     symbolKey = assetKey(symbol),
     symbol = symbol,
     name = name,
     kind = kind,
-    iconUrl = resolveAssetIconUrl(icon),
-    sha256 = sha256,
+    iconUrl = resolvedIconUrl,
+    sha256 = validSha256,
     revision = revision,
     updatedAtMs = updatedAtMs,
   )
+}
 
-private fun AssetMetadataEntity.toDomain() =
-  AssetMetadata(symbol = symbol, name = name, kind = kind, iconUrl = iconUrl, sha256 = sha256)
+private fun AssetMetadataEntity.toDomain(): AssetMetadata {
+  val (resolvedIconUrl, validSha256) = sanitizeAssetIcon(iconUrl, sha256)
+  return AssetMetadata(
+    symbol = symbol,
+    name = name,
+    kind = kind,
+    iconUrl = resolvedIconUrl,
+    sha256 = validSha256,
+  )
+}

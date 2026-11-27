@@ -1,5 +1,6 @@
 package xyz.mcxross.flare.hyperliquid.signing
 
+import kotlin.concurrent.Volatile
 import xyz.mcxross.fastkrypto.secp256k1PublicKeyUncompressed
 import xyz.mcxross.fastkrypto.secp256k1RecoverPublicKeyKeccak256
 import xyz.mcxross.fastkrypto.secp256k1SignRecoverableKeccak256
@@ -9,19 +10,24 @@ import xyz.mcxross.fastkrypto.secp256k1SignRecoverableKeccak256
  * checked before it is returned: the public key recovered from it must give this signer's address,
  * so a fault never yields a signature for someone else.
  *
- * The key is copied in and never logged; [toString] shows only the address.
+ * The key is copied in and never logged; [toString] shows only the address. Call [close] when done
+ * to zero the private key copy in memory.
  */
-class FastKryptoSigner(privateKey: ByteArray) : EvmSigner {
-  private val privateKey: ByteArray = privateKey.copyOf()
+class FastKryptoSigner(privateKey: ByteArray) : EvmSigner, AutoCloseable {
+  private val privateKey: ByteArray =
+    privateKey
+      .also {
+        require(it.size == PRIVATE_KEY_SIZE) { "A secp256k1 private key is 32 bytes" }
+      }
+      .copyOf()
 
-  init {
-    require(privateKey.size == PRIVATE_KEY_SIZE) { "A secp256k1 private key is 32 bytes" }
-  }
+  @Volatile private var closed: Boolean = false
 
   override val address: String =
     try {
       EvmAddress.fromPublicKey(secp256k1PublicKeyUncompressed(this.privateKey))
     } catch (error: Exception) {
+      this.privateKey.fill(0)
       // FastKrypto's message could quote its input; keep it out of the error.
       throw IllegalArgumentException("Invalid secp256k1 private key")
     }
@@ -30,6 +36,7 @@ class FastKryptoSigner(privateKey: ByteArray) : EvmSigner {
 
   /** Signs the 66-byte EIP-712 [signingInput]; FastKrypto hashes it with Keccak-256. */
   fun sign(signingInput: ByteArray): EvmSignature {
+    check(!closed) { "Signer has been closed" }
     require(
       signingInput.size == Eip712.SIGNING_INPUT_SIZE &&
         signingInput[0] == 0x19.toByte() &&
@@ -53,6 +60,11 @@ class FastKryptoSigner(privateKey: ByteArray) : EvmSigner {
     return EvmSignature.fromRecoverable(signature)
   }
 
+  override fun close() {
+    closed = true
+    privateKey.fill(0)
+  }
+
   override fun toString(): String = "FastKryptoSigner($address)"
 
   companion object {
@@ -61,6 +73,16 @@ class FastKryptoSigner(privateKey: ByteArray) : EvmSigner {
     /** From `0x` and 64 hex digits (the prefix is optional). */
     fun fromHex(privateKeyHex: String): FastKryptoSigner {
       val bytes = decodeHex(privateKeyHex, "Private key")
+      try {
+        return FastKryptoSigner(bytes)
+      } finally {
+        bytes.fill(0)
+      }
+    }
+
+    /** From ASCII-encoded `0x` and 64 hex digits (the prefix is optional). */
+    fun fromHexBytes(privateKeyHex: ByteArray): FastKryptoSigner {
+      val bytes = decodeHexBytes(privateKeyHex, "Private key")
       try {
         return FastKryptoSigner(bytes)
       } finally {

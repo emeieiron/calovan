@@ -43,6 +43,7 @@ data class AccountProfile(
   val withdrawal: WithdrawalContinuation? = null,
   val creationReference: String? = null,
   val ownerAddress: String? = null,
+  val ownerPublicKey: String? = null,
   val apiWalletAddress: String? = null,
   val ownerBackupConfirmed: Boolean = false,
   val selectedSubaccount: String? = null,
@@ -107,6 +108,7 @@ data class FlarePreferences(
   val spotWatchlistSeeded: Boolean = false,
   val installationId: String? = null,
   val ownerAddress: String? = null,
+  val ownerPublicKey: String? = null,
   val apiWalletAddress: String? = null,
   val ownerBackupConfirmed: Boolean = false,
   val selectedSubaccount: String? = null,
@@ -157,6 +159,7 @@ class AppPreferences(private val dataStore: DataStore<Preferences>) {
         spotWatchlistSeeded = preferences[SpotWatchlistSeededKey] ?: false,
         installationId = preferences[InstallationIdKey],
         ownerAddress = active?.ownerAddress,
+        ownerPublicKey = active?.ownerPublicKey,
         apiWalletAddress = active?.apiWalletAddress,
         ownerBackupConfirmed = active?.ownerBackupConfirmed ?: false,
         selectedSubaccount = active?.selectedSubaccount,
@@ -351,13 +354,22 @@ class AppPreferences(private val dataStore: DataStore<Preferences>) {
   suspend fun lastSequence(name: String): Long? =
     dataStore.data.first()[longPreferencesKey("sequence_$name")]
 
-  suspend fun setOwnerWallet(address: String?, backupConfirmed: Boolean) = updateActiveProfile {
+  suspend fun setOwnerWallet(
+    address: String?,
+    backupConfirmed: Boolean,
+    publicKey: String? = null,
+  ) = updateActiveProfile {
     val resolvedAddress =
       if (address != null && it.id.startsWith("owner_")) it.id.removePrefix("owner_") else address
     it.copy(
       ownerAddress = resolvedAddress,
+      ownerPublicKey = if (resolvedAddress == null) null else publicKey ?: it.ownerPublicKey,
       ownerBackupConfirmed = resolvedAddress != null && backupConfirmed,
     )
+  }
+
+  suspend fun setOwnerPublicKey(publicKey: String) = updateActiveProfile {
+    it.copy(ownerPublicKey = publicKey)
   }
 
   suspend fun setOwnerBackupConfirmed(confirmed: Boolean) = updateActiveProfile {

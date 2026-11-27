@@ -61,7 +61,7 @@ class VaultWalletRepositoryTest {
     repository.requireAuthorization(gen)
 
     repository.confirmIdentity(prompt)
-    assertTrue(platform.readPrompts.last().requireFreshAuthorization)
+    assertTrue(platform.authenticatePrompts.last().requireFreshAuthorization)
 
     assertEquals("0xapi", repository.createApiWallet(prompt))
     assertEquals("api-secret", repository.exportApiWallet(prompt))
@@ -111,8 +111,13 @@ class VaultWalletRepositoryTest {
 
   private class InMemoryVault : WalletVault {
     val entries = mutableMapOf<WalletSecretSlot, ByteArray>()
+    val authenticatePrompts = mutableListOf<VaultPrompt>()
     val readPrompts = mutableListOf<VaultPrompt>()
     var lockCalls = 0
+
+    override suspend fun authenticate(prompt: VaultPrompt) {
+      authenticatePrompts += prompt
+    }
 
     override suspend fun store(slot: WalletSecretSlot, secret: ByteArray, prompt: VaultPrompt) {
       entries[slot] = secret.copyOf()

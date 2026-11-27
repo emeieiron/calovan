@@ -56,6 +56,8 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import androidx.room3.RoomDatabase
+import coil3.compose.setSingletonImageLoaderFactory
+import io.ktor.client.HttpClient
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -90,6 +92,7 @@ import xyz.mcxross.flare.design.LocalTransactionExplorer
 import xyz.mcxross.flare.design.LocalVenue
 import xyz.mcxross.flare.design.SplashMarkSize
 import xyz.mcxross.flare.design.TransactionExplorer
+import xyz.mcxross.flare.design.createVerifiedImageLoader
 import xyz.mcxross.flare.design.pagePopEnter
 import xyz.mcxross.flare.design.pagePopExit
 import xyz.mcxross.flare.design.pagePredictivePopEnter
@@ -198,6 +201,10 @@ fun App(
   val container = remember(registry, activeVenue) { registry.containerFor(activeVenue) }
   key(activeVenue.descriptor.id) {
     KoinIsolatedContext(context = container.koinApplication) {
+      val imageHttpClient: HttpClient = koinInject()
+      setSingletonImageLoaderFactory { context ->
+        createVerifiedImageLoader(context, imageHttpClient)
+      }
       CompositionLocalProvider(
         LocalTransactionExplorer provides
           remember(activeVenue) { TransactionExplorer(activeVenue.descriptor.explorer) },
@@ -263,17 +270,18 @@ private fun FlareAppFlow(venueId: String) {
     if (foreground && hasCredentials && !vault.unlocked.value) {
       unlockError = null
       try {
+        val currentPreferences = persisted!!
+        val activeProfile =
+          currentPreferences.profiles.firstOrNull { it.id == currentPreferences.activeProfileId }
+            ?: currentPreferences.profiles.firstOrNull()
         val slots =
-          persisted!!.profiles.flatMap { profile ->
-            listOfNotNull(
-              (WalletSecretSlot.OWNER_MNEMONIC to profile.id).takeIf {
-                profile.ownerAddress != null
+          listOfNotNull(
+            activeProfile
+              ?.takeIf { it.apiWalletAddress != null }
+              ?.let {
+                WalletSecretSlot.API_PRIVATE_KEY to it.id
               },
-              (WalletSecretSlot.API_PRIVATE_KEY to profile.id).takeIf {
-                profile.apiWalletAddress != null
-              },
-            )
-          }
+          )
         vault.unlock(slots, VaultPrompt("Open Flare", "Confirm your identity"))
       } catch (cancelled: CancellationException) {
         throw cancelled
@@ -281,6 +289,9 @@ private fun FlareAppFlow(venueId: String) {
         unlockError = "Authentication required"
       }
     }
+  }
+  LaunchedEffect(persisted?.activeProfileId) {
+    vault.evictOtherApiKeys(persisted?.activeProfileId)
   }
   LaunchedEffect(unlocked) {
     if (unlocked) jevCredentials.preload()

@@ -22,6 +22,8 @@ class VenueWalletVault(
   suspend fun <T> whileAuthorized(expectedGeneration: Long, block: suspend () -> T): T =
     vault.whileAuthorized(expectedGeneration, block)
 
+  suspend fun authenticate(prompt: VaultPrompt) = vault.authenticate(prompt)
+
   fun scopedSlot(base: WalletSecretSlot, profileId: String): WalletSecretSlot =
     namespace.secretSlot(base.forProfile(profileId))
 
@@ -43,6 +45,9 @@ class VenueWalletVault(
 
   suspend fun remove(base: WalletSecretSlot, profileId: String, prompt: VaultPrompt) =
     vault.remove(scopedSlot(base, profileId), prompt)
+
+  fun evictOtherApiKeys(activeProfileId: String?) =
+    vault.evictApiKeys(activeProfileId?.let { scopedSlot(WalletSecretSlot.API_PRIVATE_KEY, it) })
 
   fun lock() = vault.lock()
 }

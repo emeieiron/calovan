@@ -412,14 +412,13 @@ internal class DecibelOrderFeeEstimator(
         expirationTimestampSecs = Clock.System.now().epochSeconds.toULong() + 120uL,
       )
     if (owner != null) {
+      val selected = preferences.values.first()
+      val context =
+        FeeContext(selected.activeProfileId, owner, owner, wallets.authorizationGeneration)
       val quote =
         try {
-          wallets.withOwnerAccount(prompt.copy(requireFreshAuthorization = false)) { account ->
-            check(account.accountAddress.toString().sameAptosAddress(owner)) {
-              "The owner key changed"
-            }
-            localOrderQuote(identity, command, options, feeBalance(owner), account)
-          }
+          val feePayer = SimulatedFeePayer(simulationIdentity(context))
+          localOrderQuote(identity, command, options, feeBalance(owner), feePayer)
         } catch (cancelled: CancellationException) {
           throw cancelled
         } catch (_: WalletVaultException.Unavailable) {
@@ -539,6 +538,12 @@ internal class DecibelOrderFeeEstimator(
     feeIdentityMutex.withLock {
       wallets.requireAuthorization(context.generation)
       feeIdentity?.takeIf { it.first == context }?.second
+        ?: preferences.values.first().ownerPublicKey?.let(::decodeAptosPublicKey)?.let { cachedKey
+          ->
+          AptosSimulationIdentity(AccountAddress.fromString(context.owner), cachedKey).also {
+            feeIdentity = context to it
+          }
+        }
         ?: wallets.withOwnerAccount(
           VaultPrompt("Transfer", "Confirm your identity"),
         ) { account ->

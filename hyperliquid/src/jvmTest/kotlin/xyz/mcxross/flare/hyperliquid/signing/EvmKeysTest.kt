@@ -85,6 +85,26 @@ class EvmKeysTest {
     assertFalse(EvmAddress.isValidChecksum(HARDHAT_ADDRESS.replace("f39Fd6", "F39fd6")))
   }
 
+  @Test
+  fun derivesAndEncodesKeysThroughZeroableByteArrays() {
+    val derived = EvmKeys.derivePrivateKeyBytes(HARDHAT_PHRASE)
+    val generated = EvmKeys.generatePrivateKeyBytes()
+    val encoded = EvmKeys.encodePrivateKeyHexBytes(generated)
+    try {
+      assertEquals(HARDHAT_ADDRESS, EvmKeys.addressFromKeyBytes(derived))
+      assertEquals(
+        EvmKeys.addressFromKeyBytes(generated),
+        EvmKeys.address(encoded.decodeToString()),
+      )
+      assertEquals(66, encoded.size)
+      assertFailsWith<IllegalArgumentException> { decodeHexBytes("0xzz".encodeToByteArray()) }
+    } finally {
+      derived.fill(0)
+      generated.fill(0)
+      encoded.fill(0)
+    }
+  }
+
   private companion object {
     const val HARDHAT_PHRASE = "test test test test test test test test test test test junk"
     const val HARDHAT_KEY = "0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80"

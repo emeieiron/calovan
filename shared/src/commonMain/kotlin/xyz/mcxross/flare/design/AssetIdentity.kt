@@ -9,6 +9,7 @@ data class AssetIdentity(
   val name: String,
   val kind: String? = null,
   val iconUrl: String? = null,
+  val iconSha256: String? = null,
 )
 
 fun resolveAssetIdentity(
@@ -21,6 +22,7 @@ fun resolveAssetIdentity(
     name = metadata?.name ?: fallbackName,
     kind = metadata?.kind,
     iconUrl = metadata?.iconUrl,
+    iconSha256 = metadata?.sha256,
   )
 
 /** A market's asset, named as the pair when its quote is unusual, so pairs of one asset differ. */

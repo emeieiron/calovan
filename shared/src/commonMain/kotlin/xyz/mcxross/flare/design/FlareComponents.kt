@@ -986,8 +986,22 @@ internal fun AssetIcon(asset: AssetIdentity, size: Dp, modifier: Modifier = Modi
     } else {
       val context = LocalPlatformContext.current
       val px = with(LocalDensity.current) { size.roundToPx() }
+      val sha256 = asset.iconSha256
+      val cacheKey = sha256?.let { "$url#sha256=$it" }
       val request =
-        remember(url, px, context) { ImageRequest.Builder(context).data(url).size(px).build() }
+        remember(url, sha256, px, context) {
+          ImageRequest.Builder(context)
+            .data(url)
+            .apply {
+              if (cacheKey != null) {
+                memoryCacheKey(cacheKey)
+                diskCacheKey(cacheKey)
+                extras[AssetSha256ExtraKey] = sha256
+              }
+            }
+            .size(px)
+            .build()
+        }
       val painter = rememberAsyncImagePainter(request, contentScale = ContentScale.Crop)
       val observed by painter.state.collectAsState()
       // Decided at draw time from the painter itself, so a logo that resolved from memory before

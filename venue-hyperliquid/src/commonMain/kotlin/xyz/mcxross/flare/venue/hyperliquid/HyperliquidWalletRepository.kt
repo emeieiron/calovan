@@ -6,6 +6,7 @@ import xyz.mcxross.flare.data.VaultWalletRepository
 import xyz.mcxross.flare.hyperliquid.signing.EvmKeys
 import xyz.mcxross.flare.hyperliquid.signing.EvmSigner
 import xyz.mcxross.flare.hyperliquid.signing.FastKryptoSigner
+import xyz.mcxross.flare.hyperliquid.signing.decodeHexBytes
 import xyz.mcxross.flare.security.ForegroundWalletVault
 import xyz.mcxross.flare.security.VaultPrompt
 import xyz.mcxross.flare.security.VenueWalletVault
@@ -28,13 +29,25 @@ class HyperliquidWalletRepository(
 
   override suspend fun createOwner(prompt: VaultPrompt): OwnerBackup {
     val phrase = EvmKeys.generateMnemonic()
-    val address = EvmKeys.address(EvmKeys.privateKeyFromMnemonic(phrase))
+    val key = EvmKeys.derivePrivateKeyBytes(phrase)
+    val address =
+      try {
+        EvmKeys.addressFromKeyBytes(key)
+      } finally {
+        key.fill(0)
+      }
     return saveCreatedOwner(address, phrase, prompt)
   }
 
   override suspend fun importOwner(phrase: String, prompt: VaultPrompt): String {
     val credential = HyperliquidCredentialParser.normalize(phrase)
-    val address = EvmKeys.address(HyperliquidCredentialParser.ownerKey(credential))
+    val key = HyperliquidCredentialParser.ownerKeyBytes(credential)
+    val address =
+      try {
+        EvmKeys.addressFromKeyBytes(key)
+      } finally {
+        key.fill(0)
+      }
     return saveImportedOwner(address, credential, prompt)
   }
 
@@ -42,9 +55,23 @@ class HyperliquidWalletRepository(
     profile.first().apiWalletAddress ?: newApiWallet(prompt)
 
   override suspend fun newApiWallet(prompt: VaultPrompt): String {
-    val key = EvmKeys.generatePrivateKey()
-    val address = EvmKeys.address(key)
-    return saveActiveApiWallet(address, key, prompt)
+    val key = EvmKeys.generatePrivateKeyBytes()
+    val hex =
+      try {
+        EvmKeys.encodePrivateKeyHexBytes(key)
+      } catch (error: Throwable) {
+        key.fill(0)
+        throw error
+      }
+    return try {
+      val address = EvmKeys.addressFromKeyBytes(key)
+      storeActiveBytes(WalletSecretSlot.API_PRIVATE_KEY, hex, prompt)
+      preferences.setApiWallet(address)
+      address
+    } finally {
+      key.fill(0)
+      hex.fill(0)
+    }
   }
 
   /** An agent key is checked before it's stored, so a rejected key never replaces a working one. */
@@ -72,34 +99,47 @@ class HyperliquidWalletRepository(
   override suspend fun <T> withOwnerSigner(
     prompt: VaultPrompt,
     block: suspend (EvmSigner) -> T,
-  ): T =
-    withSigner(
-      WalletSecretSlot.OWNER_MNEMONIC,
-      prompt,
-      HyperliquidCredentialParser::ownerKey,
-      block,
-    )
+  ): T = withSigner(WalletSecretSlot.OWNER_MNEMONIC, prompt, block)
 
   override suspend fun <T> withAgentSigner(
     prompt: VaultPrompt,
     block: suspend (EvmSigner) -> T,
-  ): T = withSigner(WalletSecretSlot.API_PRIVATE_KEY, prompt, EvmKeys::normalizePrivateKey, block)
+  ): T = withSigner(WalletSecretSlot.API_PRIVATE_KEY, prompt, block)
 
   /** Backgrounding cancels the block, so a key can never sign for an unattended app. */
   private suspend fun <T> withSigner(
     slot: WalletSecretSlot,
     prompt: VaultPrompt,
-    privateKey: (String) -> String,
     block: suspend (EvmSigner) -> T,
   ): T {
     val generation = authorizationGeneration
-    val signer = FastKryptoSigner.fromHex(privateKey(readActiveText(slot, prompt)))
-    val expected =
-      preferences.values.first().let {
-        if (slot == WalletSecretSlot.OWNER_MNEMONIC) it.ownerAddress else it.apiWalletAddress
+    val raw = readActiveBytes(slot, prompt)
+    val keyBytes =
+      try {
+        decodeSignerKeyBytes(slot, raw)
+      } finally {
+        raw.fill(0)
       }
-    check(expected.sameAs(signer.address)) { "The stored key doesn’t match this account" }
-    return venueVault.whileAuthorized(generation) { block(signer) }
+    return try {
+      FastKryptoSigner(keyBytes).use { signer ->
+        val expected =
+          preferences.values.first().let {
+            if (slot == WalletSecretSlot.OWNER_MNEMONIC) it.ownerAddress else it.apiWalletAddress
+          }
+        check(expected.sameAs(signer.address)) { "The stored key doesn’t match this account" }
+        venueVault.whileAuthorized(generation) { block(signer) }
+      }
+    } finally {
+      keyBytes.fill(0)
+    }
+  }
+
+  private fun decodeSignerKeyBytes(slot: WalletSecretSlot, raw: ByteArray): ByteArray {
+    if (slot == WalletSecretSlot.API_PRIVATE_KEY) {
+      return decodeHexBytes(raw, "Private key")
+    }
+    return runCatching { decodeHexBytes(raw, "Private key") }
+      .getOrElse { EvmKeys.derivePrivateKeyBytes(raw.decodeToString()) }
   }
 
   override suspend fun exportOwnerMnemonic(prompt: VaultPrompt): String =

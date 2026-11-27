@@ -115,6 +115,8 @@ class JevSettingsViewModelTest {
     val vault =
       ForegroundWalletVault(
         object : WalletVault {
+          override suspend fun authenticate(prompt: VaultPrompt) = Unit
+
           override suspend fun store(
             slot: WalletSecretSlot,
             secret: ByteArray,

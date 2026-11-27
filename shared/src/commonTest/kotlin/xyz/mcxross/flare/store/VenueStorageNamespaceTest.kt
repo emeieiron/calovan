@@ -79,6 +79,8 @@ class VenueStorageNamespaceTest {
   private class MemoryVault : WalletVault {
     val entries = mutableMapOf<WalletSecretSlot, ByteArray>()
 
+    override suspend fun authenticate(prompt: VaultPrompt) = Unit
+
     override suspend fun store(slot: WalletSecretSlot, secret: ByteArray, prompt: VaultPrompt) {
       entries[slot] = secret.copyOf()
     }

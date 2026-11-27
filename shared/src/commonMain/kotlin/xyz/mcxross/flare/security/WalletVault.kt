@@ -14,6 +14,14 @@ data class WalletSecretSlot(val storageKey: String) {
   }
 }
 
+internal fun WalletSecretSlot.isOwnerSecret(): Boolean =
+  storageKey == WalletSecretSlot.OWNER_MNEMONIC.storageKey ||
+    storageKey.endsWith("_${WalletSecretSlot.OWNER_MNEMONIC.storageKey}")
+
+internal fun WalletSecretSlot.isApiKeySecret(): Boolean =
+  storageKey == WalletSecretSlot.API_PRIVATE_KEY.storageKey ||
+    storageKey.endsWith("_${WalletSecretSlot.API_PRIVATE_KEY.storageKey}")
+
 data class VaultPrompt(
   val title: String,
   val subtitle: String,
@@ -22,6 +30,8 @@ data class VaultPrompt(
 )
 
 interface WalletVault {
+  suspend fun authenticate(prompt: VaultPrompt)
+
   suspend fun store(slot: WalletSecretSlot, secret: ByteArray, prompt: VaultPrompt)
 
   suspend fun read(slot: WalletSecretSlot, prompt: VaultPrompt): ByteArray
@@ -32,6 +42,10 @@ interface WalletVault {
 }
 
 class UnavailableWalletVault : WalletVault {
+  override suspend fun authenticate(prompt: VaultPrompt) {
+    throw WalletVaultException.Unavailable("Secure wallet storage is unavailable in previews")
+  }
+
   override suspend fun store(slot: WalletSecretSlot, secret: ByteArray, prompt: VaultPrompt) {
     throw WalletVaultException.Unavailable("Secure wallet storage is unavailable in previews")
   }

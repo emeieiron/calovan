@@ -41,6 +41,8 @@ class StrategiesViewModelTest {
   private class Secrets : WalletVault {
     private var value = byteArrayOf()
 
+    override suspend fun authenticate(prompt: VaultPrompt) = Unit
+
     override suspend fun store(slot: WalletSecretSlot, secret: ByteArray, prompt: VaultPrompt) {
       value = secret.copyOf()
     }

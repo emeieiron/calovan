@@ -4,6 +4,7 @@ import xyz.mcxross.flare.data.CredentialFormat
 import xyz.mcxross.flare.data.CredentialParser
 import xyz.mcxross.flare.hyperliquid.signing.EvmAddress
 import xyz.mcxross.flare.hyperliquid.signing.EvmKeys
+import xyz.mcxross.flare.hyperliquid.signing.decodeHexBytes
 
 /**
  * EVM credentials: BIP-39 recovery phrases (derived at `m/44'/60'/0'/0/0`, as Ethereum wallets do)
@@ -67,6 +68,14 @@ object HyperliquidCredentialParser : CredentialParser {
   internal fun ownerKey(credential: String): String =
     if (detect(credential) == CredentialFormat.PRIVATE_KEY) EvmKeys.normalizePrivateKey(credential)
     else EvmKeys.privateKeyFromMnemonic(credential)
+
+  /** Raw 32-byte private key of a stored owner credential; caller must zero the returned array. */
+  internal fun ownerKeyBytes(credential: String): ByteArray =
+    if (detect(credential) == CredentialFormat.PRIVATE_KEY) {
+      decodeHexBytes(credential.encodeToByteArray(), "Private key")
+    } else {
+      EvmKeys.derivePrivateKeyBytes(credential)
+    }
 
   private val PhraseLengths = setOf(12, 15, 18, 21, 24)
 }

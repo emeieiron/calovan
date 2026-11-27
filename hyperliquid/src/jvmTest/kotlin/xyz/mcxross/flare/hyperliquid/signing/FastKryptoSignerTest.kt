@@ -71,4 +71,17 @@ class FastKryptoSignerTest {
     assertEquals("0x07299936d304c153f6443dfa05f40ff007d72911b6f72307f996231605b91562", signature.s)
     assertEquals(28, signature.v)
   }
+
+  @Test
+  fun closingSignerRejectsSubsequentSigning() = runTest {
+    val hexBytes = SdkVectors.PRIVATE_KEY.encodeToByteArray()
+    val signer = FastKryptoSigner.fromHexBytes(hexBytes)
+    hexBytes.fill(0)
+    val input = L1Signing.signingInput(ByteArray(32) { it.toByte() }, "b")
+
+    signer.signTypedData(input)
+    signer.close()
+
+    assertFailsWith<IllegalStateException> { signer.signTypedData(input) }
+  }
 }
