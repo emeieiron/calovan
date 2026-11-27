@@ -2,6 +2,7 @@ package xyz.mcxross.flare.feature.markets
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -15,14 +16,19 @@ import xyz.mcxross.flare.data.AssetMetadata
 import xyz.mcxross.flare.data.MarketCatalog
 import xyz.mcxross.flare.data.MarketQuote
 import xyz.mcxross.flare.data.MarketsRepository
+import xyz.mcxross.flare.data.PredictionCatalogSnapshot
+import xyz.mcxross.flare.data.PredictionsRepository
 import xyz.mcxross.flare.data.assetKey
 import xyz.mcxross.flare.venue.DefaultPerpCategories
 import xyz.mcxross.flare.venue.VenueDescriptor
 import xyz.mcxross.flare.venue.model.MarketKind
+import xyz.mcxross.flare.venue.model.PredictionCategory
+import xyz.mcxross.flare.venue.model.PredictionEvent
 
 enum class MarketInstrumentFilter {
   PERPETUALS,
   SPOT,
+  PREDICTIONS,
 }
 
 /** Each product page keeps its own chip selection, so swiping between them never resets either. */
@@ -35,18 +41,23 @@ internal data class MarketFilter(
   val query: String = "",
   val instrument: MarketInstrumentFilter = MarketInstrumentFilter.PERPETUALS,
   val pages: Map<MarketInstrumentFilter, MarketPageFilter> =
-    MarketInstrumentFilter.entries.associateWith { MarketPageFilter() },
+    MarketInstrumentFilter.entries.associateWith {
+      MarketPageFilter(favoritesOnly = it != MarketInstrumentFilter.PREDICTIONS)
+    },
   val searching: Boolean = false,
 ) {
   val page: MarketPageFilter
-    get() = pages[instrument] ?: MarketPageFilter()
+    get() =
+      pages[instrument]
+        ?: MarketPageFilter(favoritesOnly = instrument != MarketInstrumentFilter.PREDICTIONS)
 
   fun updatePage(
     target: MarketInstrumentFilter?,
     transform: (MarketPageFilter) -> MarketPageFilter,
   ): MarketFilter {
     val key = target ?: instrument
-    return copy(pages = pages + (key to transform(pages[key] ?: MarketPageFilter())))
+    val defaultPage = MarketPageFilter(favoritesOnly = key != MarketInstrumentFilter.PREDICTIONS)
+    return copy(pages = pages + (key to transform(pages[key] ?: defaultPage)))
   }
 }
 
@@ -68,13 +79,14 @@ data class MarketPage(
   val quotes: List<MarketQuote> = emptyList(),
 )
 
-/** Search spans both products; each keeps its own ranked section. */
+/** Search spans perpetuals, spot, and predictions; each keeps its own ranked section. */
 data class MarketSearchResults(
   val perpetuals: List<MarketQuote> = emptyList(),
   val spot: List<MarketQuote> = emptyList(),
+  val predictions: List<PredictionEvent> = emptyList(),
 ) {
   val isEmpty: Boolean
-    get() = perpetuals.isEmpty() && spot.isEmpty()
+    get() = perpetuals.isEmpty() && spot.isEmpty() && predictions.isEmpty()
 }
 
 data class MarketsUiState(
@@ -82,6 +94,8 @@ data class MarketsUiState(
   val query: String = "",
   val favoritesOnly: Boolean = true,
   val selectedInstrument: MarketInstrumentFilter = MarketInstrumentFilter.PERPETUALS,
+  val availableInstruments: List<MarketInstrumentFilter> =
+    listOf(MarketInstrumentFilter.PERPETUALS, MarketInstrumentFilter.SPOT),
   val selectedCategory: String? = null,
   val categories: List<String> = DefaultPerpCategories,
   val quotes: List<MarketQuote> = emptyList(),
@@ -90,6 +104,7 @@ data class MarketsUiState(
   val assets: Map<String, xyz.mcxross.flare.data.AssetMetadata> = emptyMap(),
   val searching: Boolean = false,
   val searchResults: MarketSearchResults = MarketSearchResults(),
+  val predictions: PredictionCatalogSnapshot = PredictionCatalogSnapshot(),
   val pages: Map<MarketInstrumentFilter, MarketPage> = emptyMap(),
   val pageSequence: List<MarketPageKey> = MarketPageSequence,
   val pageQuotes: Map<MarketPageKey, List<MarketQuote>> = emptyMap(),
@@ -131,13 +146,21 @@ class MarketsViewModel(
   private val repository: MarketsRepository,
   private val assetCatalog: AssetCatalogRepository,
   venue: VenueDescriptor,
+  private val predictions: PredictionsRepository? = null,
 ) : ViewModel() {
   private val filter = MutableStateFlow(MarketFilter())
+  private val predictionsEnabled = venue.capabilities.predictions && predictions != null
+  private val availableInstruments = buildList {
+    add(MarketInstrumentFilter.PERPETUALS)
+    add(MarketInstrumentFilter.SPOT)
+    if (predictionsEnabled) add(MarketInstrumentFilter.PREDICTIONS)
+  }
   private val perpCategories = venue.perpCategories
   /** Fixed for the venue, so every state shares this one list. */
   private val pageSequence =
-    if (perpCategories == DefaultPerpCategories) MarketPageSequence
-    else marketPageSequence(perpCategories)
+    if (perpCategories == DefaultPerpCategories && !predictionsEnabled) MarketPageSequence
+    else marketPageSequence(perpCategories, includePredictions = predictionsEnabled)
+  private var predictionFetchJob: Job? = null
 
   // Only the single stateIn upstream collector accesses this cache, in its sequential transform.
   // Keep one projection across filter changes; a new catalog or metadata instance invalidates it.
@@ -151,53 +174,92 @@ class MarketsViewModel(
         assetCatalog.assets,
         filter,
       ) { catalog, assets, f ->
-        if (catalog !== projectedCatalog || assets !== projectedAssets) {
-          projectedPages = marketPageQuotes(catalog.quotes, assets, pageSequence)
-          projectedCatalog = catalog
-          projectedAssets = assets
-        }
-        val pageQuotes = projectedPages
-        val pages =
-          MarketInstrumentFilter.entries.associateWith { instrument ->
-            val page = f.pages[instrument] ?: MarketPageFilter()
-            val key = MarketPageKey(instrument, page.favoritesOnly, page.category)
-            MarketPage(
-              favoritesOnly = page.favoritesOnly,
-              category = page.category,
-              categories = marketCategories(instrument, perpCategories),
-              quotes = pageQuotes[key] ?: catalog.quotes.filter { it.matches(key, assets) },
-            )
+        Triple(catalog, assets, f)
+      }
+      .let { baseFlow ->
+        val predRepo = predictions
+        if (predRepo == null) {
+          val emptyPred = PredictionCatalogSnapshot()
+          baseFlow.combine(kotlinx.coroutines.flow.flowOf(emptyPred)) {
+            (catalog, assets, f),
+            predCatalog ->
+            buildUiState(catalog, assets, f, predCatalog)
           }
-        val selected = pages.getValue(f.instrument)
-        MarketsUiState(
-          loading = catalog.loading,
-          query = f.query,
-          favoritesOnly = selected.favoritesOnly,
-          selectedInstrument = f.instrument,
-          selectedCategory = selected.category,
-          categories = selected.categories,
-          quotes = selected.quotes,
-          stale = catalog.stale,
-          error = catalog.error,
-          assets = assets,
-          searching = f.searching,
-          searchResults =
-            if (f.searching) searchMarkets(catalog.quotes, assets, f.query)
-            else MarketSearchResults(),
-          pages = pages,
-          pageSequence = pageSequence,
-          pageQuotes = pageQuotes,
-        )
+        } else {
+          baseFlow.combine(predRepo.catalog) { (catalog, assets, f), predCatalog ->
+            buildUiState(catalog, assets, f, predCatalog)
+          }
+        }
       }
       .stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue =
           MarketsUiState(
+            availableInstruments = availableInstruments,
             categories = marketCategories(MarketInstrumentFilter.PERPETUALS, perpCategories),
             pageSequence = pageSequence,
           ),
       )
+
+  private fun buildUiState(
+    catalog: MarketCatalog,
+    assets: Map<String, AssetMetadata>,
+    f: MarketFilter,
+    predictionSnapshot: PredictionCatalogSnapshot,
+  ): MarketsUiState {
+    if (catalog !== projectedCatalog || assets !== projectedAssets) {
+      projectedPages = marketPageQuotes(catalog.quotes, assets, pageSequence)
+      projectedCatalog = catalog
+      projectedAssets = assets
+    }
+    val pageQuotes = projectedPages
+    val pages = availableInstruments.associateWith { instrument ->
+      val page =
+        f.pages[instrument]
+          ?: MarketPageFilter(favoritesOnly = instrument != MarketInstrumentFilter.PREDICTIONS)
+      val key = MarketPageKey(instrument, page.favoritesOnly, page.category)
+      MarketPage(
+        favoritesOnly = page.favoritesOnly,
+        category = page.category,
+        categories = marketCategories(instrument, perpCategories),
+        quotes = pageQuotes[key] ?: catalog.quotes.filter { it.matches(key, assets) },
+      )
+    }
+    val selected = pages.getValue(f.instrument)
+    val baseSearch =
+      if (f.searching) searchMarkets(catalog.quotes, assets, f.query) else MarketSearchResults()
+    val matchingPredictions =
+      if (f.searching && predictionsEnabled && f.query.isNotBlank()) {
+        val q = f.query.trim()
+        predictionSnapshot.events.filter { event ->
+          event.title.contains(q, ignoreCase = true) ||
+            (event.subtitle?.contains(q, ignoreCase = true) == true) ||
+            event.category.label.contains(q, ignoreCase = true)
+        }
+      } else {
+        emptyList()
+      }
+    return MarketsUiState(
+      loading = catalog.loading,
+      query = f.query,
+      favoritesOnly = selected.favoritesOnly,
+      selectedInstrument = f.instrument,
+      availableInstruments = availableInstruments,
+      selectedCategory = selected.category,
+      categories = selected.categories,
+      quotes = selected.quotes,
+      stale = catalog.stale,
+      error = catalog.error,
+      assets = assets,
+      searching = f.searching,
+      searchResults = baseSearch.copy(predictions = matchingPredictions),
+      predictions = predictionSnapshot,
+      pages = pages,
+      pageSequence = pageSequence,
+      pageQuotes = pageQuotes,
+    )
+  }
 
   init {
     viewModelScope.launch { repository.refresh() }
@@ -209,8 +271,24 @@ class MarketsViewModel(
     when (intent) {
       // Search is its own mode: browsing filters stay untouched so closing it returns to them.
       MarketsIntent.OpenSearch -> filter.update { it.copy(searching = true, query = "") }
-      MarketsIntent.CloseSearch -> filter.update { it.copy(searching = false, query = "") }
-      is MarketsIntent.Search -> filter.update { it.copy(query = intent.value) }
+      MarketsIntent.CloseSearch -> {
+        filter.update { it.copy(searching = false, query = "") }
+        if (predictionsEnabled && filter.value.instrument == MarketInstrumentFilter.PREDICTIONS) {
+          refreshPredictions(
+            category =
+              PredictionCategory.fromTag(
+                filter.value.pages[MarketInstrumentFilter.PREDICTIONS]?.category,
+              ),
+            query = "",
+          )
+        }
+      }
+      is MarketsIntent.Search -> {
+        filter.update { it.copy(query = intent.value) }
+        if (predictionsEnabled && intent.value.trim().length >= 2) {
+          refreshPredictions(category = PredictionCategory.ALL, query = intent.value)
+        }
+      }
       is MarketsIntent.ToggleFavorite ->
         viewModelScope.launch { repository.toggleFavorite(intent.marketAddress) }
       is MarketsIntent.SetFavoritesOnly ->
@@ -219,19 +297,41 @@ class MarketsViewModel(
             it.copy(favoritesOnly = intent.enabled, category = null)
           }
         }
-      is MarketsIntent.SetCategory ->
+      is MarketsIntent.SetCategory -> {
         filter.update { f ->
           f.updatePage(intent.instrument) {
             it.copy(category = intent.category, favoritesOnly = false)
           }
         }
-      is MarketsIntent.SetInstrument -> filter.update { it.copy(instrument = intent.instrument) }
-      is MarketsIntent.ShowPage ->
+        if (predictionsEnabled && intent.instrument == MarketInstrumentFilter.PREDICTIONS) {
+          refreshPredictions(category = PredictionCategory.fromTag(intent.category), query = "")
+        }
+      }
+      is MarketsIntent.SetInstrument -> {
+        filter.update { it.copy(instrument = intent.instrument) }
+        if (predictionsEnabled && intent.instrument == MarketInstrumentFilter.PREDICTIONS) {
+          val category = filter.value.pages[MarketInstrumentFilter.PREDICTIONS]?.category
+          refreshPredictions(category = PredictionCategory.fromTag(category), query = "")
+        }
+      }
+      is MarketsIntent.ShowPage -> {
         filter.update { f ->
           f.copy(instrument = intent.key.instrument).updatePage(intent.key.instrument) {
             MarketPageFilter(intent.key.favoritesOnly, intent.key.category)
           }
         }
+        if (predictionsEnabled && intent.key.instrument == MarketInstrumentFilter.PREDICTIONS) {
+          refreshPredictions(category = PredictionCategory.fromTag(intent.key.category), query = "")
+        }
+      }
+    }
+  }
+
+  private fun refreshPredictions(category: PredictionCategory, query: String) {
+    val repo = predictions ?: return
+    predictionFetchJob?.cancel()
+    predictionFetchJob = viewModelScope.launch {
+      runSuspendCatching { repo.refreshEvents(category = category, query = query) }
     }
   }
 }
@@ -246,6 +346,7 @@ private fun MarketQuote.matches(
     when (key.instrument) {
       MarketInstrumentFilter.PERPETUALS -> market.kind == MarketKind.PERP
       MarketInstrumentFilter.SPOT -> market.kind == MarketKind.SPOT
+      MarketInstrumentFilter.PREDICTIONS -> false
     }
   return matchesInstrument &&
     (!key.favoritesOnly || favorite) &&
@@ -261,6 +362,7 @@ internal fun marketCategories(
   when (instrument) {
     MarketInstrumentFilter.PERPETUALS -> perpCategories
     MarketInstrumentFilter.SPOT -> spotCategoryTabs
+    MarketInstrumentFilter.PREDICTIONS -> predictionCategoryTabs
   }
 
 /** The markets on every stop of the sequence, so neighbouring pages are ready mid-swipe. */
@@ -297,6 +399,7 @@ fun marketPageQuotes(
             key.category != null -> spotByCategory[key.category] = bucket
             else -> spotAll = bucket
           }
+        MarketInstrumentFilter.PREDICTIONS -> Unit
       }
     }
   }
@@ -335,14 +438,29 @@ fun marketPageQuotes(
   return buckets
 }
 
-/** Every stop a swipe passes through, in chip order: perpetuals first, then spot. */
-fun marketPageSequence(perpCategories: List<String> = DefaultPerpCategories): List<MarketPageKey> =
-  MarketInstrumentFilter.entries.flatMap { instrument ->
+/**
+ * Every stop a swipe passes through, in chip order: perpetuals, spot, and optionally predictions.
+ */
+fun marketPageSequence(
+  perpCategories: List<String> = DefaultPerpCategories,
+  includePredictions: Boolean = false,
+): List<MarketPageKey> =
+  listOf(MarketInstrumentFilter.PERPETUALS, MarketInstrumentFilter.SPOT).flatMap { instrument ->
     listOf(MarketPageKey(instrument), MarketPageKey(instrument, favoritesOnly = true)) +
       marketCategories(instrument, perpCategories).map { MarketPageKey(instrument, category = it) }
-  }
+  } +
+    if (includePredictions) {
+      listOf(MarketPageKey(MarketInstrumentFilter.PREDICTIONS)) +
+        predictionCategoryTabs.map {
+          MarketPageKey(MarketInstrumentFilter.PREDICTIONS, category = it)
+        }
+    } else {
+      emptyList()
+    }
 
 private val spotCategoryTabs = listOf("crypto")
+private val predictionCategoryTabs =
+  listOf("crypto", "politics", "sports", "economics", "tech", "culture")
 
 /**
  * The sequence never changes, so every state shares this one list: screens holding it see the same

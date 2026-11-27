@@ -9,36 +9,53 @@
 /* Begin PBXFileReference section */
 		1F55D44F7EA921983107025F /* flare.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = flare.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		B1C2D3E4F5061728394A5B02 /* flare-hyperliquid.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "flare-hyperliquid.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		C2D3E4F5061728394A5B6C02 /* flare-jupiter.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "flare-jupiter.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
-		676CFD14BA401E8EEFC31385 /* Exceptions for "iosApp" folder in "FlareDecibel" target */ = {
+		676CFD14BA401E8EEFC31385 /* PBXFileSystemSynchronizedBuildFileExceptionSet */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				Info.plist,
 			);
 			target = AB3DFBBEA3E77FB2B988198D /* FlareDecibel */;
 		};
-		B1C2D3E4F5061728394A5B03 /* Exceptions for "iosApp" folder in "FlareHyperliquid" target */ = {
+		B1C2D3E4F5061728394A5B03 /* PBXFileSystemSynchronizedBuildFileExceptionSet */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				Info.plist,
 			);
 			target = B1C2D3E4F5061728394A5B01 /* FlareHyperliquid */;
 		};
+		C2D3E4F5061728394A5B6C03 /* PBXFileSystemSynchronizedBuildFileExceptionSet */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = C2D3E4F5061728394A5B6C01 /* FlareJupiter */;
+		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		4FA3320B7539173E518452AD /* Configuration */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
+			explicitFileTypes = {
+			};
+			explicitFolders = (
+			);
 			path = Configuration;
 			sourceTree = "<group>";
 		};
 		F85BEF4A2BC6938BBCCC572F /* iosApp */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
-				676CFD14BA401E8EEFC31385 /* Exceptions for "iosApp" folder in "FlareDecibel" target */,
-				B1C2D3E4F5061728394A5B03 /* Exceptions for "iosApp" folder in "FlareHyperliquid" target */,
+				676CFD14BA401E8EEFC31385 /* PBXFileSystemSynchronizedBuildFileExceptionSet */,
+				B1C2D3E4F5061728394A5B03 /* PBXFileSystemSynchronizedBuildFileExceptionSet */,
+				C2D3E4F5061728394A5B6C03 /* PBXFileSystemSynchronizedBuildFileExceptionSet */,
+			);
+			explicitFileTypes = {
+			};
+			explicitFolders = (
 			);
 			path = iosApp;
 			sourceTree = "<group>";
@@ -60,6 +77,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		C2D3E4F5061728394A5B6C06 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -68,6 +92,7 @@
 			children = (
 				1F55D44F7EA921983107025F /* flare.app */,
 				B1C2D3E4F5061728394A5B02 /* flare-hyperliquid.app */,
+				C2D3E4F5061728394A5B6C02 /* flare-jupiter.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -130,6 +155,29 @@
 			productReference = B1C2D3E4F5061728394A5B02 /* flare-hyperliquid.app */;
 			productType = "com.apple.product-type.application";
 		};
+		C2D3E4F5061728394A5B6C01 /* FlareJupiter */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = C2D3E4F5061728394A5B6C08 /* Build configuration list for PBXNativeTarget "FlareJupiter" */;
+			buildPhases = (
+				C2D3E4F5061728394A5B6C04 /* Compile Kotlin Framework */,
+				C2D3E4F5061728394A5B6C05 /* Sources */,
+				C2D3E4F5061728394A5B6C06 /* Frameworks */,
+				C2D3E4F5061728394A5B6C07 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				F85BEF4A2BC6938BBCCC572F /* iosApp */,
+			);
+			name = FlareJupiter;
+			packageProductDependencies = (
+			);
+			productName = "flare-jupiter";
+			productReference = C2D3E4F5061728394A5B6C02 /* flare-jupiter.app */;
+			productType = "com.apple.product-type.application";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -144,6 +192,9 @@
 						CreatedOnToolsVersion = 16.2;
 					};
 					B1C2D3E4F5061728394A5B01 = {
+						CreatedOnToolsVersion = 16.2;
+					};
+					C2D3E4F5061728394A5B6C01 = {
 						CreatedOnToolsVersion = 16.2;
 					};
 				};
@@ -164,12 +215,20 @@
 			targets = (
 				AB3DFBBEA3E77FB2B988198D /* FlareDecibel */,
 				B1C2D3E4F5061728394A5B01 /* FlareHyperliquid */,
+				C2D3E4F5061728394A5B6C01 /* FlareJupiter */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
 		B1C2D3E4F5061728394A5B07 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C2D3E4F5061728394A5B6C07 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -224,6 +283,25 @@
 			shellPath = /bin/sh;
 			shellScript = "if [ \"YES\" = \"$OVERRIDE_KOTLIN_BUILD_IDE_SUPPORTED\" ]; then\n  echo \"Skipping Gradle build task invocation due to OVERRIDE_KOTLIN_BUILD_IDE_SUPPORTED environment variable set to \\\"YES\\\"\"\n  exit 0\nfi\nif [ -z \"$FLARE_VENUE\" ]; then\n  echo \"error: FLARE_VENUE is not set. Build a venue scheme, such as Flare Decibel.\"\n  exit 1\nfi\ncd \"$SRCROOT/..\"\n./gradlew \":ios-${FLARE_VENUE}:embedAndSignAppleFrameworkForXcode\"\n";
 		};
+		C2D3E4F5061728394A5B6C04 /* Compile Kotlin Framework */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Compile Kotlin Framework";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "if [ \"YES\" = \"$OVERRIDE_KOTLIN_BUILD_IDE_SUPPORTED\" ]; then\n  echo \"Skipping Gradle build task invocation due to OVERRIDE_KOTLIN_BUILD_IDE_SUPPORTED environment variable set to \\\"YES\\\"\"\n  exit 0\nfi\nif [ -z \"$FLARE_VENUE\" ]; then\n  echo \"error: FLARE_VENUE is not set. Build a venue scheme, such as Flare Decibel.\"\n  exit 1\nfi\ncd \"$SRCROOT/..\"\n./gradlew \":ios-${FLARE_VENUE}:embedAndSignAppleFrameworkForXcode\"\n";
+		};
 /* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -235,6 +313,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		B1C2D3E4F5061728394A5B05 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C2D3E4F5061728394A5B6C05 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -483,6 +568,66 @@
 			};
 			name = Release;
 		};
+		C2D3E4F5061728394A5B6C09 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReferenceAnchor = 4FA3320B7539173E518452AD /* Configuration */;
+			baseConfigurationReferenceRelativePath = Jupiter.xcconfig;
+			buildSettings = {
+				ARCHS = arm64;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_ASSET_PATHS = "\"iosApp/Preview Content\"";
+				DEVELOPMENT_TEAM = "${TEAM_ID}";
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = iosApp/Info.plist;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = NO;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		C2D3E4F5061728394A5B6C0A /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReferenceAnchor = 4FA3320B7539173E518452AD /* Configuration */;
+			baseConfigurationReferenceRelativePath = Jupiter.xcconfig;
+			buildSettings = {
+				ARCHS = arm64;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_ASSET_PATHS = "\"iosApp/Preview Content\"";
+				DEVELOPMENT_TEAM = "${TEAM_ID}";
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = iosApp/Info.plist;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = NO;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -500,6 +645,15 @@
 			buildConfigurations = (
 				B1C2D3E4F5061728394A5B09 /* Debug */,
 				B1C2D3E4F5061728394A5B0A /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		C2D3E4F5061728394A5B6C08 /* Build configuration list for PBXNativeTarget "FlareJupiter" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C2D3E4F5061728394A5B6C09 /* Debug */,
+				C2D3E4F5061728394A5B6C0A /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

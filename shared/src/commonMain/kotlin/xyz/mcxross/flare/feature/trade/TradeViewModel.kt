@@ -203,6 +203,7 @@ class TradeViewModel(
   private val setupGate: AccountSetupGate? = null,
 ) : ViewModel() {
   private val capabilities = venue.capabilities
+  private val usesTradingKey = venue.setup.enableTrading
   private val defaultBuilderAddress = venue.builderAddress
   private val mutableUiState =
     MutableStateFlow(
@@ -289,14 +290,10 @@ class TradeViewModel(
     }
     viewModelScope.launch {
       wallets.profile.collect { profile ->
-        if (mutableUiState.value.tradingKeyAddress != profile.apiWalletAddress)
-          invalidateFeeReview()
+        val tradingKey = if (usesTradingKey) profile.apiWalletAddress else profile.ownerAddress
+        if (mutableUiState.value.tradingKeyAddress != tradingKey) invalidateFeeReview()
         mutableUiState.update { state ->
-          state
-            .copy(
-              tradingKeyAddress = profile.apiWalletAddress,
-            )
-            .withTradingEnabled()
+          state.copy(tradingKeyAddress = tradingKey).withTradingEnabled()
         }
       }
     }

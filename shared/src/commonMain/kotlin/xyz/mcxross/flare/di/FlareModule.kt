@@ -28,6 +28,7 @@ import xyz.mcxross.flare.feature.markets.MarketsViewModel
 import xyz.mcxross.flare.feature.onboarding.OnboardingViewModel
 import xyz.mcxross.flare.feature.orders.OrdersViewModel
 import xyz.mcxross.flare.feature.portfolio.PortfolioViewModel
+import xyz.mcxross.flare.feature.predictions.PredictionDetailViewModel
 import xyz.mcxross.flare.feature.settings.DirectJevKeyChecker
 import xyz.mcxross.flare.feature.settings.JevKeyChecker
 import xyz.mcxross.flare.feature.settings.JevSettingsViewModel
@@ -176,7 +177,7 @@ private fun venueStorageAndFeatureModule(
     {
       it?.close()
     }
-  viewModelOf(::MarketsViewModel)
+  viewModel { MarketsViewModel(get(), get(), get(), getOrNull()) }
   viewModel { OnboardingViewModel(get(), get(), get(), get(), get(), get(), getOrNull()) }
   // Only venues with vaults bind a VaultsRepository.
   viewModel {
@@ -193,9 +194,20 @@ private fun venueStorageAndFeatureModule(
       assetCatalog = getOrNull(),
       setupGate = getOrNull(),
       swaps = getOrNull(),
+      predictionsRepository = getOrNull(),
     )
   }
-  viewModelOf(::OrdersViewModel)
+  viewModel { OrdersViewModel(get(), get(), get(), get(), get(), getOrNull(), getOrNull()) }
+  viewModel { (eventId: String, marketId: String?) ->
+    PredictionDetailViewModel(
+      eventId = eventId,
+      initialMarketId = marketId,
+      predictions = get(),
+      accounts = get(),
+      venue = get(),
+      setupGate = getOrNull(),
+    )
+  }
   viewModelOf(::TradeViewModel)
   // Only venues with a backend session or reward programs bind those ports.
   viewModel {

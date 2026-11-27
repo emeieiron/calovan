@@ -54,6 +54,8 @@ import xyz.mcxross.flare.venue.model.FundMovementKind
 import xyz.mcxross.flare.venue.model.FundingPayment
 import xyz.mcxross.flare.venue.model.MarketKind
 import xyz.mcxross.flare.venue.model.OpenOrder
+import xyz.mcxross.flare.venue.model.PredictionActivityKind
+import xyz.mcxross.flare.venue.model.formatPredictionCents
 
 @Composable
 fun OrdersRoute(
@@ -106,9 +108,13 @@ fun OrdersScreen(
             OrdersSection.FUNDING,
             OrdersSection.TRANSFERS,
             OrdersSection.TWAP,
+            OrdersSection.PREDICTIONS,
           )
         else listOf(OrdersSection.OPEN, OrdersSection.TWAP))
-        .filter { it != OrdersSection.TWAP || state.capabilities.twap }
+        .filter {
+          (it != OrdersSection.TWAP || state.capabilities.twap) &&
+            (it != OrdersSection.PREDICTIONS || state.capabilities.predictions)
+        }
     FlareFilterChips(
       labels = sections.map { if (it == OrdersSection.OPEN) "Orders" else it.label },
       selectedIndex = sections.indexOf(state.section).coerceAtLeast(0),
@@ -123,6 +129,7 @@ fun OrdersScreen(
         OrdersSection.TRADES -> state.history.trades.isNotEmpty()
         OrdersSection.FUNDING -> state.history.funding.isNotEmpty()
         OrdersSection.TRANSFERS -> state.history.transfers.isNotEmpty()
+        OrdersSection.PREDICTIONS -> state.predictionHistory.isNotEmpty()
       }
     state.readAccessError?.let {
       ActionNotice(it, Modifier.padding(bottom = 8.dp), NoticeTone.ALERT)
@@ -478,11 +485,77 @@ fun OrdersScreen(
           }
         }
       }
+      OrdersSection.PREDICTIONS -> {
+        if (state.predictionHistory.isEmpty()) {
+          HistoryEmpty(state.history.stale, state.readUnavailable, "No prediction activity")
+        } else {
+          state.predictionHistory.forEach { item ->
+            Row(
+              Modifier.fillMaxWidth().padding(vertical = 14.dp),
+              horizontalArrangement = Arrangement.SpaceBetween,
+              verticalAlignment = Alignment.CenterVertically,
+            ) {
+              Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Row(
+                  verticalAlignment = Alignment.CenterVertically,
+                  horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                  Text(
+                    "${item.kind.label} ${item.side.label}",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = FlareColors.TextPrimary,
+                  )
+                  InstrumentBadge("PREDICTION")
+                }
+                Text(
+                  item.eventTitle,
+                  style = MaterialTheme.typography.bodySmall,
+                  color = FlareColors.TextSecondary,
+                  maxLines = 1,
+                )
+                Text(
+                  "${formatQuantity(item.contracts)} shares @ ${formatPredictionCents(item.priceUsd)}",
+                  style = MaterialTheme.typography.labelSmall,
+                  color = FlareColors.TextTertiary,
+                )
+              }
+              Column(horizontalAlignment = Alignment.End) {
+                val pnl = item.realizedPnlUsd
+                val displayValue =
+                  when {
+                    item.kind == PredictionActivityKind.CLAIM ||
+                      item.kind == PredictionActivityKind.PAYOUT ->
+                      "+${formatBalance(item.amountUsd)}"
+                    pnl != null -> (if (pnl >= 0) "+" else "") + formatBalance(pnl)
+                    else -> formatBalance(item.amountUsd)
+                  }
+                val color =
+                  when {
+                    item.kind == PredictionActivityKind.CLAIM ||
+                      item.kind == PredictionActivityKind.PAYOUT -> FlareColors.Positive
+                    pnl != null -> if (pnl >= 0) FlareColors.Positive else FlareColors.Negative
+                    else -> FlareColors.TextPrimary
+                  }
+                Text(displayValue, color = color, style = MaterialTheme.typography.labelLarge)
+                if (item.timestampMs > 0) {
+                  Text(
+                    formatRelativeTime(item.timestampMs),
+                    color = FlareColors.TextSecondary,
+                    style = MaterialTheme.typography.labelSmall,
+                  )
+                }
+              }
+            }
+            HorizontalDivider(color = FlareColors.BorderSubtle)
+          }
+        }
+      }
     }
     val canLoadMore =
       when (state.section) {
         OrdersSection.OPEN,
-        OrdersSection.TWAP -> false
+        OrdersSection.TWAP,
+        OrdersSection.PREDICTIONS -> false
         OrdersSection.ORDERS -> state.history.ordersHasMore
         OrdersSection.TRADES -> state.history.tradesHasMore
         OrdersSection.FUNDING -> state.history.fundingHasMore

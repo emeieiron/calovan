@@ -38,7 +38,8 @@ fun formatPrice(value: Double): String =
     !value.isFinite() || value <= 0.0 -> "—"
     value >= 1_000.0 -> "\$${groupDigits(fixed(value, 2))}"
     value >= 1.0 -> "\$${fixed(value, 3)}"
-    else -> "\$${fixed(value, 5)}"
+    value >= 0.001 -> "\$${fixed(value, 5)}"
+    else -> "\$${fixed(value, 8)}"
   }
 
 fun formatPercent(value: Double): String = "${fixed(abs(value), 2)}%"

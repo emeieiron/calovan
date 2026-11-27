@@ -23,6 +23,7 @@ import xyz.mcxross.flare.data.AccountSetupGate
 import xyz.mcxross.flare.data.AssetCatalogRepository
 import xyz.mcxross.flare.data.MarketDetailsRepository
 import xyz.mcxross.flare.data.MarketsRepository
+import xyz.mcxross.flare.data.PredictionsRepository
 import xyz.mcxross.flare.data.RewardsRepository
 import xyz.mcxross.flare.data.SwapRepository
 import xyz.mcxross.flare.data.TradingRepository
@@ -31,6 +32,7 @@ import xyz.mcxross.flare.data.WalletRepository
 import xyz.mcxross.flare.data.gatedBy
 import xyz.mcxross.flare.design.actionFailure
 import xyz.mcxross.flare.design.shortAddress
+import xyz.mcxross.flare.security.VaultPrompt
 import xyz.mcxross.flare.security.isAuthorizationCancelled
 import xyz.mcxross.flare.store.AppPreferences
 import xyz.mcxross.flare.venue.VenueDescriptor
@@ -51,10 +53,12 @@ class PortfolioViewModel(
   private val assetCatalog: AssetCatalogRepository? = null,
   setupGate: AccountSetupGate? = null,
   swaps: SwapRepository? = null,
+  private val predictionsRepository: PredictionsRepository? = null,
 ) : ViewModel() {
   private val capabilities = venue.capabilities
   private val feePolicy = venue.feePolicy
   private val chain = venue.chain
+  private val predictionsEnabled = capabilities.predictions && predictionsRepository != null
   private val local =
     MutableStateFlow(
       PortfolioUiState(
@@ -65,6 +69,7 @@ class PortfolioViewModel(
         referralGate = venue.referralGate,
         vaultsAvailable = vaultsRepository != null,
         rewardsAvailable = rewardsRepository != null,
+        predictionsAvailable = predictionsEnabled,
       ),
     )
   private var chartJob: Job? = null
@@ -152,6 +157,9 @@ class PortfolioViewModel(
           if (local.value.historyVisible) fetchPortfolioChart()
           fetchRewards()
           vaults.onSubaccountChanged()
+          if (predictionsEnabled) {
+            runSuspendCatching { predictionsRepository?.refreshPositions() }
+          }
         }
     }
     viewModelScope.launch {
@@ -326,6 +334,18 @@ class PortfolioViewModel(
               },
         )
       }
+      .let { base ->
+        val repo = predictionsRepository
+        if (repo == null) base
+        else {
+          base.combine(repo.account) { state, pred ->
+            state.copy(
+              predictionPositions = pred.positions,
+              predictionNotice = pred.error,
+            )
+          }
+        }
+      }
       .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PortfolioUiState())
 
   fun onIntent(intent: PortfolioIntent) {
@@ -356,6 +376,9 @@ class PortfolioViewModel(
             fetchPortfolioChart()
             fetchRewards()
             vaults.refreshVaults()
+            if (predictionsEnabled) {
+              predictionsRepository?.refreshPositions()
+            }
           }
         }
       is PortfolioIntent.ChangeWithdrawalDestination ->
@@ -390,6 +413,50 @@ class PortfolioViewModel(
       PortfolioIntent.RefreshVaults -> vaults.refreshVaults()
       is PortfolioIntent.InspectVaultCollateral ->
         vaults.inspectVaultCollateral(intent.vaultAddress)
+      is PortfolioIntent.ClosePrediction -> closePrediction(intent.positionId)
+      is PortfolioIntent.ClaimPrediction -> claimPrediction(intent.positionId)
+    }
+  }
+
+  private fun closePrediction(positionId: String) {
+    val repo = predictionsRepository ?: return
+    launchAction("Prediction position wasn't sold.") {
+      local.update {
+        it.copy(
+          closingPredictionIds = it.closingPredictionIds + positionId,
+          predictionNotice = null,
+        )
+      }
+      try {
+        repo.closePosition(
+          positionId = positionId,
+          prompt = VaultPrompt("Sell prediction", "Confirm to sell prediction position"),
+        )
+        repo.refreshPositions()
+      } finally {
+        local.update { it.copy(closingPredictionIds = it.closingPredictionIds - positionId) }
+      }
+    }
+  }
+
+  private fun claimPrediction(positionId: String) {
+    val repo = predictionsRepository ?: return
+    launchAction("Payout wasn't claimed.") {
+      local.update {
+        it.copy(
+          claimingPredictionIds = it.claimingPredictionIds + positionId,
+          predictionNotice = null,
+        )
+      }
+      try {
+        repo.claimPosition(
+          positionId = positionId,
+          prompt = VaultPrompt("Claim payout", "Confirm to claim prediction payout"),
+        )
+        repo.refreshPositions()
+      } finally {
+        local.update { it.copy(claimingPredictionIds = it.claimingPredictionIds - positionId) }
+      }
     }
   }
 

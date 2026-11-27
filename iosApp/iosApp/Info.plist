@@ -8,6 +8,12 @@
 	<string>$(FLARE_BUILDER_ADDRESS)</string>
 	<key>FlareHyperliquidBuilderAddress</key>
 	<string>$(FLARE_HYPERLIQUID_BUILDER_ADDRESS)</string>
+	<key>FlareJupiterReferralAccount</key>
+	<string>$(FLARE_JUPITER_REFERRAL_ACCOUNT)</string>
+	<key>FlareJupiterRpcURL</key>
+	<string>$(FLARE_JUPITER_RPC_URL)</string>
+	<key>FlareJupiterWorkerURL</key>
+	<string>$(FLARE_JUPITER_WORKER_URL)</string>
 	<key>FlareWorkerURL</key>
 	<string>$(FLARE_WORKER_URL)</string>
 	<key>UILaunchScreen</key>

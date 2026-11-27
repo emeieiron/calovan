@@ -41,6 +41,7 @@ class DisplayFormattingTest {
   fun priceSeparatorsImproveScanningWithoutChangingPrecision() {
     assertEquals("\$67,432.18", formatPrice(67432.18))
     assertEquals("\$0.14280", formatPrice(0.1428))
+    assertEquals("\$0.00000512", formatPrice(0.00000512))
     assertEquals("—", formatPrice(0.0))
   }
 

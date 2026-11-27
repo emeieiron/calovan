@@ -1,7 +1,10 @@
 package xyz.mcxross.flare.feature.portfolio
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -19,6 +22,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -33,21 +37,27 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import org.koin.compose.viewmodel.koinViewModel
 import xyz.mcxross.flare.data.formatBalance
+import xyz.mcxross.flare.data.formatQuantity
+import xyz.mcxross.flare.data.formatSignedBalance
 import xyz.mcxross.flare.data.formatTokenBalance
 import xyz.mcxross.flare.design.ActionNotice
 import xyz.mcxross.flare.design.BackBar
+import xyz.mcxross.flare.design.CompactActionButton
 import xyz.mcxross.flare.design.FlareButton
 import xyz.mcxross.flare.design.FlareColors
 import xyz.mcxross.flare.design.FlareIcons
 import xyz.mcxross.flare.design.FlarePageTransition
 import xyz.mcxross.flare.design.FlareSearchField
 import xyz.mcxross.flare.design.FlareTopBar
+import xyz.mcxross.flare.design.InstrumentBadge
 import xyz.mcxross.flare.design.LocalVenue
 import xyz.mcxross.flare.design.NoticeTone
 import xyz.mcxross.flare.design.SwipeAction
 import xyz.mcxross.flare.design.shortAddress
 import xyz.mcxross.flare.venue.model.ActionKind
+import xyz.mcxross.flare.venue.model.PredictionPosition
 import xyz.mcxross.flare.venue.model.VaultKind
+import xyz.mcxross.flare.venue.model.formatPredictionCents
 
 @Composable
 fun PortfolioRoute(
@@ -55,6 +65,7 @@ fun PortfolioRoute(
   reselections: Flow<Unit> = emptyFlow(),
   onMarketClick: (String) -> Unit = {},
   onPositionClick: (String) -> Unit = {},
+  onPredictionClick: (eventId: String, marketId: String?) -> Unit = { _, _ -> },
   modifier: Modifier = Modifier,
   viewModel: PortfolioViewModel = koinViewModel(),
 ) {
@@ -71,6 +82,7 @@ fun PortfolioRoute(
     onOpenSetup,
     onMarketClick,
     onPositionClick,
+    onPredictionClick,
     modifier,
     reselections,
   )
@@ -83,6 +95,7 @@ fun PortfolioScreen(
   onOpenSetup: () -> Unit,
   onMarketClick: (String) -> Unit = {},
   onPositionClick: (String) -> Unit = {},
+  onPredictionClick: (eventId: String, marketId: String?) -> Unit = { _, _ -> },
   modifier: Modifier = Modifier,
   reselections: Flow<Unit> = emptyFlow(),
 ) {
@@ -346,6 +359,53 @@ fun PortfolioScreen(
                     if (state.rewardsError) "Rewards unavailable" else "No rewards yet",
                   )
               }
+            PortfolioPage.PREDICTIONS -> {
+              if (state.predictionNotice != null) {
+                item {
+                  ActionNotice(
+                    state.predictionNotice,
+                    Modifier.padding(bottom = 12.dp),
+                    NoticeTone.ALERT,
+                  )
+                }
+              }
+              if (state.predictionPositions.size > 6 || query.isNotEmpty()) {
+                item {
+                  FlareSearchField(
+                    query,
+                    { query = it },
+                    "Search predictions",
+                    FlareIcons.Search,
+                    Modifier.padding(bottom = 16.dp),
+                  )
+                }
+              }
+              val visible =
+                state.predictionPositions.filter {
+                  it.eventTitle.contains(query, true) || it.marketTitle.contains(query, true)
+                }
+              if (state.predictionPositions.isEmpty()) {
+                item { QuietPortfolioMessage("No prediction positions yet") }
+              } else if (visible.isEmpty()) {
+                item { QuietPortfolioMessage("No matching predictions") }
+              }
+              items(visible, key = { it.positionId }) { position ->
+                PredictionPositionPortfolioRow(
+                  position = position,
+                  busy =
+                    state.busy ||
+                      position.positionId in state.closingPredictionIds ||
+                      position.positionId in state.claimingPredictionIds,
+                  onClick = {
+                    val eventId = position.eventId ?: position.marketId
+                    onPredictionClick(eventId, position.marketId)
+                  },
+                  onSell = { onIntent(PortfolioIntent.ClosePrediction(position.positionId)) },
+                  onClaim = { onIntent(PortfolioIntent.ClaimPrediction(position.positionId)) },
+                )
+                HorizontalDivider(color = FlareColors.BorderSubtle)
+              }
+            }
           }
         }
       }
@@ -359,4 +419,79 @@ fun PortfolioScreen(
   }
   if (state.fundingMode != null) FundingSheet(state, onIntent)
   if (state.vaultAction != null && state.selectedVault != null) VaultActionSheet(state, onIntent)
+}
+
+@Composable
+private fun PredictionPositionPortfolioRow(
+  position: PredictionPosition,
+  busy: Boolean,
+  onClick: () -> Unit,
+  onSell: () -> Unit,
+  onClaim: () -> Unit,
+) {
+  Row(
+    Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 14.dp),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(12.dp),
+  ) {
+    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+      Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+      ) {
+        Text(
+          position.side.label,
+          style = MaterialTheme.typography.labelLarge,
+          color = if (position.side.name == "YES") FlareColors.Positive else FlareColors.Negative,
+        )
+        InstrumentBadge("PREDICTION")
+      }
+      Text(
+        position.eventTitle,
+        style = MaterialTheme.typography.titleSmall,
+        color = FlareColors.TextPrimary,
+        maxLines = 2,
+      )
+      Text(
+        "${formatQuantity(position.contracts)} shares · Avg ${formatPredictionCents(position.avgPriceUsd)} -> ${formatPredictionCents(position.markPriceUsd)}",
+        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+        color = FlareColors.TextSecondary,
+      )
+    }
+    Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+      if (position.claimable && !position.claimed) {
+        CompactActionButton(
+          text = "Claim ${formatBalance(position.payoutUsd)}",
+          positive = true,
+          enabled = !busy,
+          onClick = onClaim,
+        )
+      } else if (position.claimed) {
+        Text(
+          "Claimed",
+          style = MaterialTheme.typography.labelMedium,
+          color = FlareColors.Positive,
+        )
+      } else {
+        Text(
+          formatBalance(position.valueUsd),
+          style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+          color = FlareColors.TextPrimary,
+        )
+        Text(
+          formatSignedBalance(position.pnlUsd),
+          style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+          color = if (position.pnlUsd >= 0) FlareColors.Positive else FlareColors.Negative,
+        )
+        if (!position.isResolved && position.contracts > 0.0) {
+          CompactActionButton(
+            text = "Sell",
+            positive = false,
+            enabled = !busy,
+            onClick = onSell,
+          )
+        }
+      }
+    }
+  }
 }

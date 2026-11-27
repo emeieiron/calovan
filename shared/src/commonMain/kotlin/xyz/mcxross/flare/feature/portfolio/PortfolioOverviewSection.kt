@@ -45,6 +45,7 @@ import xyz.mcxross.flare.venue.model.ActionKind
 internal enum class PortfolioPage(val title: String) {
   OVERVIEW("Portfolio"),
   POSITIONS("Positions"),
+  PREDICTIONS("Predictions"),
   HOLDINGS("Holdings"),
   VAULTS("Vaults"),
   VAULT_DETAIL("Vault details"),
@@ -210,6 +211,42 @@ internal fun PortfolioOverview(
           },
       )
     } else PositionsEmptyState(state)
+  }
+  if (state.predictionsAvailable) {
+    val claimableCount = state.predictionPositions.count { it.claimable && !it.claimed }
+    val predCountLabel =
+      when {
+        claimableCount > 0 -> "$claimableCount to claim"
+        state.predictionPositions.isNotEmpty() -> "${state.predictionPositions.size} active"
+        else -> null
+      }
+    val topPrediction =
+      state.predictionPositions.firstOrNull { it.claimable && !it.claimed }
+        ?: state.predictionPositions.maxByOrNull { it.valueUsd }
+    PortfolioDestination("Predictions", predCountLabel, { onPage(PortfolioPage.PREDICTIONS) }) {
+      if (topPrediction != null) {
+        val valueText =
+          if (topPrediction.claimable && !topPrediction.claimed) {
+            "Claim ${formatBalance(topPrediction.payoutUsd)}"
+          } else {
+            formatSignedBalance(topPrediction.pnlUsd)
+          }
+        PreviewValue(
+          topPrediction.eventTitle,
+          valueText,
+          "${topPrediction.side.label} · ${formatQuantity(topPrediction.contracts)} shares",
+          valueColor =
+            when {
+              topPrediction.claimable && !topPrediction.claimed -> FlareColors.Positive
+              topPrediction.pnlUsd > 0 -> FlareColors.Positive
+              topPrediction.pnlUsd < 0 -> FlareColors.Negative
+              else -> FlareColors.TextSecondary
+            },
+        )
+      } else {
+        QuietPortfolioMessage("No prediction positions")
+      }
+    }
   }
   val assets =
     state.spotHoldings.filter { it.quantity > 0 }.map { it.symbol.uppercase() }.distinct().size

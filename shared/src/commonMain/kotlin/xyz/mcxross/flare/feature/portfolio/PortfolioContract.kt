@@ -14,6 +14,7 @@ import xyz.mcxross.flare.venue.model.NetworkFee
 import xyz.mcxross.flare.venue.model.PortfolioChartRange
 import xyz.mcxross.flare.venue.model.PortfolioMetric
 import xyz.mcxross.flare.venue.model.Position
+import xyz.mcxross.flare.venue.model.PredictionPosition
 import xyz.mcxross.flare.venue.model.Rewards
 import xyz.mcxross.flare.venue.model.SeriesPoint
 import xyz.mcxross.flare.venue.model.VaultCollateral
@@ -117,6 +118,12 @@ data class PortfolioUiState(
   val vaultsAvailable: Boolean = true,
   /** True where the venue binds a rewards port. */
   val rewardsAvailable: Boolean = true,
+  /** True where the venue binds a predictions repository. */
+  val predictionsAvailable: Boolean = false,
+  val predictionPositions: List<PredictionPosition> = emptyList(),
+  val closingPredictionIds: Set<String> = emptySet(),
+  val claimingPredictionIds: Set<String> = emptySet(),
+  val predictionNotice: String? = null,
   /** Points earned per day, oldest first; empty where the venue keeps no history. */
   val pointsHistory: List<SeriesPoint> = emptyList(),
   val vaultsLoading: Boolean = false,
@@ -284,6 +291,10 @@ sealed interface PortfolioIntent {
 
   /** Reads how much of [vaultAddress] may be pledged as margin, and how much already is. */
   data class InspectVaultCollateral(val vaultAddress: String) : PortfolioIntent
+
+  data class ClosePrediction(val positionId: String) : PortfolioIntent
+
+  data class ClaimPrediction(val positionId: String) : PortfolioIntent
 }
 
 internal fun decimalCharacters(value: String): String =

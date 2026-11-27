@@ -62,3 +62,9 @@ include(":jev")
 include(":aptos-transaction")
 
 include(":aptos-swap")
+
+include(":jupiter")
+
+include(":venue-jupiter")
+
+include(":ios-jupiter")

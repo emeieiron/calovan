@@ -20,6 +20,14 @@ val flareBuilderAddress =
 val flareHyperliquidBuilderAddress =
   providers.gradleProperty("flareHyperliquidBuilderAddress").orElse("")
 
+// Jupiter Worker proxy URL (holds Jupiter x-api-key + Helius RPC server-side) and optional direct
+// RPC/referral overrides for local development.
+val flareJupiterWorkerUrl =
+  providers.gradleProperty("flareJupiterWorkerUrl").orElse("https://jupiter.mcxross.xyz")
+val flareJupiterRpcUrl = providers.gradleProperty("flareJupiterRpcUrl").orElse("")
+val flareJupiterReferralAccount =
+  providers.gradleProperty("flareJupiterReferralAccount").orElse("")
+
 // A distributable release build is signed with the key CI passes in; without it, release builds
 // stay unsigned for local use. See .github/workflows/release-android.yml.
 val releaseKeystore = providers.gradleProperty("flareKeystoreFile")
@@ -53,6 +61,7 @@ fun flareVersion(versionKey: String, buildKey: String): FlareVersion {
 
 val decibelVersion = flareVersion("FLARE_DECIBEL_VERSION", "FLARE_DECIBEL_BUILD")
 val hyperliquidVersion = flareVersion("FLARE_HYPERLIQUID_VERSION", "FLARE_HYPERLIQUID_BUILD")
+val jupiterVersion = flareVersion("FLARE_JUPITER_VERSION", "FLARE_JUPITER_BUILD")
 
 plugins {
   alias(libs.plugins.androidApplication)
@@ -127,6 +136,20 @@ android {
       versionName = hyperliquidVersion.name
       resValue("string", "flare_hyperliquid_builder_address", flareHyperliquidBuilderAddress.get())
     }
+    create("jupiter") {
+      dimension = "venue"
+      applicationId = "xyz.mcxross.flare.jupiter"
+      versionCode = jupiterVersion.code
+      versionName = jupiterVersion.name
+      resValue("string", "flare_jupiter_worker_url", flareJupiterWorkerUrl.get())
+      resValue("string", "flare_jupiter_rpc_url", flareJupiterRpcUrl.get())
+      resValue("string", "flare_jupiter_referral_account", flareJupiterReferralAccount.get())
+      if (releaseSigned) {
+        check(flareJupiterWorkerUrl.get().startsWith("https://")) {
+          "A signed release needs an HTTPS flareJupiterWorkerUrl, not ${flareJupiterWorkerUrl.get()}"
+        }
+      }
+    }
   }
   packaging {
     resources {
@@ -175,6 +198,7 @@ dependencies {
   // Each flavor links the exchange it trades on.
   "decibelImplementation"(project(":venue-decibel"))
   "hyperliquidImplementation"(project(":venue-hyperliquid"))
+  "jupiterImplementation"(project(":venue-jupiter"))
 }
 
 // The baseline profile plugin's build types don't read their own src/<buildType> folders, so the
@@ -184,7 +208,7 @@ dependencies {
 androidComponents {
   onVariants { variant ->
     if (
-      variant.flavorName == "decibel" &&
+      variant.flavorName in setOf("decibel", "jupiter") &&
         variant.buildType in setOf("nonMinifiedRelease", "benchmarkRelease")
     ) {
       variant.sources.manifests.addStaticManifestFile(

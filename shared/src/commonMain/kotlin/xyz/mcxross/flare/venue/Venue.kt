@@ -35,6 +35,12 @@ sealed interface FeePolicy {
     override val showsNetworkFees: Boolean = true
     override val defaultTransferFeePayment: FeePayment = FeePayment.AUTOMATIC
   }
+
+  /** Every on-chain transaction pays network fees directly in the chain's native gas token. */
+  data object NativeGas : FeePolicy {
+    override val showsNetworkFees: Boolean = true
+    override val defaultTransferFeePayment: FeePayment = FeePayment.SELF_PAY
+  }
 }
 
 /** Builder fee configuration for venues that support optional builder fees. */
@@ -196,6 +202,8 @@ data class VenueCapabilities(
   val twapInterval: Boolean = true,
   /** Creating trading accounts (subaccounts) from the app, beyond selecting existing ones. */
   val createSubaccounts: Boolean = subaccounts,
+  /** Prediction / binary outcome markets supported on this venue. */
+  val predictions: Boolean = false,
   /**
    * The kinds of action the app can't send on the venue yet, each with the reason shown in its
    * place. The screens still show the account, and disable just those actions.

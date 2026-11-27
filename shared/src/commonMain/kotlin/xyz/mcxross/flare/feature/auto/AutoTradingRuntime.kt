@@ -117,8 +117,10 @@ class AutoTradingRuntime(
           wallet,
           need,
           account ->
+          val signerAddress =
+            if (descriptor.setup.enableTrading) wallet.apiWalletAddress else wallet.ownerAddress
           when {
-            config.selectedSubaccount == null || wallet.apiWalletAddress == null || need != null ->
+            config.selectedSubaccount == null || signerAddress == null || need != null ->
               "Finish trading setup before starting real auto trading."
             account.stale || account.account != config.selectedSubaccount ->
               "Reconnect your trading account before starting."
@@ -342,9 +344,11 @@ class AutoTradingRuntime(
           stopRequire(descriptor.capabilities.unavailableReason(ActionKind.TRADING) == null) {
             "Orders are unavailable here."
           }
-          stopRequire(wallets.profile.first().apiWalletAddress != null) {
-            "Finish trading setup on this device."
-          }
+          val signerProfile = wallets.profile.first()
+          val signerAddress =
+            if (descriptor.setup.enableTrading) signerProfile.apiWalletAddress
+            else signerProfile.ownerAddress
+          stopRequire(signerAddress != null) { "Finish trading setup on this device." }
           stopRequire(setup.need.first() == null) { "Complete account setup before starting." }
           stopRequire(profile.second == initial.account) { "The selected account changed." }
           stopRequire(trading.reconcilePending().unresolved == 0) { PENDING_START }

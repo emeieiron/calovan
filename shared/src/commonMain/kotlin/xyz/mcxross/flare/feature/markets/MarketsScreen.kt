@@ -8,7 +8,10 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -23,6 +26,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -38,6 +44,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -67,10 +74,15 @@ import xyz.mcxross.flare.design.MarketListRow
 import xyz.mcxross.flare.design.MarketListSkeleton
 import xyz.mcxross.flare.design.resolveMarketIdentity
 import xyz.mcxross.flare.venue.model.MarketKind
+import xyz.mcxross.flare.venue.model.PredictionCategory
+import xyz.mcxross.flare.venue.model.PredictionEvent
+import xyz.mcxross.flare.venue.model.formatCompactUsd
+import xyz.mcxross.flare.venue.model.formatPredictionCents
 
 @Composable
 fun MarketsRoute(
   onMarketClick: (String) -> Unit,
+  onPredictionClick: (eventId: String, marketId: String?) -> Unit = { _, _ -> },
   modifier: Modifier = Modifier,
   reselections: Flow<Unit> = emptyFlow(),
   viewModel: MarketsViewModel = koinViewModel(),
@@ -87,6 +99,7 @@ fun MarketsRoute(
     state = state,
     onIntent = viewModel::onIntent,
     onMarketClick = onMarketClick,
+    onPredictionClick = onPredictionClick,
     modifier = modifier,
   )
 }
@@ -96,6 +109,7 @@ fun MarketsScreen(
   state: MarketsUiState,
   onIntent: (MarketsIntent) -> Unit,
   onMarketClick: (String) -> Unit,
+  onPredictionClick: (eventId: String, marketId: String?) -> Unit = { _, _ -> },
   modifier: Modifier = Modifier,
 ) {
   val focus = LocalFocusManager.current
@@ -108,7 +122,7 @@ fun MarketsScreen(
     isBackEnabled = state.searching,
     onBackCompleted = closeSearch,
   )
-  val instruments = MarketInstrumentFilter.entries
+  val instruments = state.availableInstruments
   val sequence = state.pageSequence
   val startPage = sequence.indexOf(state.currentKey(state.selectedInstrument)).coerceAtLeast(0)
   val pagerState = rememberPagerState(initialPage = startPage) { sequence.size }
@@ -162,6 +176,7 @@ fun MarketsScreen(
             when (it) {
               MarketInstrumentFilter.PERPETUALS -> "Perpetuals"
               MarketInstrumentFilter.SPOT -> "Spot"
+              MarketInstrumentFilter.PREDICTIONS -> "Predictions"
             }
           },
           modifier = Modifier.padding(horizontal = 24.dp),
@@ -186,7 +201,7 @@ fun MarketsScreen(
     }
     if (state.searching) {
       Column(Modifier.padding(horizontal = 24.dp)) {
-        MarketSearchResults(state, onIntent, onMarketClick)
+        MarketSearchResults(state, onIntent, onMarketClick, onPredictionClick)
       }
     } else {
       HorizontalPager(
@@ -195,16 +210,31 @@ fun MarketsScreen(
         key = { sequence[it].toString() },
       ) { index ->
         val key = sequence[index]
-        MarketPageContent(
-          quotes = state.pageQuotes[key].orEmpty(),
-          loading = state.loading,
-          offline = state.error != null,
-          assets = state.assets,
-          key = key,
-          listState = listStates.getValue(key),
-          onIntent = onIntent,
-          onMarketClick = onMarketClick,
-        )
+        if (key.instrument == MarketInstrumentFilter.PREDICTIONS) {
+          val category = PredictionCategory.fromTag(key.category)
+          val events =
+            if (key.category == null) state.predictions.events
+            else state.predictions.events.filter { it.category == category }
+          PredictionEventsPage(
+            events = events,
+            loading = state.predictions.loading,
+            offline = state.predictions.error != null,
+            title = if (key.category == null) "All predictions" else category.label,
+            listState = listStates.getValue(key),
+            onPredictionClick = onPredictionClick,
+          )
+        } else {
+          MarketPageContent(
+            quotes = state.pageQuotes[key].orEmpty(),
+            loading = state.loading,
+            offline = state.error != null,
+            assets = state.assets,
+            key = key,
+            listState = listStates.getValue(key),
+            onIntent = onIntent,
+            onMarketClick = onMarketClick,
+          )
+        }
       }
     }
   }
@@ -333,6 +363,7 @@ private fun MarketSearchResults(
   state: MarketsUiState,
   onIntent: (MarketsIntent) -> Unit,
   onMarketClick: (String) -> Unit,
+  onPredictionClick: (eventId: String, marketId: String?) -> Unit,
 ) {
   val results = state.searchResults
   val listState = rememberLazyListState()
@@ -357,7 +388,12 @@ private fun MarketSearchResults(
     return
   }
   LazyColumn(modifier = Modifier.fillMaxSize(), state = listState) {
-    val firstSection = if (results.perpetuals.isNotEmpty()) "Perpetuals" else "Spot"
+    val firstSection =
+      when {
+        results.perpetuals.isNotEmpty() -> "Perpetuals"
+        results.spot.isNotEmpty() -> "Spot"
+        else -> "Predictions"
+      }
     if (query.isEmpty())
       item(key = "watchlist-header", contentType = "market-header") {
         MarketSectionHeader("Your watchlist", showPriceLabel = true)
@@ -373,6 +409,130 @@ private fun MarketSearchResults(
       }
       items(quotes, key = { "search-${it.market.id}" }, contentType = { "market-quote" }) { quote ->
         MarketQuoteRow(quote, state.assets[assetKey(quote.market.symbol)], onIntent, onMarketClick)
+      }
+    }
+    if (results.predictions.isNotEmpty()) {
+      item(key = "section-Predictions", contentType = "market-header") {
+        MarketSectionHeader("Predictions", showPriceLabel = false, subdued = query.isEmpty())
+      }
+      items(
+        results.predictions,
+        key = { "search-pred-${it.eventId}" },
+        contentType = { "prediction-event" },
+      ) { event ->
+        PredictionEventRow(event, onPredictionClick)
+        HorizontalDivider(color = FlareColors.BorderSubtle)
+      }
+    }
+  }
+}
+
+@Composable
+private fun PredictionEventsPage(
+  events: List<PredictionEvent>,
+  loading: Boolean,
+  offline: Boolean,
+  title: String,
+  listState: LazyListState,
+  onPredictionClick: (eventId: String, marketId: String?) -> Unit,
+) {
+  if (loading && events.isEmpty()) {
+    Column(Modifier.fillMaxSize().padding(horizontal = 24.dp)) {
+      MarketSectionHeader(title, showPriceLabel = false)
+      MarketListSkeleton(Modifier.semantics { contentDescription = "Loading predictions" })
+    }
+  } else if (events.isEmpty()) {
+    Column(Modifier.fillMaxSize().padding(horizontal = 24.dp)) {
+      EmptyState(
+        title = if (offline) "Predictions unavailable" else "No active events yet",
+        message = if (offline) "" else "Try another category or search.",
+      )
+    }
+  } else {
+    LazyColumn(
+      modifier = Modifier.fillMaxSize(),
+      state = listState,
+      contentPadding = PaddingValues(horizontal = 24.dp, vertical = 4.dp),
+    ) {
+      item(contentType = "market-header") { MarketSectionHeader(title, showPriceLabel = false) }
+      items(events, key = { it.eventId }, contentType = { "prediction-event" }) { event ->
+        PredictionEventRow(event, onPredictionClick)
+        HorizontalDivider(color = FlareColors.BorderSubtle)
+      }
+    }
+  }
+}
+
+@Composable
+private fun PredictionEventRow(
+  event: PredictionEvent,
+  onPredictionClick: (eventId: String, marketId: String?) -> Unit,
+) {
+  val primary = event.primaryMarket
+  Row(
+    Modifier.fillMaxWidth()
+      .clickable { onPredictionClick(event.eventId, primary?.marketId) }
+      .padding(vertical = 14.dp),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(12.dp),
+  ) {
+    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+      Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+      ) {
+        if (event.isLive) {
+          Box(Modifier.size(6.dp).clip(CircleShape).background(FlareColors.Positive))
+        }
+        Text(
+          event.category.label,
+          style = MaterialTheme.typography.labelSmall,
+          color = FlareColors.TextSecondary,
+        )
+        if (event.volumeUsd > 0.0) {
+          Text(
+            "· Vol ${formatCompactUsd(event.volumeUsd)}",
+            style = MaterialTheme.typography.labelSmall,
+            color = FlareColors.TextTertiary,
+          )
+        }
+      }
+      Text(
+        event.title,
+        style = MaterialTheme.typography.titleSmall,
+        color = FlareColors.TextPrimary,
+        maxLines = 2,
+      )
+      primary?.let { option ->
+        if (event.markets.size > 1) {
+          Text(
+            "${event.markets.size} outcomes · Lead: ${option.outcomeLabel ?: option.title}",
+            style = MaterialTheme.typography.bodySmall,
+            color = FlareColors.TextSecondary,
+            maxLines = 1,
+          )
+        }
+      }
+    }
+    primary?.let { option ->
+      Column(
+        horizontalAlignment = Alignment.End,
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+      ) {
+        Text(
+          "YES ${formatPredictionCents(option.yesPriceUsd)}",
+          style = MaterialTheme.typography.labelLarge,
+          color = FlareColors.Positive,
+          modifier =
+            Modifier.clip(RoundedCornerShape(8.dp))
+              .background(FlareColors.Elevated)
+              .padding(horizontal = 8.dp, vertical = 4.dp),
+        )
+        Text(
+          "NO ${formatPredictionCents(option.noPriceUsd)}",
+          style = MaterialTheme.typography.labelSmall,
+          color = FlareColors.Negative,
+        )
       }
     }
   }

@@ -118,6 +118,7 @@ import xyz.mcxross.flare.feature.onboarding.RESUME
 import xyz.mcxross.flare.feature.orders.OrdersRoute
 import xyz.mcxross.flare.feature.portfolio.PortfolioRoute
 import xyz.mcxross.flare.feature.portfolio.PositionRoute
+import xyz.mcxross.flare.feature.predictions.PredictionDetailRoute
 import xyz.mcxross.flare.feature.settings.AccountRoute
 import xyz.mcxross.flare.feature.settings.LocalWalletViewModels
 import xyz.mcxross.flare.feature.settings.SettingsRoute
@@ -145,6 +146,9 @@ private const val RECONNECT_MAX_DELAY_MS = 30_000L
 @Serializable data object MarketsDestination
 
 @Serializable data class TradeDestination(val marketAddress: String? = null)
+
+@Serializable
+data class PredictionDetailDestination(val eventId: String, val marketId: String? = null)
 
 @Serializable data class PositionDestination(val market: String)
 
@@ -778,6 +782,11 @@ private fun FlareShell(startTab: Int, accountChanged: Boolean, onTabShown: (Int)
             onPositionClick = { market ->
               navController.navigate(PositionDestination(market)) { launchSingleTop = true }
             },
+            onPredictionClick = { eventId, marketId ->
+              navController.navigate(PredictionDetailDestination(eventId, marketId)) {
+                launchSingleTop = true
+              }
+            },
           )
         }
         composable<PositionDestination> { backStackEntry ->
@@ -796,6 +805,20 @@ private fun FlareShell(startTab: Int, accountChanged: Boolean, onTabShown: (Int)
             onMarketClick = { marketAddress ->
               navController.navigate(TradeDestination(marketAddress)) { launchSingleTop = true }
             },
+            onPredictionClick = { eventId, marketId ->
+              navController.navigate(PredictionDetailDestination(eventId, marketId)) {
+                launchSingleTop = true
+              }
+            },
+          )
+        }
+        composable<PredictionDetailDestination> { backStackEntry ->
+          val dest = backStackEntry.toRoute<PredictionDetailDestination>()
+          PredictionDetailRoute(
+            eventId = dest.eventId,
+            marketId = dest.marketId,
+            onBack = { navController.popBackStack() },
+            onOpenSetup = onOpenSetup,
           )
         }
         composable<TradeDestination> { backStackEntry ->
@@ -845,6 +868,7 @@ private fun FlareShell(startTab: Int, accountChanged: Boolean, onTabShown: (Int)
 
 private fun NavDestination.isDetailPage(): Boolean =
   hasRoute<TradeDestination>() ||
+    hasRoute<PredictionDetailDestination>() ||
     hasRoute<PositionDestination>() ||
     hasRoute<SettingsDestination>() ||
     hasRoute<AccountSetupDestination>()
