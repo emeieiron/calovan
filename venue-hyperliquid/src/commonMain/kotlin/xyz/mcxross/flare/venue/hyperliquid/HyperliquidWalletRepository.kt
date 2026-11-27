@@ -1,17 +1,14 @@
 package xyz.mcxross.flare.venue.hyperliquid
 
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
 import xyz.mcxross.flare.data.OwnerBackup
-import xyz.mcxross.flare.data.WalletProfile
+import xyz.mcxross.flare.data.VaultWalletRepository
 import xyz.mcxross.flare.hyperliquid.signing.EvmKeys
 import xyz.mcxross.flare.hyperliquid.signing.EvmSigner
 import xyz.mcxross.flare.hyperliquid.signing.FastKryptoSigner
 import xyz.mcxross.flare.security.ForegroundWalletVault
 import xyz.mcxross.flare.security.VaultPrompt
 import xyz.mcxross.flare.security.WalletSecretSlot
-import xyz.mcxross.flare.store.AccountProfile
 import xyz.mcxross.flare.store.AppPreferences
 
 /**
@@ -20,47 +17,20 @@ import xyz.mcxross.flare.store.AppPreferences
  * and identified by their EIP-55 addresses.
  */
 class HyperliquidWalletRepository(
-  private val vault: ForegroundWalletVault,
-  private val preferences: AppPreferences,
-) : HyperliquidSigningWallet {
-  override val authorizationGeneration: Long
-    get() = vault.generation
-
-  override fun requireAuthorization(generation: Long) = vault.requireVisit(generation)
-
-  override val profile: Flow<WalletProfile> =
-    preferences.values.map {
-      WalletProfile(
-        ownerAddress = it.ownerAddress,
-        apiWalletAddress = it.apiWalletAddress,
-        ownerBackupConfirmed = it.ownerBackupConfirmed,
-      )
-    }
-
+  vault: ForegroundWalletVault,
+  preferences: AppPreferences,
+) : VaultWalletRepository(vault, preferences), HyperliquidSigningWallet {
   override suspend fun createOwner(prompt: VaultPrompt): OwnerBackup {
     val phrase = EvmKeys.generateMnemonic()
     val address = EvmKeys.address(EvmKeys.privateKeyFromMnemonic(phrase))
-    val id = "owner_$address"
-    storeText(WalletSecretSlot.OWNER_MNEMONIC.forProfile(id), phrase, prompt)
-    preferences.registerProfile(
-      AccountProfile(id, ownerAddress = address, ownerBackupConfirmed = false, createdInApp = true),
-    )
-    return OwnerBackup(address, phrase.split(' '))
+    return saveCreatedOwner(address, phrase, prompt)
   }
 
   override suspend fun importOwner(phrase: String, prompt: VaultPrompt): String {
     val credential = HyperliquidCredentialParser.normalize(phrase)
     val address = EvmKeys.address(HyperliquidCredentialParser.ownerKey(credential))
-    val saved = preferences.values.first().profiles.firstOrNull { it.ownerAddress == address }
-    val id = saved?.id ?: "owner_$address"
-    storeText(WalletSecretSlot.OWNER_MNEMONIC.forProfile(id), credential, prompt)
-    preferences.registerProfile(
-      (saved ?: AccountProfile(id)).copy(ownerAddress = address, ownerBackupConfirmed = true),
-    )
-    return address
+    return saveImportedOwner(address, credential, prompt)
   }
-
-  override suspend fun confirmOwnerBackup() = preferences.setOwnerBackupConfirmed(true)
 
   override suspend fun createApiWallet(prompt: VaultPrompt): String =
     profile.first().apiWalletAddress ?: newApiWallet(prompt)
@@ -68,9 +38,7 @@ class HyperliquidWalletRepository(
   override suspend fun newApiWallet(prompt: VaultPrompt): String {
     val key = EvmKeys.generatePrivateKey()
     val address = EvmKeys.address(key)
-    storeText(slot(WalletSecretSlot.API_PRIVATE_KEY), key, prompt)
-    preferences.setApiWallet(address)
-    return address
+    return saveActiveApiWallet(address, key, prompt)
   }
 
   /** An agent key is checked before it's stored, so a rejected key never replaces a working one. */
@@ -85,25 +53,15 @@ class HyperliquidWalletRepository(
       .getOrElse { throw IllegalArgumentException("Enter the API wallet’s private key.") }
     val address = EvmKeys.address(normalized)
     verify(address)
-    val saved =
-      preferences.values.first().profiles.firstOrNull {
-        it.ownerAddress == null && it.apiWalletAddress.sameAs(address)
-      }
+    val saved = findStandaloneApiProfile(address) { stored, expected -> stored.sameAs(expected) }
     val id = saved?.id ?: "api_$address"
-    storeText(WalletSecretSlot.API_PRIVATE_KEY.forProfile(id), normalized, prompt)
-    preferences.registerProfile(saved ?: AccountProfile(id, apiWalletAddress = address))
-    preferences.setApiWallet(address)
+    storeScopedText(WalletSecretSlot.API_PRIVATE_KEY.forProfile(id), normalized, prompt)
+    registerStandaloneApiProfile(id, address, saved)
     return address
   }
 
-  override suspend fun discardApiWallet(prompt: VaultPrompt) {
-    vault.remove(
-      slot(WalletSecretSlot.API_PRIVATE_KEY),
-      prompt.copy(requireFreshAuthorization = false),
-    )
-    preferences.setOnboardingComplete(false)
-    preferences.setApiWallet(null)
-  }
+  override suspend fun discardApiWallet(prompt: VaultPrompt) =
+    removeActiveApiWallet(prompt, requireFreshAuthorization = false)
 
   override suspend fun <T> withOwnerSigner(
     prompt: VaultPrompt,
@@ -129,7 +87,7 @@ class HyperliquidWalletRepository(
     block: suspend (EvmSigner) -> T,
   ): T {
     val generation = authorizationGeneration
-    val signer = FastKryptoSigner.fromHex(privateKey(readText(slot, prompt)))
+    val signer = FastKryptoSigner.fromHex(privateKey(readActiveText(slot, prompt)))
     val expected =
       preferences.values.first().let {
         if (slot == WalletSecretSlot.OWNER_MNEMONIC) it.ownerAddress else it.apiWalletAddress
@@ -139,60 +97,10 @@ class HyperliquidWalletRepository(
   }
 
   override suspend fun exportOwnerMnemonic(prompt: VaultPrompt): String =
-    readText(WalletSecretSlot.OWNER_MNEMONIC, prompt.copy(requireFreshAuthorization = true)).also {
+    exportValidated(WalletSecretSlot.OWNER_MNEMONIC, prompt) {
       HyperliquidCredentialParser.normalize(it)
     }
 
   override suspend fun exportApiWallet(prompt: VaultPrompt): String =
-    readText(WalletSecretSlot.API_PRIVATE_KEY, prompt.copy(requireFreshAuthorization = true))
-      .also(EvmKeys::normalizePrivateKey)
-
-  /** Removing every key of a profile forgets it, and the next stored profile becomes active. */
-  override suspend fun removeOwner(prompt: VaultPrompt) {
-    vault.remove(
-      slot(WalletSecretSlot.OWNER_MNEMONIC),
-      prompt.copy(requireFreshAuthorization = true),
-    )
-    preferences.setOwnerWallet(null, backupConfirmed = false)
-  }
-
-  override suspend fun removeApiWallet(prompt: VaultPrompt) {
-    vault.remove(
-      slot(WalletSecretSlot.API_PRIVATE_KEY),
-      prompt.copy(requireFreshAuthorization = true),
-    )
-    preferences.setOnboardingComplete(false)
-    preferences.setApiWallet(null)
-  }
-
-  override fun lock() = vault.lock()
-
-  override suspend fun confirmIdentity(prompt: VaultPrompt) {
-    val saved = preferences.values.first()
-    val signing =
-      if (saved.apiWalletAddress != null) WalletSecretSlot.API_PRIVATE_KEY
-      else WalletSecretSlot.OWNER_MNEMONIC
-    vault.read(slot(signing), prompt.copy(requireFreshAuthorization = true)).fill(0)
-  }
-
-  private suspend fun storeText(slot: WalletSecretSlot, value: String, prompt: VaultPrompt) {
-    val bytes = value.encodeToByteArray()
-    try {
-      vault.store(slot, bytes, prompt)
-    } finally {
-      bytes.fill(0)
-    }
-  }
-
-  private suspend fun slot(slot: WalletSecretSlot) =
-    slot.forProfile(preferences.values.first().activeProfileId)
-
-  private suspend fun readText(slot: WalletSecretSlot, prompt: VaultPrompt): String {
-    val bytes = vault.read(slot(slot), prompt)
-    return try {
-      bytes.decodeToString()
-    } finally {
-      bytes.fill(0)
-    }
-  }
+    exportValidated(WalletSecretSlot.API_PRIVATE_KEY, prompt, EvmKeys::normalizePrivateKey)
 }

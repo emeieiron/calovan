@@ -26,6 +26,8 @@ jobs:
       - name: Test SDK and shared code, then assemble Android
         run: >-
           ./gradlew
+          :decimals:jvmTest
+          :decimals:testAndroidHostTest
           :strategies:jvmTest
           :jev:jvmTest
           :decibel:jvmTest
@@ -52,6 +54,7 @@ jobs:
       - name: Test and compile shared iOS code
         run: >-
           ./gradlew
+          :decimals:iosSimulatorArm64Test
           :strategies:iosSimulatorArm64Test
           :jev:iosSimulatorArm64Test
           :strategies:compileKotlinIosSimulatorArm64

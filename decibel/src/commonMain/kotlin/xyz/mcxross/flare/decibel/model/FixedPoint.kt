@@ -1,28 +1,13 @@
 package xyz.mcxross.flare.decibel.model
 
+import xyz.mcxross.flare.decimals.decimalUnits
+import xyz.mcxross.flare.decimals.toDecimalString as sharedToDecimalString
 import xyz.mcxross.kaptos.model.AccountAddress
 
 private data class ParsedUnits(val value: ULong?, val error: OrderValidationError?)
 
-fun DecimalInput.toChainUnits(field: String, decimals: Int): Result<ULong> = runCatching {
-  require(decimals in 0..18) { "$field uses an unsupported precision" }
-  val normalized = value.trim()
-  require(normalized.isNotEmpty()) { "$field is required" }
-  require(normalized.none { it == 'e' || it == 'E' }) { "$field must not use exponent notation" }
-  require(normalized.count { it == '.' } <= 1) { "$field is not a decimal number" }
-  require(normalized.all { it.isDigit() || it == '.' }) { "$field must be positive" }
-
-  val parts = normalized.split('.', limit = 2)
-  val whole = parts[0].ifEmpty { "0" }
-  val fraction = parts.getOrElse(1) { "" }
-  require(fraction.length <= decimals) { "$field supports at most $decimals decimal places" }
-
-  val digits =
-    (whole.trimStart('0').ifEmpty { "0" } + fraction.padEnd(decimals, '0')).trimStart('0').ifEmpty {
-      "0"
-    }
-  digits.toULongOrNull() ?: error("$field exceeds u64")
-}
+fun DecimalInput.toChainUnits(field: String, decimals: Int): Result<ULong> =
+  decimalUnits(value, field, decimals)
 
 private fun parse(
   input: DecimalInput?,
@@ -351,11 +336,4 @@ private fun parseAddress(
     null
   }
 
-fun ULong.toDecimalString(decimals: Int): String {
-  require(decimals >= 0)
-  if (decimals == 0) return toString()
-  val digits = toString().padStart(decimals + 1, '0')
-  val whole = digits.dropLast(decimals)
-  val fraction = digits.takeLast(decimals).trimEnd('0')
-  return if (fraction.isEmpty()) whole else "$whole.$fraction"
-}
+fun ULong.toDecimalString(decimals: Int): String = sharedToDecimalString(decimals)

@@ -41,6 +41,8 @@ include(":baselineprofile")
 
 include(":decibel")
 
+include(":decimals")
+
 include(":hyperliquid")
 
 include(":ios-decibel")

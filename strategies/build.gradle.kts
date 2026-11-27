@@ -29,6 +29,7 @@ kotlin {
 
   sourceSets {
     commonMain.dependencies {
+      implementation(project(":decimals"))
       api(libs.kotlinx.coroutines.core)
       api(libs.kotlinx.serialization.json)
     }

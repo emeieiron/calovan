@@ -29,6 +29,7 @@ kotlin {
 
   sourceSets {
     commonMain.dependencies {
+      implementation(project(":decimals"))
       api(libs.kotlinx.coroutines.core)
       implementation(libs.fastkrypto)
       implementation(libs.kotlinx.datetime)

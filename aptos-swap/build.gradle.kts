@@ -29,6 +29,7 @@ kotlin {
   sourceSets {
     commonTest.get().kotlin.srcDir("src/commonTestFixtures/kotlin")
     commonMain.dependencies {
+      implementation(project(":decimals"))
       api(libs.kaptos)
       api(libs.kotlinx.coroutines.core)
       implementation(libs.kotlinx.datetime)

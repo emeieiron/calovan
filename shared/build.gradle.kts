@@ -49,6 +49,7 @@ kotlin {
       implementation(libs.ktor.client.okhttp)
     }
     commonMain.dependencies {
+      implementation(project(":decimals"))
       api(project(":strategies"))
       implementation(project(":jev"))
       implementation(libs.compose.runtime)

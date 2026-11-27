@@ -1,6 +1,8 @@
 package xyz.mcxross.flare.aptos.swap
 
 import kotlinx.serialization.Serializable
+import xyz.mcxross.flare.decimals.decimalUnits
+import xyz.mcxross.flare.decimals.toDecimalString
 import xyz.mcxross.kaptos.core.crypto.sha3Hash
 import xyz.mcxross.kaptos.model.AccountAddress
 import xyz.mcxross.kaptos.model.TransactionPayload
@@ -69,21 +71,17 @@ fun interface SwapProvider {
 internal fun digest(bytes: ByteArray): String =
   "0x" + sha3Hash(bytes).joinToString("") { it.toUByte().toString(16).padStart(2, '0') }
 
-internal fun units(value: String, decimals: Int): ULong {
-  require(value.matches(Regex("[0-9]+(?:\\.[0-9]+)?"))) { "Invalid decimal quantity" }
-  val parts = value.split('.')
-  val fraction = parts.getOrElse(1) { "" }
-  require(fraction.length <= decimals || fraction.drop(decimals).all { it == '0' }) {
-    "Quantity exceeds asset precision"
-  }
-  return requireNotNull(
-    (parts[0] + fraction.take(decimals).padEnd(decimals, '0')).toULongOrNull(),
-  ) {
-    "Quantity exceeds u64"
-  }
-}
+internal fun units(value: String, decimals: Int): ULong =
+  decimalUnits(
+      value = value,
+      field = "Quantity",
+      decimals = decimals,
+      allowTrailingZeroOverflow = true,
+      strictFormat = true,
+    )
+    .getOrElse { error ->
+      throw IllegalArgumentException(error.message ?: "Invalid decimal quantity", error)
+    }
 
-internal fun decimal(value: ULong, decimals: Int): String {
-  val padded = value.toString().padStart(decimals + 1, '0')
-  return padded.dropLast(decimals) + "." + padded.takeLast(decimals)
-}
+internal fun decimal(value: ULong, decimals: Int): String =
+  value.toDecimalString(decimals, stripTrailingZeros = false)
