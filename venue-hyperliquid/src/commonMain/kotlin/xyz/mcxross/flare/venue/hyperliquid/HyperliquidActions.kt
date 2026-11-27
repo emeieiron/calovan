@@ -4,12 +4,14 @@ import kotlin.coroutines.AbstractCoroutineContextElement
 import kotlin.coroutines.CoroutineContext
 import kotlin.time.Clock
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
 import xyz.mcxross.flare.core.runSuspendCatching
@@ -26,9 +28,6 @@ import xyz.mcxross.flare.security.VaultPrompt
 import xyz.mcxross.flare.store.AppPreferences
 import xyz.mcxross.flare.store.PendingTransactionEntity
 import xyz.mcxross.flare.store.TransactionJournalDao
-import xyz.mcxross.flare.store.journalOperation
-import xyz.mcxross.flare.store.operationName
-import xyz.mcxross.flare.store.profileId
 import xyz.mcxross.flare.venue.Network
 import xyz.mcxross.flare.venue.model.ActionState
 
@@ -276,13 +275,15 @@ class HyperliquidActions(
   private val network = Network.MAINNET
   private val submissionMutex = Mutex()
 
+  @OptIn(ExperimentalCoroutinesApi::class)
   val pendingTransactions: Flow<List<PendingTransaction>> =
-    journal
-      .observePending()
-      .combine(preferences.values) { entries, saved ->
-        entries
-          .filter { it.network == network.name && it.profileId == saved.activeProfileId }
-          .map { it.toPendingTransaction() }
+    preferences.values
+      .map { it.activeProfileId }
+      .distinctUntilChanged()
+      .flatMapLatest { profileId ->
+        journal.observePending(network.name, profileId).map { entries ->
+          entries.map { it.toPendingTransaction() }
+        }
       }
       .distinctUntilChanged()
 
@@ -390,7 +391,8 @@ class HyperliquidActions(
       PendingTransactionEntity(
         hash = reference,
         network = network.name,
-        operation = journalOperation(JournaledAction.encode(journaled), profile),
+        profileId = profile,
+        operation = JournaledAction.encode(journaled),
         state = JournalState.PREPARED,
         createdAtMs = now,
         updatedAtMs = now,
@@ -446,8 +448,7 @@ class HyperliquidActions(
     var finalized = 0
     var unresolved = 0
     val profile = preferences.values.first().activeProfileId
-    journal.pending().forEach { entry ->
-      if (entry.network != network.name || entry.profileId != profile) return@forEach
+    journal.pending(network.name, profile).forEach { entry ->
       when (check(entry)) {
         Reconciled.CONFIRMED,
         Reconciled.NOT_APPLIED -> {
@@ -481,12 +482,10 @@ class HyperliquidActions(
   /** True while an earlier attempt to approve [agent] for [account] is still being reconciled. */
   internal suspend fun approvalPending(account: String, agent: String): Boolean {
     val profile = preferences.values.first().activeProfileId
-    return journal.pending().any { entry ->
-      entry.network == network.name &&
-        entry.profileId == profile &&
-        (JournaledAction.decode(entry.operationName) as? JournaledAction.ApproveAgent)?.let {
-          it.account.sameAs(account) && it.agent.sameAs(agent)
-        } == true
+    return journal.pending(network.name, profile).any { entry ->
+      (JournaledAction.decode(entry.operation) as? JournaledAction.ApproveAgent)?.let {
+        it.account.sameAs(account) && it.agent.sameAs(agent)
+      } == true
     }
   }
 
@@ -500,7 +499,7 @@ class HyperliquidActions(
   }
 
   private suspend fun check(entry: PendingTransactionEntity): Reconciled {
-    val action = JournaledAction.decode(entry.operationName) ?: return Reconciled.UNRESOLVED
+    val action = JournaledAction.decode(entry.operation) ?: return Reconciled.UNRESOLVED
     updateState(entry.hash, JournalState.RECONCILING)
     val inEffect =
       runSuspendCatching {
@@ -567,8 +566,7 @@ class HyperliquidActions(
     }
 
   private suspend fun updateState(reference: String, state: String) {
-    val current = journal.find(reference) ?: return
-    journal.upsert(current.copy(state = state, updatedAtMs = clockMs()))
+    journal.updateState(hash = reference, state = state, updatedAtMs = clockMs())
   }
 
   companion object {
@@ -599,7 +597,7 @@ private fun PendingTransactionEntity.toPendingTransaction(): PendingTransaction 
   PendingTransaction(
     hash = hash,
     network = network,
-    operation = operationName.substringBefore(':'),
+    operation = operation.substringBefore(':'),
     state = state,
     createdAtMs = createdAtMs,
     updatedAtMs = updatedAtMs,

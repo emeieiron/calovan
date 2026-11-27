@@ -51,8 +51,7 @@ class CachedMarketCatalog<T>(
         val updatedAtMs = nowMs()
         lastSnapshotAtMs = updatedAtMs
         val rows = withContext(Dispatchers.Default) { items.map { encodeRow(it, updatedAtMs) } }
-        cache.clearMarkets()
-        cache.upsertMarkets(rows)
+        cache.replaceMarkets(rows)
         publish(items, stale = false, updatedAtMs = updatedAtMs)
       }
       .onFailure { error ->
@@ -81,7 +80,7 @@ class CachedMarketCatalog<T>(
 
   suspend fun toggleFavorite(marketAddress: String) = refreshMutex.withLock {
     if (!favorites.add(marketAddress)) favorites.remove(marketAddress)
-    preferences.setFavoriteMarkets(favorites)
+    preferences.setFavoriteMarkets(favorites.toSet())
     mutableCatalog.update { state ->
       state.copy(
         quotes =
@@ -100,12 +99,19 @@ class CachedMarketCatalog<T>(
 
   fun updateQuotes(updatedAtMs: Long, transform: (MarketQuote) -> MarketQuote) {
     mutableCatalog.update { current ->
-      current.copy(
-        quotes = current.quotes.map(transform),
-        stale = false,
-        error = null,
-        updatedAtMs = updatedAtMs,
-      )
+      var changed = false
+      val updated =
+        current.quotes.map { quote ->
+          val next = transform(quote)
+          if (next != quote) {
+            changed = true
+            next
+          } else {
+            quote
+          }
+        }
+      if (!changed && !current.stale && current.error == null) current
+      else current.copy(quotes = updated, stale = false, error = null, updatedAtMs = updatedAtMs)
     }
   }
 
@@ -160,7 +166,7 @@ class CachedMarketCatalog<T>(
       preferences.setSpotWatchlistSeeded(true)
     }
 
-    if (changed) preferences.setFavoriteMarkets(favorites)
+    if (changed) preferences.setFavoriteMarkets(favorites.toSet())
   }
 
   private companion object {

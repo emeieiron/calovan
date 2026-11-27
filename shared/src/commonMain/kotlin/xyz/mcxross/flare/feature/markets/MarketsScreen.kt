@@ -31,6 +31,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -112,7 +113,10 @@ fun MarketsScreen(
   val startPage = sequence.indexOf(state.currentKey(state.selectedInstrument)).coerceAtLeast(0)
   val pagerState = rememberPagerState(initialPage = startPage) { sequence.size }
   // Held above the pager so each page's position survives search replacing the pages.
-  val listStates = sequence.associateWith { rememberLazyListState() }
+  val listStates = remember(sequence) { LinkedHashMap<MarketPageKey, LazyListState>(sequence.size) }
+  sequence.forEach { pageKey ->
+    listStates[pageKey] = key(pageKey) { rememberLazyListState() }
+  }
   val scope = rememberCoroutineScope()
   val intents by rememberUpdatedState(onIntent)
   // Read at tap time, so callbacks below keep their identity as prices tick.

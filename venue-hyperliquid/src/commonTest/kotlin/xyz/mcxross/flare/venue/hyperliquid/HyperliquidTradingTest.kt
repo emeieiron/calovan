@@ -16,7 +16,6 @@ import xyz.mcxross.flare.hyperliquid.model.ExchangeResponse
 import xyz.mcxross.flare.hyperliquid.model.L1Action
 import xyz.mcxross.flare.hyperliquid.model.OrderStatus
 import xyz.mcxross.flare.security.VaultPrompt
-import xyz.mcxross.flare.store.operationName
 import xyz.mcxross.flare.venue.model.ActionState
 import xyz.mcxross.flare.venue.model.MarginMode
 import xyz.mcxross.flare.venue.model.Market
@@ -63,7 +62,7 @@ class HyperliquidTradingTest {
       )
     }
     var journaled: String? = null
-    harness.submitter.beforeSigning = { journaled = harness.journal.find(CLOID.hex)?.operationName }
+    harness.submitter.beforeSigning = { journaled = harness.journal.find(CLOID.hex)?.operation }
 
     val states = harness.trading.execute(TradeAction.PlaceOrder(owner, BTC, order), prompt).toList()
 

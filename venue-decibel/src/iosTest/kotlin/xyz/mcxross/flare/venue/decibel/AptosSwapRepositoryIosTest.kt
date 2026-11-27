@@ -538,9 +538,23 @@ internal class SwapTestJournal : TransactionJournalDao {
 
   override fun observePending(): Flow<List<PendingTransactionEntity>> = rows
 
+  override fun observePending(
+    network: String,
+    profileId: String,
+  ): Flow<List<PendingTransactionEntity>> = rows
+
   override suspend fun pending() = rows.value
 
+  override suspend fun pending(network: String, profileId: String) =
+    rows.value.filter { it.network == network && it.profileId == profileId }
+
   override suspend fun find(hash: String) = rows.value.firstOrNull { it.hash == hash }
+
+  override suspend fun updateState(hash: String, state: String, updatedAtMs: Long): Int {
+    val existing = find(hash) ?: return 0
+    upsert(existing.copy(state = state, updatedAtMs = updatedAtMs))
+    return 1
+  }
 
   override suspend fun remove(hash: String) {
     rows.value = rows.value.filterNot { it.hash == hash }

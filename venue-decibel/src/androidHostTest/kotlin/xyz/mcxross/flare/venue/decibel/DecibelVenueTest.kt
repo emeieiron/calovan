@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.koin.core.Koin
+import org.koin.core.qualifier.named
 import org.koin.dsl.koinApplication
 import org.koin.dsl.module
 import xyz.mcxross.flare.core.FlareRuntimeConfig
@@ -136,6 +137,7 @@ class DecibelVenueTest {
     val common = module {
       single { FlareRuntimeConfig(network = venue.descriptor.network) }
       single { http }
+      single(named("ws")) { http }
       single<FlareDatabase> { UnopenedDatabase() }
       single { get<FlareDatabase>().marketCacheDao() }
       single { get<FlareDatabase>().transactionJournalDao() }
@@ -173,9 +175,19 @@ private object EmptyJournal : TransactionJournalDao {
 
   override fun observePending(): Flow<List<PendingTransactionEntity>> = flowOf(emptyList())
 
+  override fun observePending(
+    network: String,
+    profileId: String,
+  ): Flow<List<PendingTransactionEntity>> = flowOf(emptyList())
+
   override suspend fun pending(): List<PendingTransactionEntity> = emptyList()
 
+  override suspend fun pending(network: String, profileId: String): List<PendingTransactionEntity> =
+    emptyList()
+
   override suspend fun find(hash: String): PendingTransactionEntity? = null
+
+  override suspend fun updateState(hash: String, state: String, updatedAtMs: Long): Int = 0
 
   override suspend fun replaceHash(
     oldHash: String,

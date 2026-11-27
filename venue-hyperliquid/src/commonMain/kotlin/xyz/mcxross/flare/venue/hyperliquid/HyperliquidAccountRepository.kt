@@ -74,6 +74,7 @@ class HyperliquidAccountRepository(
   override val history: StateFlow<AccountHistorySnapshot> = mutableHistory.asStateFlow()
 
   private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+  private val foreground = MutableStateFlow(false)
   private val refreshMutex = Mutex()
   private val historyMutex = Mutex()
   private val stateMutex = Mutex()
@@ -335,7 +336,20 @@ class HyperliquidAccountRepository(
     Unit
   }
 
+  override fun setForeground(active: Boolean) {
+    foreground.value = active
+    client.stream.setEnabled(active)
+    if (!active) {
+      streamJob?.cancel()
+      streamJob = null
+      streamingAccount = null
+    } else {
+      startLive()
+    }
+  }
+
   override fun startLive() {
+    if (!foreground.value) return
     val account = mutableSnapshot.value.account ?: return
     if (streamJob?.isActive == true && streamingAccount.sameAs(account)) return
     streamJob?.cancel()

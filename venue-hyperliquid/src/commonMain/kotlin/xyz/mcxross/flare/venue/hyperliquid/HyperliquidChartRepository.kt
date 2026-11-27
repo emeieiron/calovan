@@ -16,7 +16,6 @@ import xyz.mcxross.flare.hyperliquid.api.StreamEvent
 import xyz.mcxross.flare.hyperliquid.api.Subscription
 import xyz.mcxross.flare.store.CandleEntity
 import xyz.mcxross.flare.store.MarketCacheDao
-import xyz.mcxross.flare.store.SelectedMarketEntity
 import xyz.mcxross.flare.venue.model.Candle
 import xyz.mcxross.flare.venue.model.ChartTimeframe
 
@@ -31,7 +30,6 @@ class HyperliquidChartRepository(
   override suspend fun candles(market: String, timeframe: ChartTimeframe): ChartSnapshot {
     val now = Clock.System.now().toEpochMilliseconds()
     val (startTimeMs, endTimeMs) = candlePage(now, timeframe)
-    cache.selectMarket(SelectedMarketEntity(market, now))
     return runSuspendCatching { fetch(market, timeframe, startTimeMs, endTimeMs) }
       .fold(
         onSuccess = { ChartSnapshot(candles = it, stale = false) },
@@ -89,8 +87,10 @@ class HyperliquidChartRepository(
         .candles(market, timeframe.toCandleInterval(), startTimeMs, endTimeMs)
         .distinctBy { it.openTimeMs }
         .sortedBy { it.openTimeMs }
-    cache.upsertCandles(candles.map { it.toCandleEntity() })
-    cache.deleteCandlesBefore(Clock.System.now().toEpochMilliseconds() - CANDLE_RETENTION_MS)
+    cache.upsertCandlesAndPrune(
+      candles.map { it.toCandleEntity() },
+      Clock.System.now().toEpochMilliseconds() - CANDLE_RETENTION_MS,
+    )
     return candles.map { it.toCandle() }
   }
 }

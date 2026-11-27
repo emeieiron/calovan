@@ -5,6 +5,7 @@ import io.ktor.http.HttpHeaders
 import org.koin.core.module.Module
 import org.koin.core.module.dsl.bind
 import org.koin.core.module.dsl.singleOf
+import org.koin.core.qualifier.named
 import org.koin.dsl.module
 import org.koin.dsl.onClose
 import xyz.mcxross.flare.core.FlareRuntimeConfig
@@ -152,7 +153,7 @@ private fun decibelModule(config: DecibelRuntimeConfig) = module {
         transport = get<HttpClient>().asAptosTransport(),
       ),
     )
-  }
+  } onClose { it?.close() }
   single {
     val runtime = get<FlareRuntimeConfig>()
     val sessionRepository = get<SessionRepository>()
@@ -166,9 +167,10 @@ private fun decibelModule(config: DecibelRuntimeConfig) = module {
             webSocketUrl = config.decibelWebSocketUrl,
             accessToken = { sessionRepository.accessToken() },
           ),
+        wsHttpClient = get(named("ws")),
       )
       .also { it.stream.setEnabled(false) }
-  }
+  } onClose { it?.close() }
   single { FundingFeeMetadata(get()) }
   singleOf(::DefaultMarketsRepository) { bind<MarketsRepository>() }
   single<WalletBalanceRepository> {

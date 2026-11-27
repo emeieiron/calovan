@@ -4,8 +4,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -13,7 +13,6 @@ import xyz.mcxross.flare.store.AppPreferences
 import xyz.mcxross.flare.store.CandleEntity
 import xyz.mcxross.flare.store.MarketCacheDao
 import xyz.mcxross.flare.store.MarketEntity
-import xyz.mcxross.flare.store.SelectedMarketEntity
 import xyz.mcxross.flare.testing.AcceptingOrderRules
 import xyz.mcxross.flare.testing.MemoryPreferences
 import xyz.mcxross.flare.venue.model.Market
@@ -87,6 +86,36 @@ class CachedMarketCatalogTest {
     assertEquals(2, fetches)
   }
 
+  @Test
+  fun updateQuotesPreservesUntouchedQuoteReferencesAndReplaceMarketsIsAtomic() = runTest {
+    val preferences = AppPreferences(MemoryPreferences())
+    val dao = InMemoryMarketCacheDao()
+    val store = newStore(preferences, dao) { 1_000L }
+
+    store.refresh {
+      listOf(
+        quote("btc", "BTC", MarketKind.PERP, 80_000.0),
+        quote("sol", "SOL", MarketKind.PERP, 120.0),
+      )
+    }
+    assertEquals(1, dao.replaceCalls)
+
+    val beforeQuotes = store.catalog.value.quotes
+    val solBefore = beforeQuotes.first { it.market.id == "sol" }
+
+    // Changing only BTC keeps SOL's exact object identity for Compose strong skipping.
+    store.updateQuotes(updatedAtMs = 2_000L) { q ->
+      if (q.market.id == "btc") q.copy(markPrice = 81_000.0) else q
+    }
+    val afterBtcUpdate = store.catalog.value
+    assertEquals(2_000L, afterBtcUpdate.updatedAtMs)
+    assertSame(solBefore, afterBtcUpdate.quotes.first { it.market.id == "sol" })
+
+    // No-op transform when not stale keeps existing catalog instance unchanged.
+    store.updateQuotes(updatedAtMs = 3_000L) { it }
+    assertSame(afterBtcUpdate, store.catalog.value)
+  }
+
   private fun newStore(
     preferences: AppPreferences,
     dao: MarketCacheDao,
@@ -135,8 +164,13 @@ class CachedMarketCatalogTest {
 
   private class InMemoryMarketCacheDao : MarketCacheDao {
     private val storedMarkets = MutableStateFlow<List<MarketEntity>>(emptyList())
+    var replaceCalls = 0
+      private set
 
-    override fun observeMarkets(): Flow<List<MarketEntity>> = storedMarkets
+    override suspend fun replaceMarkets(markets: List<MarketEntity>) {
+      replaceCalls += 1
+      super.replaceMarkets(markets)
+    }
 
     override suspend fun markets(): List<MarketEntity> = storedMarkets.value
 
@@ -161,12 +195,6 @@ class CachedMarketCatalogTest {
 
     override suspend fun deleteCandlesBefore(cutoffMs: Long) {}
 
-    override suspend fun selectMarket(market: SelectedMarketEntity) {}
-
-    override fun observeSelectedMarket(): Flow<SelectedMarketEntity?> = MutableStateFlow(null)
-
     override suspend fun clearCandles() {}
-
-    override suspend fun clearSelectedMarkets() {}
   }
 }

@@ -14,7 +14,6 @@ import xyz.mcxross.flare.decibel.api.MarketCandlestick
 import xyz.mcxross.flare.decibel.api.StreamEvent
 import xyz.mcxross.flare.store.CandleEntity
 import xyz.mcxross.flare.store.MarketCacheDao
-import xyz.mcxross.flare.store.SelectedMarketEntity
 import xyz.mcxross.flare.venue.model.Candle
 import xyz.mcxross.flare.venue.model.ChartTimeframe
 
@@ -25,7 +24,6 @@ class DefaultChartRepository(
   override suspend fun candles(market: String, timeframe: ChartTimeframe): ChartSnapshot {
     val now = Clock.System.now().toEpochMilliseconds()
     val (startTimeMs, endTimeMs) = candlePage(now, timeframe)
-    cache.selectMarket(SelectedMarketEntity(market, now))
     return runSuspendCatching { fetch(market, timeframe, startTimeMs, endTimeMs) }
       .fold(
         onSuccess = { candles -> ChartSnapshot(candles = candles, stale = false) },
@@ -90,8 +88,10 @@ class DefaultChartRepository(
         }
         .distinctBy { it.openTimeMs }
         .sortedBy { it.openTimeMs }
-    cache.upsertCandles(candles.map { it.toCandleEntity(market, interval) })
-    cache.deleteCandlesBefore(Clock.System.now().toEpochMilliseconds() - CANDLE_RETENTION_MS)
+    cache.upsertCandlesAndPrune(
+      candles.map { it.toCandleEntity(market, interval) },
+      Clock.System.now().toEpochMilliseconds() - CANDLE_RETENTION_MS,
+    )
     return candles.map { it.toCandle() }
   }
 }

@@ -9,7 +9,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.fragment.app.FragmentActivity
-import xyz.mcxross.flare.security.AndroidWalletVault
 import xyz.mcxross.flare.security.UnavailableWalletVault
 import xyz.mcxross.flare.store.androidDatabaseBuilder
 import xyz.mcxross.flare.store.androidPreferencesDataStore
@@ -22,27 +21,19 @@ class MainActivity : FragmentActivity() {
     installSplashScreen().setOnExitAnimationListener { splash -> splash.remove() }
     enableEdgeToEdge()
     super.onCreate(savedInstanceState)
-    val databaseBuilder = androidDatabaseBuilder(applicationContext)
-    val preferences = androidPreferencesDataStore(applicationContext)
-    val walletVault =
-      processVault ?: AndroidWalletVault(applicationContext).also { processVault = it }
-    walletVault.attach(this)
-    // Provided by the flavor: src/<flavor>/kotlin/.../VenueEntry.kt.
-    val venue = VenueEntry.venue(applicationContext)
+    val app = application as FlareApplication
+    app.walletVault.attach(this)
 
     setContent {
       App(
-        venue = venue,
-        databaseBuilder = databaseBuilder,
-        preferences = preferences,
-        walletVault = walletVault,
+        host = app.host,
+        venue = app.venue,
+        isForeground = app.isForeground,
+        configureImageLoader = false,
       )
     }
   }
 }
-
-/** The app's dependencies outlive an activity, so every activity shares this one vault. */
-private var processVault: AndroidWalletVault? = null
 
 @Preview
 @Composable

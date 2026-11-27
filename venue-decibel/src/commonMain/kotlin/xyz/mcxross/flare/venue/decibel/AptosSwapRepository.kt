@@ -222,11 +222,7 @@ class AptosSwapRepository(
         "This swap quote has already been executed"
       }
       trading.reconcilePending()
-      check(
-        journal.pending().none {
-          it.profileId == selected.activeProfileId && it.network == runtime.network.name
-        },
-      ) {
+      check(journal.pending(runtime.network.name, selected.activeProfileId).isEmpty()) {
         "An earlier transaction is unresolved. Check Activity before trying again."
       }
       val generation = wallets.authorizationGeneration
@@ -305,12 +301,13 @@ class AptosSwapRepository(
                     store.write(checkNotNull(operation))
                     journal.upsert(
                       PendingTransactionEntity(
-                        reference,
-                        runtime.network.name,
-                        journalOperation("SWAP", selected.activeProfileId),
-                        "PREPARED",
-                        now(),
-                        now(),
+                        hash = reference,
+                        network = runtime.network.name,
+                        profileId = selected.activeProfileId,
+                        operation = "SWAP",
+                        state = "PREPARED",
+                        createdAtMs = now(),
+                        updatedAtMs = now(),
                       ),
                     )
                   },

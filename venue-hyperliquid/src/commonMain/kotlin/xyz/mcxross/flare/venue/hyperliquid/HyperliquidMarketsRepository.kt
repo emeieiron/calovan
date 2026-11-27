@@ -2,8 +2,13 @@ package xyz.mcxross.flare.venue.hyperliquid
 
 import kotlin.time.Clock
 import kotlinx.coroutines.async
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
 import xyz.mcxross.flare.core.runSuspendCatching
 import xyz.mcxross.flare.data.CachedMarketCatalog
@@ -68,26 +73,71 @@ class HyperliquidMarketsRepository(
     perps.await().toCachedMarkets() + spots.await()?.toCachedMarkets(MIN_SPOT_DAY_VOLUME).orEmpty()
   }
 
-  override suspend fun connectLive() {
+  override suspend fun connectLive() = coroutineScope {
     var lastRecoveryAtMs = 0L
-    client.stream.subscribe(setOf(Subscription.AllMids)).collect { event ->
-      when (event) {
-        is StreamEvent.Connected -> store.backfill(::fetchLiveMarkets)
-        is StreamEvent.Message -> {
-          val now = Clock.System.now().toEpochMilliseconds()
-          when (val data = event.data) {
-            is StreamData.Mids -> applyMids(data.mids, now)
-            is StreamData.Malformed ->
-              if (now - lastRecoveryAtMs >= MALFORMED_RECOVERY_INTERVAL_MS) {
-                lastRecoveryAtMs = now
-                refresh()
+    val pendingMutex = Mutex()
+    val pendingMids = LinkedHashMap<String, String>()
+    var pendingAtMs = 0L
+    val flushSignals = Channel<Unit>(Channel.CONFLATED)
+
+    suspend fun flushPending() {
+      val batch: Map<String, String>
+      val updatedAtMs: Long
+      pendingMutex.withLock {
+        if (pendingMids.isEmpty()) return
+        batch = pendingMids.toMap()
+        updatedAtMs = pendingAtMs
+        pendingMids.clear()
+      }
+      applyMids(batch, updatedAtMs)
+    }
+
+    val flusher = launch {
+      for (signal in flushSignals) {
+        flushPending()
+        delay(LIVE_TICK_THROTTLE_MS)
+      }
+    }
+
+    try {
+      client.stream.subscribe(setOf(Subscription.AllMids)).collect { event ->
+        when (event) {
+          is StreamEvent.Connected -> {
+            flushPending()
+            store.backfill(::fetchLiveMarkets)
+          }
+          is StreamEvent.Message -> {
+            val now = Clock.System.now().toEpochMilliseconds()
+            when (val data = event.data) {
+              is StreamData.Mids -> {
+                pendingMutex.withLock {
+                  pendingMids.putAll(data.mids)
+                  pendingAtMs = now
+                }
+                flushSignals.trySend(Unit)
               }
-            else -> Unit
+              is StreamData.Malformed ->
+                if (now - lastRecoveryAtMs >= MALFORMED_RECOVERY_INTERVAL_MS) {
+                  flushPending()
+                  lastRecoveryAtMs = now
+                  refresh()
+                }
+              else -> Unit
+            }
+          }
+          is StreamEvent.Rejected -> {
+            flushPending()
+            store.markStale(event.reason)
+          }
+          is StreamEvent.Disconnected -> {
+            flushPending()
+            store.markDisconnected(event.reason)
           }
         }
-        is StreamEvent.Rejected -> store.markStale(event.reason)
-        is StreamEvent.Disconnected -> store.markDisconnected(event.reason)
       }
+    } finally {
+      flushSignals.close()
+      flusher.cancel()
     }
   }
 
@@ -106,6 +156,7 @@ class HyperliquidMarketsRepository(
   override suspend fun toggleFavorite(marketAddress: String) = store.toggleFavorite(marketAddress)
 
   private companion object {
+    const val LIVE_TICK_THROTTLE_MS = 250L
     const val MALFORMED_RECOVERY_INTERVAL_MS = 30_000L
     val DEFAULT_WATCHLIST = setOf("BTC", "ETH", "HYPE", "SOL")
     val DEFAULT_SPOT_WATCHLIST = setOf("HYPE")

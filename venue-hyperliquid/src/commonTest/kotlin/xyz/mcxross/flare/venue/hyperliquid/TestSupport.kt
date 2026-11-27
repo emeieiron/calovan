@@ -14,7 +14,6 @@ import io.ktor.http.headersOf
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.serialization.json.Json
@@ -38,7 +37,6 @@ import xyz.mcxross.flare.store.CandleEntity
 import xyz.mcxross.flare.store.MarketCacheDao
 import xyz.mcxross.flare.store.MarketEntity
 import xyz.mcxross.flare.store.PendingTransactionEntity
-import xyz.mcxross.flare.store.SelectedMarketEntity
 import xyz.mcxross.flare.store.TransactionJournalDao
 
 /** A client whose `/info` answers each request `type` from [responses]; anything else fails. */
@@ -73,8 +71,6 @@ internal class MemoryMarketCache : MarketCacheDao {
   val markets = mutableMapOf<String, MarketEntity>()
   val candles = mutableListOf<CandleEntity>()
 
-  override fun observeMarkets(): Flow<List<MarketEntity>> = flowOf(markets.values.toList())
-
   override suspend fun markets(): List<MarketEntity> = markets.values.sortedBy { it.marketAddress }
 
   override suspend fun upsertMarkets(markets: List<MarketEntity>) {
@@ -107,13 +103,7 @@ internal class MemoryMarketCache : MarketCacheDao {
     candles.removeAll { it.closeTimeMs < cutoffMs }
   }
 
-  override suspend fun selectMarket(market: SelectedMarketEntity) {}
-
-  override fun observeSelectedMarket(): Flow<SelectedMarketEntity?> = flowOf(null)
-
   override suspend fun clearCandles() = candles.clear()
-
-  override suspend fun clearSelectedMarkets() {}
 }
 
 /** A client whose `/info` answers come from [answer], given the request's `type` and body. */
@@ -140,10 +130,32 @@ internal class MemoryJournal : TransactionJournalDao {
     all.values.sortedBy { it.createdAtMs }
   }
 
+  override fun observePending(
+    network: String,
+    profileId: String,
+  ): Flow<List<PendingTransactionEntity>> = entries.map { all ->
+    all.values
+      .filter { it.network == network && it.profileId == profileId }
+      .sortedBy { it.createdAtMs }
+  }
+
   override suspend fun pending(): List<PendingTransactionEntity> =
     entries.value.values.sortedBy { it.createdAtMs }
 
+  override suspend fun pending(network: String, profileId: String): List<PendingTransactionEntity> =
+    entries.value.values
+      .filter { it.network == network && it.profileId == profileId }
+      .sortedBy { it.createdAtMs }
+
   override suspend fun find(hash: String): PendingTransactionEntity? = entries.value[hash]
+
+  override suspend fun updateState(hash: String, state: String, updatedAtMs: Long): Int {
+    val existing = entries.value[hash] ?: return 0
+    entries.update {
+      it + (hash to existing.copy(state = state, updatedAtMs = updatedAtMs))
+    }
+    return 1
+  }
 
   override suspend fun replaceHash(
     oldHash: String,

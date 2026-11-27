@@ -1,0 +1,86 @@
+package xyz.mcxross.flare
+
+import android.app.Activity
+import android.app.Application
+import android.os.Bundle
+import coil3.ImageLoader
+import coil3.PlatformContext
+import coil3.SingletonImageLoader
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import xyz.mcxross.flare.di.FlareAppHost
+import xyz.mcxross.flare.security.AndroidWalletVault
+import xyz.mcxross.flare.store.VenueStorage
+import xyz.mcxross.flare.store.VenueStorageNamespace
+import xyz.mcxross.flare.store.VenueStorageProvider
+import xyz.mcxross.flare.store.androidDatabaseBuilder
+import xyz.mcxross.flare.store.androidPreferencesDataStore
+import xyz.mcxross.flare.venue.Venue
+
+/**
+ * Process-wide host for the Android app so configuration changes reuse Room, DataStore, HTTP
+ * clients, Koin containers, and the unlocked vault while true backgrounding locks synchronously.
+ */
+class FlareApplication :
+  Application(), Application.ActivityLifecycleCallbacks, SingletonImageLoader.Factory {
+  lateinit var walletVault: AndroidWalletVault
+    private set
+
+  lateinit var venue: Venue
+    private set
+
+  lateinit var host: FlareAppHost
+    private set
+
+  private val startedMainActivities = mutableSetOf<Activity>()
+  private val mutableForeground = MutableStateFlow(false)
+  val isForeground: StateFlow<Boolean> = mutableForeground.asStateFlow()
+
+  override fun onCreate() {
+    super.onCreate()
+    walletVault = AndroidWalletVault(applicationContext)
+    venue = VenueEntry.venue(applicationContext)
+    host =
+      FlareAppHost(
+        walletVault = walletVault,
+        storageProvider =
+          VenueStorageProvider { _, namespace ->
+            VenueStorage(
+              databaseBuilder = androidDatabaseBuilder(applicationContext, namespace),
+              preferences = androidPreferencesDataStore(applicationContext, namespace),
+              namespace = namespace,
+            )
+          },
+        namespaceForVenue = { VenueStorageNamespace.LegacySingleVenue },
+      )
+    registerActivityLifecycleCallbacks(this)
+  }
+
+  override fun newImageLoader(context: PlatformContext): ImageLoader = host.newImageLoader(context)
+
+  override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
+
+  override fun onActivityStarted(activity: Activity) {
+    if (activity !is MainActivity) return
+    startedMainActivities += activity
+    mutableForeground.value = true
+  }
+
+  override fun onActivityResumed(activity: Activity) = Unit
+
+  override fun onActivityPaused(activity: Activity) = Unit
+
+  override fun onActivityStopped(activity: Activity) {
+    if (activity !is MainActivity) return
+    startedMainActivities.remove(activity)
+    if (startedMainActivities.isEmpty() && !activity.isChangingConfigurations) {
+      mutableForeground.value = false
+      host.onBackground()
+    }
+  }
+
+  override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
+
+  override fun onActivityDestroyed(activity: Activity) = Unit
+}

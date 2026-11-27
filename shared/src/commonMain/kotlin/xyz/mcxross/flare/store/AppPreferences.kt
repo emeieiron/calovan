@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import okio.Path.Companion.toPath
@@ -132,47 +133,53 @@ data class FlarePreferences(
  */
 class AppPreferences(private val dataStore: DataStore<Preferences>) {
   private val autoOwner = MutableStateFlow<String?>(null)
+  private val lastEmitted = MutableStateFlow<FlarePreferences?>(null)
+
+  val latestValues: FlarePreferences?
+    get() = lastEmitted.value
+
   val values: Flow<FlarePreferences> =
     combine(dataStore.data, autoOwner) { preferences, owner ->
-      val profiles = preferences.profiles()
-      val active = preferences.activeProfile(profiles)
-      FlarePreferences(
-        activeProfileId = active?.id ?: LEGACY_PROFILE_ID,
-        profiles = profiles,
-        chartRange = preferences[ChartRangeKey] ?: "FIVE_MINUTES",
-        chartStyle = preferences[ChartStyleKey] ?: "LINE",
-        showRsi = preferences[ShowRsiKey] ?: false,
-        showMacd = preferences[ShowMacdKey] ?: false,
-        slippageBps = (preferences[SlippageBpsKey] ?: 50).coerceIn(1, 1_000),
-        confirmTransactions =
-          if (preferences[AutoRunKey] != null && owner != preferences[AutoRunKey])
-            preferences[AutoPriorConfirmKey] ?: true
-          else preferences[ConfirmTransactionsKey] ?: true,
-        autoTradingActive = owner != null && owner == preferences[AutoRunKey],
-        selectedStrategy = preferences[SelectedStrategyKey] ?: "MACD_CROSSOVER",
-        jevKeyConfigured = preferences[JevKeyConfiguredKey] ?: false,
-        useJevConfluence =
-          (preferences[UseJevConfluenceKey] ?: false) &&
-            (preferences[JevKeyConfiguredKey] ?: false),
-        selectedMarket = preferences[SelectedMarketKey],
-        favoriteMarkets = preferences[FavoriteMarketsKey].orEmpty(),
-        spotWatchlistSeeded = preferences[SpotWatchlistSeededKey] ?: false,
-        installationId = preferences[InstallationIdKey],
-        ownerAddress = active?.ownerAddress,
-        ownerPublicKey = active?.ownerPublicKey,
-        apiWalletAddress = active?.apiWalletAddress,
-        ownerBackupConfirmed = active?.ownerBackupConfirmed ?: false,
-        selectedSubaccount = active?.selectedSubaccount,
-        onboardingComplete = active?.onboardingComplete ?: false,
-        builderAddress = active?.builderAddress,
-        builderFeeBps = active?.builderFeeBps ?: 5,
-        builderApproved = active?.carriesBuilderFee(spot = false) ?: false,
-        spotBuilderFeeBps = active?.spotBuilderFeeBps ?: 5,
-        spotBuilderApproved = active?.carriesBuilderFee(spot = true) ?: false,
-        builderOptedIn = active?.builderApproved ?: false,
-        spotBuilderOptedIn = active?.spotBuilderApproved ?: false,
-      )
-    }
+        val profiles = preferences.profiles()
+        val active = preferences.activeProfile(profiles)
+        FlarePreferences(
+          activeProfileId = active?.id ?: LEGACY_PROFILE_ID,
+          profiles = profiles,
+          chartRange = preferences[ChartRangeKey] ?: "FIVE_MINUTES",
+          chartStyle = preferences[ChartStyleKey] ?: "LINE",
+          showRsi = preferences[ShowRsiKey] ?: false,
+          showMacd = preferences[ShowMacdKey] ?: false,
+          slippageBps = (preferences[SlippageBpsKey] ?: 50).coerceIn(1, 1_000),
+          confirmTransactions =
+            if (preferences[AutoRunKey] != null && owner != preferences[AutoRunKey])
+              preferences[AutoPriorConfirmKey] ?: true
+            else preferences[ConfirmTransactionsKey] ?: true,
+          autoTradingActive = owner != null && owner == preferences[AutoRunKey],
+          selectedStrategy = preferences[SelectedStrategyKey] ?: "MACD_CROSSOVER",
+          jevKeyConfigured = preferences[JevKeyConfiguredKey] ?: false,
+          useJevConfluence =
+            (preferences[UseJevConfluenceKey] ?: false) &&
+              (preferences[JevKeyConfiguredKey] ?: false),
+          selectedMarket = preferences[SelectedMarketKey],
+          favoriteMarkets = preferences[FavoriteMarketsKey].orEmpty(),
+          spotWatchlistSeeded = preferences[SpotWatchlistSeededKey] ?: false,
+          installationId = preferences[InstallationIdKey],
+          ownerAddress = active?.ownerAddress,
+          ownerPublicKey = active?.ownerPublicKey,
+          apiWalletAddress = active?.apiWalletAddress,
+          ownerBackupConfirmed = active?.ownerBackupConfirmed ?: false,
+          selectedSubaccount = active?.selectedSubaccount,
+          onboardingComplete = active?.onboardingComplete ?: false,
+          builderAddress = active?.builderAddress,
+          builderFeeBps = active?.builderFeeBps ?: 5,
+          builderApproved = active?.carriesBuilderFee(spot = false) ?: false,
+          spotBuilderFeeBps = active?.spotBuilderFeeBps ?: 5,
+          spotBuilderApproved = active?.carriesBuilderFee(spot = true) ?: false,
+          builderOptedIn = active?.builderApproved ?: false,
+          spotBuilderOptedIn = active?.spotBuilderApproved ?: false,
+        )
+      }
+      .onEach { lastEmitted.value = it }
 
   val selectedStrategy: Flow<String> = values.map { it.selectedStrategy }
   val favoriteMarkets: Flow<Set<String>> = values.map { it.favoriteMarkets }
@@ -315,7 +322,8 @@ class AppPreferences(private val dataStore: DataStore<Preferences>) {
   }
 
   suspend fun setFavoriteMarkets(marketAddresses: Set<String>) {
-    dataStore.edit { it[FavoriteMarketsKey] = marketAddresses }
+    val snapshot = marketAddresses.toSet()
+    dataStore.edit { it[FavoriteMarketsKey] = snapshot }
   }
 
   suspend fun setSpotWatchlistSeeded(seeded: Boolean) {

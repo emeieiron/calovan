@@ -21,8 +21,6 @@ import xyz.mcxross.flare.hyperliquid.model.ExchangeOutcome
 import xyz.mcxross.flare.hyperliquid.model.ExchangeResponse
 import xyz.mcxross.flare.security.VaultPrompt
 import xyz.mcxross.flare.store.PendingTransactionEntity
-import xyz.mcxross.flare.store.journalOperation
-import xyz.mcxross.flare.store.operationName
 import xyz.mcxross.flare.venue.model.ActionState
 import xyz.mcxross.flare.venue.model.TradeAction
 import xyz.mcxross.flare.venue.model.TradingKeyScope
@@ -98,7 +96,7 @@ class HyperliquidSetupTest {
     harness.submitter.beforeSigning = { nonce ->
       val entry = harness.journal.find(nonce.toString())!!
       seen += entry.state
-      assertTrue(entry.operationName.startsWith("DELEGATE_TRADING:${SetupHarness.OWNER}:"))
+      assertTrue(entry.operation.startsWith("DELEGATE_TRADING:${SetupHarness.OWNER}:"))
     }
     harness.submitter.afterSigning = { nonce ->
       seen += harness.journal.find(nonce.toString())!!.state
@@ -280,12 +278,10 @@ class HyperliquidSetupTest {
       PendingTransactionEntity(
         hash = "0x0123456789abcdef0123456789abcdef",
         network = "MAINNET",
+        profileId = profile,
         operation =
-          journalOperation(
-            JournaledAction.encode(
-              JournaledAction.PlaceOrder(SetupHarness.OWNER, harness.now + 60_000),
-            ),
-            profile,
+          JournaledAction.encode(
+            JournaledAction.PlaceOrder(SetupHarness.OWNER, harness.now + 60_000),
           ),
         state = "RECONCILE_REQUIRED",
         createdAtMs = harness.now,

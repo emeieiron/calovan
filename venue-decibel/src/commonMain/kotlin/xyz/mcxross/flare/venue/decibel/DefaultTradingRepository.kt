@@ -1,11 +1,12 @@
 package xyz.mcxross.flare.venue.decibel
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.last
 import kotlinx.coroutines.flow.map
@@ -25,7 +26,6 @@ import xyz.mcxross.flare.store.AppPreferences
 import xyz.mcxross.flare.store.FlareDatabase
 import xyz.mcxross.flare.store.PendingTransactionEntity
 import xyz.mcxross.flare.store.TransactionJournalDao
-import xyz.mcxross.flare.store.profileId
 import xyz.mcxross.flare.venue.model.ActionState
 import xyz.mcxross.flare.venue.model.NetworkFee
 import xyz.mcxross.flare.venue.model.OpenOrder
@@ -47,13 +47,15 @@ class DefaultTradingRepository(
   private val journal: TransactionJournalDao = database.transactionJournalDao()
   private val submissionMutex = submissionGate.mutex
 
+  @OptIn(ExperimentalCoroutinesApi::class)
   override val pendingTransactions: Flow<List<PendingTransaction>> =
-    journal
-      .observePending()
-      .combine(preferences.values) { entries, saved ->
-        entries
-          .filter { it.profileId == saved.activeProfileId && it.network == runtime.network.name }
-          .map(PendingTransactionEntity::toDomain)
+    preferences.values
+      .map { it.activeProfileId }
+      .distinctUntilChanged()
+      .flatMapLatest { profileId ->
+        journal.observePending(runtime.network.name, profileId).map { entries ->
+          entries.map(PendingTransactionEntity::toDomain)
+        }
       }
       .distinctUntilChanged()
 

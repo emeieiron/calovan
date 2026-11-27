@@ -32,8 +32,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -44,10 +46,12 @@ import androidx.compose.ui.unit.dp
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.compose.NavHost
@@ -63,6 +67,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
@@ -79,6 +84,7 @@ import xyz.mcxross.flare.data.CredentialParser
 import xyz.mcxross.flare.data.MarketsRepository
 import xyz.mcxross.flare.data.SetupNeed
 import xyz.mcxross.flare.data.TradingRepository
+import xyz.mcxross.flare.data.WalletProfile
 import xyz.mcxross.flare.data.WalletRepository
 import xyz.mcxross.flare.design.FlareBottomNavigation
 import xyz.mcxross.flare.design.FlareButton
@@ -101,8 +107,8 @@ import xyz.mcxross.flare.design.pagePushEnter
 import xyz.mcxross.flare.design.pagePushExit
 import xyz.mcxross.flare.design.rememberFlareIgnition
 import xyz.mcxross.flare.design.rememberReducedMotion
-import xyz.mcxross.flare.di.FlareAppRoot
-import xyz.mcxross.flare.di.VenueContainerRegistry
+import xyz.mcxross.flare.di.FlareAppHost
+import xyz.mcxross.flare.di.VenueContainer
 import xyz.mcxross.flare.feature.auto.AutoTradingRuntime
 import xyz.mcxross.flare.feature.markets.MarketsRoute
 import xyz.mcxross.flare.feature.onboarding.LocalCredentialParser
@@ -115,7 +121,6 @@ import xyz.mcxross.flare.feature.settings.AccountRoute
 import xyz.mcxross.flare.feature.settings.LocalWalletViewModels
 import xyz.mcxross.flare.feature.settings.SettingsRoute
 import xyz.mcxross.flare.feature.trade.TradeRoute
-import xyz.mcxross.flare.security.ForegroundWalletVault
 import xyz.mcxross.flare.security.JevCredentials
 import xyz.mcxross.flare.security.VaultPrompt
 import xyz.mcxross.flare.security.VenueWalletVault
@@ -150,6 +155,8 @@ private const val RECONNECT_MAX_DELAY_MS = 30_000L
 
 @Serializable
 data class AccountSetupDestination(val mode: String = "CREATE", val profileId: String? = null)
+
+internal val LocalExternallyHostedForeground = staticCompositionLocalOf { false }
 
 /**
  * Flare on top of [venue], the exchange this build trades on. Each platform shell passes the venue
@@ -189,36 +196,78 @@ fun App(
     VenueStorageNamespace.Namespaced(it.descriptor.id)
   },
 ) {
+  val host =
+    remember(walletVault, storageProvider, namespaceForVenue) {
+      FlareAppHost(walletVault, storageProvider, namespaceForVenue)
+    }
+  DisposableEffect(host) { onDispose { host.close() } }
+  App(host = host, venues = venues, activeVenueId = activeVenueId)
+}
+
+/** Process-hosted single-venue entry point used by platform shells. */
+@Composable
+fun App(
+  host: FlareAppHost,
+  venue: Venue,
+  isForeground: StateFlow<Boolean>? = null,
+  configureImageLoader: Boolean = true,
+) {
+  App(
+    host = host,
+    venues = listOf(venue),
+    activeVenueId = venue.descriptor.id,
+    isForeground = isForeground,
+    configureImageLoader = configureImageLoader,
+  )
+}
+
+/** Process-hosted multi-venue entry point used by platform shells. */
+@Composable
+fun App(
+  host: FlareAppHost,
+  venues: List<Venue>,
+  activeVenueId: String,
+  isForeground: StateFlow<Boolean>? = null,
+  configureImageLoader: Boolean = true,
+) {
   require(venues.isNotEmpty()) { "At least one venue is required" }
   val activeVenue = venues.firstOrNull { it.descriptor.id == activeVenueId } ?: venues.first()
-  val foregroundVault = remember(walletVault) { ForegroundWalletVault(walletVault) }
-  val root = remember(foregroundVault) { FlareAppRoot(foregroundVault) }
-  val registry =
-    remember(root, storageProvider, namespaceForVenue) {
-      VenueContainerRegistry(root, storageProvider, namespaceForVenue)
-    }
-  DisposableEffect(registry) { onDispose { registry.close() } }
-  val container = remember(registry, activeVenue) { registry.containerFor(activeVenue) }
+  val container = remember(host, activeVenue.descriptor.id) { host.containerFor(activeVenue) }
   key(activeVenue.descriptor.id) {
     KoinIsolatedContext(context = container.koinApplication) {
-      val imageHttpClient: HttpClient = koinInject()
-      setSingletonImageLoaderFactory { context ->
-        createVerifiedImageLoader(context, imageHttpClient)
+      if (configureImageLoader) {
+        val imageHttpClient: HttpClient = koinInject()
+        setSingletonImageLoaderFactory { context ->
+          createVerifiedImageLoader(context, imageHttpClient)
+        }
       }
       CompositionLocalProvider(
         LocalTransactionExplorer provides
           remember(activeVenue) { TransactionExplorer(activeVenue.descriptor.explorer) },
         LocalVenue provides activeVenue.descriptor,
         LocalCredentialParser provides koinInject<CredentialParser>(),
+        LocalExternallyHostedForeground provides (isForeground != null),
       ) {
-        FlareTheme { FlareAppFlow(activeVenue.descriptor.id) }
+        FlareTheme {
+          FlareAppFlow(
+            host = host,
+            container = container,
+            venueId = activeVenue.descriptor.id,
+            externalForeground = isForeground,
+          )
+        }
       }
     }
   }
 }
 
 @Composable
-private fun FlareAppFlow(venueId: String) {
+private fun FlareAppFlow(
+  host: FlareAppHost,
+  container: VenueContainer,
+  venueId: String,
+  externalForeground: StateFlow<Boolean>?,
+) {
   val appPreferences: AppPreferences = koinInject()
   val vault: VenueWalletVault = koinInject()
   val jevCredentials: JevCredentials = koinInject()
@@ -227,44 +276,70 @@ private fun FlareAppFlow(venueId: String) {
   val database: FlareDatabase = koinInject()
   // Nothing may authenticate until state from another network is gone, or the venue rejects the
   // subaccount it is sent and setup never runs again.
-  var networkAdopted by remember { mutableStateOf(false) }
-  LaunchedEffect(runtime.network) {
-    adoptNetwork(runtime.network, appPreferences, database)
-    networkAdopted = true
+  var networkAdopted by
+    remember(container, runtime.network) {
+      mutableStateOf(host.isNetworkAdopted(container, runtime.network))
+    }
+  LaunchedEffect(container, runtime.network) {
+    if (!networkAdopted) {
+      adoptNetwork(runtime.network, appPreferences, database)
+      host.markNetworkAdopted(container, runtime.network)
+      networkAdopted = true
+    }
   }
   LaunchedEffect(appPreferences) { appPreferences.recoverRealAutoTrading() }
   val accounts: AccountRepository = koinInject()
   val markets: MarketsRepository = koinInject()
   val unlocked by vault.unlocked.collectAsStateWithLifecycle()
-  var foreground by remember { mutableStateOf(true) }
+  val foreground =
+    if (externalForeground != null) {
+      externalForeground.collectAsStateWithLifecycle().value
+    } else {
+      var localForeground by remember { mutableStateOf(true) }
+      DisposableEffect(venueId, autoTrading, accounts, vault) {
+        onDispose {
+          autoTrading.pause("Switched venue")
+          accounts.setForeground(false)
+          vault.lock()
+        }
+      }
+      LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
+        localForeground = false
+        accounts.setForeground(false)
+        autoTrading.pause("Paused in background")
+        vault.lock()
+      }
+      LifecycleEventEffect(Lifecycle.Event.ON_START) { localForeground = true }
+      localForeground
+    }
   var retry by remember { mutableStateOf(0) }
   var unlockError by remember { mutableStateOf<String?>(null) }
-  DisposableEffect(venueId, autoTrading, accounts, vault) {
-    onDispose {
-      autoTrading.pause("Switched venue")
-      accounts.setForeground(false)
-      vault.lock()
-    }
-  }
-  LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
-    foreground = false
-    accounts.setForeground(false)
-    autoTrading.pause("Paused in background")
-    vault.lock()
-  }
-  LifecycleEventEffect(Lifecycle.Event.ON_START) { foreground = true }
   // Quotes also serve Portfolio and Trade, so their feed belongs to the foreground visit.
   LaunchedEffect(markets, foreground, networkAdopted) {
     if (foreground && networkAdopted) markets.connectLive()
   }
   val trading: TradingRepository = koinInject()
   val wallets: WalletRepository = koinInject()
-  val persisted by appPreferences.values.collectAsStateWithLifecycle(initialValue = null)
-  val walletProfile by wallets.profile.collectAsStateWithLifecycle(initialValue = null)
+  val persisted by
+    appPreferences.values.collectAsStateWithLifecycle(initialValue = appPreferences.latestValues)
+  val initialWalletProfile =
+    remember(appPreferences) {
+      appPreferences.latestValues?.let {
+        WalletProfile(it.ownerAddress, it.apiWalletAddress, it.ownerBackupConfirmed)
+      }
+    }
+  val walletProfile by
+    wallets.profile.collectAsStateWithLifecycle(initialValue = initialWalletProfile)
   val hasCredentials = persisted?.profiles?.isNotEmpty() == true
-  DisposableEffect(accounts, foreground, unlocked, hasCredentials, networkAdopted) {
-    accounts.setForeground(foreground && networkAdopted && (unlocked || !hasCredentials))
-    onDispose { accounts.setForeground(false) }
+  if (externalForeground != null) {
+    LaunchedEffect(accounts, foreground, unlocked, hasCredentials, networkAdopted) {
+      accounts.setForeground(foreground && networkAdopted && (unlocked || !hasCredentials))
+    }
+  } else {
+    DisposableEffect(accounts, foreground, unlocked, hasCredentials, networkAdopted) {
+      accounts.setForeground(foreground && networkAdopted && (unlocked || !hasCredentials))
+      onDispose { accounts.setForeground(false) }
+    }
   }
   LaunchedEffect(foreground, hasCredentials, retry) {
     if (foreground && hasCredentials && !vault.unlocked.value) {
@@ -395,16 +470,18 @@ private fun FlareAppFlow(venueId: String) {
           persisted?.profiles?.firstOrNull { it.id == lastCompletedProfileId }?.selectedSubaccount
         // It starts over on the tab the person is on. An account chosen or opened from the Account
         // tab waits until they leave it, so the screen they're using isn't replaced under them.
-        val shownTab = remember { mutableStateOf(lastCompletedProfileId to MARKETS_TAB) }
-        val currentTab =
-          shownTab.value.let { (wallet, tab) ->
-            if (wallet == lastCompletedProfileId) tab else MARKETS_TAB
-          }
+        var shownWalletId by rememberSaveable { mutableStateOf(lastCompletedProfileId) }
+        var shownTabIndex by rememberSaveable { mutableStateOf(MARKETS_TAB) }
+        val currentTab = if (shownWalletId == lastCompletedProfileId) shownTabIndex else MARKETS_TAB
         val heldAccount = remember(lastCompletedProfileId) { mutableStateOf(selectedAccount) }
         val shellAccount = if (currentTab == ACCOUNT_TAB) heldAccount.value else selectedAccount
         SideEffect { heldAccount.value = shellAccount }
-        val walletViewModels = remember(lastCompletedProfileId) { WalletViewModels() }
-        DisposableEffect(walletViewModels) { onDispose { walletViewModels.viewModelStore.clear() } }
+        val walletViewModelsHost: WalletViewModelsHost =
+          viewModel(key = "wallet_view_models:$venueId") { WalletViewModelsHost() }
+        val walletViewModels =
+          remember(walletViewModelsHost, lastCompletedProfileId) {
+            walletViewModelsHost.forProfile(lastCompletedProfileId)
+          }
         CompositionLocalProvider(LocalWalletViewModels provides walletViewModels) {
           key(lastCompletedProfileId, shellAccount) {
             savedScreens.SaveableStateProvider(
@@ -413,7 +490,10 @@ private fun FlareAppFlow(venueId: String) {
               FlareShell(
                 startTab = currentTab,
                 accountChanged = shellAccount != selectedAccount,
-                onTabShown = { shownTab.value = lastCompletedProfileId to it },
+                onTabShown = { tab ->
+                  shownWalletId = lastCompletedProfileId
+                  shownTabIndex = tab
+                },
               )
             }
           }
@@ -437,9 +517,28 @@ private fun tabRoute(index: Int): Any =
     else -> AccountDestination
   }
 
-/** View models that outlive a trading-account switch; cleared once the wallet changes. */
+/**
+ * View models that outlive a trading-account switch; cleared once the wallet changes or finishes.
+ */
 private class WalletViewModels : ViewModelStoreOwner {
   override val viewModelStore = ViewModelStore()
+}
+
+private class WalletViewModelsHost : ViewModel() {
+  private var currentProfileId: String? = null
+  private val storeOwner = WalletViewModels()
+
+  fun forProfile(profileId: String?): ViewModelStoreOwner {
+    if (currentProfileId != null && currentProfileId != profileId) {
+      storeOwner.viewModelStore.clear()
+    }
+    currentProfileId = profileId
+    return storeOwner
+  }
+
+  override fun onCleared() {
+    storeOwner.viewModelStore.clear()
+  }
 }
 
 /**
@@ -460,9 +559,9 @@ private fun LaunchCurtain(
   val reduceMotion = rememberReducedMotion()
   val haptics = LocalHapticFeedback.current
   val ignition = rememberFlareIgnition()
-  val opacity = remember { Animatable(1f) }
-  var covering by remember { mutableStateOf(true) }
-  var celebrated by remember { mutableStateOf(false) }
+  var covering by rememberSaveable { mutableStateOf(true) }
+  var celebrated by rememberSaveable { mutableStateOf(false) }
+  val opacity = remember { Animatable(if (covering) 1f else 0f) }
   val celebrating = finishedSetup && !celebrated
   LaunchedEffect(stage, celebrating) {
     when (stage) {
@@ -598,7 +697,8 @@ private fun FlareShell(startTab: Int, accountChanged: Boolean, onTabShown: (Int)
 
   val onOpenSetup = { navigateTo(3) }
   val preferences: AppPreferences = koinInject()
-  val saved by preferences.values.collectAsStateWithLifecycle(initialValue = null)
+  val saved by
+    preferences.values.collectAsStateWithLifecycle(initialValue = preferences.latestValues)
   var receiveRequested by remember { mutableStateOf(false) }
   val finishSetup: (SetupNeed) -> Unit = { need ->
     when (need) {

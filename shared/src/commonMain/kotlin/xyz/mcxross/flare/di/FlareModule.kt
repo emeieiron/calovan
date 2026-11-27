@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.room3.RoomDatabase
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.plugins.HttpTimeoutConfig
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.plugins.websocket.WebSockets
 import io.ktor.serialization.kotlinx.json.json
@@ -71,7 +72,21 @@ fun flareModule(
           },
         )
       }
+      install(HttpTimeout) {
+        connectTimeoutMillis = 10_000
+        requestTimeoutMillis = 20_000
+        socketTimeoutMillis = 20_000
+      }
+    }
+  } onClose { it?.close() }
+  single(named("ws")) {
+    HttpClient {
       install(WebSockets)
+      install(HttpTimeout) {
+        connectTimeoutMillis = 10_000
+        requestTimeoutMillis = HttpTimeoutConfig.INFINITE_TIMEOUT_MS
+        socketTimeoutMillis = HttpTimeoutConfig.INFINITE_TIMEOUT_MS
+      }
     }
   } onClose { it?.close() }
   single(named("jev")) {
@@ -115,6 +130,7 @@ fun flareVenueModule(
   storage: VenueStorage,
 ): Module = module {
   single { root.httpClient }
+  single(named("ws")) { root.wsHttpClient }
   single(named("jev")) { root.jevHttpClient }
   single { root.jevClient }
   single { root.jevKeyChecker }

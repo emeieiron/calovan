@@ -21,7 +21,6 @@ import xyz.mcxross.flare.security.VaultPrompt
 import xyz.mcxross.flare.store.AppPreferences
 import xyz.mcxross.flare.store.PendingTransactionEntity
 import xyz.mcxross.flare.store.TransactionJournalDao
-import xyz.mcxross.flare.store.journalOperation
 import xyz.mcxross.flare.venue.model.ActionState
 import xyz.mcxross.flare.venue.model.NetworkFee
 import xyz.mcxross.kaptos.Aptos
@@ -280,8 +279,8 @@ internal class DecibelCommandExecutor(
                           PendingTransactionEntity(
                             hash = hash,
                             network = runtime.network.name,
-                            operation =
-                              journalOperation(command.journalName(), selected.activeProfileId),
+                            profileId = selected.activeProfileId,
+                            operation = command.journalName(),
                             state = JournalState.PREPARED,
                             createdAtMs = now,
                             updatedAtMs = now,

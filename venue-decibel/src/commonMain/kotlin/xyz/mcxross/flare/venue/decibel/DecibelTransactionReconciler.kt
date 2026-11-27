@@ -6,7 +6,6 @@ import xyz.mcxross.flare.core.FlareRuntimeConfig
 import xyz.mcxross.flare.data.ReconciliationResult
 import xyz.mcxross.flare.store.AppPreferences
 import xyz.mcxross.flare.store.TransactionJournalDao
-import xyz.mcxross.flare.store.profileId
 import xyz.mcxross.flare.venue.model.ActionState
 import xyz.mcxross.kaptos.Aptos
 import xyz.mcxross.kaptos.model.AptosResult
@@ -55,12 +54,8 @@ internal class DecibelTransactionReconciler(
   suspend fun reconcilePending(): ReconciliationResult {
     var finalized = 0
     var unresolved = 0
-    journal.pending().forEach { entry ->
-      if (
-        entry.network != runtime.network.name ||
-          entry.profileId != preferences.values.first().activeProfileId
-      )
-        return@forEach
+    val activeProfileId = preferences.values.first().activeProfileId
+    journal.pending(runtime.network.name, activeProfileId).forEach { entry ->
       val transactionHash =
         if (entry.hash.startsWith(SPONSOR_REFERENCE_PREFIX)) {
           when (

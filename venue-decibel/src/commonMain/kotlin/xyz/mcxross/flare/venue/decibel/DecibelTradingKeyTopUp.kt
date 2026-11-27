@@ -16,7 +16,6 @@ import xyz.mcxross.flare.security.VaultPrompt
 import xyz.mcxross.flare.store.AppPreferences
 import xyz.mcxross.flare.store.PendingTransactionEntity
 import xyz.mcxross.flare.store.TransactionJournalDao
-import xyz.mcxross.flare.store.journalOperation
 import xyz.mcxross.flare.venue.model.ActionState
 import xyz.mcxross.kaptos.Aptos
 import xyz.mcxross.kaptos.account.AccountAsset
@@ -181,8 +180,8 @@ internal class DecibelTradingKeyTopUp(
           PendingTransactionEntity(
             hash = hash,
             network = runtime.network.name,
-            operation =
-              journalOperation("TOP_UP_API_WALLET", preferences.values.first().activeProfileId),
+            profileId = preferences.values.first().activeProfileId,
+            operation = "TOP_UP_API_WALLET",
             state = JournalState.PREPARED,
             createdAtMs = now,
             updatedAtMs = now,

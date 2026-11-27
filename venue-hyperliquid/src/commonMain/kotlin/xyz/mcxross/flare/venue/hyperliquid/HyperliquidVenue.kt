@@ -3,6 +3,7 @@ package xyz.mcxross.flare.venue.hyperliquid
 import org.koin.core.module.Module
 import org.koin.core.module.dsl.bind
 import org.koin.core.module.dsl.singleOf
+import org.koin.core.qualifier.named
 import org.koin.dsl.module
 import org.koin.dsl.onClose
 import xyz.mcxross.flare.data.AccountRepository
@@ -151,8 +152,13 @@ class HyperliquidVenue(builderAddress: String = "") : Venue {
 /** Hyperliquid's repositories, on the common bindings from `flareModule`. */
 private fun hyperliquidModule(builder: String?) = module {
   single {
-    HyperliquidClient(httpClient = get(), config = HyperliquidConfig(HyperliquidDeployment.Mainnet))
-  }
+    HyperliquidClient(
+        httpClient = get(),
+        config = HyperliquidConfig(HyperliquidDeployment.Mainnet),
+        wsHttpClient = get(named("ws")),
+      )
+      .also { it.stream.setEnabled(false) }
+  } onClose { it?.close() }
   single<CredentialParser> { HyperliquidCredentialParser }
   single<HyperliquidWalletRepository> {
     HyperliquidWalletRepository(get<VenueWalletVault>(), get())

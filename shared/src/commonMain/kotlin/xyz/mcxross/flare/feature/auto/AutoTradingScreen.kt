@@ -42,6 +42,7 @@ import kotlin.time.Instant
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import org.koin.compose.viewmodel.koinViewModel
+import xyz.mcxross.flare.LocalExternallyHostedForeground
 import xyz.mcxross.flare.data.formatPrice
 import xyz.mcxross.flare.data.formatQuantity
 import xyz.mcxross.flare.data.formatSignedBalance
@@ -78,7 +79,9 @@ fun AutoTradingRoute(
   LaunchedEffect(market, timeframeMs, account) {
     viewModel.onIntent(AutoTradingIntent.Bind(market, timeframeMs, account))
   }
-  LifecycleEventEffect(Lifecycle.Event.ON_STOP) { viewModel.onIntent(AutoTradingIntent.Pause) }
+  if (!LocalExternallyHostedForeground.current) {
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { viewModel.onIntent(AutoTradingIntent.Pause) }
+  }
   DisposableEffect(viewModel) { onDispose { viewModel.onIntent(AutoTradingIntent.Pause) } }
   AutoTradingScreen(state, viewModel::onIntent, onDismiss, onOpenSetup)
 }

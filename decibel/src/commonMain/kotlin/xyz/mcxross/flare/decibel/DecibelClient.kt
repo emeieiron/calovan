@@ -22,12 +22,13 @@ class DecibelClient(
   aptosClient: Aptos,
   val config: DecibelConfig = DecibelConfig(),
   json: Json = DefaultJson,
+  wsHttpClient: HttpClient = httpClient,
 ) {
   private val api = DecibelApi(httpClient, config, json)
 
   val markets: MarketDataService = DefaultMarketDataService(api)
   val accounts: AccountDataService = DefaultAccountDataService(api)
-  val stream: DecibelStreamService = DefaultDecibelStreamService(httpClient, config, json)
+  val stream: DecibelStreamService = DefaultDecibelStreamService(wsHttpClient, config, json)
   val trading: DecibelTradingService = DefaultDecibelTradingService(aptosClient, config.deployment)
   val subaccounts: SubaccountService = DefaultSubaccountService(aptosClient, config.deployment)
   val vaultCollateral: VaultCollateralService =

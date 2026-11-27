@@ -3,6 +3,8 @@ package xyz.mcxross.flare.feature.trade
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import xyz.mcxross.flare.venue.model.Candle
+import xyz.mcxross.flare.venue.model.ChartTimeframe
 
 class ChartViewportTest {
   @Test
@@ -44,5 +46,23 @@ class ChartViewportTest {
     assertEquals(2..3, visibleCandleIndices(slots, 12L..15L, 60))
     assertEquals(4..4, visibleCandleIndices(slots, 20L..30L, 60))
     assertEquals(0..0, visibleCandleIndices(slots, 0L..5L, 60))
+  }
+
+  @Test
+  fun visiblePriceBoundsMatchesPriceBoundsForLineAndCandles() {
+    val candles =
+      listOf(
+        Candle(0L, 60_000L, 100.0, 110.0, 95.0, 105.0, 1.0, ChartTimeframe.FIVE_MINUTES),
+        Candle(60_000L, 120_000L, 105.0, 125.0, 102.0, 120.0, 2.0, ChartTimeframe.FIVE_MINUTES),
+        Candle(120_000L, 180_000L, 120.0, 121.0, 118.0, 119.0, 1.5, ChartTimeframe.FIVE_MINUTES),
+      )
+    assertEquals(
+      priceBounds(listOf(105.0, 120.0)),
+      visiblePriceBounds(candles, 0..1, includeWicks = false),
+    )
+    assertEquals(
+      priceBounds(listOf(95.0, 110.0, 102.0, 125.0)),
+      visiblePriceBounds(candles, 0..1, includeWicks = true),
+    )
   }
 }

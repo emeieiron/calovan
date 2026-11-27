@@ -13,7 +13,6 @@ import xyz.mcxross.flare.security.VaultPrompt
 import xyz.mcxross.flare.store.AppPreferences
 import xyz.mcxross.flare.store.PendingTransactionEntity
 import xyz.mcxross.flare.store.TransactionJournalDao
-import xyz.mcxross.flare.store.operationName
 import xyz.mcxross.flare.venue.model.ActionState
 import xyz.mcxross.flare.venue.model.NetworkFee
 import xyz.mcxross.flare.venue.model.SelfPayOffer
@@ -67,8 +66,7 @@ internal suspend fun <T> confirmedTradingAction(
 }
 
 internal suspend fun TransactionJournalDao.updateState(hash: String, state: String) {
-  val current = find(hash) ?: return
-  upsert(current.copy(state = state, updatedAtMs = Clock.System.now().toEpochMilliseconds()))
+  updateState(hash = hash, state = state, updatedAtMs = Clock.System.now().toEpochMilliseconds())
 }
 
 /**
@@ -131,7 +129,7 @@ internal fun PendingTransactionEntity.toDomain(): xyz.mcxross.flare.data.Pending
   xyz.mcxross.flare.data.PendingTransaction(
     hash = hash,
     network = network,
-    operation = operationName,
+    operation = operation,
     state = state,
     createdAtMs = createdAtMs,
     updatedAtMs = updatedAtMs,

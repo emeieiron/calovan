@@ -267,8 +267,71 @@ fun marketPageQuotes(
   quotes: List<MarketQuote>,
   assets: Map<String, xyz.mcxross.flare.data.AssetMetadata>,
   sequence: List<MarketPageKey> = MarketPageSequence,
-): Map<MarketPageKey, List<MarketQuote>> = sequence.associateWith { key ->
-  quotes.filter { it.matches(key, assets) }
+): Map<MarketPageKey, List<MarketQuote>> {
+  val buckets = LinkedHashMap<MarketPageKey, MutableList<MarketQuote>>(sequence.size)
+  var perpAll: MutableList<MarketQuote>? = null
+  var perpFav: MutableList<MarketQuote>? = null
+  val perpByCategory = HashMap<String, MutableList<MarketQuote>>()
+  var spotAll: MutableList<MarketQuote>? = null
+  var spotFav: MutableList<MarketQuote>? = null
+  val spotByCategory = HashMap<String, MutableList<MarketQuote>>()
+  val fallbackKeys = ArrayList<MarketPageKey>()
+
+  for (key in sequence) {
+    val bucket = ArrayList<MarketQuote>()
+    buckets[key] = bucket
+    if (key.favoritesOnly && key.category != null) {
+      fallbackKeys += key
+    } else {
+      when (key.instrument) {
+        MarketInstrumentFilter.PERPETUALS ->
+          when {
+            key.favoritesOnly -> perpFav = bucket
+            key.category != null -> perpByCategory[key.category] = bucket
+            else -> perpAll = bucket
+          }
+        MarketInstrumentFilter.SPOT ->
+          when {
+            key.favoritesOnly -> spotFav = bucket
+            key.category != null -> spotByCategory[key.category] = bucket
+            else -> spotAll = bucket
+          }
+      }
+    }
+  }
+
+  val needCategory =
+    perpByCategory.isNotEmpty() || spotByCategory.isNotEmpty() || fallbackKeys.isNotEmpty()
+  for (quote in quotes) {
+    val market = quote.market
+    val resolvedCategory =
+      if (needCategory) {
+        assets[assetKey(market.symbol)]?.kind?.normalizedCategory()
+          ?: market.category.normalizedCategory()
+      } else {
+        null
+      }
+    when (market.kind) {
+      MarketKind.PERP -> {
+        perpAll?.add(quote)
+        if (quote.favorite) perpFav?.add(quote)
+        if (resolvedCategory != null) perpByCategory[resolvedCategory]?.add(quote)
+      }
+      MarketKind.SPOT -> {
+        spotAll?.add(quote)
+        if (quote.favorite) spotFav?.add(quote)
+        if (resolvedCategory != null) spotByCategory[resolvedCategory]?.add(quote)
+      }
+    }
+    if (fallbackKeys.isNotEmpty()) {
+      for (extra in fallbackKeys) {
+        if (quote.matches(extra, assets)) {
+          buckets.getValue(extra).add(quote)
+        }
+      }
+    }
+  }
+  return buckets
 }
 
 /** Every stop a swipe passes through, in chip order: perpetuals first, then spot. */

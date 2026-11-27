@@ -55,6 +55,7 @@ import com.patrykandpatrick.vico.compose.cartesian.axis.VerticalAxis
 import com.patrykandpatrick.vico.compose.cartesian.data.CandlestickCartesianLayerModel
 import com.patrykandpatrick.vico.compose.cartesian.data.CartesianChartModel
 import com.patrykandpatrick.vico.compose.cartesian.data.CartesianChartModelProducer
+import com.patrykandpatrick.vico.compose.cartesian.data.CartesianLayerDrawingModelInterpolator
 import com.patrykandpatrick.vico.compose.cartesian.data.CartesianLayerRangeProvider
 import com.patrykandpatrick.vico.compose.cartesian.data.LineCartesianLayerModel
 import com.patrykandpatrick.vico.compose.cartesian.data.columnModel
@@ -76,10 +77,14 @@ import com.patrykandpatrick.vico.compose.common.Fill
 import com.patrykandpatrick.vico.compose.common.component.rememberLineComponent
 import com.patrykandpatrick.vico.compose.common.component.rememberTextComponent
 import com.patrykandpatrick.vico.compose.common.data.ExtraStore
+import com.patrykandpatrick.vico.compose.common.data.MutableExtraStore
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.pow
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.filterNotNull
 import xyz.mcxross.flare.design.FlareColors
 import xyz.mcxross.flare.design.FlareIcons
 import xyz.mcxross.flare.design.FlareSheet
@@ -118,7 +123,7 @@ fun FlarePriceChart(
 
   // Slots stay put as history is added at either end, so the view holds still while it loads.
   val slots = remember(candles) { candleSlots(candles) }
-  val model =
+  val baseModel =
     remember(candles, style, slots) {
       CartesianChartModel(
         when (style) {
@@ -142,23 +147,32 @@ fun FlarePriceChart(
   }
   val bounds =
     remember(candles, style, visibleIndices) {
-      priceBounds(
-        candles.slice(visibleIndices).flatMap {
-          if (style == ChartStyle.LINE) listOf(it.close) else listOf(it.low, it.high)
-        },
-      )
+      visiblePriceBounds(candles, visibleIndices, includeWicks = style == ChartStyle.CANDLESTICK)
     }
   // A short history keeps its candles at their usual width, sitting at the latest end, rather than
   // stretching to fill the chart.
   val minX = minOf(slots.first(), slots.last() - (INITIAL_CANDLES - 1)).toDouble()
-  val rangeProvider =
-    remember(bounds, minX) {
-      CartesianLayerRangeProvider.fixed(
-        minX = minX,
-        minY = bounds.start,
-        maxY = bounds.endInclusive,
+  val model =
+    remember(baseModel, bounds, minX) {
+      baseModel.copy(
+        MutableExtraStore().apply {
+          this[BoundsKey] = bounds
+          this[MinXKey] = minX
+        },
       )
     }
+  val rangeProvider = remember {
+    object : CartesianLayerRangeProvider {
+      override fun getMinX(minX: Double, maxX: Double, extraStore: ExtraStore): Double =
+        extraStore.getOrNull(MinXKey) ?: minX
+
+      override fun getMinY(minY: Double, maxY: Double, extraStore: ExtraStore): Double =
+        extraStore.getOrNull(BoundsKey)?.start ?: minY
+
+      override fun getMaxY(minY: Double, maxY: Double, extraStore: ExtraStore): Double =
+        extraStore.getOrNull(BoundsKey)?.endInclusive ?: maxY
+    }
+  }
   val marker =
     rememberDefaultCartesianMarker(
       label =
@@ -167,6 +181,7 @@ fun FlarePriceChart(
         ),
       guideline = rememberLineComponent(fill = Fill(FlareColors.BorderStrong), thickness = 1.dp),
     )
+  val candlestickInterpolator = remember { CartesianLayerDrawingModelInterpolator.candlestick() }
   val layer =
     when (style) {
       ChartStyle.LINE ->
@@ -194,13 +209,21 @@ fun FlarePriceChart(
             ),
           candleSpacing = CANDLE_SPACING - CANDLE_WIDTH,
           rangeProvider = rangeProvider,
+          drawingModelInterpolator = candlestickInterpolator,
         )
     }
   // A new market or timeframe starts over at its latest candles.
   key(window) {
     val follow = remember { FollowLatest() }
+    val viewportFlow = remember { MutableStateFlow<LongRange?>(null) }
+    LaunchedEffect(window, viewportFlow) {
+      viewportFlow.filterNotNull().collect { visible ->
+        if (window.slots != visible) window.slots = visible
+        delay(VIEWPORT_SYNC_THROTTLE_MS)
+      }
+    }
     val viewportObserver =
-      remember(window) {
+      remember(viewportFlow) {
         object : Decoration {
           override fun drawUnderLayers(context: CartesianDrawingContext) {
             // The measured plot, after Vico applies pan and zoom.
@@ -213,10 +236,11 @@ fun FlarePriceChart(
             val lastX = firstX + context.layerBounds.width / spacing * xStep
             follow.atLatest = lastX >= context.ranges.maxX - xStep / 2
             val visible = floor(firstX).toLong()..ceil(lastX).toLong()
-            if (window.slots != visible) window.slots = visible
+            viewportFlow.value = visible
           }
         }
       }
+    val decorations = remember(viewportObserver) { listOf(viewportObserver) }
     val followCondition =
       remember(follow) {
         AutoScrollCondition { _, newModel ->
@@ -232,7 +256,7 @@ fun FlarePriceChart(
           layer,
           marker = marker,
           layerPadding = ChartLayerPadding,
-          decorations = listOf(viewportObserver),
+          decorations = decorations,
         ),
       model = model,
       modifier =
@@ -264,8 +288,11 @@ private class FollowLatest {
 
 private const val INITIAL_CANDLES = 60
 private const val HISTORY_PREFETCH_CANDLES = 40
+private const val VIEWPORT_SYNC_THROTTLE_MS = 32L
 private val CANDLE_WIDTH = 6.dp
 private val CANDLE_SPACING = 10.dp
+private val BoundsKey = ExtraStore.Key<ClosedFloatingPointRange<Double>>()
+private val MinXKey = ExtraStore.Key<Double>()
 
 // Zoom and padding are keys of the chart's saved state, so each must stay the same instance.
 private val InitialZoom = Zoom.max(Zoom.Content, Zoom.x(INITIAL_CANDLES.toDouble()))
@@ -415,13 +442,22 @@ fun FlareIndicators(
   showMacd: Boolean,
   modifier: Modifier = Modifier,
 ) {
-  val closes = remember(candles) { candles.map(Candle::close) }
-  val rsi = remember(closes) { TradingIndicators.rsi(closes) }
-  val macd = remember(closes) { TradingIndicators.macd(closes) }
-  val slots = remember(candles) { candleSlots(candles) }
+  val anyVisible = showRsi || showMacd
+  val closes =
+    remember(candles, anyVisible) { if (anyVisible) candles.map(Candle::close) else emptyList() }
+  val rsi =
+    remember(closes, showRsi) { if (showRsi) TradingIndicators.rsi(closes) else emptyList() }
+  val macd =
+    remember(closes, showMacd) { if (showMacd) TradingIndicators.macd(closes) else emptyList() }
+  val slots =
+    remember(candles, anyVisible) { if (anyVisible) candleSlots(candles) else emptyList() }
   val visible =
-    remember(slots, window.slots) {
-      visibleCandleIndices(slots, window.slots, INITIAL_CANDLES)
+    if (anyVisible) {
+      remember(slots, window.slots) {
+        visibleCandleIndices(slots, window.slots, INITIAL_CANDLES)
+      }
+    } else {
+      IntRange.EMPTY
     }
   Column(modifier.fillMaxWidth()) {
     IndicatorPanel(

@@ -24,7 +24,6 @@ import xyz.mcxross.flare.hyperliquid.model.VaultTransfer
 import xyz.mcxross.flare.hyperliquid.model.Withdraw
 import xyz.mcxross.flare.hyperliquid.model.toHlDecimal
 import xyz.mcxross.flare.security.VaultPrompt
-import xyz.mcxross.flare.store.operationName
 import xyz.mcxross.flare.venue.model.ActionState
 import xyz.mcxross.flare.venue.model.Market
 import xyz.mcxross.flare.venue.model.MarketKind
@@ -47,7 +46,7 @@ class HyperliquidFundsTest {
     val harness = harness()
     var journaled: String? = null
     harness.submitter.beforeSigning = {
-      journaled = harness.journal.find(it.toString())?.operationName
+      journaled = harness.journal.find(it.toString())?.operation
     }
     harness.ledger = { nonce -> """[${withdrawal(nonce * 1_000, "5.5")}]""" }
 

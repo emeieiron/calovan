@@ -74,6 +74,8 @@ dependencies {
   implementation(libs.androidx.datastore.preferences)
   implementation(libs.androidx.fragment)
   implementation(libs.androidx.room3.runtime)
+  implementation(libs.coil.compose)
+  implementation(libs.kotlinx.coroutines.core)
   // Hands the shipped baseline profile to ART on installs that don't apply it themselves, like
   // sideloads.
   implementation(libs.androidx.profileinstaller)

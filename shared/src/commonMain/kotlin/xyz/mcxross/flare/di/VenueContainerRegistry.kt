@@ -2,6 +2,7 @@ package xyz.mcxross.flare.di
 
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.plugins.HttpTimeoutConfig
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.plugins.websocket.WebSockets
 import io.ktor.serialization.kotlinx.json.json
@@ -28,7 +29,20 @@ class FlareAppRoot(val walletVault: ForegroundWalletVault) {
         },
       )
     }
+    install(HttpTimeout) {
+      connectTimeoutMillis = 10_000
+      requestTimeoutMillis = 20_000
+      socketTimeoutMillis = 20_000
+    }
+  }
+
+  val wsHttpClient: HttpClient = HttpClient {
     install(WebSockets)
+    install(HttpTimeout) {
+      connectTimeoutMillis = 10_000
+      requestTimeoutMillis = HttpTimeoutConfig.INFINITE_TIMEOUT_MS
+      socketTimeoutMillis = HttpTimeoutConfig.INFINITE_TIMEOUT_MS
+    }
   }
 
   val jevHttpClient: HttpClient = HttpClient {
@@ -54,6 +68,7 @@ class FlareAppRoot(val walletVault: ForegroundWalletVault) {
   fun close() {
     jevClient.close()
     jevHttpClient.close()
+    wsHttpClient.close()
     httpClient.close()
   }
 }

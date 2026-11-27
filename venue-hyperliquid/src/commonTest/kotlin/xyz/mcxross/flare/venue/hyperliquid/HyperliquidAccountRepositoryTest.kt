@@ -282,4 +282,17 @@ class HyperliquidAccountRepositoryTest {
     assertEquals(sub, accounts.snapshot.value.account)
     assertTrue(accounts.delegations().isEmpty())
   }
+
+  @Test
+  fun setForegroundFalseDisablesLiveStreamingAndPreservesSnapshot() = runTest {
+    val (accounts, _) = repository()
+    accounts.refresh()
+    val before = accounts.snapshot.value
+    assertNotNull(before.account)
+
+    accounts.setForeground(false)
+    accounts.startLive()
+
+    assertEquals(before.account, accounts.snapshot.value.account)
+  }
 }

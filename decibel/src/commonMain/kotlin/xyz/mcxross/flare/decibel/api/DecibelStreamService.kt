@@ -1,11 +1,12 @@
 package xyz.mcxross.flare.decibel.api
 
 import io.ktor.client.HttpClient
-import io.ktor.client.plugins.websocket.webSocket
+import io.ktor.client.plugins.websocket.webSocketSession
 import io.ktor.client.request.bearerAuth
 import io.ktor.client.request.header
 import io.ktor.http.HttpHeaders
 import io.ktor.websocket.Frame
+import io.ktor.websocket.close
 import io.ktor.websocket.readText
 import io.ktor.websocket.send
 import kotlin.random.Random
@@ -16,6 +17,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
@@ -27,6 +29,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -83,17 +87,17 @@ private class KtorStreamTransport(
   private val config: DecibelConfig,
 ) : StreamTransport {
   override suspend fun connect(token: String?, block: suspend StreamSocket.() -> Unit) {
-    client.webSocket(
-      urlString = config.webSocketUrl,
-      request = {
-        header(HttpHeaders.Origin, config.origin)
-        token?.let {
-          bearerAuth(it)
-          header(HttpHeaders.SecWebSocketProtocol, "decibel, $it")
+    val session =
+      withTimeout(HANDSHAKE_TIMEOUT_MS) {
+        client.webSocketSession(urlString = config.webSocketUrl) {
+          header(HttpHeaders.Origin, config.origin)
+          token?.let {
+            bearerAuth(it)
+            header(HttpHeaders.SecWebSocketProtocol, "decibel, $it")
+          }
         }
-      },
-    ) {
-      val session = this
+      }
+    try {
       block(
         object : StreamSocket {
           override suspend fun send(message: String) = session.send(message)
@@ -104,7 +108,13 @@ private class KtorStreamTransport(
           }
         },
       )
+    } finally {
+      withContext(NonCancellable) { runCatching { session.close() } }
     }
+  }
+
+  private companion object {
+    const val HANDSHAKE_TIMEOUT_MS = 15_000L
   }
 }
 

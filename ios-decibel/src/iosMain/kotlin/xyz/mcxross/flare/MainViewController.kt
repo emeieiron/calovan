@@ -1,32 +1,50 @@
 package xyz.mcxross.flare
 
 import androidx.compose.ui.window.ComposeUIViewController
+import xyz.mcxross.flare.di.FlareAppHost
 import xyz.mcxross.flare.security.IosWalletVault
+import xyz.mcxross.flare.store.VenueStorage
+import xyz.mcxross.flare.store.VenueStorageNamespace
+import xyz.mcxross.flare.store.VenueStorageProvider
 import xyz.mcxross.flare.store.iosDatabaseBuilder
 import xyz.mcxross.flare.store.iosPreferencesDataStore
 import xyz.mcxross.flare.venue.decibel.DecibelRuntimeConfig
 import xyz.mcxross.flare.venue.decibel.DecibelVenue
+
+private var hostedWorkerUrl: String? = null
+private var hostedVenue: DecibelVenue? = null
+private var hostedApp: FlareAppHost? = null
 
 /**
  * The Decibel build's root view controller. [infoPlist] holds the app's `Flare*` Info.plist keys,
  * which each scheme's xcconfig fills in.
  */
 fun MainViewController(infoPlist: Map<String, String>) = run {
-  val databaseBuilder = iosDatabaseBuilder()
-  val preferences = iosPreferencesDataStore()
-  val walletVault = IosWalletVault()
-  val venue =
-    DecibelVenue(
-      DecibelRuntimeConfig(workerBaseUrl = infoPlist["FlareWorkerURL"] ?: MAINNET_WORKER_URL),
-    )
-  ComposeUIViewController {
-    App(
-      venue = venue,
-      databaseBuilder = databaseBuilder,
-      preferences = preferences,
-      walletVault = walletVault,
-    )
-  }
+  val workerUrl = infoPlist["FlareWorkerURL"] ?: MAINNET_WORKER_URL
+  val host =
+    if (hostedApp != null && hostedWorkerUrl == workerUrl) {
+      checkNotNull(hostedApp)
+    } else {
+      hostedApp?.close()
+      val storage =
+        VenueStorage(
+          iosDatabaseBuilder(),
+          iosPreferencesDataStore(),
+          VenueStorageNamespace.LegacySingleVenue,
+        )
+      FlareAppHost(
+          walletVault = IosWalletVault(),
+          storageProvider = VenueStorageProvider { _, _ -> storage },
+          namespaceForVenue = { VenueStorageNamespace.LegacySingleVenue },
+        )
+        .also {
+          hostedWorkerUrl = workerUrl
+          hostedVenue = DecibelVenue(DecibelRuntimeConfig(workerBaseUrl = workerUrl))
+          hostedApp = it
+        }
+    }
+  val venue = checkNotNull(hostedVenue)
+  ComposeUIViewController { App(host = host, venue = venue) }
 }
 
 /** Decibel is mainnet-only, so a build with no configured Worker still reaches the real one. */

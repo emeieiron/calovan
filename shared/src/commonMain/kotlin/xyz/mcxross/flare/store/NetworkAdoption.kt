@@ -18,10 +18,6 @@ suspend fun adoptNetwork(
 ) {
   if (preferences.storedNetwork() == network) return
   database.transactionJournalDao().deleteOtherNetworks(network.name)
-  with(database.marketCacheDao()) {
-    clearMarkets()
-    clearCandles()
-    clearSelectedMarkets()
-  }
+  database.marketCacheDao().clearNetworkCache()
   preferences.adoptNetwork(network)
 }

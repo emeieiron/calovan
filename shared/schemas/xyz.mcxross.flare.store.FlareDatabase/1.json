@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "f9e99e60fb51eca8aaac00ee3d5efcf2",
+    "identityHash": "5dc7bf76caf082ad2190af90ee2730b9",
     "entities": [
       {
         "tableName": "markets",
@@ -100,35 +100,22 @@
             "interval",
             "openTimeMs"
           ]
-        }
-      },
-      {
-        "tableName": "selected_markets",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`marketAddress` TEXT NOT NULL, `selectedAtMs` INTEGER NOT NULL, PRIMARY KEY(`marketAddress`))",
-        "fields": [
+        },
+        "indices": [
           {
-            "fieldPath": "marketAddress",
-            "columnName": "marketAddress",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "selectedAtMs",
-            "columnName": "selectedAtMs",
-            "affinity": "INTEGER",
-            "notNull": true
+            "name": "index_candles_closeTimeMs",
+            "unique": false,
+            "columnNames": [
+              "closeTimeMs"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_candles_closeTimeMs` ON `${TABLE_NAME}` (`closeTimeMs`)"
           }
-        ],
-        "primaryKey": {
-          "autoGenerate": false,
-          "columnNames": [
-            "marketAddress"
-          ]
-        }
+        ]
       },
       {
         "tableName": "pending_transactions",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`hash` TEXT NOT NULL, `network` TEXT NOT NULL, `operation` TEXT NOT NULL, `state` TEXT NOT NULL, `createdAtMs` INTEGER NOT NULL, `updatedAtMs` INTEGER NOT NULL, PRIMARY KEY(`hash`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`hash` TEXT NOT NULL, `network` TEXT NOT NULL, `profileId` TEXT NOT NULL, `operation` TEXT NOT NULL, `state` TEXT NOT NULL, `createdAtMs` INTEGER NOT NULL, `updatedAtMs` INTEGER NOT NULL, PRIMARY KEY(`hash`))",
         "fields": [
           {
             "fieldPath": "hash",
@@ -139,6 +126,12 @@
           {
             "fieldPath": "network",
             "columnName": "network",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "profileId",
+            "columnName": "profileId",
             "affinity": "TEXT",
             "notNull": true
           },
@@ -172,7 +165,20 @@
           "columnNames": [
             "hash"
           ]
-        }
+        },
+        "indices": [
+          {
+            "name": "index_pending_transactions_network_profileId_createdAtMs",
+            "unique": false,
+            "columnNames": [
+              "network",
+              "profileId",
+              "createdAtMs"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_pending_transactions_network_profileId_createdAtMs` ON `${TABLE_NAME}` (`network`, `profileId`, `createdAtMs`)"
+          }
+        ]
       },
       {
         "tableName": "asset_metadata",
@@ -265,7 +271,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'f9e99e60fb51eca8aaac00ee3d5efcf2')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '5dc7bf76caf082ad2190af90ee2730b9')"
     ]
   }
 }
