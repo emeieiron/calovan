@@ -73,8 +73,8 @@ class OrderFeeReviewIosTest {
       val review = assertNotNull(f.trading.prepareOrderFees(listOf(ACTIONS.last())))
       assertTrue(review.ownerPaysFees)
       assertEquals(true, review.localFeeReady)
-      assertEquals(1_000uL, review.estimatedFeeOctas)
-      assertEquals(200_000uL, review.requiredReserveOctas)
+      assertEquals(1_000uL, review.estimatedFee)
+      assertEquals(200_000uL, review.requiredReserve)
       assertTrue(review.canSelfPay)
       assertFalse("authorize" in f.events)
       assertFalse("sign" in f.events)
@@ -96,7 +96,7 @@ class OrderFeeReviewIosTest {
       val review = assertNotNull(f.trading.prepareOrderFees(listOf(ACTIONS.last())))
       assertEquals(false, review.localFeeReady)
       assertFalse(review.canSelfPay)
-      assertNull(review.estimatedFeeOctas)
+      assertNull(review.estimatedFee)
       assertFailsWith<IllegalStateException> {
         f.trading.confirmedOrderFees(review, true, VaultPrompt("Order", "Confirm")) {}
       }
@@ -195,10 +195,10 @@ class OrderFeeReviewIosTest {
       assertTrue(review.ownerPaysFees)
       assertEquals(0uL, review.tradingKeyBalance)
       assertEquals(400_000uL, review.feePayerBalance)
-      assertEquals(200_000uL, review.requiredReserveOctas)
+      assertEquals(200_000uL, review.requiredReserve)
       assertTrue(review.canSelfPay)
-      assertEquals(7_000uL, review.estimatedFeeOctas)
-      assertEquals(10_000_000uL, review.maximumTotalOctas)
+      assertEquals(7_000uL, review.estimatedFee)
+      assertEquals(10_000_000uL, review.maximumTotal)
       assertEquals(3, f.simulated.size)
       assertEquals(1, f.reviewEntrySimulations)
       assertFalse("authorize" in f.events)
@@ -212,8 +212,8 @@ class OrderFeeReviewIosTest {
     fixture { f ->
       f.entryFailsBeforeSetup = true
       val review = assertNotNull(f.trading.prepareOrderFees(ACTIONS))
-      assertNull(review.estimatedFeeOctas)
-      assertEquals(10_000_000uL, review.maximumTotalOctas)
+      assertNull(review.estimatedFee)
+      assertEquals(10_000_000uL, review.maximumTotal)
       assertTrue(review.canSelfPay)
       assertEquals(2, f.order().count { it is ActionState.Committed })
     }
@@ -224,8 +224,8 @@ class OrderFeeReviewIosTest {
     fixture { f ->
       f.requireConfiguration = false
       val review = assertNotNull(f.trading.prepareOrderFees(listOf(ACTIONS.last())))
-      assertEquals(5_000uL, review.estimatedFeeOctas)
-      assertEquals(200_000uL, review.requiredReserveOctas)
+      assertEquals(5_000uL, review.estimatedFee)
+      assertEquals(200_000uL, review.requiredReserve)
       assertTrue(review.canSelfPay)
     }
   }
@@ -392,7 +392,7 @@ class OrderFeeReviewIosTest {
       val review = assertNotNull(f.trading.prepareOrderFees(listOf(ACTIONS.last())))
       val elapsed = testScheduler.currentTime - started
       println("close fee review: ${elapsed}ms of simulated network time")
-      assertEquals(5_000uL, review.estimatedFeeOctas)
+      assertEquals(5_000uL, review.estimatedFee)
       assertTrue(review.canSelfPay)
       assertTrue(elapsed <= 200, "took ${elapsed}ms")
     }

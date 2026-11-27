@@ -219,11 +219,13 @@ fun ClosePositionSheet(
     },
     dismissLabel = null,
     working = state.busy && closing,
-    error = state.actionError?.takeIf { closing } ?: review?.paymentError,
+    error =
+      state.actionError?.takeIf { closing }
+        ?: review?.paymentError(LocalVenue.current.chain.feeToken),
   ) {
     Column(Modifier.padding(top = 8.dp)) {
       pnl?.let { DetailRow("Estimated P&L", formatSignedBalance(it)) }
-      if (state.capabilities.sponsoredFees || review != null)
+      if (state.showsNetworkFees || review != null)
         DetailRow(
           "Fees",
           review?.feeText(LocalVenue.current.chain) ?: "—",

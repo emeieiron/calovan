@@ -554,7 +554,7 @@ private fun AptosTransactionState.toActionState(): ActionState =
     is AptosTransactionState.Committed -> ActionState.Committed(hash)
     is AptosTransactionState.Failed ->
       ActionState.Failed(
-        message,
+        translateDecibelFailure(message),
         hash,
         committed,
         definitelyNotSubmitted,

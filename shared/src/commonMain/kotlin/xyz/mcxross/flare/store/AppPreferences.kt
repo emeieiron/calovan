@@ -382,16 +382,17 @@ class AppPreferences(private val dataStore: DataStore<Preferences>) {
     builderAddress: String?,
     builderFeeBps: Int,
     builderApproved: Boolean,
+    maxBps: Int = 10,
   ) = updateActiveProfile {
     it.copy(
       builderAddress = builderAddress,
-      builderFeeBps = builderFeeBps.coerceIn(0, 10),
+      builderFeeBps = builderFeeBps.coerceIn(0, maxBps),
       builderApproved = builderApproved,
     )
   }
 
-  suspend fun setBuilderFeeBps(feeBps: Int) = updateActiveProfile {
-    it.copy(builderFeeBps = feeBps.coerceIn(0, 10))
+  suspend fun setBuilderFeeBps(feeBps: Int, maxBps: Int = 10) = updateActiveProfile {
+    it.copy(builderFeeBps = feeBps.coerceIn(0, maxBps))
   }
 
   suspend fun setBuilderAddress(address: String?) = updateActiveProfile {
@@ -402,8 +403,8 @@ class AppPreferences(private val dataStore: DataStore<Preferences>) {
     it.copy(builderApproved = approved)
   }
 
-  suspend fun setSpotBuilderFeeBps(feeBps: Int) = updateActiveProfile {
-    it.copy(spotBuilderFeeBps = feeBps.coerceIn(0, 10))
+  suspend fun setSpotBuilderFeeBps(feeBps: Int, maxBps: Int = 10) = updateActiveProfile {
+    it.copy(spotBuilderFeeBps = feeBps.coerceIn(0, maxBps))
   }
 
   suspend fun setSpotBuilderApproved(approved: Boolean, builderAddress: String) =

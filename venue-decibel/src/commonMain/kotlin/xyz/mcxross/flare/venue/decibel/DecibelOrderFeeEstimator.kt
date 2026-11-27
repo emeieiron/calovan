@@ -303,18 +303,18 @@ internal class DecibelOrderFeeEstimator(
       OrderFeeReview(
         reviewId = "order-fees:${++orderFeeReviewCounter}",
         actions = reviewed.toList(),
-        maximumPerTransactionOctas = maximum,
-        maximumTotalOctas = maximum * commands.size.toULong(),
+        maximumPerTransaction = maximum,
+        maximumTotal = maximum * commands.size.toULong(),
         tradingKeyBalance = apiBalance,
         tradingKeyAddress = api,
         sponsorshipAvailable = sponsorshipAvailable,
-        estimatedFeeOctas =
+        estimatedFee =
           (localQuote?.first?.estimate ?: first.estimate.takeIf { sponsorshipAvailable != false })
             ?.let { if (commands.size == 1) it else entry?.estimate?.plus(it) },
         feePayerAddress = payer,
         feePayerBalance = payerBalance,
         ownerPaysFees = ownerPays,
-        requiredReserveOctas = reserve,
+        requiredReserve = reserve,
         localFeeReady = localQuote != null,
       )
     val plan =

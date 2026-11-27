@@ -22,6 +22,7 @@ import xyz.mcxross.flare.data.SwapAmountKind
 import xyz.mcxross.flare.data.SwapRepository
 import xyz.mcxross.flare.data.TradingRepository
 import xyz.mcxross.flare.data.WalletRepository
+import xyz.mcxross.flare.data.failureMessage
 import xyz.mcxross.flare.data.formatTokenBalance
 import xyz.mcxross.flare.feature.funding.FeeResolver
 import xyz.mcxross.flare.security.VaultPrompt
@@ -39,6 +40,8 @@ internal class PortfolioFundingController(
   private val markets: MarketsRepository,
   private val swaps: SwapRepository?,
   private val capabilities: VenueCapabilities,
+  private val showsNetworkFees: Boolean,
+  private val feeToken: String,
   private val scope: CoroutineScope,
   private val local: MutableStateFlow<PortfolioUiState>,
   private val uiStateProvider: () -> StateFlow<PortfolioUiState>,
@@ -140,7 +143,7 @@ internal class PortfolioFundingController(
       scope.launch { fetchPrimaryUsdcBalance(owner) }
     }
     clearFundingFee()
-    if (capabilities.sponsoredFees)
+    if (showsNetworkFees)
       fundingWarmJob = scope.launch {
         withTimeoutOrNull(5_000) { runSuspendCatching { accounts.warmFundingFees() } }
       }
@@ -224,7 +227,7 @@ internal class PortfolioFundingController(
     val state = local.value
     val mode = state.fundingMode ?: return
     if (
-      !capabilities.sponsoredFees ||
+      !showsNetworkFees ||
         state.busy ||
         fundingSwaps.state.value.step != null ||
         mode !in setOf(FundingMode.DEPOSIT, FundingMode.WITHDRAW)
@@ -332,7 +335,7 @@ internal class PortfolioFundingController(
       is ActionState.Failed -> {
         if (!terminal.definitelyNotSubmitted && !terminal.committed && terminal.reference != null)
           return
-        if (terminal.selfPay?.estimate == null) error(terminal.message)
+        if (terminal.selfPay?.estimate == null) error(terminal.failureMessage(feeToken))
       }
       else -> Unit
     }

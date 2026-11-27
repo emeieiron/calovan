@@ -6,6 +6,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -670,6 +671,11 @@ class HyperliquidAccountRepository(
     feePayment: FeePayment,
   ): Flow<ActionState> = moving { account ->
     funds.vault(account, vaultAddress, false, shares, prompt)
+  }
+
+  fun close() {
+    streamJob?.cancel()
+    scope.cancel()
   }
 
   /** Runs a fund move for the selected account, then reloads what it changed. */

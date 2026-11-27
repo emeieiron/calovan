@@ -48,7 +48,7 @@ private fun FlareActionsPreview() {
 private fun FlareMarketRowPreview() {
   FlareTheme {
     Column(Modifier.fillMaxWidth().background(FlareColors.Canvas).padding(horizontal = 20.dp)) {
-      FlareTopBar(title = "Markets", subtitle = "Decibel perpetuals")
+      FlareTopBar(title = "Markets", subtitle = "Perpetuals")
       MarketListRow(
         asset = AssetIdentity("ETH", "Ethereum", "crypto"),
         price = "$4,318.42",

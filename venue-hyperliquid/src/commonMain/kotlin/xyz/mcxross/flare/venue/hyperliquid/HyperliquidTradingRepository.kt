@@ -3,6 +3,7 @@ package xyz.mcxross.flare.venue.hyperliquid
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
+import xyz.mcxross.flare.data.CancelOrdersUpdate
 import xyz.mcxross.flare.data.ExactAssetBalance
 import xyz.mcxross.flare.data.FeePayment
 import xyz.mcxross.flare.data.PendingTransaction
@@ -24,6 +25,8 @@ import xyz.mcxross.flare.strategies.AutoAmounts
 import xyz.mcxross.flare.venue.VenueCapabilities
 import xyz.mcxross.flare.venue.model.ActionState
 import xyz.mcxross.flare.venue.model.MarginMode
+import xyz.mcxross.flare.venue.model.MarketKind
+import xyz.mcxross.flare.venue.model.OpenOrder
 import xyz.mcxross.flare.venue.model.OpenOrderRef
 import xyz.mcxross.flare.venue.model.OrderType
 import xyz.mcxross.flare.venue.model.TradeAction
@@ -92,6 +95,29 @@ class HyperliquidTradingRepository(
           unavailable("Hyperliquid can’t do this from here. Use setup to enable trading.")
       }
     emit(result)
+  }
+
+  override fun cancelOrders(
+    account: String,
+    orders: List<OpenOrder>,
+    prompt: VaultPrompt,
+    feePayment: FeePayment,
+    resolveKind: (OpenOrder) -> MarketKind,
+  ): Flow<CancelOrdersUpdate> = flow {
+    val ids = orders.mapTo(linkedSetOf()) { it.orderId }
+    execute(
+        TradeAction.CancelOrders(account, orders.map { OpenOrderRef(it.marketId, it.orderId) }),
+        prompt,
+        feePayment,
+      )
+      .collect { state ->
+        when (state) {
+          is ActionState.Pending,
+          is ActionState.Committed -> emit(CancelOrdersUpdate.Sent(ids))
+          is ActionState.Failed -> emit(CancelOrdersUpdate.Failed(ids, state))
+          else -> Unit
+        }
+      }
   }
 
   override suspend fun <T> confirmedAction(prompt: VaultPrompt, block: suspend () -> T): T =

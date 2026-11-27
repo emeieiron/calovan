@@ -49,7 +49,6 @@ import xyz.mcxross.flare.design.FlareConfirmSheet
 import xyz.mcxross.flare.design.FlareIcons
 import xyz.mcxross.flare.design.FlareSheet
 import xyz.mcxross.flare.design.FlareSkeletonBox
-import xyz.mcxross.flare.design.FlareTextField
 import xyz.mcxross.flare.design.LocalVenue
 import xyz.mcxross.flare.design.NoticeTone
 import xyz.mcxross.flare.design.SectionLabel
@@ -202,9 +201,7 @@ fun SettingsScreen(
     val managedReferralVisible = state.referral.enabled || state.referral.pending
     if (
       state.profile.ownerAddress != null &&
-        (offersBuilder ||
-          state.capabilities.referralCodes ||
-          state.referralManaged && managedReferralVisible)
+        (offersBuilder || state.referralManaged && managedReferralVisible)
     ) {
       SectionLabel("Protocol & Rewards")
       if (offersBuilder) {
@@ -224,13 +221,6 @@ fun SettingsScreen(
               state.referral.appliedCode.orEmpty()
             else -> "Enter a referral code"
           },
-          FlareIcons.Gift,
-          onClick = { showReferralSheet = true },
-        )
-      } else if (!state.referralManaged && state.capabilities.referralCodes) {
-        ActionRow(
-          "Referral code",
-          if (state.referralRedeemed) "Code active" else "Enter a referral code",
           FlareIcons.Gift,
           onClick = { showReferralSheet = true },
         )
@@ -406,11 +396,13 @@ fun SettingsScreen(
   if (showBuilderSheet && revokeProduct == null) {
     val preferences = state.preferences
     FlareSheet("Builder support", { showBuilderSheet = false }) {
+      val maxRateText =
+        builderRateLabel(venue.maxBuilderFeeBps.takeIf { it > 0 } ?: state.maxBuilderFeeBps)
       Text(
         "Support Flare with a small share of each order. Perpetuals and spot each have their own " +
-          (if (venue.setup.separateSpotBuilderApproval) "rate and on-chain approval"
+          (if (venue.builderFee?.separateSpotApproval != false) "rate and on-chain approval"
           else "rate, under one on-chain approval") +
-          ", capped at ${builderRateLabel(venue.maxBuilderFeeBps)} by ${venue.displayName}. " +
+          ", capped at $maxRateText by ${venue.displayName}. " +
           "It applies to every trading account in this wallet.",
         color = FlareColors.TextSecondary,
         style = MaterialTheme.typography.bodyMedium,
@@ -427,6 +419,7 @@ fun SettingsScreen(
             title = if (product == MarketKind.PERP) "Perpetuals" else "Spot",
             approved = approved,
             basisPoints = bps,
+            maxRateText = maxRateText,
             pending = state.builderPending == product,
             enabled =
               !state.busy &&
@@ -466,59 +459,27 @@ fun SettingsScreen(
     }
   }
 
-  if (showReferralSheet) {
-    if (state.referralManaged) {
-      FlareSheet("Referral code", { showReferralSheet = false }) {
-        ReferralCodeField(
-          state.referral,
-          { onIntent(SettingsIntent.ChangeReferralCode(it)) },
-          explainIneligible = true,
-        )
-        if (
-          state.referral.eligibility != ReferralEligibility.INELIGIBLE &&
-            state.referral.eligibility != ReferralEligibility.BOUND
-        ) {
-          Spacer(Modifier.height(20.dp))
-          FlareButton(
-            if (state.referral.pending) "Retry referral" else "Apply code",
-            { onIntent(SettingsIntent.RedeemReferralCode) },
-            Modifier.fillMaxWidth(),
-            enabled = state.referral.canApply || state.referral.pending && !state.referral.applying,
-            working = state.referral.applying,
-          )
-        }
-      }
-    } else
-      FlareSheet("Referral code", { showReferralSheet = false }) {
-        Text(
-          "Enter a ${venue.displayName} referral code to link your account and earn trading fee " +
-            "discounts.",
-          color = FlareColors.TextSecondary,
-          style = MaterialTheme.typography.bodyMedium,
-        )
-        Spacer(Modifier.height(16.dp))
-        FlareTextField(
-          value = state.referralCodeInput,
-          onValueChange = { onIntent(SettingsIntent.ChangeReferralCode(it)) },
-          placeholder = "e.g. FLARE2026",
-          modifier = Modifier.fillMaxWidth(),
-          singleLine = true,
-        )
-        state.referralMessage?.let { msg ->
-          ActionNotice(
-            msg,
-            Modifier.padding(top = 12.dp),
-            if (state.referralRedeemed) NoticeTone.INFO else NoticeTone.ALERT,
-          )
-        }
+  if (showReferralSheet && state.referralManaged) {
+    FlareSheet("Referral code", { showReferralSheet = false }) {
+      ReferralCodeField(
+        state.referral,
+        { onIntent(SettingsIntent.ChangeReferralCode(it)) },
+        explainIneligible = true,
+      )
+      if (
+        state.referral.eligibility != ReferralEligibility.INELIGIBLE &&
+          state.referral.eligibility != ReferralEligibility.BOUND
+      ) {
         Spacer(Modifier.height(20.dp))
         FlareButton(
-          text = if (state.busy) "Redeeming…" else "Redeem code",
-          onClick = { onIntent(SettingsIntent.RedeemReferralCode) },
-          modifier = Modifier.fillMaxWidth(),
-          enabled = !state.busy && state.referralCodeInput.isNotBlank() && !state.referralRedeemed,
+          if (state.referral.pending) "Retry referral" else "Apply code",
+          { onIntent(SettingsIntent.RedeemReferralCode) },
+          Modifier.fillMaxWidth(),
+          enabled = state.referral.canApply || state.referral.pending && !state.referral.applying,
+          working = state.referral.applying,
         )
       }
+    }
   }
 
   revokeProduct?.let { product ->
@@ -568,6 +529,7 @@ private fun BuilderProductSection(
   title: String,
   approved: Boolean,
   basisPoints: Int,
+  maxRateText: String,
   pending: Boolean,
   enabled: Boolean,
   onRate: (Int) -> Unit,
@@ -582,7 +544,7 @@ private fun BuilderProductSection(
       Text(
         when {
           pending -> if (approved) "Revoking on-chain…" else "Approving on-chain…"
-          approved -> "Approved on-chain up to 0.10%"
+          approved -> "Approved on-chain up to $maxRateText"
           else -> "Not approved. Picking a rate asks your wallet to approve it."
         },
         Modifier.padding(top = 4.dp),

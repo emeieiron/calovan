@@ -35,17 +35,16 @@ internal fun TradeUiState.orderNetworkFeeText(chain: VenueChain): String {
 /** One reviewed fee: covered by Flare, or what the wallet would pay. */
 internal fun OrderFeeReview.feeText(chain: VenueChain): String {
   if (sponsorshipAvailable != false) return "Covered by Flare"
-  return estimatedFeeOctas?.let { "≈ ${chain.feeAmount(it)}" }
-    ?: "Up to ${chain.feeAmount(maximumTotalOctas)}"
+  return estimatedFee?.let { "≈ ${chain.feeAmount(it)}" }
+    ?: "Up to ${chain.feeAmount(maximumTotal)}"
 }
 
 /** Null unless Flare can't cover the fee and the wallet can't pay it either. */
-internal val OrderFeeReview.paymentError: String?
-  get() =
-    if (sponsorshipAvailable != false || canSelfPay) null
-    else if (localFeeReady == false || feePayerBalance == null)
-      "Couldn’t prepare network fees. Try again."
-    else "Add APT to cover network fees."
+internal fun OrderFeeReview.paymentError(feeToken: String): String? =
+  if (!isPaymentBlocked) null
+  else if (localFeeReady == false || feePayerBalance == null)
+    "Couldn’t prepare network fees. Try again."
+  else "Add $feeToken to cover network fees."
 
 /**
  * "Buy 0.01 BTC" and "Market · Long · 1× cross": the order in two lines, shared by review and
@@ -113,7 +112,7 @@ internal fun ReviewDetails(state: TradeUiState, side: OrderSide) {
       if (state.capabilities.twapInterval)
         DetailRow("Slice interval", "${state.twapFrequencyMinutesInput} min")
     }
-    if (state.capabilities.sponsoredFees || state.feeReview != null) {
+    if (state.showsNetworkFees || state.feeReview != null) {
       DetailRow(
         "Fees",
         state.orderNetworkFeeText(LocalVenue.current.chain),

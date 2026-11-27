@@ -131,7 +131,7 @@ fun PortfolioScreen(
       }
       savedPages.SaveableStateProvider(displayedPage) {
         var query by rememberSaveable { mutableStateOf("") }
-        val protocolVaultTerms = LocalVenue.current.vaultTerms.protocolVault
+        val protocolVaultTerms = LocalVenue.current.vaults.protocolVault
         LazyColumn(
           state = rememberLazyListState(),
           modifier = Modifier.fillMaxWidth().weight(1f),

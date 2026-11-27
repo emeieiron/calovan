@@ -5,6 +5,7 @@ import xyz.mcxross.flare.data.OwnerBackup
 import xyz.mcxross.flare.data.VaultWalletRepository
 import xyz.mcxross.flare.security.ForegroundWalletVault
 import xyz.mcxross.flare.security.VaultPrompt
+import xyz.mcxross.flare.security.VenueWalletVault
 import xyz.mcxross.flare.security.WalletSecretSlot
 import xyz.mcxross.flare.store.AppPreferences
 import xyz.mcxross.kaptos.account.Account
@@ -22,9 +23,14 @@ import xyz.mcxross.kaptos.core.crypto.Secp256k1PrivateKey
  * [xyz.mcxross.flare.data.WalletRepository] and Decibel's [AptosSigningWallet].
  */
 class DefaultWalletRepository(
-  vault: ForegroundWalletVault,
+  venueVault: VenueWalletVault,
   preferences: AppPreferences,
-) : VaultWalletRepository(vault, preferences), AptosSigningWallet {
+) : VaultWalletRepository(venueVault, preferences), AptosSigningWallet {
+  constructor(
+    vault: ForegroundWalletVault,
+    preferences: AppPreferences,
+  ) : this(VenueWalletVault(vault), preferences)
+
   override suspend fun createOwner(prompt: VaultPrompt): OwnerBackup {
     val mnemonic = MnemonicPhrase.generate(MnemonicWordCount.Words12)
     val phrase = mnemonic.reveal()
@@ -76,12 +82,17 @@ class DefaultWalletRepository(
       val address = account.accountAddress.toString()
       val saved = findStandaloneApiProfile(address)
       val id = saved?.id ?: "api_$address"
-      val slot = WalletSecretSlot.API_PRIVATE_KEY.forProfile(id)
-      storeScopedText(slot, validated.value, prompt)
+      storeProfileText(WalletSecretSlot.API_PRIVATE_KEY, id, validated.value, prompt)
       try {
         verify(account)
       } catch (error: Throwable) {
-        if (saved == null) vault.remove(slot, prompt.copy(requireFreshAuthorization = false))
+        if (saved == null) {
+          removeProfileSecret(
+            WalletSecretSlot.API_PRIVATE_KEY,
+            id,
+            prompt.copy(requireFreshAuthorization = false),
+          )
+        }
         throw error
       }
       registerStandaloneApiProfile(id, address, saved)
@@ -126,7 +137,7 @@ class DefaultWalletRepository(
           preferences.setOwnerWallet(actualAddress, current.ownerBackupConfirmed)
         }
       }
-      vault.whileAuthorized(generation) { block(account) }
+      venueVault.whileAuthorized(generation) { block(account) }
     } finally {
       account.close()
     }

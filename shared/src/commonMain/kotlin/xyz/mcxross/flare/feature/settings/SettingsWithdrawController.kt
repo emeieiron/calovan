@@ -31,7 +31,6 @@ import xyz.mcxross.flare.feature.funding.FeeResolver
 import xyz.mcxross.flare.security.VaultPrompt
 import xyz.mcxross.flare.security.isAuthorizationCancelled
 import xyz.mcxross.flare.store.AppPreferences
-import xyz.mcxross.flare.venue.VenueCapabilities
 import xyz.mcxross.flare.venue.model.ActionState
 
 internal class SettingsWithdrawController(
@@ -39,7 +38,7 @@ internal class SettingsWithdrawController(
   private val accounts: AccountRepository,
   private val credentials: CredentialParser,
   private val walletBalances: WalletBalanceRepository?,
-  private val capabilities: VenueCapabilities,
+  private val showsNetworkFees: Boolean,
   private val chainName: String,
   private val withdrawalNetwork: String,
   private val scope: CoroutineScope,
@@ -136,7 +135,7 @@ internal class SettingsWithdrawController(
   fun openWithdraw() {
     withdrawFeeVisible = true
     withdrawWarmJob?.cancel()
-    if (capabilities.sponsoredFees)
+    if (showsNetworkFees)
       withdrawWarmJob = scope.launch {
         withTimeoutOrNull(5_000) { runSuspendCatching { accounts.warmFundingFees() } }
       }
@@ -166,7 +165,7 @@ internal class SettingsWithdrawController(
     val units = decimalUnits(current.withdrawAmount, "USDC amount", 6).getOrNull()
     if (
       !withdrawFeeVisible ||
-        !capabilities.sponsoredFees ||
+        !showsNetworkFees ||
         current.withdrawing ||
         current.withdrawOnVenue ||
         context == null ||

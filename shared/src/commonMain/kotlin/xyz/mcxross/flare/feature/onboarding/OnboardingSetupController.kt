@@ -20,7 +20,7 @@ import xyz.mcxross.flare.data.CredentialParser
 import xyz.mcxross.flare.data.FeePayment
 import xyz.mcxross.flare.data.TradingRepository
 import xyz.mcxross.flare.data.WalletRepository
-import xyz.mcxross.flare.design.actionFailure
+import xyz.mcxross.flare.design.lateActionFailure
 import xyz.mcxross.flare.feature.referrals.ReferralController
 import xyz.mcxross.flare.feature.referrals.ReferralEligibility
 import xyz.mcxross.flare.feature.referrals.ReferralRepository
@@ -29,6 +29,7 @@ import xyz.mcxross.flare.security.VaultPrompt
 import xyz.mcxross.flare.security.isAuthorizationCancelled
 import xyz.mcxross.flare.store.AccountProfile
 import xyz.mcxross.flare.store.AppPreferences
+import xyz.mcxross.flare.venue.BuilderFeeConfig
 import xyz.mcxross.flare.venue.VenueSetup
 import xyz.mcxross.flare.venue.model.ActionState
 import xyz.mcxross.flare.venue.model.TradingAccountStatus
@@ -42,9 +43,7 @@ internal class OnboardingSetupController(
   private val referrals: ReferralRepository?,
   private val referralController: ReferralController,
   private val setup: VenueSetup,
-  private val builderAddress: String,
-  private val builderFeeBps: Int,
-  private val maxBuilderFeeBps: Int,
+  private val builderFee: BuilderFeeConfig?,
   private val setupPrompt: VaultPrompt,
   private val scope: CoroutineScope,
   private val local: MutableStateFlow<OnboardingUiState>,
@@ -452,9 +451,10 @@ internal class OnboardingSetupController(
         VaultPrompt("Import trading account", "Confirm your identity"),
       )
       preferences.setBuilderSupport(
-        builderAddress = builderAddress.takeIf(String::isNotBlank),
+        builderAddress = builderFee?.address,
         builderFeeBps = 0,
         builderApproved = false,
+        maxBps = builderFee?.maxBps ?: 10,
       )
       onFinishSetup()
     }
@@ -498,42 +498,45 @@ internal class OnboardingSetupController(
       VaultPrompt(title = "Enable trading", subtitle = "Confirm your identity"),
       feePayment = feePayment,
     )
+    val builder = builderFee
     if (activeProfile()?.builderApproved == true) {
       // Approved by an earlier attempt; nothing to send again.
-    } else if (setup.builderFee && local.value.builderOptIn && builderAddress.isNotBlank()) {
+    } else if (builder != null && builder.offeredInSetup && local.value.builderOptIn) {
       val approval = runSuspendCatching {
         // Always sponsored: agreeing to pay for enabling trading isn't agreeing to pay for this
         // too.
         accounts.approveBuilderFee(
-          builderAddress = builderAddress,
-          feeBps = maxBuilderFeeBps.toUInt(),
+          builderAddress = builder.address,
+          feeBps = builder.maxBps.toUInt(),
           prompt =
             VaultPrompt(title = "Approve builder support", subtitle = "Confirm your identity"),
           feePayment = FeePayment.SPONSORED,
         )
       }
       if (approval.getOrNull() is ActionState.Committed) {
-        preferences.setBuilderFeeBps(builderFeeBps)
+        preferences.setBuilderFeeBps(builder.defaultBps, maxBps = builder.maxBps)
       } else {
         preferences.setBuilderSupport(
-          builderAddress = builderAddress,
+          builderAddress = builder.address,
           builderFeeBps = 0,
           builderApproved = false,
+          maxBps = builder.maxBps,
         )
         val reason =
           (approval.getOrNull() as? ActionState.Failed)?.message
             ?: approval.exceptionOrNull()?.message
         val outcome = "Trading is enabled, but builder support wasn’t turned on."
-        val explained = actionFailure(reason, outcome).takeIf { it.startsWith(outcome) } ?: outcome
+        val explained = lateActionFailure(reason, outcome)
         local.value =
           local.value.copy(builderNotice = "$explained You can turn it on later in Settings.")
         return
       }
     } else {
       preferences.setBuilderSupport(
-        builderAddress = builderAddress.takeIf(String::isNotBlank),
+        builderAddress = builderFee?.address,
         builderFeeBps = 0,
         builderApproved = false,
+        maxBps = builderFee?.maxBps ?: 10,
       )
     }
     onFinishSetup()

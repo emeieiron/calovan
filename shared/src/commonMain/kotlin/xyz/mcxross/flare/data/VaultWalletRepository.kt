@@ -5,6 +5,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import xyz.mcxross.flare.security.ForegroundWalletVault
 import xyz.mcxross.flare.security.VaultPrompt
+import xyz.mcxross.flare.security.VenueWalletVault
 import xyz.mcxross.flare.security.WalletSecretSlot
 import xyz.mcxross.flare.store.AccountProfile
 import xyz.mcxross.flare.store.AppPreferences
@@ -14,13 +15,18 @@ import xyz.mcxross.flare.store.AppPreferences
  * only chain-specific key generation, normalization, verification, and signer scoping.
  */
 abstract class VaultWalletRepository(
-  protected val vault: ForegroundWalletVault,
+  protected val venueVault: VenueWalletVault,
   protected val preferences: AppPreferences,
 ) : WalletRepository {
-  override val authorizationGeneration: Long
-    get() = vault.generation
+  constructor(
+    vault: ForegroundWalletVault,
+    preferences: AppPreferences,
+  ) : this(VenueWalletVault(vault), preferences)
 
-  override fun requireAuthorization(generation: Long) = vault.requireVisit(generation)
+  override val authorizationGeneration: Long
+    get() = venueVault.generation
+
+  override fun requireAuthorization(generation: Long) = venueVault.requireVisit(generation)
 
   override val profile: Flow<WalletProfile> =
     preferences.values.map {
@@ -35,8 +41,8 @@ abstract class VaultWalletRepository(
 
   /** Removing every key of a profile forgets it, and the next stored profile becomes active. */
   override suspend fun removeOwner(prompt: VaultPrompt) {
-    vault.remove(
-      activeSlot(WalletSecretSlot.OWNER_MNEMONIC),
+    removeActiveSecret(
+      WalletSecretSlot.OWNER_MNEMONIC,
       prompt.copy(requireFreshAuthorization = true),
     )
     preferences.setOwnerWallet(null, backupConfirmed = false)
@@ -45,27 +51,27 @@ abstract class VaultWalletRepository(
   override suspend fun removeApiWallet(prompt: VaultPrompt) =
     removeActiveApiWallet(prompt, requireFreshAuthorization = true)
 
-  override fun lock() = vault.lock()
+  override fun lock() = venueVault.lock()
 
   override suspend fun confirmIdentity(prompt: VaultPrompt) {
     val saved = preferences.values.first()
     val signing =
       if (saved.apiWalletAddress != null) WalletSecretSlot.API_PRIVATE_KEY
       else WalletSecretSlot.OWNER_MNEMONIC
-    vault.read(activeSlot(signing), prompt.copy(requireFreshAuthorization = true)).fill(0)
+    venueVault
+      .read(signing, saved.activeProfileId, prompt.copy(requireFreshAuthorization = true))
+      .fill(0)
   }
 
-  protected suspend fun activeSlot(slot: WalletSecretSlot): WalletSecretSlot =
-    slot.forProfile(preferences.values.first().activeProfileId)
-
-  protected suspend fun storeScopedText(
-    slot: WalletSecretSlot,
+  protected suspend fun storeProfileText(
+    base: WalletSecretSlot,
+    profileId: String,
     value: String,
     prompt: VaultPrompt,
   ) {
     val bytes = value.encodeToByteArray()
     try {
-      vault.store(slot, bytes, prompt)
+      venueVault.store(base, profileId, bytes, prompt)
     } finally {
       bytes.fill(0)
     }
@@ -75,16 +81,26 @@ abstract class VaultWalletRepository(
     slot: WalletSecretSlot,
     value: String,
     prompt: VaultPrompt,
-  ) = storeScopedText(activeSlot(slot), value, prompt)
+  ) = storeProfileText(slot, preferences.values.first().activeProfileId, value, prompt)
 
   protected suspend fun readActiveText(slot: WalletSecretSlot, prompt: VaultPrompt): String {
-    val bytes = vault.read(activeSlot(slot), prompt)
+    val profileId = preferences.values.first().activeProfileId
+    val bytes = venueVault.read(slot, profileId, prompt)
     return try {
       bytes.decodeToString()
     } finally {
       bytes.fill(0)
     }
   }
+
+  protected suspend fun removeProfileSecret(
+    base: WalletSecretSlot,
+    profileId: String,
+    prompt: VaultPrompt,
+  ) = venueVault.remove(base, profileId, prompt)
+
+  private suspend fun removeActiveSecret(base: WalletSecretSlot, prompt: VaultPrompt) =
+    removeProfileSecret(base, preferences.values.first().activeProfileId, prompt)
 
   protected suspend fun exportValidated(
     slot: WalletSecretSlot,
@@ -98,7 +114,7 @@ abstract class VaultWalletRepository(
     prompt: VaultPrompt,
   ): OwnerBackup {
     val id = "owner_$address"
-    storeScopedText(WalletSecretSlot.OWNER_MNEMONIC.forProfile(id), phrase, prompt)
+    storeProfileText(WalletSecretSlot.OWNER_MNEMONIC, id, phrase, prompt)
     preferences.registerProfile(
       AccountProfile(
         id,
@@ -117,7 +133,7 @@ abstract class VaultWalletRepository(
   ): String {
     val saved = preferences.values.first().profiles.firstOrNull { it.ownerAddress == address }
     val id = saved?.id ?: "owner_$address"
-    storeScopedText(WalletSecretSlot.OWNER_MNEMONIC.forProfile(id), credential, prompt)
+    storeProfileText(WalletSecretSlot.OWNER_MNEMONIC, id, credential, prompt)
     preferences.registerProfile(
       (saved ?: AccountProfile(id)).copy(ownerAddress = address, ownerBackupConfirmed = true),
     )
@@ -157,8 +173,8 @@ abstract class VaultWalletRepository(
     prompt: VaultPrompt,
     requireFreshAuthorization: Boolean,
   ) {
-    vault.remove(
-      activeSlot(WalletSecretSlot.API_PRIVATE_KEY),
+    removeActiveSecret(
+      WalletSecretSlot.API_PRIVATE_KEY,
       prompt.copy(requireFreshAuthorization = requireFreshAuthorization),
     )
     // Setup must run again before this device can trade, so record that before forgetting the key.

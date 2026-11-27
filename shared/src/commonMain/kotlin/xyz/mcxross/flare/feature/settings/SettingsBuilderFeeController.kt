@@ -7,14 +7,13 @@ import xyz.mcxross.flare.data.AccountRepository
 import xyz.mcxross.flare.data.FeePayment
 import xyz.mcxross.flare.security.VaultPrompt
 import xyz.mcxross.flare.store.AppPreferences
-import xyz.mcxross.flare.venue.VenueCapabilities
 import xyz.mcxross.flare.venue.model.ActionState
 import xyz.mcxross.flare.venue.model.MarketKind
 
 internal class SettingsBuilderFeeController(
   private val preferences: AppPreferences,
   private val accounts: AccountRepository,
-  private val capabilities: VenueCapabilities,
+  private val showsNetworkFees: Boolean,
   private val maxBuilderFeeBps: Int,
   private val local: MutableStateFlow<SettingsUiState>,
   private val launchAction: (String, suspend () -> Unit) -> Unit,
@@ -54,8 +53,8 @@ internal class SettingsBuilderFeeController(
         return@launchAction
       }
       when (product) {
-        MarketKind.PERP -> preferences.setBuilderFeeBps(basisPoints)
-        MarketKind.SPOT -> preferences.setSpotBuilderFeeBps(basisPoints)
+        MarketKind.PERP -> preferences.setBuilderFeeBps(basisPoints, maxBps = maxBuilderFeeBps)
+        MarketKind.SPOT -> preferences.setSpotBuilderFeeBps(basisPoints, maxBps = maxBuilderFeeBps)
       }
     }
 
@@ -117,7 +116,7 @@ internal class SettingsBuilderFeeController(
     basisPoints: Int?,
   ): Boolean {
     val estimate =
-      (result as? ActionState.Failed)?.selfPay?.estimate?.takeIf { capabilities.sponsoredFees }
+      (result as? ActionState.Failed)?.selfPay?.estimate?.takeIf { showsNetworkFees }
         ?: return false
     local.update { it.copy(builderSelfPay = BuilderSelfPay(product, basisPoints, estimate)) }
     return true

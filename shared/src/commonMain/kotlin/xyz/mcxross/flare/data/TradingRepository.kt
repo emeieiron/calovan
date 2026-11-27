@@ -1,9 +1,12 @@
 package xyz.mcxross.flare.data
 
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
 import kotlinx.serialization.Serializable
 import xyz.mcxross.flare.security.VaultPrompt
 import xyz.mcxross.flare.venue.model.ActionState
+import xyz.mcxross.flare.venue.model.MarketKind
+import xyz.mcxross.flare.venue.model.OpenOrder
 import xyz.mcxross.flare.venue.model.TradeAction
 
 @Serializable
@@ -33,32 +36,41 @@ data class ReconciliationResult(val finalized: Int, val unresolved: Int)
 data class OrderFeeReview(
   val reviewId: String,
   val actions: List<TradeAction>,
-  val maximumPerTransactionOctas: ULong,
-  val maximumTotalOctas: ULong,
+  val maximumPerTransaction: ULong,
+  val maximumTotal: ULong,
   val tradingKeyBalance: ULong?,
   val tradingKeyAddress: String,
   /** Deployment policy; null means that availability could not be established. */
   val sponsorshipAvailable: Boolean? = null,
   /** Null while a prerequisite transaction prevents a truthful complete-order estimate. */
-  val estimatedFeeOctas: ULong? = null,
+  val estimatedFee: ULong? = null,
   val feePayerAddress: String = tradingKeyAddress,
   val feePayerBalance: ULong? = tradingKeyBalance,
   val ownerPaysFees: Boolean = false,
-  /** Buffered signed gas reserve for the first phase; later phases are checked after simulation. */
-  val requiredReserveOctas: ULong? = null,
+  /** Buffered signed fee reserve for the first phase; later phases are checked after simulation. */
+  val requiredReserve: ULong? = null,
   /** False when a local payer's exact transaction could not be simulated successfully. */
   val localFeeReady: Boolean? = null,
 ) {
   val canSelfPay: Boolean
     get() =
       localFeeReady != false &&
-        feePayerBalance?.let { it >= (requiredReserveOctas ?: maximumTotalOctas) } == true
+        feePayerBalance?.let { it >= (requiredReserve ?: maximumTotal) } == true
+
+  val isPaymentBlocked: Boolean
+    get() = sponsorshipAvailable == false && !canSelfPay
 
   val fundingDeficit: ULong?
     get() = feePayerBalance?.let {
-      val required = requiredReserveOctas ?: maximumTotalOctas
+      val required = requiredReserve ?: maximumTotal
       if (it < required) required - it else 0uL
     }
+}
+
+sealed interface CancelOrdersUpdate {
+  data class Sent(val orderIds: Set<String>) : CancelOrdersUpdate
+
+  data class Failed(val orderIds: Set<String>, val failure: ActionState.Failed) : CancelOrdersUpdate
 }
 
 /**
@@ -78,6 +90,30 @@ interface TradingRepository {
     feePayment: FeePayment = FeePayment.SPONSORED,
     onPrepared: suspend (String) -> Unit = {},
   ): Flow<ActionState>
+
+  /** Cancels a set of open orders, reporting each submitted batch/order and any failure. */
+  fun cancelOrders(
+    account: String,
+    orders: List<OpenOrder>,
+    prompt: VaultPrompt,
+    feePayment: FeePayment = FeePayment.WALLET_FALLBACK,
+    resolveKind: (OpenOrder) -> MarketKind = { it.kind },
+  ): Flow<CancelOrdersUpdate> = flow {
+    for (order in orders) {
+      val action =
+        if (order.isPositionTpSl) {
+          TradeAction.CancelPositionTpSl(account, order.marketId, order.orderId)
+        } else {
+          TradeAction.CancelOrder(account, order.marketId, order.orderId, resolveKind(order))
+        }
+      var failed: ActionState.Failed? = null
+      execute(action, prompt, feePayment).collect { state ->
+        if (state is ActionState.Pending) emit(CancelOrdersUpdate.Sent(setOf(order.orderId)))
+        if (state is ActionState.Failed) failed = state
+      }
+      failed?.let { emit(CancelOrdersUpdate.Failed(setOf(order.orderId), it)) }
+    }
+  }
 
   /** Reads a bounded fee budget without requesting wallet authorization or signing. */
   suspend fun prepareOrderFees(actions: List<TradeAction>): OrderFeeReview? = null
@@ -120,5 +156,5 @@ interface TradingRepository {
 }
 
 /** A declined fee only fails an action when the wallet can't pay it either. */
-fun ActionState.Failed.failureMessage(): String =
-  if (selfPay != null) "Add APT to cover network fees." else message
+fun ActionState.Failed.failureMessage(feeToken: String): String =
+  if (selfPay != null) "Add $feeToken to cover network fees." else message

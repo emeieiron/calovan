@@ -107,8 +107,8 @@ sealed interface TradeAction {
   ) : TradeAction
 
   /**
-   * Cancels several open orders in one request. Only venues with
-   * [xyz.mcxross.flare.venue.VenueCapabilities.batchCancel] accept it.
+   * Cancels several open orders in one request. Venues with a dedicated multi-order cancel override
+   * [xyz.mcxross.flare.data.TradingRepository.cancelOrders] to execute them together.
    */
   data class CancelOrders(override val account: String, val orders: List<OpenOrderRef>) :
     TradeAction

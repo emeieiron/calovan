@@ -5,10 +5,16 @@ import androidx.datastore.preferences.core.Preferences
 import kotlinx.cinterop.ExperimentalForeignApi
 import platform.Foundation.NSApplicationSupportDirectory
 import platform.Foundation.NSFileManager
+import platform.Foundation.NSRecursiveLock
 import platform.Foundation.NSUserDomainMask
 
+private val dataStoresLock = NSRecursiveLock()
+private val dataStores = mutableMapOf<String, DataStore<Preferences>>()
+
 @OptIn(ExperimentalForeignApi::class)
-fun iosPreferencesDataStore(): DataStore<Preferences> = createPreferencesDataStore {
+fun iosPreferencesDataStore(
+  namespace: VenueStorageNamespace = VenueStorageNamespace.LegacySingleVenue,
+): DataStore<Preferences> {
   val directory =
     requireNotNull(
       NSFileManager.defaultManager
@@ -23,5 +29,11 @@ fun iosPreferencesDataStore(): DataStore<Preferences> = createPreferencesDataSto
     ) {
       "Application Support directory is unavailable"
     }
-  "$directory/$PreferencesFileName"
+  val path = "$directory/${namespace.preferencesFileName}"
+  dataStoresLock.lock()
+  return try {
+    dataStores.getOrPut(path) { createPreferencesDataStore { path } }
+  } finally {
+    dataStoresLock.unlock()
+  }
 }

@@ -12,16 +12,14 @@ import xyz.mcxross.flare.data.formatBalance
 import xyz.mcxross.flare.data.formatQuantity
 import xyz.mcxross.flare.data.formatTokenBalance
 import xyz.mcxross.flare.security.VaultPrompt
-import xyz.mcxross.flare.venue.VaultMinimums
-import xyz.mcxross.flare.venue.VaultTerms
+import xyz.mcxross.flare.venue.VaultPolicy
 import xyz.mcxross.flare.venue.model.ActionState
 import xyz.mcxross.flare.venue.model.VaultSummary
 
 internal class PortfolioVaultsController(
   private val accounts: AccountRepository,
   private val vaultsRepository: VaultsRepository?,
-  private val vaultMinimums: VaultMinimums?,
-  private val vaultTerms: VaultTerms,
+  private val vaultPolicy: VaultPolicy,
   private val scope: CoroutineScope,
   private val local: MutableStateFlow<PortfolioUiState>,
   private val launchAction: (String, suspend () -> Unit) -> Unit,
@@ -124,7 +122,7 @@ internal class PortfolioVaultsController(
       local.update { it.copy(actionError = "Enter a valid positive amount") }
       return
     }
-    val minimums = vaultMinimums
+    val minimums = vaultPolicy.minimums
     if (mode == VaultActionMode.DEPOSIT && minimums != null && parsedAmount < minimums.deposit) {
       local.update {
         it.copy(
@@ -151,7 +149,7 @@ internal class PortfolioVaultsController(
         local.update {
           it.copy(
             actionError =
-              if (vaultTerms.stakeInUsdc) "You can redeem up to ${formatBalance(maxShares)}."
+              if (vaultPolicy.stakeInUsdc) "You can redeem up to ${formatBalance(maxShares)}."
               else
                 "You cannot redeem more than your balance of ${formatTokenBalance(maxShares)} shares.",
           )

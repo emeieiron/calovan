@@ -26,7 +26,6 @@ import xyz.mcxross.flare.design.lateActionFailure
 import xyz.mcxross.flare.feature.trade.paymentError
 import xyz.mcxross.flare.security.VaultPrompt
 import xyz.mcxross.flare.store.AppPreferences
-import xyz.mcxross.flare.venue.VenueCapabilities
 import xyz.mcxross.flare.venue.model.ActionState
 import xyz.mcxross.flare.venue.model.OrderCheck
 import xyz.mcxross.flare.venue.model.OrderRequest
@@ -40,7 +39,8 @@ internal class PortfolioPositionController(
   private val markets: MarketsRepository,
   private val marketDetails: MarketDetailsRepository,
   private val preferences: AppPreferences,
-  private val capabilities: VenueCapabilities,
+  private val showsNetworkFees: Boolean,
+  private val feeToken: String,
   private val scope: CoroutineScope,
   private val local: MutableStateFlow<PortfolioUiState>,
   private val uiStateProvider: () -> StateFlow<PortfolioUiState>,
@@ -150,9 +150,9 @@ internal class PortfolioPositionController(
     closeReviewMarket = market
     reviewedClose = null
     local.update {
-      it.copy(closeReview = null, closeReviewLoading = capabilities.sponsoredFees)
+      it.copy(closeReview = null, closeReviewLoading = showsNetworkFees)
     }
-    if (!capabilities.sponsoredFees) return
+    if (!showsNetworkFees) return
     closeReviewJob = scope.launch {
       val reviewed = runSuspendCatching { reviewClose(market) }.getOrNull()
       reviewedClose = reviewed
@@ -178,7 +178,7 @@ internal class PortfolioPositionController(
       if (closeReviewMarket == market) closeReviewJob?.join() else closeReviewJob?.cancel()
       val reviewed =
         reviewedClose?.takeIf { it.market == market && it.fresh() }
-          ?: if (capabilities.sponsoredFees) {
+          ?: if (showsNetworkFees) {
             local.update { it.copy(closeReviewLoading = true) }
             try {
               runSuspendCatching { reviewClose(market) }.getOrNull()
@@ -203,7 +203,7 @@ internal class PortfolioPositionController(
       }
       val review = reviewed.review
       local.update { it.copy(closeReview = review) }
-      review.paymentError?.let { error(it) }
+      review.paymentError(feeToken)?.let { error(it) }
       coroutineScope {
         val accountRead = readAccount()
         trading.confirmedOrderFees(review, review.canSelfPay, prompt) {
@@ -356,12 +356,12 @@ internal class PortfolioPositionController(
           local.update {
             it.copy(
               positionNotice =
-                lateActionFailure(outcome.failureMessage(), "Your position stayed open."),
+                lateActionFailure(outcome.failureMessage(feeToken), "Your position stayed open."),
             )
           }
           return
         }
-        error(outcome.failureMessage())
+        error(outcome.failureMessage(feeToken))
       }
       else -> settled()
     }

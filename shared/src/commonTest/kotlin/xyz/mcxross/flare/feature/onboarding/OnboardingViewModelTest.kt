@@ -43,6 +43,7 @@ import xyz.mcxross.flare.testing.SetupBackupWords
 import xyz.mcxross.flare.testing.SetupCredentials
 import xyz.mcxross.flare.testing.SetupTrading
 import xyz.mcxross.flare.testing.SetupWallets
+import xyz.mcxross.flare.venue.BuilderFeeConfig
 import xyz.mcxross.flare.venue.VenueSetup
 import xyz.mcxross.flare.venue.model.ActionState
 import xyz.mcxross.flare.venue.model.TradingAccount
@@ -82,9 +83,10 @@ class OnboardingViewModelTest {
     val vm =
       viewModel(
         accounts,
-        VenueSetup(tradingAccounts = false, builderFee = false),
+        VenueSetup(tradingAccounts = false),
         preferences,
         ownerWallets(preferences),
+        builderFee = null,
       )
     backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
 
@@ -107,13 +109,13 @@ class OnboardingViewModelTest {
       SetupAccounts(preferences).apply {
         approveResult =
           ActionState.Failed(
-            "Move abort in 0x1::dex_accounts_entry: EBUILDER_SUBACCOUNT_NOT_FOUND(0x1):",
+            "Flare’s builder account isn’t set up on the exchange yet.",
           )
       }
     val vm =
       viewModel(
         accounts,
-        VenueSetup(tradingAccounts = false, builderFee = true),
+        VenueSetup(tradingAccounts = false),
         preferences,
         ownerWallets(preferences),
       )
@@ -169,9 +171,9 @@ class OnboardingViewModelTest {
         VenueSetup(
           tradingAccounts = false,
           openTradingAccount = false,
-          builderFee = false,
           enableTrading = false,
         ),
+        builderFee = null,
       )
     backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
     val completed =
@@ -917,20 +919,20 @@ class OnboardingViewModelTest {
     preferences: AppPreferences = AppPreferences(MemoryPreferences()),
     wallets: SetupWallets = SetupWallets(),
     referrals: ReferralRepository? = null,
+    builderFee: BuilderFeeConfig? = testVenue().builderFee,
   ) =
     OnboardingViewModel(
       wallets = wallets,
       credentials = SetupCredentials,
       accounts = accounts,
       preferences = preferences,
-      venue = testVenue(setup = setup),
+      venue = testVenue(setup = setup).copy(builderFee = builderFee),
       trading = SetupTrading,
       referrals = referrals,
     )
 
   private companion object {
-    val HyperliquidSetup =
-      VenueSetup(tradingAccounts = false, openTradingAccount = false, builderFee = false)
+    val HyperliquidSetup = VenueSetup(tradingAccounts = false, openTradingAccount = false)
     const val OWNER = SETUP_OWNER
     const val PHRASE = SETUP_PHRASE
   }

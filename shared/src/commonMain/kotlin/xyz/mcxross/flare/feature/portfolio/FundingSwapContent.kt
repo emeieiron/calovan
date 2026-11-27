@@ -27,11 +27,14 @@ import xyz.mcxross.flare.venue.model.ActionState
 /** The input stays visible while debounced quotes update beneath it. */
 @Composable
 internal fun FundingSwapContent(state: FundingSwapState, onIntent: (PortfolioIntent) -> Unit) {
+  val chain = LocalVenue.current.chain
   val capacity = state.capacity
   val quote = state.quote
   val pending = state.step == FundingSwapStep.PENDING
   val exactInput = state.amountKind == SwapAmountKind.EXACT_INPUT
-  val inputDecimals = capacity?.input?.decimals ?: 8
+  val inputSymbol = capacity?.inputSymbol ?: chain.feeToken
+  val outputSymbol = capacity?.outputSymbol ?: "USDC"
+  val inputDecimals = capacity?.input?.decimals ?: chain.feeTokenDecimals
   val outputDecimals = capacity?.output?.decimals ?: 6
   val decimals = if (exactInput) inputDecimals else outputDecimals
   val pay =
@@ -44,7 +47,7 @@ internal fun FundingSwapContent(state: FundingSwapState, onIntent: (PortfolioInt
   val tooMuch = exactInput && capacity != null && units != null && units > capacity.maximumInput
   val invalid = state.inputAmount.isNotBlank() && units == null
   BackBar(
-    if (pending) "Swap pending" else "Swap for USDC",
+    if (pending) "Swap pending" else "Swap for $outputSymbol",
     {
       onIntent(if (pending) PortfolioIntent.CloseFunding else PortfolioIntent.BackFromSwap)
     },
@@ -76,11 +79,11 @@ internal fun FundingSwapContent(state: FundingSwapState, onIntent: (PortfolioInt
           onIntent(PortfolioIntent.ChangeSwapAmount(it, SwapAmountKind.EXACT_INPUT))
         },
         label = "You pay",
-        unit = "APT",
+        unit = inputSymbol,
         placeholder = "0.00",
         availableText =
           capacity?.let {
-            "Available: ${formatTokenBalance(it.maximumInput.toDecimalString(inputDecimals))} APT"
+            "Available: ${formatTokenBalance(it.maximumInput.toDecimalString(inputDecimals))} $inputSymbol"
           } ?: "Available: —",
         onMaxClick = if (state.canSwap) ({ onIntent(PortfolioIntent.UseMaximumSwap) }) else null,
         enabled = !state.working,
@@ -88,7 +91,7 @@ internal fun FundingSwapContent(state: FundingSwapState, onIntent: (PortfolioInt
         supportingText =
           when {
             tooMuch ->
-              "Available to swap: ${formatTokenBalance(capacity!!.maximumInput.toDecimalString(inputDecimals))} APT after fees."
+              "Available to swap: ${formatTokenBalance(capacity!!.maximumInput.toDecimalString(inputDecimals))} $inputSymbol after fees."
             exactInput && invalid -> "Use up to $inputDecimals decimal places."
             else -> null
           },
@@ -101,7 +104,7 @@ internal fun FundingSwapContent(state: FundingSwapState, onIntent: (PortfolioInt
           onIntent(PortfolioIntent.ChangeSwapAmount(it, SwapAmountKind.EXACT_OUTPUT))
         },
         label = "You receive",
-        unit = "USDC",
+        unit = outputSymbol,
         placeholder = "0.00",
         enabled = !state.working,
         isError = !exactInput && invalid,
@@ -114,7 +117,7 @@ internal fun FundingSwapContent(state: FundingSwapState, onIntent: (PortfolioInt
         QuoteValueRow(
           "Receive at least",
           quote?.let {
-            "${it.minimumOutput.toULong().toDecimalString(outputDecimals)} USDC"
+            "${it.minimumOutput.toULong().toDecimalString(outputDecimals)} $outputSymbol"
           } ?: "—",
           loading = state.quoting,
         )
@@ -122,7 +125,7 @@ internal fun FundingSwapContent(state: FundingSwapState, onIntent: (PortfolioInt
         QuoteValueRow(
           "Pay up to",
           quote?.let {
-            "${it.maximumInput.toULong().toDecimalString(inputDecimals)} APT"
+            "${it.maximumInput.toULong().toDecimalString(inputDecimals)} $inputSymbol"
           } ?: "—",
           loading = state.quoting,
         )

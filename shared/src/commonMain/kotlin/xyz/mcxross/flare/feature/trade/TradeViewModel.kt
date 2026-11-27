@@ -116,25 +116,25 @@ data class TradeUiState(
   val spotBuilderApproved: Boolean = false,
   val twapDurationMinutesInput: String = "60",
   val twapFrequencyMinutesInput: String = "1",
+  val showsNetworkFees: Boolean = true,
+  val feeToken: String = "",
 ) {
   /** The order is on its way or landed: its receipt shows while it settles. */
   val orderSent: Boolean
     get() = transaction is ActionState.Pending || transaction is ActionState.Committed
 
   val orderFeePaymentBlocked: Boolean
-    get() = orderFeePaymentError != null
+    get() = feeReview?.isPaymentBlocked == true
 
   val orderFeesNeedRetry: Boolean
     get() = orderFeePaymentBlocked || feeReviewError != null
 
   val orderFeePaymentError: String?
-    get() = feeReview?.paymentError
+    get() = feeReview?.paymentError(feeToken)
 
   /** The fee estimate retained on a definite sponsorship rejection. */
   val selfPayEstimate: ULong?
-    get() =
-      if (capabilities.sponsoredFees) (transaction as? ActionState.Failed)?.selfPay?.estimate
-      else null
+    get() = if (showsNetworkFees) (transaction as? ActionState.Failed)?.selfPay?.estimate else null
 
   fun availableDisplay(side: OrderSide): String? {
     val isSpot = quote?.market?.kind == MarketKind.SPOT
@@ -204,7 +204,14 @@ class TradeViewModel(
 ) : ViewModel() {
   private val capabilities = venue.capabilities
   private val defaultBuilderAddress = venue.builderAddress
-  private val mutableUiState = MutableStateFlow(TradeUiState(capabilities = capabilities))
+  private val mutableUiState =
+    MutableStateFlow(
+      TradeUiState(
+        capabilities = capabilities,
+        showsNetworkFees = venue.feePolicy.showsNetworkFees,
+        feeToken = venue.chain.feeToken,
+      ),
+    )
   val uiState: StateFlow<TradeUiState> = mutableUiState.asStateFlow()
 
   private data class OrderInputIdentity(

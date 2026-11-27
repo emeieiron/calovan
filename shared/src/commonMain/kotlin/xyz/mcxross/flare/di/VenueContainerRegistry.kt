@@ -1,0 +1,99 @@
+package xyz.mcxross.flare.di
+
+import io.ktor.client.HttpClient
+import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.client.plugins.websocket.WebSockets
+import io.ktor.serialization.kotlinx.json.json
+import kotlinx.serialization.json.Json
+import org.koin.core.KoinApplication
+import org.koin.dsl.koinApplication
+import xyz.mcxross.flare.core.FlareRuntimeConfig
+import xyz.mcxross.flare.feature.settings.DirectJevKeyChecker
+import xyz.mcxross.flare.feature.settings.JevKeyChecker
+import xyz.mcxross.flare.jev.JevClient
+import xyz.mcxross.flare.security.ForegroundWalletVault
+import xyz.mcxross.flare.store.VenueStorageNamespace
+import xyz.mcxross.flare.store.VenueStorageProvider
+import xyz.mcxross.flare.venue.Venue
+
+/** Process-wide clients and foreground vault shared across all venue containers. */
+class FlareAppRoot(val walletVault: ForegroundWalletVault) {
+  val httpClient: HttpClient = HttpClient {
+    install(ContentNegotiation) {
+      json(
+        Json {
+          ignoreUnknownKeys = true
+          explicitNulls = false
+        },
+      )
+    }
+    install(WebSockets)
+  }
+
+  val jevHttpClient: HttpClient = HttpClient {
+    followRedirects = false
+    install(ContentNegotiation) {
+      json(
+        Json {
+          ignoreUnknownKeys = true
+          explicitNulls = false
+        },
+      )
+    }
+    install(HttpTimeout) {
+      requestTimeoutMillis = 10_000
+      connectTimeoutMillis = 10_000
+      socketTimeoutMillis = 10_000
+    }
+  }
+
+  val jevClient: JevClient = JevClient(jevHttpClient)
+  val jevKeyChecker: JevKeyChecker = DirectJevKeyChecker(jevHttpClient)
+
+  fun close() {
+    jevClient.close()
+    jevHttpClient.close()
+    httpClient.close()
+  }
+}
+
+class VenueContainer(
+  val venue: Venue,
+  val namespace: VenueStorageNamespace,
+  val koinApplication: KoinApplication,
+) {
+  fun close() {
+    koinApplication.close()
+  }
+}
+
+/**
+ * Caches one isolated Koin container per [VenueStorageNamespace] so switching venues or recreating
+ * an Android activity reuses the open Room database and DataStore instance.
+ */
+class VenueContainerRegistry(
+  val root: FlareAppRoot,
+  private val storageProvider: VenueStorageProvider,
+  private val namespaceForVenue: (Venue) -> VenueStorageNamespace,
+) {
+  private val containers = mutableMapOf<VenueStorageNamespace, VenueContainer>()
+
+  fun containerFor(venue: Venue): VenueContainer {
+    val namespace = namespaceForVenue(venue)
+    return containers.getOrPut(namespace) {
+      val storage = storageProvider.storageFor(venue, namespace)
+      val runtime = FlareRuntimeConfig(network = venue.descriptor.network)
+      val application = koinApplication {
+        modules(flareVenueModule(root = root, venue = venue, runtime = runtime, storage = storage))
+      }
+      VenueContainer(venue = venue, namespace = namespace, koinApplication = application)
+    }
+  }
+
+  fun close() {
+    containers.values.forEach(VenueContainer::close)
+    containers.clear()
+    root.close()
+  }
+}

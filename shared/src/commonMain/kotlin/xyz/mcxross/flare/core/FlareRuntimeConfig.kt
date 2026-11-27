@@ -9,7 +9,7 @@ data class FlareRuntimeConfig(
 ) {
   init {
     require(appOrigin == "flare://mobile") {
-      "The application origin must match the fixed Worker authentication domain"
+      "The application origin must match the configured authentication domain"
     }
   }
 }

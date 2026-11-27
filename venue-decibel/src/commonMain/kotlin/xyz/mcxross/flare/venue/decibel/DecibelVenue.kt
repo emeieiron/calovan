@@ -6,6 +6,7 @@ import org.koin.core.module.Module
 import org.koin.core.module.dsl.bind
 import org.koin.core.module.dsl.singleOf
 import org.koin.dsl.module
+import org.koin.dsl.onClose
 import xyz.mcxross.flare.core.FlareRuntimeConfig
 import xyz.mcxross.flare.data.AccountRepository
 import xyz.mcxross.flare.data.ChartRepository
@@ -21,11 +22,15 @@ import xyz.mcxross.flare.data.WalletRepository
 import xyz.mcxross.flare.decibel.DecibelClient
 import xyz.mcxross.flare.decibel.DecibelConfig
 import xyz.mcxross.flare.decibel.DecibelDeployment
+import xyz.mcxross.flare.security.VenueWalletVault
 import xyz.mcxross.flare.strategies.StrategyMarketFeed
+import xyz.mcxross.flare.venue.BuilderFeeConfig
+import xyz.mcxross.flare.venue.FeePolicy
 import xyz.mcxross.flare.venue.Network
 import xyz.mcxross.flare.venue.ProtocolVaultTerms
+import xyz.mcxross.flare.venue.StakeUnit
 import xyz.mcxross.flare.venue.VaultMinimums
-import xyz.mcxross.flare.venue.VaultTerms
+import xyz.mcxross.flare.venue.VaultPolicy
 import xyz.mcxross.flare.venue.Venue
 import xyz.mcxross.flare.venue.VenueCapabilities
 import xyz.mcxross.flare.venue.VenueChain
@@ -53,7 +58,6 @@ class DecibelVenue(private val config: DecibelRuntimeConfig = DecibelRuntimeConf
           name = "Aptos",
           feeToken = "APT",
           feeTokenDecimals = 8,
-          minimumFeeTopUp = 1_000_000uL,
           depositAssets = listOf("USDC", "APT"),
         ),
       capabilities = Capabilities,
@@ -63,14 +67,23 @@ class DecibelVenue(private val config: DecibelRuntimeConfig = DecibelRuntimeConf
           transactionUrlTemplate =
             "https://explorer.aptoslabs.com/txn/${VenueExplorer.REFERENCE}?network=mainnet",
         ),
+      feePolicy = FeePolicy.SponsoredWithFallback,
       proxyUrl = config.workerBaseUrl,
-      builderAddress = config.defaultBuilderAddress,
-      builderFeeBps = config.defaultBuilderFeeBps.toInt(),
-      maxBuilderFeeBps = 10,
+      builderFee =
+        config.defaultBuilderAddress.takeIf(String::isNotBlank)?.let {
+          BuilderFeeConfig(
+            address = it,
+            defaultBps = config.defaultBuilderFeeBps.toInt(),
+            maxBps = 10,
+            separateSpotApproval = true,
+            offeredInSetup = true,
+          )
+        },
       rewardPointsName = "Amps",
       referralGate = "Your code appears once you have traded $25,000 all time.",
-      vaultTerms =
-        VaultTerms(
+      vaults =
+        VaultPolicy(
+          stakeUnit = StakeUnit.SHARES,
           protocolVault =
             ProtocolVaultTerms(
               summary =
@@ -83,8 +96,8 @@ class DecibelVenue(private val config: DecibelRuntimeConfig = DecibelRuntimeConf
             "Pledged shares count toward your margin at a discount and still move with the " +
               "vault. If your account is liquidated they are burned through the vault rather " +
               "than sold, and you cannot redeem them while they back a position.",
+          minimums = VaultMinimums(deposit = 10.0, redemptionShares = 5.0, vaults = "DLP vaults"),
         ),
-      vaultMinimums = VaultMinimums(deposit = 10.0, redemptionShares = 5.0, vaults = "DLP vaults"),
     )
 
   override fun module(): Module = decibelModule(config)
@@ -96,11 +109,8 @@ class DecibelVenue(private val config: DecibelRuntimeConfig = DecibelRuntimeConf
         spot = true,
         twap = true,
         subaccounts = true,
-        sponsoredFees = true,
-        networkFeeTopUp = true,
         inAppDeposit = true,
         perpSpotTransfer = false,
-        referralCodes = false, // The optional referral module owns entry points and eligibility.
       )
   }
 }
@@ -115,10 +125,9 @@ private fun decibelModule(config: DecibelRuntimeConfig) = module {
   single { config }
   single<CredentialParser> { DecibelCredentialParser }
   // One wallet and one session, each seen through the neutral and the Decibel interface.
-  singleOf(::DefaultWalletRepository) {
-    bind<WalletRepository>()
-    bind<AptosSigningWallet>()
-  }
+  single<DefaultWalletRepository> { DefaultWalletRepository(get<VenueWalletVault>(), get()) }
+  single<WalletRepository> { get<DefaultWalletRepository>() }
+  single<AptosSigningWallet> { get<DefaultWalletRepository>() }
   singleOf(::WorkerSessionRepository) {
     bind<SessionRepository>()
     bind<AptosSessionRepository>()
@@ -202,7 +211,10 @@ private fun decibelModule(config: DecibelRuntimeConfig) = module {
     bind<TradingRepository>()
     bind<DecibelTrading>()
   }
-  single { DefaultAccountRepository(get(), get(), get(), get(), get(), getOrNull()) }
+  single { DefaultAccountRepository(get(), get(), get(), get(), get(), getOrNull()) } onClose
+    {
+      it?.close()
+    }
   single<AccountRepository> { get<DefaultAccountRepository>() }
   single<VaultsRepository> { get<DefaultAccountRepository>() }
   single<RewardsRepository> { get<DefaultAccountRepository>() }

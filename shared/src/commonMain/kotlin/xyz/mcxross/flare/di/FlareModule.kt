@@ -9,6 +9,7 @@ import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.plugins.websocket.WebSockets
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.serialization.json.Json
+import org.koin.core.module.Module
 import org.koin.core.module.dsl.bind
 import org.koin.core.module.dsl.singleOf
 import org.koin.core.module.dsl.viewModel
@@ -35,15 +36,20 @@ import xyz.mcxross.flare.feature.trade.TradeViewModel
 import xyz.mcxross.flare.jev.JevClient
 import xyz.mcxross.flare.security.ForegroundWalletVault
 import xyz.mcxross.flare.security.JevCredentials
+import xyz.mcxross.flare.security.VenueWalletVault
 import xyz.mcxross.flare.store.AppPreferences
 import xyz.mcxross.flare.store.FlareDatabase
+import xyz.mcxross.flare.store.PreferencesSwapOperationStore
+import xyz.mcxross.flare.store.SwapOperationStore
+import xyz.mcxross.flare.store.VenueStorage
+import xyz.mcxross.flare.store.VenueStorageNamespace
 import xyz.mcxross.flare.store.buildFlareDatabase
 import xyz.mcxross.flare.strategies.DecisionModel
 import xyz.mcxross.flare.venue.Venue
 
 /**
- * The bindings every Flare build shares: networking, storage, the wallet vault, the asset catalog
- * and the ViewModels. The exchange's repositories come from [Venue.module], loaded alongside.
+ * The bindings every Flare build shares in a single-venue configuration, wrapping root clients and
+ * storage alongside [venueModule].
  */
 fun flareModule(
   venue: Venue,
@@ -53,7 +59,6 @@ fun flareModule(
   walletVault: ForegroundWalletVault,
 ) = module {
   includes(venue.module())
-  // Screens read what the venue supports, and how it names things, from its descriptor.
   single { venue.descriptor }
   single { runtime }
   single {
@@ -68,18 +73,7 @@ fun flareModule(
       }
       install(WebSockets)
     }
-  }
-  single { buildFlareDatabase(databaseBuilder) }
-  single { get<FlareDatabase>().marketCacheDao() }
-  single { get<FlareDatabase>().assetCatalogDao() }
-  single { get<FlareDatabase>().transactionJournalDao() }
-  single { preferences }
-  single { walletVault }
-  singleOf(::AppPreferences)
-  single<xyz.mcxross.flare.store.SwapOperationStore> {
-    xyz.mcxross.flare.store.PreferencesSwapOperationStore(get())
-  }
-  singleOf(::JevCredentials)
+  } onClose { it?.close() }
   single(named("jev")) {
     HttpClient {
       followRedirects = false
@@ -99,12 +93,62 @@ fun flareModule(
     }
   } onClose { it?.close() }
   single { JevClient(get(named("jev"))) } onClose { it?.close() }
+  single<JevKeyChecker> { DirectJevKeyChecker(get(named("jev"))) }
+  single { walletVault }
+  single<VenueStorageNamespace> { VenueStorageNamespace.LegacySingleVenue }
+  includes(
+    venueStorageAndFeatureModule(
+      databaseBuilder = databaseBuilder,
+      preferences = preferences,
+    ),
+  )
+}
+
+/**
+ * Isolated per-venue module bridging process-wide [root] clients and foreground vault with
+ * [storage]-namespaced database, preferences, wallet vault facade, and ViewModels.
+ */
+fun flareVenueModule(
+  root: FlareAppRoot,
+  venue: Venue,
+  runtime: FlareRuntimeConfig,
+  storage: VenueStorage,
+): Module = module {
+  single { root.httpClient }
+  single(named("jev")) { root.jevHttpClient }
+  single { root.jevClient }
+  single { root.jevKeyChecker }
+  single { root.walletVault }
+  single { storage.namespace }
+  single { venue.descriptor }
+  single { runtime }
+  includes(
+    venueStorageAndFeatureModule(
+      databaseBuilder = storage.databaseBuilder,
+      preferences = storage.preferences,
+    ),
+  )
+  includes(venue.module())
+}
+
+private fun venueStorageAndFeatureModule(
+  databaseBuilder: RoomDatabase.Builder<FlareDatabase>,
+  preferences: DataStore<Preferences>,
+) = module {
+  single { VenueWalletVault(get(), get()) }
+  single { buildFlareDatabase(databaseBuilder) } onClose { it?.close() }
+  single { get<FlareDatabase>().marketCacheDao() }
+  single { get<FlareDatabase>().assetCatalogDao() }
+  single { get<FlareDatabase>().transactionJournalDao() }
+  single { preferences }
+  singleOf(::AppPreferences)
+  single<SwapOperationStore> { PreferencesSwapOperationStore(get()) }
+  singleOf(::JevCredentials)
   single<DecisionModel> {
     val credentials = get<JevCredentials>()
     val client = get<JevClient>()
     DecisionModel { query -> credentials.withKey { key -> client.evaluate(query, key) } }
   }
-  single<JevKeyChecker> { DirectJevKeyChecker(get(named("jev"))) }
   viewModelOf(::JevSettingsViewModel)
   single {
     AutoTradingRuntime(get(), get(), get(), get(), get(), get(), get(), get(), get())
@@ -112,7 +156,10 @@ fun flareModule(
   viewModelOf(::AutoTradingViewModel)
   viewModel { StrategiesViewModel(get(), get(), get(), get(), get(), get()) }
   single { AccountSetupGate(get(), get()) }
-  singleOf(::DefaultAssetCatalogRepository) { bind<AssetCatalogRepository>() }
+  singleOf(::DefaultAssetCatalogRepository) { bind<AssetCatalogRepository>() } onClose
+    {
+      it?.close()
+    }
   viewModelOf(::MarketsViewModel)
   viewModel { OnboardingViewModel(get(), get(), get(), get(), get(), get(), getOrNull()) }
   // Only venues with vaults bind a VaultsRepository.
@@ -134,7 +181,7 @@ fun flareModule(
   }
   viewModelOf(::OrdersViewModel)
   viewModelOf(::TradeViewModel)
-  // Only venues with a backend session (Decibel's Worker) or reward programs bind those ports.
+  // Only venues with a backend session or reward programs bind those ports.
   viewModel {
     SettingsViewModel(
       preferences = get(),

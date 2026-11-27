@@ -18,6 +18,7 @@ import xyz.mcxross.flare.venue.model.TradingKey
 data class SettingsUiState(
   /** What the venue supports; screens hide the rest. */
   val capabilities: VenueCapabilities = VenueCapabilities.All,
+  val showsNetworkFees: Boolean = true,
   /** What the wallet still needs when its setup was left for later; its actions wait meanwhile. */
   val setupNeed: SetupNeed? = null,
   val preferences: FlarePreferences = FlarePreferences(),
@@ -27,6 +28,7 @@ data class SettingsUiState(
   val walletBalances: List<WalletTokenBalance> = emptyList(),
   val proxyUrl: String = "",
   val defaultBuilderAddress: String = "",
+  val maxBuilderFeeBps: Int = 10,
   val revealedSecretLabel: String? = null,
   val revealedSecret: String? = null,
   val delegations: List<TradingKey> = emptyList(),
@@ -39,9 +41,6 @@ data class SettingsUiState(
   val creatingSubaccount: Boolean = false,
   val referral: ReferralUiState = ReferralUiState(),
   val referralManaged: Boolean = false,
-  val referralCodeInput: String = "",
-  val referralRedeemed: Boolean = false,
-  val referralMessage: String? = null,
   val rewards: Rewards? = null,
   val withdrawDestination: String = "",
   /** Sending to another account on the venue rather than withdrawing off it. */

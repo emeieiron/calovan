@@ -67,10 +67,9 @@ import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
-import org.koin.compose.KoinApplication
+import org.koin.compose.KoinIsolatedContext
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
-import org.koin.dsl.koinConfiguration
 import xyz.mcxross.flare.core.FlareRuntimeConfig
 import xyz.mcxross.flare.data.AccountRepository
 import xyz.mcxross.flare.data.AccountSetupGate
@@ -99,7 +98,8 @@ import xyz.mcxross.flare.design.pagePushEnter
 import xyz.mcxross.flare.design.pagePushExit
 import xyz.mcxross.flare.design.rememberFlareIgnition
 import xyz.mcxross.flare.design.rememberReducedMotion
-import xyz.mcxross.flare.di.flareModule
+import xyz.mcxross.flare.di.FlareAppRoot
+import xyz.mcxross.flare.di.VenueContainerRegistry
 import xyz.mcxross.flare.feature.auto.AutoTradingRuntime
 import xyz.mcxross.flare.feature.markets.MarketsRoute
 import xyz.mcxross.flare.feature.onboarding.LocalCredentialParser
@@ -115,10 +115,14 @@ import xyz.mcxross.flare.feature.trade.TradeRoute
 import xyz.mcxross.flare.security.ForegroundWalletVault
 import xyz.mcxross.flare.security.JevCredentials
 import xyz.mcxross.flare.security.VaultPrompt
+import xyz.mcxross.flare.security.VenueWalletVault
 import xyz.mcxross.flare.security.WalletSecretSlot
 import xyz.mcxross.flare.security.WalletVault
 import xyz.mcxross.flare.store.AppPreferences
 import xyz.mcxross.flare.store.FlareDatabase
+import xyz.mcxross.flare.store.VenueStorage
+import xyz.mcxross.flare.store.VenueStorageNamespace
+import xyz.mcxross.flare.store.VenueStorageProvider
 import xyz.mcxross.flare.store.adoptNetwork
 import xyz.mcxross.flare.store.setupPending
 import xyz.mcxross.flare.venue.Venue
@@ -155,29 +159,61 @@ fun App(
   preferences: DataStore<Preferences>,
   walletVault: WalletVault,
 ) {
+  val storage =
+    remember(databaseBuilder, preferences) {
+      VenueStorage(databaseBuilder, preferences, VenueStorageNamespace.LegacySingleVenue)
+    }
+  App(
+    venues = listOf(venue),
+    activeVenueId = venue.descriptor.id,
+    storageProvider = VenueStorageProvider { _, _ -> storage },
+    walletVault = walletVault,
+    namespaceForVenue = { VenueStorageNamespace.LegacySingleVenue },
+  )
+}
+
+/**
+ * Multi-venue Flare host: each [Venue] runs inside its own isolated Koin container and
+ * [VenueStorageNamespace] while sharing process-wide HTTP clients and [walletVault].
+ */
+@Composable
+fun App(
+  venues: List<Venue>,
+  activeVenueId: String,
+  storageProvider: VenueStorageProvider,
+  walletVault: WalletVault,
+  namespaceForVenue: (Venue) -> VenueStorageNamespace = {
+    VenueStorageNamespace.Namespaced(it.descriptor.id)
+  },
+) {
+  require(venues.isNotEmpty()) { "At least one venue is required" }
+  val activeVenue = venues.firstOrNull { it.descriptor.id == activeVenueId } ?: venues.first()
   val foregroundVault = remember(walletVault) { ForegroundWalletVault(walletVault) }
-  val runtimeConfig = remember(venue) { FlareRuntimeConfig(network = venue.descriptor.network) }
-  KoinApplication(
-    configuration =
-      koinConfiguration {
-        modules(flareModule(venue, runtimeConfig, databaseBuilder, preferences, foregroundVault))
-      },
-  ) {
-    CompositionLocalProvider(
-      LocalTransactionExplorer provides
-        remember(venue) { TransactionExplorer(venue.descriptor.explorer) },
-      LocalVenue provides venue.descriptor,
-      LocalCredentialParser provides koinInject<CredentialParser>(),
-    ) {
-      FlareTheme { FlareAppFlow() }
+  val root = remember(foregroundVault) { FlareAppRoot(foregroundVault) }
+  val registry =
+    remember(root, storageProvider, namespaceForVenue) {
+      VenueContainerRegistry(root, storageProvider, namespaceForVenue)
+    }
+  DisposableEffect(registry) { onDispose { registry.close() } }
+  val container = remember(registry, activeVenue) { registry.containerFor(activeVenue) }
+  key(activeVenue.descriptor.id) {
+    KoinIsolatedContext(context = container.koinApplication) {
+      CompositionLocalProvider(
+        LocalTransactionExplorer provides
+          remember(activeVenue) { TransactionExplorer(activeVenue.descriptor.explorer) },
+        LocalVenue provides activeVenue.descriptor,
+        LocalCredentialParser provides koinInject<CredentialParser>(),
+      ) {
+        FlareTheme { FlareAppFlow(activeVenue.descriptor.id) }
+      }
     }
   }
 }
 
 @Composable
-private fun FlareAppFlow() {
+private fun FlareAppFlow(venueId: String) {
   val appPreferences: AppPreferences = koinInject()
-  val vault: ForegroundWalletVault = koinInject()
+  val vault: VenueWalletVault = koinInject()
   val jevCredentials: JevCredentials = koinInject()
   val autoTrading: AutoTradingRuntime = koinInject()
   val runtime: FlareRuntimeConfig = koinInject()
@@ -196,6 +232,13 @@ private fun FlareAppFlow() {
   var foreground by remember { mutableStateOf(true) }
   var retry by remember { mutableStateOf(0) }
   var unlockError by remember { mutableStateOf<String?>(null) }
+  DisposableEffect(venueId, autoTrading, accounts, vault) {
+    onDispose {
+      autoTrading.pause("Switched venue")
+      accounts.setForeground(false)
+      vault.lock()
+    }
+  }
   LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
     foreground = false
     accounts.setForeground(false)
@@ -223,10 +266,10 @@ private fun FlareAppFlow() {
         val slots =
           persisted!!.profiles.flatMap { profile ->
             listOfNotNull(
-              WalletSecretSlot.OWNER_MNEMONIC.forProfile(profile.id).takeIf {
+              (WalletSecretSlot.OWNER_MNEMONIC to profile.id).takeIf {
                 profile.ownerAddress != null
               },
-              WalletSecretSlot.API_PRIVATE_KEY.forProfile(profile.id).takeIf {
+              (WalletSecretSlot.API_PRIVATE_KEY to profile.id).takeIf {
                 profile.apiWalletAddress != null
               },
             )
@@ -353,7 +396,9 @@ private fun FlareAppFlow() {
         DisposableEffect(walletViewModels) { onDispose { walletViewModels.viewModelStore.clear() } }
         CompositionLocalProvider(LocalWalletViewModels provides walletViewModels) {
           key(lastCompletedProfileId, shellAccount) {
-            savedScreens.SaveableStateProvider("shell:$lastCompletedProfileId:$shellAccount") {
+            savedScreens.SaveableStateProvider(
+              "shell:$venueId:$lastCompletedProfileId:$shellAccount",
+            ) {
               FlareShell(
                 startTab = currentTab,
                 accountChanged = shellAccount != selectedAccount,

@@ -7,6 +7,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -527,6 +528,11 @@ class DefaultAccountRepository(
     feePayment: FeePayment,
   ): Flow<ActionState> =
     vaultsHandler.setCollateral(vaultAddress, shares, pledge, prompt, feePayment)
+
+  fun close() {
+    streamJob?.cancel()
+    scope.cancel()
+  }
 
   private companion object {
     const val BACKFILL_INTERVAL_MS = 2_000L

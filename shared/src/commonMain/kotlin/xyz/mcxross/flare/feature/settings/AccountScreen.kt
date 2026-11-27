@@ -964,7 +964,7 @@ private fun WithdrawReview(
       DetailRow("Recipient gets", "${formatQuantity((it - fee).coerceAtLeast(0.0), 6)} USDC")
     }
   }
-  if (state.capabilities.sponsoredFees)
+  if (state.showsNetworkFees)
     DetailRow(
       "Fees",
       state.withdrawNetworkFee?.let { fee ->

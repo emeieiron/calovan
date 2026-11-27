@@ -112,18 +112,23 @@ fun FundingSheet(state: PortfolioUiState, onIntent: (PortfolioIntent) -> Unit) {
       !isDeposit ||
         !swap.supported ||
         swap.balanceCurrent && swap.capacity != null && swap.balanceError == null
+    val venue = LocalVenue.current
+    val inputSymbol = swap.capacity?.inputSymbol ?: venue.chain.feeToken
+    val outputSymbol = swap.capacity?.outputSymbol ?: "USDC"
+    val outputDecimals = swap.capacity?.output?.decimals ?: 6
     val availableText =
       when {
         !walletKnown -> "Available: —"
         isDeposit && swap.capacity != null ->
-          "Available: ${formatTokenBalance(swap.capacity.outputBalance.toDecimalString(swap.capacity.output.decimals))} USDC"
-        else -> "Available: ${formatTokenBalance(availableUsdc)} USDC"
+          "Available: ${formatTokenBalance(swap.capacity.outputBalance.toDecimalString(outputDecimals))} $outputSymbol"
+        else -> "Available: ${formatTokenBalance(availableUsdc)} $outputSymbol"
       }
     val amount = state.fundingAmount.toDoubleOrNull()
     val fee =
       withdrawal?.feeUsdc?.toDoubleOrNull()?.takeIf { mode == FundingMode.WITHDRAW && it > 0.0 }
     // Guard at the field: an amount above the balance is flagged before anything is signed.
-    val units = decimalUnits(state.fundingAmount, "USDC amount", 6).getOrNull()
+    val units =
+      decimalUnits(state.fundingAmount, "$outputSymbol amount", outputDecimals).getOrNull()
     val exceedsAvailable =
       if (isDeposit && swap.capacity != null) units != null && units > swap.capacity.outputBalance
       else amount != null && amount > availableUsdc + FUNDING_EPSILON
@@ -140,7 +145,7 @@ fun FundingSheet(state: PortfolioUiState, onIntent: (PortfolioIntent) -> Unit) {
         !exceedsAvailable &&
         !belowFee &&
         !transferPending &&
-        (!state.capabilities.sponsoredFees || state.fundingNetworkFee != null)
+        (!state.showsNetworkFees || state.fundingNetworkFee != null)
     val needsUsdc =
       isDeposit &&
         (swap.capacity?.outputBalance == 0uL || (swap.shortfall(state.fundingAmount) ?: 0uL) > 0uL)
@@ -150,9 +155,9 @@ fun FundingSheet(state: PortfolioUiState, onIntent: (PortfolioIntent) -> Unit) {
         {
           val maxStr =
             if (isDeposit && swap.capacity != null)
-              swap.capacity.outputBalance.toDecimalString(swap.capacity.output.decimals)
+              swap.capacity.outputBalance.toDecimalString(outputDecimals)
             else if (availableUsdc % 1.0 == 0.0) availableUsdc.toLong().toString()
-            else formatQuantity(availableUsdc, 6)
+            else formatQuantity(availableUsdc, outputDecimals)
           onIntent(PortfolioIntent.ChangeFundingAmount(maxStr, immediate = true))
         }
       } else null
@@ -272,7 +277,7 @@ fun FundingSheet(state: PortfolioUiState, onIntent: (PortfolioIntent) -> Unit) {
         value = state.fundingAmount,
         onValueChange = { onIntent(PortfolioIntent.ChangeFundingAmount(it)) },
         label = "Amount",
-        unit = "USDC",
+        unit = outputSymbol,
         availableText = availableText,
         onMaxClick = maxClick,
         placeholder = "0.00",
@@ -281,8 +286,9 @@ fun FundingSheet(state: PortfolioUiState, onIntent: (PortfolioIntent) -> Unit) {
         supportingText =
           when {
             walletKnown && exceedsAvailable && !offerSwap ->
-              "Available: ${if (isDeposit && swap.capacity != null) formatTokenBalance(swap.capacity.outputBalance.toDecimalString(6)) else formatTokenBalance(availableUsdc)} USDC."
-            fee != null -> "${formatQuantity(fee, 6)} USDC of it pays the withdrawal fee."
+              "Available: ${if (isDeposit && swap.capacity != null) formatTokenBalance(swap.capacity.outputBalance.toDecimalString(outputDecimals)) else formatTokenBalance(availableUsdc)} $outputSymbol."
+            fee != null ->
+              "${formatQuantity(fee, outputDecimals)} $outputSymbol of it pays the withdrawal fee."
             else -> null
           },
         modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
@@ -290,21 +296,21 @@ fun FundingSheet(state: PortfolioUiState, onIntent: (PortfolioIntent) -> Unit) {
       if (offerSwap) {
         val shortfall = swap.shortfall(state.fundingAmount)?.takeIf { it > 0uL }
         Text(
-          if (shortfall != null) "${shortfall.toDecimalString(6)} USDC needed"
+          if (shortfall != null) "${shortfall.toDecimalString(outputDecimals)} $outputSymbol needed"
           else
-            "${formatTokenBalance(swap.capacity!!.maximumInput.toDecimalString(swap.capacity.input.decimals))} APT available to swap",
+            "${formatTokenBalance(swap.capacity!!.maximumInput.toDecimalString(swap.capacity.input.decimals))} $inputSymbol available to swap",
           Modifier.padding(top = 12.dp),
           style = MaterialTheme.typography.bodySmall,
           color = FlareColors.TextSecondary,
         )
       } else if (needsUsdc && walletKnown && swap.capacity != null && !swap.canSwap) {
         ActionNotice(
-          "Available to swap: ${formatTokenBalance(swap.capacity.maximumInput.toDecimalString(swap.capacity.input.decimals))} APT after fees.",
+          "Available to swap: ${formatTokenBalance(swap.capacity.maximumInput.toDecimalString(swap.capacity.input.decimals))} $inputSymbol after fees.",
           Modifier.padding(top = 12.dp),
         )
       } else if (isDeposit && walletKnown && swap.canSwap && !transferPending) {
         Text(
-          "Swap APT for USDC",
+          "Swap $inputSymbol for $outputSymbol",
           Modifier.clickable(enabled = !state.busy, role = Role.Button) {
               onIntent(PortfolioIntent.BeginFundingSwap)
             }
@@ -321,7 +327,7 @@ fun FundingSheet(state: PortfolioUiState, onIntent: (PortfolioIntent) -> Unit) {
       (state.actionError ?: state.fundingFeeError)?.let { error ->
         ActionNotice(error, Modifier.padding(top = 12.dp), NoticeTone.ALERT)
       }
-      if (state.capabilities.sponsoredFees && !offerSwap && units != null && units > 0uL) {
+      if (state.showsNetworkFees && !offerSwap && units != null && units > 0uL) {
         DetailRow(
           "Fees",
           state.fundingNetworkFee?.let { fee ->
@@ -334,7 +340,7 @@ fun FundingSheet(state: PortfolioUiState, onIntent: (PortfolioIntent) -> Unit) {
         text =
           when {
             state.busy -> "Transferring…"
-            offerSwap -> "Swap APT for USDC"
+            offerSwap -> "Swap $inputSymbol for $outputSymbol"
             transferPending -> "Transfer pending"
             mode == FundingMode.DEPOSIT -> "Transfer to trading account"
             mode == FundingMode.TO_SPOT -> "Move to spot"

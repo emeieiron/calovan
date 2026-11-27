@@ -64,6 +64,8 @@ sealed interface HoldingsPreview {
 data class PortfolioUiState(
   /** What the venue supports; screens hide the rest. */
   val capabilities: VenueCapabilities = VenueCapabilities.All,
+  val showsNetworkFees: Boolean = true,
+  val feeToken: String = "",
   /** What the wallet still needs when its setup was left for later; its actions wait meanwhile. */
   val setupNeed: SetupNeed? = null,
   /** What the venue calls its reward points, such as Amps. */

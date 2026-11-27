@@ -45,7 +45,8 @@ internal class DecibelTransactionReconciler(
           journal.remove(reference)
           if (hash != reference) journal.remove(hash)
           if (response.success) ActionState.Committed(hash)
-          else ActionState.Failed(response.vmStatus, hash, committed = true)
+          else
+            ActionState.Failed(translateDecibelFailure(response.vmStatus), hash, committed = true)
         }
       }
     }

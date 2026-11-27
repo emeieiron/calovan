@@ -220,7 +220,7 @@ internal class DecibelCommandExecutor(
                             check(
                               price == orderPlan.options.gasUnitPrice &&
                                 limit <= checkNotNull(orderPlan.options.maxGasAmount) &&
-                                currentFee.maximum <= orderPlan.review.maximumPerTransactionOctas,
+                                currentFee.maximum <= orderPlan.review.maximumPerTransaction,
                             ) {
                               "The order network fee exceeds the reviewed limit"
                             }
@@ -247,7 +247,7 @@ internal class DecibelCommandExecutor(
                             orderPlan.phaseFees[orderPhase] =
                               currentFee.copy(covered = payment == FeePayment.SPONSORED)
                             check(
-                              orderPlan.totalFee().maximum <= orderPlan.review.maximumTotalOctas,
+                              orderPlan.totalFee().maximum <= orderPlan.review.maximumTotal,
                             ) {
                               "The order network fee exceeds the reviewed total"
                             }

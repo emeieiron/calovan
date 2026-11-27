@@ -8,6 +8,7 @@ import xyz.mcxross.flare.hyperliquid.signing.EvmSigner
 import xyz.mcxross.flare.hyperliquid.signing.FastKryptoSigner
 import xyz.mcxross.flare.security.ForegroundWalletVault
 import xyz.mcxross.flare.security.VaultPrompt
+import xyz.mcxross.flare.security.VenueWalletVault
 import xyz.mcxross.flare.security.WalletSecretSlot
 import xyz.mcxross.flare.store.AppPreferences
 
@@ -17,9 +18,14 @@ import xyz.mcxross.flare.store.AppPreferences
  * and identified by their EIP-55 addresses.
  */
 class HyperliquidWalletRepository(
-  vault: ForegroundWalletVault,
+  venueVault: VenueWalletVault,
   preferences: AppPreferences,
-) : VaultWalletRepository(vault, preferences), HyperliquidSigningWallet {
+) : VaultWalletRepository(venueVault, preferences), HyperliquidSigningWallet {
+  constructor(
+    vault: ForegroundWalletVault,
+    preferences: AppPreferences,
+  ) : this(VenueWalletVault(vault), preferences)
+
   override suspend fun createOwner(prompt: VaultPrompt): OwnerBackup {
     val phrase = EvmKeys.generateMnemonic()
     val address = EvmKeys.address(EvmKeys.privateKeyFromMnemonic(phrase))
@@ -55,7 +61,7 @@ class HyperliquidWalletRepository(
     verify(address)
     val saved = findStandaloneApiProfile(address) { stored, expected -> stored.sameAs(expected) }
     val id = saved?.id ?: "api_$address"
-    storeScopedText(WalletSecretSlot.API_PRIVATE_KEY.forProfile(id), normalized, prompt)
+    storeProfileText(WalletSecretSlot.API_PRIVATE_KEY, id, normalized, prompt)
     registerStandaloneApiProfile(id, address, saved)
     return address
   }
@@ -93,7 +99,7 @@ class HyperliquidWalletRepository(
         if (slot == WalletSecretSlot.OWNER_MNEMONIC) it.ownerAddress else it.apiWalletAddress
       }
     check(expected.sameAs(signer.address)) { "The stored key doesn’t match this account" }
-    return vault.whileAuthorized(generation) { block(signer) }
+    return venueVault.whileAuthorized(generation) { block(signer) }
   }
 
   override suspend fun exportOwnerMnemonic(prompt: VaultPrompt): String =

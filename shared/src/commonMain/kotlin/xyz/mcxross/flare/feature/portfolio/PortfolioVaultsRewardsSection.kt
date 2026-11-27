@@ -64,7 +64,7 @@ internal fun VaultDetails(
   val position = state.accountVaults.firstOrNull { it.vault.address == vault.address }
   if (vault.description.isNotBlank())
     Text(vault.description, Modifier.padding(bottom = 20.dp), color = FlareColors.TextSecondary)
-  val stakeInUsdc = LocalVenue.current.vaultTerms.stakeInUsdc
+  val stakeInUsdc = LocalVenue.current.vaults.stakeInUsdc
   position?.let {
     SectionLabel("Your stake")
     DetailRow("Value", formatBalance(it.value))
@@ -104,7 +104,7 @@ internal fun VaultDetails(
     )
   }
   if (vault.kind == VaultKind.PROTOCOL) {
-    LocalVenue.current.vaultTerms.protocolVault?.let {
+    LocalVenue.current.vaults.protocolVault?.let {
       ActionNotice(it.risk, Modifier.padding(top = 16.dp))
     }
   }

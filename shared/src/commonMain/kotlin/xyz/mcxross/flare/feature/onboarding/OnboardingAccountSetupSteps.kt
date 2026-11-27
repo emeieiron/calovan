@@ -403,7 +403,8 @@ internal fun EnableTradingStep(state: OnboardingUiState, onIntent: (OnboardingIn
     },
   ) {
     val venue = LocalVenue.current
-    if (venue.setup.builderFee && !venue.builderAddress.isNullOrBlank()) {
+    val builderFee = venue.builderFee
+    if (builderFee != null && builderFee.offeredInSetup) {
       Box(
         Modifier.fillMaxWidth()
           .clip(RoundedCornerShape(18.dp))
@@ -414,14 +415,14 @@ internal fun EnableTradingStep(state: OnboardingUiState, onIntent: (OnboardingIn
         // off.
         SwitchRow(
           "Support Flare",
-          "Adds ${percentOfBps(venue.builderFeeBps)} to your trades to fund Flare’s development. " +
+          "Adds ${percentOfBps(builderFee.defaultBps)} to your trades to fund Flare’s development. " +
             "Change it anytime in Settings.",
           state.builderOptIn,
           { if (!state.busy) onIntent(OnboardingIntent.SetBuilderOptIn(it)) },
         )
       }
     }
-    if (venue.capabilities.sponsoredFees) {
+    if (venue.feePolicy.showsNetworkFees) {
       NetworkFeeLine("Network fee", covered = state.setupFee == null, Modifier.padding(top = 16.dp))
     }
   }

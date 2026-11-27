@@ -2,6 +2,7 @@ package xyz.mcxross.flare.feature.portfolio
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlin.math.pow
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
@@ -20,7 +21,6 @@ import xyz.mcxross.flare.core.runSuspendCatching
 import xyz.mcxross.flare.data.AccountRepository
 import xyz.mcxross.flare.data.AccountSetupGate
 import xyz.mcxross.flare.data.AssetCatalogRepository
-import xyz.mcxross.flare.data.FeePayment
 import xyz.mcxross.flare.data.MarketDetailsRepository
 import xyz.mcxross.flare.data.MarketsRepository
 import xyz.mcxross.flare.data.RewardsRepository
@@ -53,11 +53,14 @@ class PortfolioViewModel(
   swaps: SwapRepository? = null,
 ) : ViewModel() {
   private val capabilities = venue.capabilities
+  private val feePolicy = venue.feePolicy
   private val chain = venue.chain
   private val local =
     MutableStateFlow(
       PortfolioUiState(
         capabilities = capabilities,
+        showsNetworkFees = feePolicy.showsNetworkFees,
+        feeToken = chain.feeToken,
         rewardPointsName = venue.rewardPointsName,
         referralGate = venue.referralGate,
         vaultsAvailable = vaultsRepository != null,
@@ -76,7 +79,8 @@ class PortfolioViewModel(
       markets = markets,
       marketDetails = marketDetails,
       preferences = preferences,
-      capabilities = capabilities,
+      showsNetworkFees = feePolicy.showsNetworkFees,
+      feeToken = chain.feeToken,
       scope = viewModelScope,
       local = local,
       uiStateProvider = { uiState },
@@ -92,6 +96,8 @@ class PortfolioViewModel(
       markets = markets,
       swaps = swaps,
       capabilities = capabilities,
+      showsNetworkFees = feePolicy.showsNetworkFees,
+      feeToken = chain.feeToken,
       scope = viewModelScope,
       local = local,
       uiStateProvider = { uiState },
@@ -102,8 +108,7 @@ class PortfolioViewModel(
     PortfolioVaultsController(
       accounts = accounts,
       vaultsRepository = vaultsRepository,
-      vaultMinimums = venue.vaultMinimums,
-      vaultTerms = venue.vaultTerms,
+      vaultPolicy = venue.vaults,
       scope = viewModelScope,
       local = local,
       launchAction = ::launchAction,
@@ -194,11 +199,14 @@ class PortfolioViewModel(
         )
       }
       .combine(funding.swapState) { state, swap ->
+        val capacity = swap.capacity
         state.copy(
           fundingSwap = swap,
           busy = state.busy || swap.working,
           primaryUsdcBalance =
-            swap.capacity?.outputBalance?.toDouble()?.div(1_000_000) ?: state.primaryUsdcBalance,
+            capacity?.let {
+              it.outputBalance.toDouble() / 10.0.pow(it.output.decimals)
+            } ?: state.primaryUsdcBalance,
         )
       }
       .combine(funding.spotBalances) { state, balances -> state to balances }
@@ -355,10 +363,7 @@ class PortfolioViewModel(
       is PortfolioIntent.SelectFundingMode -> funding.selectFundingMode(intent.mode)
       is PortfolioIntent.ChangeFundingAmount ->
         funding.changeFundingAmount(intent.value, intent.immediate)
-      PortfolioIntent.SubmitFunding ->
-        funding.submitFunding(
-          if (capabilities.sponsoredFees) FeePayment.AUTOMATIC else FeePayment.SPONSORED,
-        )
+      PortfolioIntent.SubmitFunding -> funding.submitFunding(feePolicy.defaultTransferFeePayment)
       PortfolioIntent.CloseFunding -> funding.closeFunding()
       PortfolioIntent.BeginFundingSwap -> funding.beginFundingSwap()
       is PortfolioIntent.ChangeSwapAmount -> funding.changeSwapAmount(intent.value, intent.kind)

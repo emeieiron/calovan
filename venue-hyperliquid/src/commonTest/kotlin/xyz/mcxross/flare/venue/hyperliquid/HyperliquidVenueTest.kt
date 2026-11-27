@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
 import xyz.mcxross.flare.security.VaultPrompt
 import xyz.mcxross.flare.store.AccountProfile
+import xyz.mcxross.flare.venue.FeePolicy
 import xyz.mcxross.flare.venue.Network
 import xyz.mcxross.flare.venue.WithdrawalTerms
 import xyz.mcxross.flare.venue.model.ActionKind
@@ -36,8 +37,8 @@ class HyperliquidVenueTest {
     assertNull(mainnet.explorer.transactionUrl("1784361909247"))
     assertNull(mainnet.explorer.transactionUrl("0x0123456789abcdef0123456789abcdef"))
     assertEquals(listOf("USDC"), mainnet.chain.depositAssets)
-    assertEquals(10, mainnet.maxBuilderFeeBps)
-    assertNull(mainnet.vaultMinimums)
+    assertEquals(0, mainnet.maxBuilderFeeBps)
+    assertNull(mainnet.vaults.minimums)
     assertNull(mainnet.proxyUrl)
   }
 
@@ -49,11 +50,12 @@ class HyperliquidVenueTest {
 
     assertFalse(bare.setup.tradingAccounts || bare.setup.openTradingAccount)
     assertTrue(bare.setup.enableTrading)
-    assertFalse(bare.setup.builderFee)
+    assertNull(bare.builderFee)
     assertNull(bare.builderAddress)
-    assertTrue(withBuilder.setup.builderFee)
-    assertFalse(withBuilder.setup.separateSpotBuilderApproval)
+    assertEquals(true, withBuilder.builderFee?.offeredInSetup)
+    assertEquals(false, withBuilder.builderFee?.separateSpotApproval)
     assertEquals(5, withBuilder.builderFeeBps)
+    assertEquals(10, withBuilder.maxBuilderFeeBps)
     assertFailsWith<IllegalArgumentException> { HyperliquidVenue(builderAddress = "0x1234") }
   }
 
@@ -62,16 +64,11 @@ class HyperliquidVenueTest {
     val capabilities = HyperliquidVenue.Capabilities
 
     assertTrue(capabilities.spot && capabilities.twap)
-    assertTrue(
-      capabilities.subaccounts && capabilities.perpSpotTransfer && capabilities.batchCancel,
-    )
+    assertTrue(capabilities.subaccounts && capabilities.perpSpotTransfer)
     // Rewards are the fee tier and referral standing: no points, streak or code entry.
-    assertFalse(
-      capabilities.referralCodes || capabilities.createSubaccounts || capabilities.twapInterval,
-    )
-    assertFalse(
-      capabilities.sponsoredFees || capabilities.networkFeeTopUp || capabilities.inAppDeposit,
-    )
+    assertFalse(capabilities.createSubaccounts || capabilities.twapInterval)
+    assertFalse(capabilities.inAppDeposit)
+    assertEquals(FeePolicy.Gasless, HyperliquidVenue().descriptor.feePolicy)
     ActionKind.entries.forEach { assertNull(capabilities.unavailableReason(it), it.name) }
   }
 
@@ -80,9 +77,9 @@ class HyperliquidVenueTest {
     val descriptor = HyperliquidVenue().descriptor
 
     assertEquals(WithdrawalTerms("Arbitrum", "1", internalTransfers = true), descriptor.withdrawal)
-    assertTrue(descriptor.vaultTerms.stakeInUsdc && descriptor.vaultTerms.lockupPerDeposit)
+    assertTrue(descriptor.vaults.stakeInUsdc && descriptor.vaults.lockupPerDeposit)
     // HLP is set apart from the managers' vaults and says what being in it carries.
-    val hlp = assertNotNull(descriptor.vaultTerms.protocolVault)
+    val hlp = assertNotNull(descriptor.vaults.protocolVault)
     assertTrue("liquidated" in hlp.risk && "4 days" in hlp.risk)
     assertNull(descriptor.rewardPointsName)
   }

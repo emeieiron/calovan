@@ -322,9 +322,10 @@ internal class FundingSwapController(
             if (!latest()) return@withTimeoutOrNull true
             observeCapacity(key, fresh)
             retryable = false
-            check(fresh.maximumInput > 0uL) { "Available to swap: 0.00 APT after fees." }
+            val symbol = fresh.inputSymbol
+            check(fresh.maximumInput > 0uL) { "Available to swap: 0.00 $symbol after fees." }
             check(kind != SwapAmountKind.EXACT_INPUT || units <= fresh.maximumInput) {
-              "Available to swap: ${formatTokenBalance(fresh.maximumInput.toDecimalString(fresh.input.decimals))} APT after fees."
+              "Available to swap: ${formatTokenBalance(fresh.maximumInput.toDecimalString(fresh.input.decimals))} $symbol after fees."
             }
             retryable = true
             val quote =
@@ -334,7 +335,7 @@ internal class FundingSwapController(
             if (!latest()) return@withTimeoutOrNull true
             retryable = false
             check(quote.maximumInput.toULong() <= fresh.maximumInput) {
-              "Requires ${quote.maximumInput.toULong().toDecimalString(fresh.input.decimals)} APT; ${formatTokenBalance(fresh.maximumInput.toDecimalString(fresh.input.decimals))} APT available after fees."
+              "Requires ${quote.maximumInput.toULong().toDecimalString(fresh.input.decimals)} $symbol; ${formatTokenBalance(fresh.maximumInput.toDecimalString(fresh.input.decimals))} $symbol available after fees."
             }
             retryable = true
             check(quote.expiresAtMs > now()) { "Quote unavailable. Try again." }
@@ -399,12 +400,15 @@ internal class FundingSwapController(
       if (!current(key, version)) return@work
       observeCapacity(key, capacity)
       check(quote.maximumInput.toULong() <= capacity.maximumInput) {
-        "Your available APT changed. Get a fresh quote for a smaller amount."
+        "Your available ${capacity.inputSymbol} changed. Get a fresh quote for a smaller amount."
       }
       repository
         .execute(
           quote.id,
-          VaultPrompt("Swap APT for USDC", "Confirm your identity"),
+          VaultPrompt(
+            "Swap ${capacity.inputSymbol} for ${capacity.outputSymbol}",
+            "Confirm your identity",
+          ),
           if (selfPay) FeePayment.SELF_PAY else networkFee.payment,
         )
         .collect { transaction ->

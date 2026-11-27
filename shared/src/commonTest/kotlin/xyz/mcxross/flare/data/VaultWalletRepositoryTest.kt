@@ -97,7 +97,7 @@ class VaultWalletRepositoryTest {
       verify("0xapi")
       val saved = findStandaloneApiProfile("0xapi")
       val id = saved?.id ?: "api_0xapi"
-      storeScopedText(WalletSecretSlot.API_PRIVATE_KEY.forProfile(id), key, prompt)
+      storeProfileText(WalletSecretSlot.API_PRIVATE_KEY, id, key, prompt)
       registerStandaloneApiProfile(id, "0xapi", saved)
       return "0xapi"
     }

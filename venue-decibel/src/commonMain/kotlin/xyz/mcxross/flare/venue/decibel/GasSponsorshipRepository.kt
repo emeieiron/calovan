@@ -5,7 +5,7 @@ import xyz.mcxross.flare.decibel.api.ExternalFeePayerSubmitter
 import xyz.mcxross.kaptos.model.AptosResult
 import xyz.mcxross.kaptos.model.ExternalFeePayerRequest
 
-/** Pays an Aptos transaction's gas through Flare's Gas Station, behind `sponsoredFees`. */
+/** Pays an Aptos transaction's gas through Flare's Gas Station when sponsorship is enabled. */
 interface GasSponsorshipRepository {
   /** A conservative deployment policy check. It never signs or submits a transaction. */
   suspend fun canSponsorSwap(): Boolean = false

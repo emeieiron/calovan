@@ -85,16 +85,15 @@ class VenueCapabilitiesTest {
       ActionKind.TRADING,
       TradeAction.CancelOrders("0xa", listOf(OpenOrderRef("BTC", "1"))).actionKind,
     )
-    assertEquals(false, BareCapabilities.batchCancel)
   }
 
   @Test
   fun finerFlagsFollowTheirFeatureUnlessAVenueSetsThem() {
-    assertTrue(VenueCapabilities.All.createSubaccounts && VenueCapabilities.All.referralCodes)
+    assertTrue(VenueCapabilities.All.createSubaccounts)
     assertTrue(VenueCapabilities.All.twapInterval)
-    assertFalse(BareCapabilities.createSubaccounts || BareCapabilities.referralCodes)
+    assertFalse(BareCapabilities.createSubaccounts)
     val listsOnly = BareCapabilities.copy(subaccounts = true, createSubaccounts = false)
-    assertFalse(listsOnly.createSubaccounts || listsOnly.referralCodes)
+    assertFalse(listsOnly.createSubaccounts)
   }
 
   @Test

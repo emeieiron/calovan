@@ -97,16 +97,9 @@ class DecibelVenueTest {
 
     assertEquals("decibel", descriptor.id)
     assertEquals(Network.MAINNET, descriptor.network)
+    assertTrue(descriptor.feePolicy.showsNetworkFees)
     with(descriptor.capabilities) {
-      assertTrue(
-        spot &&
-          twap &&
-          subaccounts &&
-          !referralCodes &&
-          sponsoredFees &&
-          networkFeeTopUp &&
-          inAppDeposit,
-      )
+      assertTrue(spot && twap && subaccounts && inAppDeposit)
     }
   }
 
@@ -152,6 +145,7 @@ class DecibelVenueTest {
       single<DataStore<Preferences>> { preferences }
       single { AppPreferences(preferences) }
       single { ForegroundWalletVault(UnavailableWalletVault()) }
+      single { xyz.mcxross.flare.security.VenueWalletVault(get()) }
     }
     return koinApplication { modules(common, venue.module()) }.koin
   }

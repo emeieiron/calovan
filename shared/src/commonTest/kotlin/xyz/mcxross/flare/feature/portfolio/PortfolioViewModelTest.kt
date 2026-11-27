@@ -1358,16 +1358,16 @@ class PortfolioViewModelTest {
       OrderFeeReview(
         reviewId = "close",
         actions = emptyList(),
-        maximumPerTransactionOctas = 5_000_000uL,
-        maximumTotalOctas = 5_000_000uL,
+        maximumPerTransaction = 5_000_000uL,
+        maximumTotal = 5_000_000uL,
         tradingKeyBalance = 0uL,
         tradingKeyAddress = "0xapi",
         sponsorshipAvailable = false,
-        estimatedFeeOctas = 28_400uL,
+        estimatedFee = 28_400uL,
         feePayerAddress = "0xowner",
         feePayerBalance = 1_000_000uL,
         ownerPaysFees = true,
-        requiredReserveOctas = 200_000uL,
+        requiredReserve = 200_000uL,
         localFeeReady = true,
       )
     val trading = FakeTradingRepository(outcome = ActionState.Committed("0xhash"), review = review)
@@ -1379,7 +1379,7 @@ class PortfolioViewModelTest {
     assertFalse(ready.closeReviewLoading)
     val shown = assertNotNull(ready.closeReview)
     assertEquals("≈ 0.000284 APT", shown.feeText(testVenue().chain))
-    assertNull(shown.paymentError)
+    assertNull(shown.paymentError(testVenue().chain.feeToken))
     val close = assertIs<TradeAction.PlaceOrder>(trading.reviewed.single().single())
     assertTrue(close.order.reduceOnly)
 
@@ -1403,8 +1403,8 @@ class PortfolioViewModelTest {
       OrderFeeReview(
         reviewId = "close",
         actions = emptyList(),
-        maximumPerTransactionOctas = 5_000_000uL,
-        maximumTotalOctas = 5_000_000uL,
+        maximumPerTransaction = 5_000_000uL,
+        maximumTotal = 5_000_000uL,
         tradingKeyBalance = 0uL,
         tradingKeyAddress = "0xapi",
         sponsorshipAvailable = true,
@@ -1436,15 +1436,15 @@ class PortfolioViewModelTest {
       OrderFeeReview(
         reviewId = "close",
         actions = emptyList(),
-        maximumPerTransactionOctas = 5_000_000uL,
-        maximumTotalOctas = 5_000_000uL,
+        maximumPerTransaction = 5_000_000uL,
+        maximumTotal = 5_000_000uL,
         tradingKeyBalance = 0uL,
         tradingKeyAddress = "0xapi",
         sponsorshipAvailable = false,
         feePayerAddress = "0xowner",
         feePayerBalance = 0uL,
         ownerPaysFees = true,
-        requiredReserveOctas = 200_000uL,
+        requiredReserve = 200_000uL,
         localFeeReady = true,
       )
     val trading = FakeTradingRepository(review = review)
@@ -1453,7 +1453,10 @@ class PortfolioViewModelTest {
 
     vm.onIntent(PortfolioIntent.PrepareClose("0xbtc_perp"))
     val shown = vm.uiState.first { it.closeReview != null }
-    assertEquals("Add APT to cover network fees.", shown.closeReview?.paymentError)
+    assertEquals(
+      "Add APT to cover network fees.",
+      shown.closeReview?.paymentError(testVenue().chain.feeToken),
+    )
     vm.onIntent(PortfolioIntent.ClosePosition("0xbtc_perp"))
     vm.uiState.first { it.actionError != null }
     assertTrue(trading.executed.isEmpty())

@@ -21,6 +21,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import xyz.mcxross.flare.data.AccountSnapshot
+import xyz.mcxross.flare.data.CancelOrdersUpdate
 import xyz.mcxross.flare.data.FeePayment
 import xyz.mcxross.flare.data.MarketCatalog
 import xyz.mcxross.flare.data.MarketsRepository
@@ -76,6 +77,61 @@ class OrdersCancelTest {
     assertTrue(vm.uiState.value.cancellingOrders.isEmpty())
   }
 
+  @Test
+  fun cancelAllCancelsPerOrderAndRestoresOnlyFailedOrders() = runTest {
+    val first = OpenOrder("0xmarket", "1", isBuy = true, timeMs = 0)
+    val second = OpenOrder("0xmarket", "2", isBuy = false, timeMs = 1)
+    val accounts = OrderAccounts(listOf(first, second))
+    val trading =
+      PerOrderTrading(
+        outcomes =
+          mapOf(
+            "1" to ActionState.Committed("0xhash1"),
+            "2" to ActionState.Failed("Cancel rejected"),
+          ),
+      )
+    val vm = model(accounts, trading)
+    backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
+
+    vm.onIntent(OrdersIntent.CancelAll)
+    runCurrent()
+
+    assertEquals(setOf("1"), vm.uiState.value.cancellingOrders)
+    assertEquals(listOf(second), vm.uiState.value.account.openOrders)
+    assertEquals("Cancel rejected", vm.uiState.value.error)
+  }
+
+  @Test
+  fun cancelAllUsesDedicatedBatchOverrideWhenProvided() = runTest {
+    val first = OpenOrder("0xmarket", "1", isBuy = true, timeMs = 0)
+    val second = OpenOrder("0xmarket", "2", isBuy = false, timeMs = 1)
+    val accounts = OrderAccounts(listOf(first, second))
+    val trading =
+      object : SettlingTrading(ActionState.Committed("0xhash")) {
+        var batchCount = 0
+
+        override fun cancelOrders(
+          account: String,
+          orders: List<OpenOrder>,
+          prompt: VaultPrompt,
+          feePayment: FeePayment,
+          resolveKind: (OpenOrder) -> xyz.mcxross.flare.venue.model.MarketKind,
+        ): Flow<CancelOrdersUpdate> = flow {
+          batchCount += 1
+          emit(CancelOrdersUpdate.Sent(orders.map { it.orderId }.toSet()))
+        }
+      }
+    val vm = model(accounts, trading)
+    backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
+
+    vm.onIntent(OrdersIntent.CancelAll)
+    runCurrent()
+
+    assertEquals(1, trading.batchCount)
+    assertEquals(setOf("1", "2"), vm.uiState.value.cancellingOrders)
+    assertTrue(vm.uiState.value.account.openOrders.isEmpty())
+  }
+
   private fun model(accounts: OrderAccounts, trading: TradingRepository) =
     OrdersViewModel(
       accounts,
@@ -93,13 +149,15 @@ class OrdersCancelTest {
       testVenue(),
     )
 
-  private class OrderAccounts(order: OpenOrder) : SetupAccounts() {
+  private class OrderAccounts(orders: List<OpenOrder>) : SetupAccounts() {
+    constructor(order: OpenOrder) : this(listOf(order))
+
     override val snapshot =
-      MutableStateFlow(AccountSnapshot(account = "0xa1", openOrders = listOf(order), stale = false))
+      MutableStateFlow(AccountSnapshot(account = "0xa1", openOrders = orders, stale = false))
   }
 
   /** Sends at once, then lands with [outcome] when [settle] completes. */
-  private class SettlingTrading(private val outcome: ActionState) : TradingRepository {
+  private open class SettlingTrading(private val outcome: ActionState) : TradingRepository {
     val settle = CompletableDeferred<Unit>()
 
     override val pendingTransactions: Flow<List<PendingTransaction>> = MutableStateFlow(emptyList())
@@ -113,6 +171,30 @@ class OrdersCancelTest {
       emit(ActionState.Pending("0xpending"))
       settle.await()
       emit(outcome)
+    }
+
+    override suspend fun transactionStatus(reference: String) = ActionState.Pending(reference)
+
+    override suspend fun tradingKeyFeeBalance() = 0uL
+
+    override fun topUpTradingKey(amount: ULong, prompt: VaultPrompt) = emptyFlow<ActionState>()
+
+    override suspend fun reconcilePending() = ReconciliationResult(0, 0)
+  }
+
+  private class PerOrderTrading(private val outcomes: Map<String, ActionState>) :
+    TradingRepository {
+    override val pendingTransactions: Flow<List<PendingTransaction>> = MutableStateFlow(emptyList())
+
+    override fun execute(
+      action: TradeAction,
+      prompt: VaultPrompt,
+      feePayment: FeePayment,
+      onPrepared: suspend (String) -> Unit,
+    ): Flow<ActionState> = flow {
+      val orderId = (action as TradeAction.CancelOrder).orderId
+      emit(ActionState.Pending("0x$orderId"))
+      emit(outcomes.getValue(orderId))
     }
 
     override suspend fun transactionStatus(reference: String) = ActionState.Pending(reference)

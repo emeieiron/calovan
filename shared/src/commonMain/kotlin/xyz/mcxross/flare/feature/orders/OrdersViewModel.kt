@@ -31,6 +31,7 @@ import xyz.mcxross.flare.data.AccountHistorySnapshot
 import xyz.mcxross.flare.data.AccountRepository
 import xyz.mcxross.flare.data.AccountSetupGate
 import xyz.mcxross.flare.data.AccountSnapshot
+import xyz.mcxross.flare.data.CancelOrdersUpdate
 import xyz.mcxross.flare.data.FeePayment
 import xyz.mcxross.flare.data.MarketsRepository
 import xyz.mcxross.flare.data.SetupNeed
@@ -46,7 +47,6 @@ import xyz.mcxross.flare.venue.VenueCapabilities
 import xyz.mcxross.flare.venue.VenueDescriptor
 import xyz.mcxross.flare.venue.model.ActionState
 import xyz.mcxross.flare.venue.model.MarketKind
-import xyz.mcxross.flare.venue.model.OpenOrderRef
 import xyz.mcxross.flare.venue.model.TradeAction
 import xyz.mcxross.flare.venue.model.TwapOrder
 
@@ -109,6 +109,7 @@ class OrdersViewModel(
   private val setupGate: AccountSetupGate? = null,
 ) : ViewModel() {
   private val capabilities = venue.capabilities
+  private val feeToken = venue.chain.feeToken
   private val local = MutableStateFlow(OrdersUiState(capabilities = capabilities))
   private var actionAttempt = 0L
 
@@ -347,60 +348,39 @@ class OrdersViewModel(
         val openOrders = uiState.value.account.openOrders
         if (openOrders.isEmpty()) return@confirmedWithAccountRead
         val subaccount = checkNotNull(uiState.value.account.account)
-        if (capabilities.batchCancel) {
-          val ids = openOrders.map { it.orderId }.toSet()
-          trading
-            .execute(
-              TradeAction.CancelOrders(
-                subaccount,
-                openOrders.map { OpenOrderRef(it.marketId, it.orderId) },
-              ),
-              VaultPrompt("Cancel all orders", "Confirm your identity"),
-              FeePayment.WALLET_FALLBACK,
-            )
-            .collect { state ->
-              if (state is ActionState.Failed) batchFailure = state
-              onSent(state) { it.copy(cancellingOrders = it.cancellingOrders + ids) }
+        val spotIds =
+          markets.catalog.value.quotes
+            .filter { it.market.kind == MarketKind.SPOT }
+            .mapTo(hashSetOf()) { it.market.id }
+        trading
+          .cancelOrders(
+            account = subaccount,
+            orders = openOrders,
+            prompt = VaultPrompt("Cancel all orders", "Confirm your identity"),
+            feePayment = FeePayment.WALLET_FALLBACK,
+            resolveKind = { order ->
+              if (order.marketId in spotIds || order.kind == MarketKind.SPOT) MarketKind.SPOT
+              else MarketKind.PERP
+            },
+          )
+          .collect { update ->
+            when (update) {
+              is CancelOrdersUpdate.Sent ->
+                local.update {
+                  it.copy(cancellingOrders = it.cancellingOrders + update.orderIds, busy = false)
+                }
+              is CancelOrdersUpdate.Failed -> {
+                batchFailure = update.failure
+                local.update {
+                  it.copy(cancellingOrders = it.cancellingOrders - update.orderIds)
+                }
+              }
             }
-          if (batchFailure != null)
-            local.update { it.copy(cancellingOrders = it.cancellingOrders - ids) }
-          return@confirmedWithAccountRead
-        }
-        for (order in openOrders) {
-          val isSpot =
-            markets.catalog.value.quotes
-              .firstOrNull { it.market.id == order.marketId }
-              ?.market
-              ?.kind == MarketKind.SPOT || order.kind == MarketKind.SPOT
-          val action =
-            if (order.isPositionTpSl) {
-              TradeAction.CancelPositionTpSl(subaccount, order.marketId, order.orderId)
-            } else {
-              TradeAction.CancelOrder(
-                subaccount,
-                order.marketId,
-                order.orderId,
-                if (isSpot) MarketKind.SPOT else MarketKind.PERP,
-              )
-            }
-          var failed = false
-          trading
-            .execute(
-              action,
-              VaultPrompt("Cancel order", "Confirm your identity"),
-              FeePayment.WALLET_FALLBACK,
-            )
-            .collect { state ->
-              failed = state is ActionState.Failed
-              onSent(state) { it.copy(cancellingOrders = it.cancellingOrders + order.orderId) }
-            }
-          if (failed)
-            local.update { it.copy(cancellingOrders = it.cancellingOrders - order.orderId) }
-        }
+          }
       }
       accounts.refresh()
       accounts.refreshHistory()
-      batchFailure?.let { error(it.failureMessage()) }
+      batchFailure?.let { error(it.failureMessage(feeToken)) }
     }
 
   /** Once a cancel is sent the list drops it and the screen is free again. */
@@ -430,7 +410,7 @@ class OrdersViewModel(
       }
       is ActionState.Failed -> {
         local.update(restore)
-        error(terminal.failureMessage())
+        error(terminal.failureMessage(feeToken))
       }
       else -> local.update(restore)
     }

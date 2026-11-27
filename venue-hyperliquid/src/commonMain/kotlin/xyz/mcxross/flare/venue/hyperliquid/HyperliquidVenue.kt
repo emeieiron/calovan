@@ -3,8 +3,8 @@ package xyz.mcxross.flare.venue.hyperliquid
 import org.koin.core.module.Module
 import org.koin.core.module.dsl.bind
 import org.koin.core.module.dsl.singleOf
-import org.koin.dsl.binds
 import org.koin.dsl.module
+import org.koin.dsl.onClose
 import xyz.mcxross.flare.data.AccountRepository
 import xyz.mcxross.flare.data.ChartRepository
 import xyz.mcxross.flare.data.CredentialParser
@@ -17,12 +17,16 @@ import xyz.mcxross.flare.data.WalletRepository
 import xyz.mcxross.flare.hyperliquid.HyperliquidClient
 import xyz.mcxross.flare.hyperliquid.HyperliquidConfig
 import xyz.mcxross.flare.hyperliquid.HyperliquidDeployment
+import xyz.mcxross.flare.security.VenueWalletVault
 import xyz.mcxross.flare.store.FlareDatabase
 import xyz.mcxross.flare.strategies.StrategyMarketFeed
+import xyz.mcxross.flare.venue.BuilderFeeConfig
+import xyz.mcxross.flare.venue.FeePolicy
 import xyz.mcxross.flare.venue.Network
 import xyz.mcxross.flare.venue.ProtocolVaultTerms
 import xyz.mcxross.flare.venue.ReceiveInstructions
-import xyz.mcxross.flare.venue.VaultTerms
+import xyz.mcxross.flare.venue.StakeUnit
+import xyz.mcxross.flare.venue.VaultPolicy
 import xyz.mcxross.flare.venue.Venue
 import xyz.mcxross.flare.venue.VenueCapabilities
 import xyz.mcxross.flare.venue.VenueChain
@@ -54,15 +58,21 @@ class HyperliquidVenue(builderAddress: String = "") : Venue {
       chain = VenueChain(name = "Hyperliquid", feeToken = "HYPE", feeTokenDecimals = 8),
       capabilities = Capabilities,
       explorer = Explorer,
-      builderAddress = builder,
-      builderFeeBps = if (builder != null) BUILDER_FEE_BPS else 0,
-      maxBuilderFeeBps = 10,
+      feePolicy = FeePolicy.Gasless,
+      builderFee =
+        builder?.let {
+          BuilderFeeConfig(
+            address = it,
+            defaultBps = BUILDER_FEE_BPS,
+            maxBps = 10,
+            separateSpotApproval = false,
+            offeredInSetup = true,
+          )
+        },
       setup =
         VenueSetup(
           tradingAccounts = false,
           openTradingAccount = false,
-          builderFee = builder != null,
-          separateSpotBuilderApproval = false,
           enableTrading = true,
         ),
       receive = Receive,
@@ -72,9 +82,9 @@ class HyperliquidVenue(builderAddress: String = "") : Venue {
           feeUsdc = HyperliquidFunds.WITHDRAWAL_FEE.toWire(),
           internalTransfers = true,
         ),
-      vaultTerms =
-        VaultTerms(
-          stakeInUsdc = true,
+      vaults =
+        VaultPolicy(
+          stakeUnit = StakeUnit.USDC,
           lockupPerDeposit = true,
           protocolVault =
             ProtocolVaultTerms(
@@ -99,22 +109,17 @@ class HyperliquidVenue(builderAddress: String = "") : Venue {
     /**
      * What the Hyperliquid build shows: spot, TWAPs (a slice every 30 s, so no interval to choose),
      * vaults, existing sub-accounts (created in Hyperliquid's app), moving USDC between perps and
-     * spot, and the fee tier and referral standing as its rewards. Decibel's Amps, streak, referral
-     * codes, gas sponsorship and top-ups, and in-app deposits have no Hyperliquid counterpart.
+     * spot, and the fee tier and referral standing as its rewards.
      */
     val Capabilities =
       VenueCapabilities(
         spot = true,
         twap = true,
         subaccounts = true,
-        sponsoredFees = false,
-        networkFeeTopUp = false,
         inAppDeposit = false,
         perpSpotTransfer = true,
-        batchCancel = true,
         twapInterval = false,
         createSubaccounts = false,
-        referralCodes = false,
       )
 
     /**
@@ -149,10 +154,11 @@ private fun hyperliquidModule(builder: String?) = module {
     HyperliquidClient(httpClient = get(), config = HyperliquidConfig(HyperliquidDeployment.Mainnet))
   }
   single<CredentialParser> { HyperliquidCredentialParser }
-  singleOf(::HyperliquidWalletRepository) {
-    bind<WalletRepository>()
-    bind<HyperliquidSigningWallet>()
+  single<HyperliquidWalletRepository> {
+    HyperliquidWalletRepository(get<VenueWalletVault>(), get())
   }
+  single<WalletRepository> { get<HyperliquidWalletRepository>() }
+  single<HyperliquidSigningWallet> { get<HyperliquidWalletRepository>() }
   single<HyperliquidSubmitter> { ClientSubmitter(get()) }
   single { HyperliquidNonces(get()) }
   single {
@@ -171,8 +177,13 @@ private fun hyperliquidModule(builder: String?) = module {
   singleOf(::HyperliquidChartRepository) { bind<ChartRepository>() }
   singleOf(::HyperliquidMarketDetailsRepository) { bind<MarketDetailsRepository>() }
   single { HyperliquidFunds(get(), get(), get()) }
-  single { HyperliquidAccountRepository(get(), get(), get(), get(), builder) } binds
-    arrayOf(AccountRepository::class, VaultsRepository::class, RewardsRepository::class)
+  single { HyperliquidAccountRepository(get(), get(), get(), get(), builder) } onClose
+    {
+      it?.close()
+    }
+  single<AccountRepository> { get<HyperliquidAccountRepository>() }
+  single<VaultsRepository> { get<HyperliquidAccountRepository>() }
+  single<RewardsRepository> { get<HyperliquidAccountRepository>() }
   single { HyperliquidAssets(get()) }
   single<TradingRepository> {
     HyperliquidTradingRepository(

@@ -45,14 +45,17 @@ class SettingsViewModel(
   private val referrals: ReferralRepository? = null,
 ) : ViewModel() {
   private val capabilities = venue.capabilities
+  private val feePolicy = venue.feePolicy
   private val chainName = venue.chain.name
   private val local =
     MutableStateFlow(
       SettingsUiState(
         capabilities = capabilities,
+        showsNetworkFees = feePolicy.showsNetworkFees,
         referralManaged = referrals != null,
         proxyUrl = venue.proxyUrl.orEmpty(),
         defaultBuilderAddress = venue.builderAddress.orEmpty(),
+        maxBuilderFeeBps = venue.maxBuilderFeeBps,
       ),
     )
   private val referralController = ReferralController(referrals, viewModelScope)
@@ -61,7 +64,7 @@ class SettingsViewModel(
     SettingsBuilderFeeController(
       preferences = preferences,
       accounts = accounts,
-      capabilities = capabilities,
+      showsNetworkFees = feePolicy.showsNetworkFees,
       maxBuilderFeeBps = venue.maxBuilderFeeBps,
       local = local,
       launchAction = ::launchAction,
@@ -87,7 +90,7 @@ class SettingsViewModel(
       accounts = accounts,
       credentials = credentials,
       walletBalances = walletBalances,
-      capabilities = capabilities,
+      showsNetworkFees = feePolicy.showsNetworkFees,
       chainName = chainName,
       withdrawalNetwork = venue.withdrawal?.network ?: chainName,
       scope = viewModelScope,
@@ -162,9 +165,7 @@ class SettingsViewModel(
       SettingsIntent.SaveAccountName -> accountsController.saveAccountName()
       SettingsIntent.DismissAccountName -> accountsController.dismissAccountName()
       SettingsIntent.LoadSubaccounts -> accountsController.loadSubaccounts()
-      is SettingsIntent.ChangeReferralCode ->
-        if (referrals != null) referralController.change(intent.code)
-        else local.update { it.copy(referralCodeInput = intent.code, referralMessage = null) }
+      is SettingsIntent.ChangeReferralCode -> referralController.change(intent.code)
       SettingsIntent.RedeemReferralCode -> redeemReferralCode()
       SettingsIntent.LoadDelegations -> accountsController.loadDelegations()
       is SettingsIntent.RevokeDelegate -> accountsController.revokeDelegate(intent.address)
@@ -181,9 +182,7 @@ class SettingsViewModel(
       SettingsIntent.DismissWithdraw -> withdrawController.dismissWithdraw()
       SettingsIntent.OpenWithdraw -> withdrawController.openWithdraw()
       SettingsIntent.SubmitWithdraw ->
-        withdrawController.submitWithdraw(
-          if (capabilities.sponsoredFees) FeePayment.AUTOMATIC else FeePayment.SPONSORED,
-        )
+        withdrawController.submitWithdraw(feePolicy.defaultTransferFeePayment)
       SettingsIntent.EditWithdraw -> withdrawController.editWithdraw()
       is SettingsIntent.SetConfirmTransactions ->
         launchAction("Your confirmation setting didn’t change.") {
@@ -214,35 +213,15 @@ class SettingsViewModel(
   }
 
   private fun redeemReferralCode() {
-    if (referrals != null) {
-      launchAction("Your referral code wasn’t applied.") {
-        referralController.apply(
-          VaultPrompt(
-            "Apply referral code",
-            "Confirm your identity",
-            requireFreshAuthorization = true,
-          ),
-        )
-      }
-    } else {
-      launchAction("Redeeming referral code failed.") {
-        val code = local.value.referralCodeInput.trim()
-        check(code.isNotBlank()) { "Enter a referral code" }
-        val repository = checkNotNull(rewardsRepository) { "Referral codes aren’t available here" }
-        val success = repository.redeemReferralCode(code)
-        if (success) {
-          local.update {
-            it.copy(
-              referralRedeemed = true,
-              referralMessage = "Referral code redeemed successfully!",
-            )
-          }
-        } else {
-          local.update {
-            it.copy(referralMessage = "Invalid referral code or unable to redeem.")
-          }
-        }
-      }
+    if (referrals == null) return
+    launchAction("Your referral code wasn’t applied.") {
+      referralController.apply(
+        VaultPrompt(
+          "Apply referral code",
+          "Confirm your identity",
+          requireFreshAuthorization = true,
+        ),
+      )
     }
   }
 

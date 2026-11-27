@@ -65,7 +65,7 @@ fun VaultActionSheet(state: PortfolioUiState, onIntent: (PortfolioIntent) -> Uni
           else if (mode == VaultActionMode.RELEASE) "Your shares no longer back any position."
           else if (mode == VaultActionMode.DEPOSIT)
             "Your USDC has been contributed to ${vault.name.ifBlank { "the vault" }}."
-          else if (LocalVenue.current.vaultTerms.stakeInUsdc)
+          else if (LocalVenue.current.vaults.stakeInUsdc)
             "Your USDC has been redeemed from ${vault.name.ifBlank { "the vault" }}."
           else "Your shares have been redeemed from ${vault.name.ifBlank { "the vault" }}.",
         hash = committed.reference,
@@ -75,10 +75,10 @@ fun VaultActionSheet(state: PortfolioUiState, onIntent: (PortfolioIntent) -> Uni
       return@FlareSheet
     }
 
-    val terms = LocalVenue.current.vaultTerms
+    val terms = LocalVenue.current.vaults
     val inUsdc = terms.stakeInUsdc
     Column(Modifier.heightIn(max = 540.dp).verticalScroll(rememberScrollState())) {
-      DetailRow("Vault", vault.name.ifBlank { "DLP Vault" })
+      DetailRow("Vault", vault.name.ifBlank { "Vault" })
       if (vault.manager.isNotBlank()) {
         DetailRow("Manager", shortAddress(vault.manager))
       }
@@ -186,7 +186,7 @@ fun VaultActionSheet(state: PortfolioUiState, onIntent: (PortfolioIntent) -> Uni
         }
 
       val venue = LocalVenue.current
-      val minimums = venue.vaultMinimums
+      val minimums = venue.vaults.minimums
       val minimumDeposit = minimums?.let { formatQuantity(it.deposit, 2) }
       val minimumShares = minimums?.let { formatQuantity(it.redemptionShares, 4) }
       val supportingText =

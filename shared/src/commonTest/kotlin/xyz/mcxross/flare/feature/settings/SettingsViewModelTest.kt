@@ -685,7 +685,7 @@ class SettingsViewModelTest {
     val accounts = FakeAccountRepository()
     accounts.approveResult = {
       ActionState.Failed(
-        "Move abort in 0xd368::dex_accounts_entry: EBUILDER_SUBACCOUNT_NOT_FOUND(0x1):",
+        "Flare’s builder account isn’t set up on the exchange yet.",
         definitelyNotSubmitted = false,
       )
     }
@@ -704,7 +704,7 @@ class SettingsViewModelTest {
     vm.onIntent(SettingsIntent.SetBuilderFeeBps(MarketKind.PERP, 5))
     assertNull(vm.uiState.value.builderSelfPay)
     assertEquals(
-      "Your builder fee setting didn’t change. Flare’s builder account isn’t set up on the exchange yet.",
+      "Flare’s builder account isn’t set up on the exchange yet.",
       vm.uiState.value.error,
     )
     assertEquals(listOf(FeePayment.SPONSORED), accounts.approvals)

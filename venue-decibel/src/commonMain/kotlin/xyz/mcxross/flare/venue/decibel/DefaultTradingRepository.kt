@@ -220,7 +220,10 @@ class DefaultTradingRepository(
     prompt: VaultPrompt,
     feePayment: FeePayment,
     onPrepared: suspend (String) -> Unit,
-  ): Flow<ActionState> = executor.executeCommand(command, prompt, feePayment, onPrepared)
+  ): Flow<ActionState> =
+    executor.executeCommand(command, prompt, feePayment, onPrepared).map {
+      it.translateDecibelFailureState()
+    }
 
   override suspend fun <T> confirmedAction(prompt: VaultPrompt, block: suspend () -> T): T =
     confirmedTradingAction(preferences, wallets, prompt, block)

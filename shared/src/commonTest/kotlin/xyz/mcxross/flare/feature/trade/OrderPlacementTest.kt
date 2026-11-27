@@ -5,7 +5,6 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import xyz.mcxross.flare.data.MarketQuote
 import xyz.mcxross.flare.testing.AcceptingOrderRules
-import xyz.mcxross.flare.venue.VenueCapabilities
 import xyz.mcxross.flare.venue.model.ActionState
 import xyz.mcxross.flare.venue.model.MarginMode
 import xyz.mcxross.flare.venue.model.Market
@@ -138,9 +137,7 @@ class OrderPlacementTest {
       state.copy(transaction = ActionState.Failed("Not sponsored", selfPay = SelfPayOffer(2_400uL)))
     assertEquals(2_400uL, declined.selfPayEstimate)
     assertNull(
-      declined
-        .copy(capabilities = VenueCapabilities.All.copy(sponsoredFees = false))
-        .selfPayEstimate,
+      declined.copy(showsNetworkFees = false).selfPayEstimate,
     )
     assertNull(state.copy(transaction = ActionState.Failed("Rejected")).selfPayEstimate)
   }

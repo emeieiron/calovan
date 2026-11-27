@@ -34,7 +34,7 @@ class TradeFeeReviewTest {
       f.prepareFees()
       val review = assertNotNull(f.vm.uiState.value.feeReview, f.vm.uiState.value.toString())
       assertEquals(2, review.actions.size)
-      assertEquals(10_000uL, review.maximumTotalOctas)
+      assertEquals(10_000uL, review.maximumTotal)
       assertEquals(0, f.trading.confirmations)
       assertTrue(f.trading.executed.isEmpty())
       f.vm.onIntent(TradeIntent.Submit(OrderSide.BUY))
@@ -197,12 +197,12 @@ class TradeFeeReviewTest {
       assertEquals("Up to 0.0001 APT", state.orderNetworkFeeText(chain))
       assertEquals(
         "≈ 0.000007 APT",
-        state.copy(feeReview = review.copy(estimatedFeeOctas = 700uL)).orderNetworkFeeText(chain),
+        state.copy(feeReview = review.copy(estimatedFee = 700uL)).orderNetworkFeeText(chain),
       )
       val singleEntry =
         review.copy(
           actions = review.actions.filterIsInstance<TradeAction.PlaceOrder>(),
-          estimatedFeeOctas = 400uL,
+          estimatedFee = 400uL,
         )
       assertEquals("≈ 0.000004 APT", state.copy(feeReview = singleEntry).orderNetworkFeeText(chain))
       assertEquals(
@@ -746,7 +746,7 @@ class TradeFeeReviewTest {
         feePayerAddress = if (ownerBalance != null) "0xowner" else "0xapi",
         feePayerBalance = ownerBalance ?: balance,
         ownerPaysFees = ownerBalance != null,
-        requiredReserveOctas = requiredReserve,
+        requiredReserve = requiredReserve,
         localFeeReady = localFeeReady,
       )
     }
