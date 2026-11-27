@@ -160,6 +160,78 @@ object FlareIcons {
     }
   }
 
+  val Mic: ImageVector by lazy {
+    icon("Mic") {
+      stroke("M9 6.5 A3 3 0 0 1 15 6.5 V11.5 A3 3 0 0 1 9 11.5 Z")
+      stroke("M5.75 11.5 A6.25 6.25 0 0 0 18.25 11.5")
+      stroke("M12 17.75 V20.75 M8.75 20.75 H15.25")
+    }
+  }
+
+  val MicOff: ImageVector by lazy {
+    icon("MicOff") {
+      stroke("M9 6.5 A3 3 0 0 1 15 6.5 V11.5 A3 3 0 0 1 9 11.5 Z")
+      stroke("M5.75 11.5 A6.25 6.25 0 0 0 18.25 11.5")
+      stroke("M12 17.75 V20.75 M8.75 20.75 H15.25")
+      stroke("M4.25 4.25 L19.75 19.75")
+    }
+  }
+
+  val DrawTrendLine: ImageVector by lazy {
+    icon("DrawTrendLine") {
+      stroke("M6.5 17.5 L17.5 6.5")
+      stroke("M3.75 18.5 A1.75 1.75 0 1 1 7.25 18.5 A1.75 1.75 0 1 1 3.75 18.5 Z")
+      stroke("M16.75 5.5 A1.75 1.75 0 1 1 20.25 5.5 A1.75 1.75 0 1 1 16.75 5.5 Z")
+    }
+  }
+
+  val DrawPositionSetup: ImageVector by lazy {
+    icon("DrawPositionSetup") {
+      stroke("M4.5 5 H19.5 V19 H4.5 Z")
+      stroke("M4.5 13 H19.5")
+    }
+  }
+
+  val DrawRectangle: ImageVector by lazy {
+    icon("DrawRectangle") {
+      stroke("M5 6.5 H19 V17.5 H5 Z")
+      fill("M3.5 5 H6.5 V8 H3.5 Z")
+      fill("M17.5 16 H20.5 V19 H17.5 Z")
+    }
+  }
+
+  val DrawLevel: ImageVector by lazy {
+    icon("DrawLevel") {
+      stroke("M3.75 12 H9.5 M14.5 12 H20.25")
+      stroke("M9.75 12 A2.25 2.25 0 1 1 14.25 12 A2.25 2.25 0 1 1 9.75 12 Z")
+    }
+  }
+
+  val DrawFibonacci: ImageVector by lazy {
+    icon("DrawFibonacci") {
+      stroke("M4 5.5 H20")
+      stroke("M4 9.75 H20")
+      stroke("M4 14.25 H20")
+      stroke("M4 18.5 H20")
+    }
+  }
+
+  val DrawPriceRange: ImageVector by lazy {
+    icon("DrawPriceRange") {
+      stroke("M5.5 4.75 H18.5 M5.5 19.25 H18.5")
+      stroke("M12 6.5 V17.5")
+      stroke("M9 9.5 L12 6.5 L15 9.5")
+      stroke("M9 14.5 L12 17.5 L15 14.5")
+    }
+  }
+
+  val Undo: ImageVector by lazy {
+    icon("Undo") {
+      stroke("M8.5 7 L4.5 11 L8.5 15")
+      stroke("M5 11 H14.25 A4.75 4.75 0 0 1 19 15.75 V17")
+    }
+  }
+
   /** Opens something outside Flare, such as the block explorer. */
   val External: ImageVector by lazy {
     icon("External", autoMirror = true) {

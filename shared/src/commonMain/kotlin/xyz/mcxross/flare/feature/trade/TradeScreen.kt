@@ -211,10 +211,11 @@ fun TradeScreen(
   val back = {
     if (!state.orderBusy) {
       clearFocus()
-      when (stage) {
-        TradeStage.MARKET -> onBack()
-        TradeStage.REVIEW,
-        TradeStage.FAILURE -> reviewing = false
+      when {
+        stage == TradeStage.MARKET && state.room?.editingDrawings == true ->
+          onIntent(TradeIntent.SetRoomDrawingEdit(false))
+        stage == TradeStage.MARKET -> onBack()
+        stage == TradeStage.REVIEW || stage == TradeStage.FAILURE -> reviewing = false
         else -> returnToMarket()
       }
     }
@@ -234,7 +235,7 @@ fun TradeScreen(
     )
   NavigationBackHandler(
     state = rememberNavigationEventState(NavigationEventInfo.None),
-    isBackEnabled = stage != TradeStage.MARKET,
+    isBackEnabled = stage != TradeStage.MARKET || state.room?.editingDrawings == true,
     onBackCompleted = back,
   )
   // Each stage's body reports the height it needs; the chart takes whatever is left above it.
@@ -260,17 +261,26 @@ fun TradeScreen(
       Modifier.padding(horizontal = 8.dp),
       backEnabled = !state.orderBusy,
       action = {
-        if (stage == TradeStage.REVIEW && !state.orderBusy) {
-          TextButton(
-            {
+        when {
+          stage == TradeStage.REVIEW && !state.orderBusy -> {
+            TextButton({
               clearFocus()
               reviewing = false
-            },
-          ) {
-            Text("Edit")
+            }) {
+              Text("Edit")
+            }
+          }
+          stage == TradeStage.MARKET &&
+            state.room != null &&
+            state.room.participants.isNotEmpty() -> {
+            RoomAvatarStack(state.room.participants, Modifier.padding(end = 16.dp))
           }
         }
       },
+      titleDecoration =
+        if (stage == TradeStage.MARKET && state.room != null) {
+          { RoomLiveDot(state.room.connected) }
+        } else null,
     )
     if (quote == null) {
       if (state.error != null) EmptyState("Market data unavailable", "")
@@ -308,6 +318,16 @@ fun TradeScreen(
             stage,
             chartWindow,
             onReachHistoryStart = { onIntent(TradeIntent.LoadOlderCandles) },
+            onEnterRoomDrawingEdit = { onIntent(TradeIntent.SetRoomDrawingEdit(true)) },
+            onCloseRoomDrawingEdit = { onIntent(TradeIntent.SetRoomDrawingEdit(false)) },
+            onSelectRoomDrawTool = { onIntent(TradeIntent.SelectRoomDrawTool(it)) },
+            onUpsertRoomDrawing = { onIntent(TradeIntent.UpsertRoomDrawing(it)) },
+            onUndoRoomDrawing = {
+              state.room?.drawings?.lastOrNull()?.let { last ->
+                onIntent(TradeIntent.RemoveRoomDrawing(last.id))
+              }
+            },
+            onRemoveRoomDrawing = { onIntent(TradeIntent.RemoveRoomDrawing(it)) },
           ) {
             onIntent(TradeIntent.SelectChartStyle(state.chartStyle.flipped()))
           }
@@ -500,7 +520,7 @@ fun TradeScreen(
               style = MaterialTheme.typography.bodySmall,
             )
           }
-          FlareButton(
+          val actionLabel =
             when (stage) {
               TradeStage.MARKET -> setupNeed?.actionLabel ?: "Trade ${quote.market.symbol}"
               TradeStage.EDIT -> "Review order"
@@ -512,34 +532,50 @@ fun TradeScreen(
                 }
               TradeStage.RESULT -> "Done"
               TradeStage.FAILURE -> "Review order"
-            },
-            {
-              clearFocus()
-              when (stage) {
-                TradeStage.MARKET ->
-                  when {
-                    setupNeed != null -> finishSetup(setupNeed)
-                    state.tradingKeyAddress == null -> onOpenSetup()
-                    else -> trading = true
-                  }
-                TradeStage.EDIT -> {
-                  reviewing = true
-                  onIntent(TradeIntent.PrepareOrderFees(side))
+            }
+          val onActionClick = {
+            clearFocus()
+            when (stage) {
+              TradeStage.MARKET ->
+                when {
+                  setupNeed != null -> finishSetup(setupNeed)
+                  state.tradingKeyAddress == null -> onOpenSetup()
+                  else -> trading = true
                 }
-                TradeStage.REVIEW ->
-                  onIntent(
-                    if (!state.feeReviewPrepared || state.orderFeesNeedRetry)
-                      TradeIntent.PrepareOrderFees(side)
-                    else TradeIntent.Submit(side),
-                  )
-                TradeStage.RESULT -> returnToMarket()
-                TradeStage.FAILURE -> onIntent(TradeIntent.PrepareOrderFees(side))
+              TradeStage.EDIT -> {
+                reviewing = true
+                onIntent(TradeIntent.PrepareOrderFees(side))
               }
-            },
-            Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp),
-            enabled = enabled,
-            working = state.orderBusy,
-          )
+              TradeStage.REVIEW ->
+                onIntent(
+                  if (!state.feeReviewPrepared || state.orderFeesNeedRetry)
+                    TradeIntent.PrepareOrderFees(side)
+                  else TradeIntent.Submit(side),
+                )
+              TradeStage.RESULT -> returnToMarket()
+              TradeStage.FAILURE -> onIntent(TradeIntent.PrepareOrderFees(side))
+            }
+          }
+          val room = state.room
+          if (stage == TradeStage.MARKET && room != null) {
+            RoomTradeCompoundButton(
+              text = actionLabel,
+              micMuted = room.micMuted,
+              onToggleMic = { onIntent(TradeIntent.ToggleRoomMic) },
+              onTradeClick = onActionClick,
+              modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp),
+              enabled = enabled,
+              working = state.orderBusy,
+            )
+          } else {
+            FlareButton(
+              actionLabel,
+              onActionClick,
+              Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp),
+              enabled = enabled,
+              working = state.orderBusy,
+            )
+          }
         }
       },
     )

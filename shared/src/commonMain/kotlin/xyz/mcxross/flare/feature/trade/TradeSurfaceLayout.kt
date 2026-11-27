@@ -16,6 +16,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -145,6 +146,12 @@ internal fun MarketContext(
   stage: TradeStage,
   window: ChartWindow,
   onReachHistoryStart: () -> Unit = {},
+  onEnterRoomDrawingEdit: () -> Unit = {},
+  onCloseRoomDrawingEdit: () -> Unit = {},
+  onSelectRoomDrawTool: (ChartDrawTool) -> Unit = {},
+  onUpsertRoomDrawing: (SyncedChartDrawing) -> Unit = {},
+  onUndoRoomDrawing: () -> Unit = {},
+  onRemoveRoomDrawing: (String) -> Unit = {},
   onToggleStyle: () -> Unit = {},
 ) {
   val quote = state.quote ?: return
@@ -193,25 +200,67 @@ internal fun MarketContext(
         )
         DeltaLabel(formatPercent(quote.changePercent24h), positive = quote.changePercent24h >= 0)
       }
-      Box(
-        Modifier.fillMaxWidth()
-          .weight(1f)
-          .clipToBounds()
-          .then(
-            if (stage == TradeStage.MARKET) Modifier.onDoubleTap(onToggleStyle) else Modifier,
-          ),
-      ) {
+      var selectedDrawingId by remember { mutableStateOf<String?>(null) }
+      Box(Modifier.fillMaxWidth().weight(1f).clipToBounds()) {
         if (state.chartLoading)
           PriceChartSkeleton(Modifier.fillMaxSize(), chartStyle = state.chartStyle)
-        else
-          FlarePriceChart(
-            state.candles,
-            state.chartStyle,
-            rising = quote.changePercent24h >= 0,
-            window = window,
-            modifier = Modifier.fillMaxSize(),
-            onReachHistoryStart = onReachHistoryStart,
-          )
+        else {
+          val room = state.room
+          val chartContainerModifier =
+            Modifier.fillMaxSize()
+              .then(
+                if (stage == TradeStage.MARKET && room?.editingDrawings != true)
+                  Modifier.onDoubleTap(onToggleStyle)
+                else Modifier,
+              )
+              .then(
+                if (room != null) {
+                  Modifier.roomChartGestures(
+                    room = room,
+                    window = window,
+                    localAuthorId =
+                      state.tradingAccountAddress ?: state.tradingKeyAddress ?: "self",
+                    selectedDrawingId = selectedDrawingId,
+                    onEnterEditMode = onEnterRoomDrawingEdit,
+                    onSelectDrawing = { selectedDrawingId = it },
+                    onUpsertDrawing = onUpsertRoomDrawing,
+                    onRemoveDrawing = onRemoveRoomDrawing,
+                  )
+                } else {
+                  Modifier
+                },
+              )
+          Box(chartContainerModifier) {
+            FlarePriceChart(
+              state.candles,
+              state.chartStyle,
+              rising = quote.changePercent24h >= 0,
+              window = window,
+              modifier = Modifier.fillMaxSize(),
+              onReachHistoryStart = onReachHistoryStart,
+            )
+            if (room != null) {
+              TradeRoomChartVisuals(
+                room = room,
+                window = window,
+                priceDecimals = quote.market.priceDecimals,
+                selectedDrawingId = selectedDrawingId,
+                modifier = Modifier.fillMaxSize(),
+              )
+            }
+          }
+          if (room != null) {
+            RoomDrawingToolRail(
+              visible = room.editingDrawings,
+              activeTool = room.activeTool,
+              canUndo = room.drawings.isNotEmpty(),
+              onSelectTool = onSelectRoomDrawTool,
+              onUndo = onUndoRoomDrawing,
+              onDone = onCloseRoomDrawingEdit,
+              modifier = Modifier.align(Alignment.CenterStart).padding(start = 10.dp),
+            )
+          }
+        }
       }
     }
   }

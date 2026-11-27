@@ -232,6 +232,7 @@ fun BackBar(
   modifier: Modifier = Modifier,
   backEnabled: Boolean = true,
   action: (@Composable () -> Unit)? = null,
+  titleDecoration: (@Composable () -> Unit)? = null,
 ) {
   Row(
     modifier.fillMaxWidth().heightIn(min = 56.dp),
@@ -248,7 +249,18 @@ fun BackBar(
         tint = if (backEnabled) FlareColors.TextPrimary else FlareColors.TextDisabled,
       )
     }
-    Text(title, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
+    if (titleDecoration == null) {
+      Text(title, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
+    } else {
+      Row(
+        Modifier.weight(1f),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+      ) {
+        Text(title, style = MaterialTheme.typography.labelLarge)
+        titleDecoration()
+      }
+    }
     action?.invoke()
   }
 }

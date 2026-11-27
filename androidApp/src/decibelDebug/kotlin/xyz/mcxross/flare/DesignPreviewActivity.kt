@@ -85,18 +85,22 @@ private fun PreviewScreens(initialScreen: String, showLabel: Boolean) {
   var favorites by remember { mutableStateOf(false) }
   var searching by remember { mutableStateOf(false) }
   var trade by remember {
+    val sampleCandles = previewCandles()
     mutableStateOf(
       TradeUiState(
         quote = quotes.first(),
         marketDetails = previewBook(quotes.first()),
-        candles = previewCandles(),
+        candles = sampleCandles,
         timeframe = ChartTimeframe.ONE_MINUTE,
         stale = false,
-        chartStyle = if (initialScreen == "candles") ChartStyle.CANDLESTICK else ChartStyle.LINE,
+        chartStyle =
+          if (initialScreen == "candles" || initialScreen == "room") ChartStyle.CANDLESTICK
+          else ChartStyle.LINE,
         tradingKeyAddress = "preview",
         tradingEnabled = initialScreen != "trade-offline",
         quoteBalance = 10000.0,
         sizeInput = if (initialScreen.startsWith("trade-")) "0.01" else "",
+        room = if (initialScreen == "room") previewRoomState() else null,
       ),
     )
   }
@@ -251,6 +255,7 @@ private fun PreviewScreens(initialScreen: String, showLabel: Boolean) {
           )
         "chart",
         "candles",
+        "room",
         "ticket",
         "trade-success",
         "trade-failure",
@@ -272,6 +277,23 @@ private fun PreviewScreens(initialScreen: String, showLabel: Boolean) {
                   is TradeIntent.SetStopLoss -> trade.copy(stopLossInput = intent.value)
                   is TradeIntent.SetLeverage -> trade.copy(leverage = intent.value)
                   is TradeIntent.SetOrderType -> trade.copy(orderType = intent.type)
+                  TradeIntent.ToggleRoomDrawingEdit ->
+                    trade.copy(
+                      room = trade.room?.let { it.copy(editingDrawings = !it.editingDrawings) },
+                    )
+                  is TradeIntent.SetRoomDrawingEdit ->
+                    trade.copy(
+                      room = trade.room?.let { it.copy(editingDrawings = intent.editing) },
+                    )
+                  is TradeIntent.SelectRoomDrawTool ->
+                    trade.copy(room = trade.room?.copy(activeTool = intent.tool))
+                  is TradeIntent.UpsertRoomDrawing ->
+                    trade.copy(room = trade.room?.upsertDrawing(intent.drawing))
+                  is TradeIntent.RemoveRoomDrawing ->
+                    trade.copy(room = trade.room?.removeDrawing(intent.drawingId))
+                  is TradeIntent.SyncRoomState -> trade.copy(room = intent.room)
+                  TradeIntent.ToggleRoomMic ->
+                    trade.copy(room = trade.room?.let { it.copy(micMuted = !it.micMuted) })
                   is TradeIntent.SetTwapDurationMinutes ->
                     trade.copy(twapDurationMinutesInput = intent.value)
                   is TradeIntent.SetTwapFrequencyMinutes ->
@@ -640,6 +662,66 @@ private object PreviewOrderRules : OrderRules {
   override fun check(order: OrderRequest, orderBook: OrderBook?) = OrderCheck.Valid(order)
 
   override fun checkExitPrices(takeProfit: String?, stopLoss: String?): String? = null
+}
+
+private fun previewRoomState(): TradeRoomState {
+  return TradeRoomState(
+    roomId = "btc-room-preview",
+    connected = true,
+    participants =
+      listOf(
+        RoomParticipant("peer-1", avatarSeed = 101),
+        RoomParticipant("peer-2", avatarSeed = 212),
+        RoomParticipant("peer-3", avatarSeed = 333),
+        RoomParticipant("peer-4", avatarSeed = 404),
+        RoomParticipant("peer-5", avatarSeed = 515),
+      ),
+    drawings =
+      listOf(
+        SyncedChartDrawing.TrendLine(
+          id = "trend-up",
+          startX = 0.40,
+          startY = 0.56,
+          endX = 0.69,
+          endY = 0.34,
+          authorId = "peer-2",
+          updatedAtMs = 1_790_518_610_000L,
+        ),
+        SyncedChartDrawing.PositionSetup(
+          id = "setup-btc-long",
+          startX = 0.65,
+          endX = 0.99,
+          entryY = 0.48,
+          targetY = 0.14,
+          stopY = 0.69,
+          authorId = "peer-1",
+          updatedAtMs = 1_790_518_620_000L,
+        ),
+      ),
+    positions =
+      listOf(
+        SyncedRoomPosition(
+          id = "pos-self",
+          participantId = "self",
+          avatarSeed = 101,
+          isLong = true,
+          entryPrice = 67_180.0,
+          leverage = 10,
+          sizeLabel = "0.25",
+          isSelf = true,
+        ),
+        SyncedRoomPosition(
+          id = "pos-peer-2",
+          participantId = "peer-2",
+          avatarSeed = 212,
+          isLong = false,
+          entryPrice = 67_560.0,
+          leverage = 5,
+          sizeLabel = "0.18",
+          isSelf = false,
+        ),
+      ),
+  )
 }
 
 private fun previewCandles(): List<Candle> =

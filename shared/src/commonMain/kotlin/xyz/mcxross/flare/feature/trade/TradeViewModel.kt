@@ -118,6 +118,7 @@ data class TradeUiState(
   val twapFrequencyMinutesInput: String = "1",
   val showsNetworkFees: Boolean = true,
   val feeToken: String = "",
+  val room: TradeRoomState? = null,
 ) {
   /** The order is on its way or landed: its receipt shows while it settles. */
   val orderSent: Boolean
@@ -189,6 +190,20 @@ sealed interface TradeIntent {
   data class Submit(val side: OrderSide) : TradeIntent
 
   data object DismissOrderReceipt : TradeIntent
+
+  data object ToggleRoomDrawingEdit : TradeIntent
+
+  data class SetRoomDrawingEdit(val editing: Boolean) : TradeIntent
+
+  data class SelectRoomDrawTool(val tool: ChartDrawTool) : TradeIntent
+
+  data class UpsertRoomDrawing(val drawing: SyncedChartDrawing) : TradeIntent
+
+  data class RemoveRoomDrawing(val drawingId: String) : TradeIntent
+
+  data class SyncRoomState(val room: TradeRoomState?) : TradeIntent
+
+  data object ToggleRoomMic : TradeIntent
 }
 
 class TradeViewModel(
@@ -365,18 +380,41 @@ class TradeViewModel(
           accounts.snapshot.value.positions.firstOrNull {
             it.marketId == state.quote?.market?.id
           }
+        val nextLeverage =
+          if (state.orderBusy) state.leverage
+          else
+            position?.leverage
+              ?: state.leverage.coerceIn(
+                1,
+                state.quote?.market?.maxLeverage?.coerceIn(1, 100) ?: 1,
+              )
+        val nextRoom =
+          state.room?.let { room ->
+            val others = room.positions.filterNot { it.isSelf }
+            val selfId = state.tradingAccountAddress ?: state.tradingKeyAddress ?: "self"
+            val selfPosition = position?.let {
+              val signedSize = it.size.toDoubleOrNull()
+              if (signedSize == null || signedSize == 0.0) null
+              else
+                SyncedRoomPosition(
+                  id = "self:${it.marketId}",
+                  participantId = selfId,
+                  avatarSeed = selfId.hashCode(),
+                  isLong = signedSize > 0.0,
+                  entryPrice = it.entryPrice,
+                  leverage = it.leverage,
+                  sizeLabel = it.size,
+                  isSelf = true,
+                )
+            }
+            room.syncPositions(if (selfPosition != null) listOf(selfPosition) + others else others)
+          }
         state.copy(
           positionLeverage = position?.leverage,
           positionIsolated = position?.isolated,
           positionSize = position?.size,
-          leverage =
-            if (state.orderBusy) state.leverage
-            else
-              position?.leverage
-                ?: state.leverage.coerceIn(
-                  1,
-                  state.quote?.market?.maxLeverage?.coerceIn(1, 100) ?: 1,
-                ),
+          leverage = nextLeverage,
+          room = nextRoom,
         )
       }
     }
@@ -562,6 +600,32 @@ class TradeViewModel(
             )
         }
       }
+      TradeIntent.ToggleRoomDrawingEdit ->
+        mutableUiState.update { state ->
+          state.room?.let { state.copy(room = it.copy(editingDrawings = !it.editingDrawings)) }
+            ?: state
+        }
+      is TradeIntent.SetRoomDrawingEdit ->
+        mutableUiState.update { state ->
+          state.room?.let { state.copy(room = it.copy(editingDrawings = intent.editing)) } ?: state
+        }
+      is TradeIntent.SelectRoomDrawTool ->
+        mutableUiState.update { state ->
+          state.room?.let { state.copy(room = it.copy(activeTool = intent.tool)) } ?: state
+        }
+      is TradeIntent.UpsertRoomDrawing ->
+        mutableUiState.update { state ->
+          state.room?.let { state.copy(room = it.upsertDrawing(intent.drawing)) } ?: state
+        }
+      is TradeIntent.RemoveRoomDrawing ->
+        mutableUiState.update { state ->
+          state.room?.let { state.copy(room = it.removeDrawing(intent.drawingId)) } ?: state
+        }
+      is TradeIntent.SyncRoomState -> mutableUiState.update { it.copy(room = intent.room) }
+      TradeIntent.ToggleRoomMic ->
+        mutableUiState.update { state ->
+          state.room?.let { state.copy(room = it.copy(micMuted = !it.micMuted)) } ?: state
+        }
     }
   }
 

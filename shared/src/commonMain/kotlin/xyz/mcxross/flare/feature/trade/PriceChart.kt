@@ -26,6 +26,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -94,10 +95,88 @@ import xyz.mcxross.flare.domain.TradingIndicators
 import xyz.mcxross.flare.venue.model.Candle
 import xyz.mcxross.flare.venue.model.ChartTimeframe
 
+/**
+ * Exact pixel-to-domain geometry for the active Vico plot area so shared drawings and positions
+ * align with candlesticks as users pan or zoom.
+ */
+@Immutable
+data class ChartPlotMetrics(
+  val left: Float,
+  val top: Float,
+  val right: Float,
+  val bottom: Float,
+  val minX: Double,
+  val maxX: Double,
+  val xStep: Double,
+  val xSpacing: Float,
+  val startPadding: Float,
+  val scrollOffset: Float,
+  val minY: Double,
+  val maxY: Double,
+) {
+  val width: Float
+    get() = (right - left).coerceAtLeast(1f)
+
+  val height: Float
+    get() = (bottom - top).coerceAtLeast(1f)
+
+  fun slotToX(slot: Double): Float {
+    val safeStep = if (xStep > 0.0) xStep else 1.0
+    return left + startPadding - scrollOffset + (((slot - minX) / safeStep) * xSpacing).toFloat()
+  }
+
+  fun xToSlot(x: Float): Double {
+    val safeStep = if (xStep > 0.0) xStep else 1.0
+    val safeSpacing = if (xSpacing > 0f) xSpacing else 1f
+    return minX + ((x - left - startPadding + scrollOffset) / safeSpacing) * safeStep
+  }
+
+  fun priceToY(price: Double): Float {
+    val span = (maxY - minY).takeIf { it > 0.0 } ?: 1.0
+    val fraction = ((price - minY) / span).toFloat()
+    return bottom - fraction * height
+  }
+
+  fun yToPrice(y: Float): Double {
+    val span = (maxY - minY).takeIf { it > 0.0 } ?: 1.0
+    val fraction = ((bottom - y) / height).toDouble()
+    return minY + fraction * span
+  }
+
+  fun viewportXToPx(fraction: Double): Float = left + (fraction.toFloat() * width)
+
+  fun pxToViewportX(x: Float): Double = ((x - left) / width).toDouble()
+
+  fun viewportYToPx(fraction: Double): Float = top + (fraction.toFloat() * height)
+
+  fun pxToViewportY(y: Float): Double = ((y - top) / height).toDouble()
+
+  fun viewportYToPrice(fraction: Double): Double = yToPrice(viewportYToPx(fraction))
+
+  fun approxEquals(other: ChartPlotMetrics?): Boolean {
+    if (other == null) return false
+    return abs(left - other.left) < 0.25f &&
+      abs(top - other.top) < 0.25f &&
+      abs(right - other.right) < 0.25f &&
+      abs(bottom - other.bottom) < 0.25f &&
+      abs(xSpacing - other.xSpacing) < 0.25f &&
+      abs(startPadding - other.startPadding) < 0.25f &&
+      abs(scrollOffset - other.scrollOffset) < 0.25f &&
+      abs(minX - other.minX) < 1e-6 &&
+      abs(maxX - other.maxX) < 1e-6 &&
+      abs(xStep - other.xStep) < 1e-6 &&
+      abs(minY - other.minY) < 1e-9 &&
+      abs(maxY - other.maxY) < 1e-9
+  }
+}
+
 /** The stretch of history the price chart shows, in candle slots, so other panels can follow it. */
 @Stable
 class ChartWindow {
   var slots: LongRange? by mutableStateOf(null)
+    internal set
+
+  var plotMetrics: ChartPlotMetrics? by mutableStateOf(null)
     internal set
 }
 
@@ -223,20 +302,40 @@ fun FlarePriceChart(
       }
     }
     val viewportObserver =
-      remember(viewportFlow) {
+      remember(window, viewportFlow) {
         object : Decoration {
           override fun drawUnderLayers(context: CartesianDrawingContext) {
             // The measured plot, after Vico applies pan and zoom.
             val spacing = context.layerDimensions.xSpacing
             if (spacing <= 0f) return
             val xStep = context.ranges.xStep
+            val scrollOffset = abs(context.scroll)
             val firstX =
               context.ranges.minX +
-                (abs(context.scroll) - context.layerDimensions.startPadding) / spacing * xStep
+                (scrollOffset - context.layerDimensions.startPadding) / spacing * xStep
             val lastX = firstX + context.layerBounds.width / spacing * xStep
             follow.atLatest = lastX >= context.ranges.maxX - xStep / 2
             val visible = floor(firstX).toLong()..ceil(lastX).toLong()
             viewportFlow.value = visible
+            val yRange = context.ranges.getYRange(null)
+            val metrics =
+              ChartPlotMetrics(
+                left = context.layerBounds.left,
+                top = context.layerBounds.top,
+                right = context.layerBounds.right,
+                bottom = context.layerBounds.bottom,
+                minX = context.ranges.minX,
+                maxX = context.ranges.maxX,
+                xStep = xStep,
+                xSpacing = spacing,
+                startPadding = context.layerDimensions.startPadding,
+                scrollOffset = scrollOffset,
+                minY = yRange.minY,
+                maxY = yRange.maxY,
+              )
+            if (!metrics.approxEquals(window.plotMetrics)) {
+              window.plotMetrics = metrics
+            }
           }
         }
       }
