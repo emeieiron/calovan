@@ -190,10 +190,21 @@ class WorkerSessionRepositoryIosTest {
         "/v1/auth/challenge" -> {
           val body = Json.parseToJsonElement((request.body as TextContent).text).jsonObject
           wallet = body.getValue("walletAddress").jsonPrimitive.content.canonicalAddress()
-          val expiresAt = Clock.System.now().toEpochMilliseconds() + 5 * 60_000
-          respondJson(
-            """{"challenge":"FLARE_AUTH_V1\nwallet_address=$wallet","expiresAt":$expiresAt}""",
-          )
+          val issuedAt = Clock.System.now().toEpochMilliseconds()
+          val expiresAt = issuedAt + 5 * 60_000
+          val challenge =
+            listOf(
+                "FLARE_AUTH_V1",
+                "network=mainnet",
+                "origin=flare://mobile",
+                "wallet_address=$wallet",
+                "subaccount=$subaccount",
+                "nonce=${"ab".repeat(32)}",
+                "issued_at=$issuedAt",
+                "expires_at=$expiresAt",
+              )
+              .joinToString("\n")
+          respondJson("""{"challenge":${Json.encodeToString(challenge)},"expiresAt":$expiresAt}""")
         }
         "/v1/auth/session" -> {
           authentications++
@@ -244,8 +255,21 @@ class WorkerSessionRepositoryIosTest {
     val engine = MockEngine { request ->
       when (request.url.encodedPath) {
         "/v1/auth/challenge" -> {
-          val expiresAt = Clock.System.now().toEpochMilliseconds() + 5 * 60_000
-          respondJson("""{"challenge":"FLARE_AUTH_V1\ntest","expiresAt":$expiresAt}""")
+          val issuedAt = Clock.System.now().toEpochMilliseconds()
+          val expiresAt = issuedAt + 5 * 60_000
+          val challenge =
+            listOf(
+                "FLARE_AUTH_V1",
+                "network=mainnet",
+                "origin=flare://mobile",
+                "wallet_address=$trading",
+                "subaccount=$subaccount",
+                "nonce=${"cd".repeat(32)}",
+                "issued_at=$issuedAt",
+                "expires_at=$expiresAt",
+              )
+              .joinToString("\n")
+          respondJson("""{"challenge":${Json.encodeToString(challenge)},"expiresAt":$expiresAt}""")
         }
         "/v1/auth/session" -> {
           authentications++

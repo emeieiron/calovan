@@ -291,6 +291,51 @@ class ServiceContractTest {
     assertTrue(paths[1].endsWith("/referrals/account/0x22"), paths[1])
   }
 
+  @Test
+  fun referralCodeEncodesDynamicSegmentAndRejectsTraversalSegments() = runTest {
+    var capturedPath = ""
+    var capturedQuery = ""
+    val http =
+      HttpClient(
+        MockEngine { request ->
+          capturedPath = request.url.encodedPath
+          capturedQuery = request.url.encodedQuery
+          respondJson("""{"referral_code":"FLARE2026","is_valid":true,"is_active":true}""")
+        },
+      )
+    val service = DefaultAccountDataService(api(http))
+    service.verifyReferralCode("a/b?c=1#d%20")
+    assertEquals("/decibel/api/v1/referrals/code/a%2Fb%3Fc=1%23d%2520", capturedPath)
+    assertEquals("", capturedQuery)
+
+    assertFailsWith<IllegalArgumentException> { service.verifyReferralCode("..") }
+    assertFailsWith<IllegalArgumentException> { service.verifyReferralCode(".") }
+    assertFailsWith<IllegalArgumentException> { service.verifyReferralCode("   ") }
+  }
+
+  @Test
+  fun activeTwapsReturnsEmptyOnNotFoundAndPropagatesServerFailure() = runTest {
+    val missing =
+      DefaultAccountDataService(
+        api(HttpClient(MockEngine { respondJson("{}", HttpStatusCode.NotFound) })),
+      )
+    assertTrue(missing.activeTwaps("0x22").isEmpty())
+    assertTrue(missing.twapHistory("0x22").isEmpty())
+
+    val unavailable =
+      DefaultAccountDataService(
+        api(
+          HttpClient(
+            MockEngine {
+              respondJson("""{"message":"unavailable"}""", HttpStatusCode.ServiceUnavailable)
+            },
+          ),
+        ),
+      )
+    assertFailsWith<DecibelApiError> { unavailable.activeTwaps("0x22") }
+    assertFailsWith<DecibelApiError> { unavailable.twapHistory("0x22") }
+  }
+
   private fun api(client: HttpClient) =
     DecibelApi(
       client,

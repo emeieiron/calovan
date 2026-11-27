@@ -14,3 +14,4 @@ FLARE_VENUE=decibel
 // Decibel is mainnet-only. Override this with a local Worker for development:
 // FLARE_WORKER_URL=http:/$()/127.0.0.1:8787
 FLARE_WORKER_URL=https:/$()/api.mcxross.xyz
+FLARE_BUILDER_ADDRESS=0xe05e75a9f25b254fcc354d5a68d7d15f7b97ac6ee56922fac3c1c27009d0c25b

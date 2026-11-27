@@ -432,8 +432,8 @@ class OrdersViewModel(
   fun refreshTwaps() {
     if (!capabilities.twap) return
     viewModelScope.launch {
-      val active = runCatching { accounts.activeTwaps() }.getOrDefault(emptyList())
-      val history = runCatching { accounts.twapHistory() }.getOrDefault(emptyList())
+      val active = runSuspendCatching { accounts.activeTwaps() }.getOrDefault(emptyList())
+      val history = runSuspendCatching { accounts.twapHistory() }.getOrDefault(emptyList())
       local.update {
         it.copy(
           activeTwaps = active,

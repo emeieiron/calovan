@@ -3,8 +3,10 @@ package xyz.mcxross.flare.security
 import kotlin.test.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -166,6 +168,77 @@ class ForegroundWalletVaultTest {
     vault.read(api, prompt).fill(0)
     assertContentEquals(byteArrayOf(1, 2, 3), vault.read(api, prompt))
   }
+
+  @Test
+  fun concurrentEvictionDuringPreloadRemoveOrReadDoesNotFailOrLeakRemovedSecret() = runTest {
+    val native = MemoryVault()
+    val vault = ForegroundWalletVault(native)
+    val firstApi = api.forProfile("first")
+    val secondApi = api.forProfile("second")
+    vault.unlock(listOf(firstApi, jev), prompt)
+
+    val preloadGate = CompletableDeferred<Unit>()
+    native.onNextRead = { slot ->
+      if (slot == jev || slot == secondApi) {
+        vault.evictApiKeys(keep = null)
+        preloadGate.complete(Unit)
+      }
+    }
+    vault.preload(secondApi, prompt)
+    assertTrue(preloadGate.isCompleted)
+    val readsAfterPreload = native.readSlots.size
+    assertContentEquals(byteArrayOf(1, 2, 3), vault.read(secondApi, prompt))
+    assertEquals(readsAfterPreload, native.readSlots.size)
+
+    native.onNextRemove = { vault.evictApiKeys(keep = null) }
+    vault.remove(jev, prompt)
+    val readsAfterRemove = native.readSlots.size
+    vault.read(jev, prompt).fill(0)
+    assertEquals(readsAfterRemove + 1, native.readSlots.size)
+  }
+
+  @Test
+  fun lockMidReadCannotCacheIntoNextVisitAndZerosReadBuffers() = runTest {
+    val native = MemoryVault()
+    val vault = ForegroundWalletVault(native)
+    vault.unlock(listOf(jev), prompt)
+    native.onNextRead = { vault.lock() }
+    assertFailsWith<WalletVaultException.Cancelled> {
+      vault.read(jev, prompt.copy(requireFreshAuthorization = true))
+    }
+    assertFalse(vault.unlocked.value)
+    assertTrue(native.returned.all { bytes -> bytes.all { it == 0.toByte() } })
+  }
+
+  @Test
+  fun concurrentReadAndEvictOrLockNeverYieldsZeroedBytes() = runTest {
+    val native = MemoryVault()
+    val vault = ForegroundWalletVault(native)
+    val expected = byteArrayOf(1, 2, 3)
+    repeat(20) { iteration ->
+      val profileApi = api.forProfile("p$iteration")
+      vault.unlock(listOf(profileApi), prompt)
+      val evictor =
+        launch(Dispatchers.Default) {
+          repeat(100) {
+            if (it % 2 == 0) vault.evictApiKeys(keep = null) else vault.evictApiKeys(profileApi)
+          }
+        }
+      repeat(100) {
+        val bytes = vault.read(profileApi, prompt)
+        assertContentEquals(expected, bytes)
+        bytes.fill(0)
+      }
+      evictor.join()
+      val locker = launch(Dispatchers.Default) { vault.lock() }
+      runCatching { vault.read(profileApi, prompt) }
+        .onSuccess { bytes ->
+          assertContentEquals(expected, bytes)
+          bytes.fill(0)
+        }
+      locker.join()
+    }
+  }
 }
 
 private class MemoryVault : WalletVault {
@@ -174,6 +247,8 @@ private class MemoryVault : WalletVault {
   val readSlots = mutableListOf<WalletSecretSlot>()
   val returned = mutableListOf<ByteArray>()
   var wait: CompletableDeferred<Unit>? = null
+  var onNextRead: ((WalletSecretSlot) -> Unit)? = null
+  var onNextRemove: ((WalletSecretSlot) -> Unit)? = null
 
   override suspend fun authenticate(prompt: VaultPrompt) {
     authenticatePrompts += prompt
@@ -183,12 +258,19 @@ private class MemoryVault : WalletVault {
     prompts += prompt
     readSlots += slot
     wait?.await()
+    val callback = onNextRead
+    onNextRead = null
+    callback?.invoke(slot)
     return byteArrayOf(1, 2, 3).also { returned += it }
   }
 
   override suspend fun store(slot: WalletSecretSlot, secret: ByteArray, prompt: VaultPrompt) {}
 
-  override suspend fun remove(slot: WalletSecretSlot, prompt: VaultPrompt) {}
+  override suspend fun remove(slot: WalletSecretSlot, prompt: VaultPrompt) {
+    val callback = onNextRemove
+    onNextRemove = null
+    callback?.invoke(slot)
+  }
 
   override fun lock() {}
 }

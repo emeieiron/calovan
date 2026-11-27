@@ -194,18 +194,18 @@ private fun decibelModule(config: DecibelRuntimeConfig) = module {
   }
   single<xyz.mcxross.flare.data.SwapRepository> {
     AptosSwapRepository(
-      get(),
-      get(),
-      get(),
-      get(),
-      get(),
-      get(),
-      get(),
-      get(),
-      get(),
-      get(),
-      get(),
-      get(),
+      provider = get(),
+      executor = get(),
+      aptos = get(),
+      wallets = get(),
+      sessions = get(),
+      gas = get(),
+      trading = get(),
+      preferences = get(),
+      store = get(),
+      journal = get(),
+      gate = get(),
+      runtime = get(),
       feeMetadata = get(),
     )
   }

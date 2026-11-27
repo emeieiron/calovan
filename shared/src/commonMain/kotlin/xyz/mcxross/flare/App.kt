@@ -32,6 +32,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
@@ -697,21 +698,29 @@ private fun FlareShell(startTab: Int, accountChanged: Boolean, onTabShown: (Int)
 
   val onOpenSetup = { navigateTo(3) }
   val preferences: AppPreferences = koinInject()
-  val saved by
-    preferences.values.collectAsStateWithLifecycle(initialValue = preferences.latestValues)
-  var receiveRequested by remember { mutableStateOf(false) }
-  val finishSetup: (SetupNeed) -> Unit = { need ->
-    when (need) {
-      SetupNeed.FUNDS -> {
-        receiveRequested = true
-        navigateTo(3)
-      }
-      SetupNeed.TRADING ->
-        saved?.activeProfileId?.let {
-          navController.navigate(AccountSetupDestination("CONTINUE", it))
-        }
+  val activeProfileIdFlow =
+    remember(preferences) {
+      preferences.values.map { it.activeProfileId }.distinctUntilChanged()
     }
-  }
+  val activeProfileId by
+    activeProfileIdFlow.collectAsStateWithLifecycle(
+      initialValue = preferences.latestValues?.activeProfileId,
+    )
+  var receiveRequested by remember { mutableStateOf(false) }
+  val currentFinishSetup =
+    rememberUpdatedState<(SetupNeed) -> Unit> { need ->
+      when (need) {
+        SetupNeed.FUNDS -> {
+          receiveRequested = true
+          navigateTo(3)
+        }
+        SetupNeed.TRADING ->
+          activeProfileId?.let {
+            navController.navigate(AccountSetupDestination("CONTINUE", it))
+          }
+      }
+    }
+  val finishSetup: (SetupNeed) -> Unit = remember { { need -> currentFinishSetup.value(need) } }
 
   CompositionLocalProvider(LocalFinishSetup provides finishSetup) {
     Scaffold(

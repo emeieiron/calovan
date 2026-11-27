@@ -4,6 +4,8 @@
 <dict>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
+	<key>FlareBuilderAddress</key>
+	<string>$(FLARE_BUILDER_ADDRESS)</string>
 	<key>FlareHyperliquidBuilderAddress</key>
 	<string>$(FLARE_HYPERLIQUID_BUILDER_ADDRESS)</string>
 	<key>FlareWorkerURL</key>

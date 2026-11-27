@@ -41,6 +41,7 @@ enum class VaultActionMode {
 data class SpotHolding(
   val symbol: String,
   val name: String,
+  val assetId: String? = null,
   val marketAddress: String? = null,
   val quantity: Double,
   val markPrice: Double,

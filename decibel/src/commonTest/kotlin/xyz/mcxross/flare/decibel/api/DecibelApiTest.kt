@@ -139,6 +139,75 @@ class DecibelApiTest {
     }
   }
 
+  @Test
+  fun postNeverRetriesOnRetryableServerStatusOrTransportFailure() = runTest {
+    var statusAttempts = 0
+    val statusClient =
+      HttpClient(
+        MockEngine {
+          statusAttempts += 1
+          respondJson(
+            """{"message":"temporarily unavailable"}""",
+            HttpStatusCode.ServiceUnavailable,
+          )
+        },
+      )
+    try {
+      val failure =
+        assertFailsWith<DecibelApiError> {
+          api(statusClient).post<TestResponse>("referrals/redeem")
+        }
+      assertEquals(503, failure.statusCode)
+      assertEquals(1, statusAttempts)
+    } finally {
+      statusClient.close()
+    }
+
+    var transportAttempts = 0
+    val transportClient =
+      HttpClient(
+        MockEngine {
+          transportAttempts += 1
+          error("connection reset")
+        },
+      )
+    try {
+      val failure =
+        assertFailsWith<DecibelApiError> {
+          api(transportClient).post<TestResponse>("referrals/redeem")
+        }
+      assertEquals(0, failure.statusCode)
+      assertTrue(!failure.retryable)
+      assertEquals(1, transportAttempts)
+    } finally {
+      transportClient.close()
+    }
+  }
+
+  @Test
+  fun segmentGetEncodesReservedCharactersAndPreservesMultiSegmentPaths() = runTest {
+    val paths = mutableListOf<String>()
+    val queries = mutableListOf<String>()
+    val client =
+      HttpClient(
+        MockEngine { request ->
+          paths += request.url.encodedPath
+          queries += request.url.encodedQuery
+          respondJson("""{"value":"ok"}""")
+        },
+      )
+    try {
+      val api = api(client)
+      api.get<TestResponse>(listOf("referrals", "code", "a/b?c=1#d%20"))
+      api.get<TestResponse>("points/tier")
+      assertEquals("/decibel/api/v1/referrals/code/a%2Fb%3Fc=1%23d%2520", paths[0])
+      assertEquals("", queries[0])
+      assertEquals("/decibel/api/v1/points/tier", paths[1])
+    } finally {
+      client.close()
+    }
+  }
+
   private fun api(client: HttpClient) =
     DecibelApi(
       client,

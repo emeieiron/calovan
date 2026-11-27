@@ -24,14 +24,19 @@ class ForegroundWalletVault(private val platform: WalletVault) : WalletVault {
 
   private val visit = MutableStateFlow(Visit())
   private val mutex = Mutex()
+  private val memoryLock = VaultLock()
   private val signingJobs = MutableStateFlow<Set<Job>>(emptySet())
   private val mutableUnlocked = MutableStateFlow(false)
   val unlocked: StateFlow<Boolean> = mutableUnlocked.asStateFlow()
   val generation: Long
-    get() = visit.value.generation
+    get() = memoryLock.withLock { visit.value.generation }
 
   fun requireVisit(expectedGeneration: Long) {
-    check(mutableUnlocked.value && generation == expectedGeneration) { "Open Flare to continue" }
+    memoryLock.withLock {
+      check(mutableUnlocked.value && visit.value.generation == expectedGeneration) {
+        "Open Flare to continue"
+      }
+    }
   }
 
   suspend fun <T> whileAuthorized(expectedGeneration: Long, block: suspend () -> T): T {
@@ -46,15 +51,20 @@ class ForegroundWalletVault(private val platform: WalletVault) : WalletVault {
   }
 
   override suspend fun authenticate(prompt: VaultPrompt) = mutex.withLock {
-    val start = visit.value
-    requireVisit(start.generation)
+    val startGeneration = memoryLock.withLock {
+      val current = visit.value
+      check(mutableUnlocked.value) { "Open Flare to continue" }
+      current.generation
+    }
     platform.authenticate(prompt.copy(requireFreshAuthorization = true))
-    requireVisit(start.generation)
+    requireVisit(startGeneration)
   }
 
   suspend fun unlock(slots: List<WalletSecretSlot>, prompt: VaultPrompt) = mutex.withLock {
-    if (mutableUnlocked.value) return@withLock
-    val start = visit.value
+    val startGeneration = memoryLock.withLock {
+      if (mutableUnlocked.value) -1L else visit.value.generation
+    }
+    if (startGeneration < 0L) return@withLock
     val cacheable = slots.distinct().filterNot { it.isOwnerSecret() }
     val loaded = mutableMapOf<WalletSecretSlot, ByteArray>()
     try {
@@ -65,13 +75,12 @@ class ForegroundWalletVault(private val platform: WalletVault) : WalletVault {
           loaded[slot] = platform.read(slot, prompt.copy(requireFreshAuthorization = index == 0))
         }
       }
-      check(visit.compareAndSet(start, start.copy(secrets = loaded.toMap()))) {
-        "Open Flare to continue"
-      }
-      mutableUnlocked.value = true
-      if (generation != start.generation) {
-        mutableUnlocked.value = false
-        throw WalletVaultException.Cancelled()
+      memoryLock.withLock {
+        val current = visit.value
+        if (current.generation != startGeneration) throw WalletVaultException.Cancelled()
+        current.secrets.values.forEach { it.fill(0) }
+        visit.value = current.copy(secrets = loaded.toMap())
+        mutableUnlocked.value = true
       }
     } catch (error: Throwable) {
       loaded.values.forEach { it.fill(0) }
@@ -82,102 +91,114 @@ class ForegroundWalletVault(private val platform: WalletVault) : WalletVault {
   /** Loads an optional non-owner secret after wallet unlock. */
   suspend fun preload(slot: WalletSecretSlot, prompt: VaultPrompt) = mutex.withLock {
     if (slot.isOwnerSecret()) return@withLock
-    val start = visit.value
-    requireVisit(start.generation)
-    if (slot in start.secrets) return@withLock
+    val startGeneration = memoryLock.withLock {
+      val current = visit.value
+      check(mutableUnlocked.value) { "Open Flare to continue" }
+      if (slot in current.secrets) -1L else current.generation
+    }
+    if (startGeneration < 0L) return@withLock
     val bytes = platform.read(slot, prompt.copy(requireFreshAuthorization = false))
-    if (!visit.compareAndSet(start, start.copy(secrets = start.secrets + (slot to bytes)))) {
-      bytes.fill(0)
-      throw WalletVaultException.Cancelled()
+    memoryLock.withLock {
+      val current = visit.value
+      if (!mutableUnlocked.value || current.generation != startGeneration) {
+        bytes.fill(0)
+        throw WalletVaultException.Cancelled()
+      }
+      val updated = updatedSecrets(current.secrets, slot, bytes)
+      visit.value = current.copy(secrets = updated.next)
+      updated.evicted.forEach { it.fill(0) }
     }
   }
 
   override suspend fun store(slot: WalletSecretSlot, secret: ByteArray, prompt: VaultPrompt) =
     mutex.withLock {
-      val start = visit.value
+      val startGeneration = memoryLock.withLock { visit.value.generation }
       platform.store(slot, secret, prompt)
       if (slot.isOwnerSecret()) {
-        if (visit.value.generation != start.generation) throw WalletVaultException.Cancelled()
-        mutableUnlocked.value = true
-        if (generation != start.generation) {
-          mutableUnlocked.value = false
-          throw WalletVaultException.Cancelled()
+        memoryLock.withLock {
+          if (visit.value.generation != startGeneration) throw WalletVaultException.Cancelled()
+          mutableUnlocked.value = true
         }
         return@withLock
       }
       val copy = secret.copyOf()
-      val updated = updatedSecrets(start.secrets, slot, copy)
-      if (!visit.compareAndSet(start, start.copy(secrets = updated.next))) {
-        copy.fill(0)
-        throw WalletVaultException.Cancelled()
-      }
-      updated.evicted.forEach { it.fill(0) }
-      mutableUnlocked.value = true
-      if (generation != start.generation) {
-        mutableUnlocked.value = false
-        throw WalletVaultException.Cancelled()
+      memoryLock.withLock {
+        val current = visit.value
+        if (current.generation != startGeneration) {
+          copy.fill(0)
+          throw WalletVaultException.Cancelled()
+        }
+        val updated = updatedSecrets(current.secrets, slot, copy)
+        visit.value = current.copy(secrets = updated.next)
+        updated.evicted.forEach { it.fill(0) }
+        mutableUnlocked.value = true
       }
     }
 
   override suspend fun read(slot: WalletSecretSlot, prompt: VaultPrompt): ByteArray =
     mutex.withLock {
-      val start = visit.value
-      requireVisit(start.generation)
-      if (!prompt.requireFreshAuthorization && !slot.isOwnerSecret()) {
-        start.secrets[slot]?.let { cached ->
-          return@withLock cached.copyOf()
-        }
-      }
-      val bytes = platform.read(slot, prompt)
-      var cacheCopy: ByteArray? = null
-      try {
-        requireVisit(start.generation)
-        if (!prompt.requireFreshAuthorization && !slot.isOwnerSecret()) {
-          cacheCopy = bytes.copyOf()
+      val (cachedCopy, startGeneration) =
+        memoryLock.withLock {
           val current = visit.value
-          val updated = updatedSecrets(current.secrets, slot, cacheCopy)
-          if (!visit.compareAndSet(current, current.copy(secrets = updated.next))) {
-            cacheCopy.fill(0)
+          check(mutableUnlocked.value) { "Open Flare to continue" }
+          val copy =
+            if (!prompt.requireFreshAuthorization && !slot.isOwnerSecret()) {
+              current.secrets[slot]?.copyOf()
+            } else {
+              null
+            }
+          copy to current.generation
+        }
+      if (cachedCopy != null) return@withLock cachedCopy
+      val bytes = platform.read(slot, prompt)
+      try {
+        memoryLock.withLock {
+          val current = visit.value
+          if (!mutableUnlocked.value || current.generation != startGeneration) {
             throw WalletVaultException.Cancelled()
           }
-          updated.evicted.forEach { it.fill(0) }
+          if (!prompt.requireFreshAuthorization && !slot.isOwnerSecret()) {
+            val cacheCopy = bytes.copyOf()
+            val updated = updatedSecrets(current.secrets, slot, cacheCopy)
+            visit.value = current.copy(secrets = updated.next)
+            updated.evicted.forEach { it.fill(0) }
+          }
+          bytes.copyOf()
         }
-        return@withLock bytes.copyOf()
       } finally {
         bytes.fill(0)
       }
     }
 
   override suspend fun remove(slot: WalletSecretSlot, prompt: VaultPrompt) = mutex.withLock {
-    val start = visit.value
     platform.remove(slot, prompt)
-    if (visit.compareAndSet(start, start.copy(secrets = start.secrets - slot)))
-      start.secrets[slot]?.fill(0)
-    Unit
-  }
-
-  /** Evicts cached agent keys for other profiles while keeping [keep] and non-API secrets. */
-  fun evictApiKeys(keep: WalletSecretSlot? = null) {
-    while (true) {
+    memoryLock.withLock {
       val current = visit.value
-      val toEvict = current.secrets.filterKeys { key -> key.isApiKeySecret() && key != keep }
-      if (toEvict.isEmpty()) return
-      val remaining = current.secrets - toEvict.keys
-      if (visit.compareAndSet(current, current.copy(secrets = remaining))) {
-        toEvict.values.forEach { it.fill(0) }
-        return
+      val existing = current.secrets[slot]
+      if (existing != null) {
+        visit.value = current.copy(secrets = current.secrets - slot)
+        existing.fill(0)
       }
     }
   }
 
+  /** Evicts cached agent keys for other profiles while keeping [keep] and non-API secrets. */
+  fun evictApiKeys(keep: WalletSecretSlot? = null) {
+    memoryLock.withLock {
+      val current = visit.value
+      val toEvict = current.secrets.filterKeys { key -> key.isApiKeySecret() && key != keep }
+      if (toEvict.isEmpty()) return
+      visit.value = current.copy(secrets = current.secrets - toEvict.keys)
+      toEvict.values.forEach { it.fill(0) }
+    }
+  }
+
   override fun lock() {
-    mutableUnlocked.value = false
-    while (true) {
+    memoryLock.withLock {
+      mutableUnlocked.value = false
       val previous = visit.value
-      if (visit.compareAndSet(previous, Visit(previous.generation + 1))) {
-        previous.secrets.values.forEach { it.fill(0) }
-        break
-      }
+      visit.value = Visit(previous.generation + 1)
+      previous.secrets.values.forEach { it.fill(0) }
     }
     signingJobs
       .getAndUpdate { emptySet() }

@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import xyz.mcxross.flare.core.runSuspendCatching
 import xyz.mcxross.flare.data.AssetCatalogRepository
 import xyz.mcxross.flare.data.AssetMetadata
 import xyz.mcxross.flare.data.MarketCatalog
@@ -200,7 +201,7 @@ class MarketsViewModel(
 
   init {
     viewModelScope.launch { repository.refresh() }
-    viewModelScope.launch { runCatching { assetCatalog.refresh() } }
+    viewModelScope.launch { runSuspendCatching { assetCatalog.refresh() } }
     // The live stream owns freshness from here: it reconnects on its own and backfills on connect.
   }
 

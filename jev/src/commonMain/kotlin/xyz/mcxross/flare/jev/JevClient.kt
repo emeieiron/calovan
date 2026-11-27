@@ -23,9 +23,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.double
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.put
 import xyz.mcxross.flare.strategies.DecisionAnswer
 import xyz.mcxross.flare.strategies.DecisionAnswers
@@ -101,7 +99,12 @@ class JevClient(httpClient: HttpClient, private val timeoutMs: Long = 10_000) {
             )
           val bytes = response.bodyAsChannel().readRemaining(128_001).readByteArray()
           if (bytes.size > 128_000) throw JevException(JevFailure.INVALID_RESPONSE)
-          val text = bytes.decodeToString(throwOnInvalidSequence = true)
+          val text =
+            try {
+              bytes.decodeToString(throwOnInvalidSequence = true)
+            } catch (_: CharacterCodingException) {
+              throw JevException(JevFailure.INVALID_RESPONSE)
+            }
           return@withTimeout parseAnswers(query, text)
         }
         @Suppress("UNREACHABLE_CODE") error("Unreachable")
@@ -173,34 +176,35 @@ class JevClient(httpClient: HttpClient, private val timeoutMs: Long = 10_000) {
   }
 
   internal fun parseAnswers(query: DecisionQuery, text: String): DecisionAnswers {
-    try {
-      val root = Json.parseToJsonElement(text).jsonObject
-      require(root["model"]!!.jsonPrimitive.content == query.model)
-      val answers = root["answers"]!!.jsonObject
+    fun invalid(): Nothing = throw JevException(JevFailure.INVALID_RESPONSE)
+    fun JsonElement?.requireObject(): JsonObject = this as? JsonObject ?: invalid()
+    fun JsonObject.requireObject(key: String): JsonObject = this[key].requireObject()
+    fun JsonElement?.requireString(): String =
+      (this as? JsonPrimitive)?.takeIf { it.isString }?.content ?: invalid()
+    fun JsonObject.requireString(key: String): String = this[key].requireString()
+    fun number(value: JsonElement?): Double =
+      (value as? JsonPrimitive)?.takeIf { !it.isString }?.doubleOrNull?.takeIf(Double::isFinite)
+        ?: invalid()
+    fun unit(value: JsonElement?): Double = number(value).also { require(it in 0.0..1.0) }
+    fun distribution(answer: JsonObject, keys: Set<String>): Map<String, Double> =
+      answer.requireObject("probabilities").let { values ->
+        require(values.keys == keys)
+        values.mapValues { unit(it.value) }.also { require(abs(it.values.sum() - 1.0) <= 0.001) }
+      }
+    return try {
+      val root = Json.parseToJsonElement(text).requireObject()
+      require(root.requireString("model") == query.model)
+      val answers = root.requireObject("answers")
       require(answers.keys == query.questions.keys)
-      fun number(value: JsonElement?): Double =
-        value!!
-          .jsonPrimitive
-          .let {
-            require(!it.isString)
-            it.double
-          }
-          .also { require(it.isFinite()) }
-      fun unit(value: JsonElement?): Double = number(value).also { require(it in 0.0..1.0) }
-      fun distribution(answer: JsonObject, keys: Set<String>): Map<String, Double> =
-        answer["probabilities"]!!.jsonObject.let { values ->
-          require(values.keys == keys)
-          values.mapValues { unit(it.value) }.also { require(abs(it.values.sum() - 1.0) <= 0.001) }
-        }
-      return DecisionAnswers(
+      DecisionAnswers(
         query.model,
         query.questions.mapValues { (id, question) ->
-          val answer = answers[id]!!.jsonObject
-          val type = answer["type"]!!.jsonPrimitive.content
+          val answer = answers.requireObject(id)
+          val type = answer.requireString("type")
           when (question) {
             is DecisionQuestion.Choice -> {
               require(type == "choice")
-              val choice = answer["choice"]!!.jsonPrimitive.content
+              val choice = answer.requireString("choice")
               require(choice in question.criteria)
               val probabilities = distribution(answer, question.criteria.keys)
               require(probabilities.getValue(choice) == probabilities.values.max())
@@ -213,11 +217,11 @@ class JevClient(httpClient: HttpClient, private val timeoutMs: Long = 10_000) {
             is DecisionQuestion.Score -> {
               require(type == "score")
               val keys = question.criteria.indices.map { it.toString() }.toSet()
-              val legend = answer["legend"]!!.jsonObject
+              val legend = answer.requireObject("legend")
               require(
                 legend.keys == keys &&
                   question.criteria.indices.all {
-                    legend[it.toString()]!!.jsonPrimitive.content == question.criteria[it]
+                    legend[it.toString()].requireString() == question.criteria[it]
                   },
               )
               val probabilities = distribution(answer, keys)
@@ -236,6 +240,8 @@ class JevClient(httpClient: HttpClient, private val timeoutMs: Long = 10_000) {
           }
         },
       )
+    } catch (e: JevException) {
+      throw e
     } catch (_: Exception) {
       throw JevException(JevFailure.INVALID_RESPONSE)
     }

@@ -243,9 +243,15 @@ class WorkerSessionRepository(
         }
         .body<ChallengeResponse>()
     val now = Clock.System.now().toEpochMilliseconds()
-    require(challenge.challenge.startsWith("FLARE_AUTH_V1\n") && challenge.expiresAt > now) {
-      "The Flare Worker returned an invalid authentication challenge"
-    }
+    validateAuthChallenge(
+      raw = challenge.challenge,
+      expectedExpiresAt = challenge.expiresAt,
+      expectedNetwork = runtime.network.name.lowercase(),
+      expectedOrigin = runtime.appOrigin,
+      expectedWalletAddress = address,
+      expectedSubaccount = subaccount,
+      nowMs = now,
+    )
 
     val challengeBytes = challenge.challenge.encodeToByteArray()
     // The Worker takes the bare key and signature, not their SingleKey wrappers.
@@ -390,3 +396,70 @@ private class SessionBearer(val token: String, val expiresAt: Long) :
   AbstractCoroutineContextElement(Key) {
   companion object Key : CoroutineContext.Key<SessionBearer>
 }
+
+private const val AUTH_CHALLENGE_HEADER = "FLARE_AUTH_V1"
+private const val MAX_CHALLENGE_LENGTH = 2_048
+private const val MAX_CHALLENGE_LIFETIME_MS = 15 * 60_000L
+private const val MAX_CHALLENGE_CLOCK_SKEW_MS = 10 * 60_000L
+private const val INVALID_CHALLENGE_MESSAGE =
+  "The Flare Worker returned an invalid authentication challenge"
+
+private val EXPECTED_CHALLENGE_KEYS =
+  setOf("network", "origin", "wallet_address", "subaccount", "nonce", "issued_at", "expires_at")
+
+internal fun validateAuthChallenge(
+  raw: String,
+  expectedExpiresAt: Long,
+  expectedNetwork: String,
+  expectedOrigin: String,
+  expectedWalletAddress: String,
+  expectedSubaccount: String?,
+  nowMs: Long,
+) {
+  require(raw.length <= MAX_CHALLENGE_LENGTH) { INVALID_CHALLENGE_MESSAGE }
+  val lines = raw.split('\n')
+  require(lines.size == 8 && lines[0] == AUTH_CHALLENGE_HEADER) { INVALID_CHALLENGE_MESSAGE }
+  val fields = LinkedHashMap<String, String>(7)
+  for (line in lines.subList(1, lines.size)) {
+    val sep = line.indexOf('=')
+    require(sep > 0) { INVALID_CHALLENGE_MESSAGE }
+    val key = line.substring(0, sep)
+    require(fields.put(key, line.substring(sep + 1)) == null) { INVALID_CHALLENGE_MESSAGE }
+  }
+  require(fields.keys == EXPECTED_CHALLENGE_KEYS) { INVALID_CHALLENGE_MESSAGE }
+  require(fields["network"] == expectedNetwork) { INVALID_CHALLENGE_MESSAGE }
+  require(fields["origin"] == expectedOrigin) { INVALID_CHALLENGE_MESSAGE }
+  require(sameAptosAddressSafe(fields.getValue("wallet_address"), expectedWalletAddress)) {
+    INVALID_CHALLENGE_MESSAGE
+  }
+  val actualSubaccount = fields.getValue("subaccount")
+  val subaccountMatches =
+    if (expectedSubaccount == null) {
+      actualSubaccount.isEmpty()
+    } else {
+      actualSubaccount.isNotEmpty() && sameAptosAddressSafe(actualSubaccount, expectedSubaccount)
+    }
+  require(subaccountMatches) { INVALID_CHALLENGE_MESSAGE }
+  val nonce = fields.getValue("nonce")
+  require(nonce.length in 16..256 && nonce.all { it in '!'..'~' }) { INVALID_CHALLENGE_MESSAGE }
+  val issuedAt = fields.getValue("issued_at").toLongOrNull()
+  val expiresAt = fields.getValue("expires_at").toLongOrNull()
+  require(
+    issuedAt != null &&
+      expiresAt != null &&
+      issuedAt > 0L &&
+      expiresAt == expectedExpiresAt &&
+      expiresAt > issuedAt &&
+      expiresAt - issuedAt <= MAX_CHALLENGE_LIFETIME_MS &&
+      expiresAt > nowMs &&
+      issuedAt <= nowMs + MAX_CHALLENGE_CLOCK_SKEW_MS &&
+      issuedAt >= nowMs - MAX_CHALLENGE_CLOCK_SKEW_MS,
+  ) {
+    INVALID_CHALLENGE_MESSAGE
+  }
+}
+
+private fun sameAptosAddressSafe(a: String, b: String): Boolean = runCatching {
+  a.sameAptosAddress(b)
+}
+  .getOrDefault(false)

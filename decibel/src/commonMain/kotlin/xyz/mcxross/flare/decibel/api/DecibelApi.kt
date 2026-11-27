@@ -3,15 +3,16 @@ package xyz.mcxross.flare.decibel.api
 import io.ktor.client.HttpClient
 import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.bearerAuth
-import io.ktor.client.request.get
 import io.ktor.client.request.header
-import io.ktor.client.request.post
+import io.ktor.client.request.request
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.appendPathSegments
 import io.ktor.http.contentType
+import io.ktor.http.encodeURLPathPart
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.serialization.SerializationException
@@ -35,80 +36,67 @@ internal class DecibelApi(
   suspend inline fun <reified T> get(
     path: String,
     crossinline parameters: HttpRequestBuilder.() -> Unit = {},
-  ): T {
-    var attempt = 0
-    var lastError: DecibelApiError? = null
-    while (attempt < DECIBEL_MAX_ATTEMPTS) {
-      val response =
-        try {
-          client.get(config.restBaseUrl) {
-            url { appendPathSegments("api", "v1", path.trimStart('/')) }
-            header(HttpHeaders.Origin, config.origin)
-            config.accessToken()?.let { bearerAuth(it) }
-            parameters()
-          }
-        } catch (cancelled: CancellationException) {
-          throw cancelled
-        } catch (error: Throwable) {
-          attempt += 1
-          lastError =
-            DecibelApiError(
-              endpointPath = normalizedDecibelPath(path),
-              statusCode = 0,
-              message = error.message ?: "Decibel request transport failed",
-              retryable = true,
-            )
-          if (attempt >= DECIBEL_MAX_ATTEMPTS) throw lastError
-          delay(retryDelayMs(attempt))
-          continue
-        }
-      val body = response.bodyAsText()
-      if (response.status.value in 200..299) {
-        try {
-          return json.decodeFromString(body)
-        } catch (error: SerializationException) {
-          throw DecibelApiError(
-            endpointPath = normalizedDecibelPath(path),
-            statusCode = response.status.value,
-            message = "Decibel returned an incompatible response for $path: ${error.message}",
-            retryable = false,
-          )
-        }
-      }
+  ): T =
+    request(
+      httpMethod = HttpMethod.Get,
+      pathSegments = listOf(path.trimStart('/')),
+      encodeSlash = false,
+      endpointPath = normalizedDecibelPath(path),
+      maxAttempts = DECIBEL_MAX_ATTEMPTS,
+      jsonContentType = false,
+      parameters = parameters,
+    )
 
-      val retryable = response.status in DECIBEL_RETRYABLE_STATUSES
-      lastError =
-        DecibelApiError(
-          endpointPath = normalizedDecibelPath(path),
-          statusCode = response.status.value,
-          message = decodeDecibelMessage(json, body, response.status),
-          retryable = retryable,
-        )
-      attempt += 1
-      if (!retryable || attempt >= DECIBEL_MAX_ATTEMPTS) throw lastError
-      val retryAfterMs =
-        response.headers[HttpHeaders.RetryAfter]
-          ?.toLongOrNull()
-          ?.coerceIn(0L, DECIBEL_MAX_RETRY_DELAY_MS / 1_000L)
-          ?.times(1_000L)
-      delay(retryAfterMs ?: retryDelayMs(attempt))
-    }
-    throw checkNotNull(lastError)
-  }
+  suspend inline fun <reified T> get(
+    segments: List<String>,
+    crossinline parameters: HttpRequestBuilder.() -> Unit = {},
+  ): T =
+    request(
+      httpMethod = HttpMethod.Get,
+      pathSegments = segments,
+      encodeSlash = true,
+      endpointPath = normalizedDecibelSegments(segments),
+      maxAttempts = DECIBEL_MAX_ATTEMPTS,
+      jsonContentType = false,
+      parameters = parameters,
+    )
 
   suspend inline fun <reified T> post(
     path: String,
     crossinline parameters: HttpRequestBuilder.() -> Unit = {},
+  ): T =
+    request(
+      httpMethod = HttpMethod.Post,
+      pathSegments = listOf(path.trimStart('/')),
+      encodeSlash = false,
+      endpointPath = normalizedDecibelPath(path),
+      maxAttempts = 1,
+      jsonContentType = true,
+      parameters = parameters,
+    )
+
+  @PublishedApi
+  internal suspend inline fun <reified T> request(
+    httpMethod: HttpMethod,
+    pathSegments: List<String>,
+    encodeSlash: Boolean,
+    endpointPath: String,
+    maxAttempts: Int,
+    jsonContentType: Boolean,
+    crossinline parameters: HttpRequestBuilder.() -> Unit = {},
   ): T {
     var attempt = 0
     var lastError: DecibelApiError? = null
-    while (attempt < DECIBEL_MAX_ATTEMPTS) {
+    while (attempt < maxAttempts) {
       val response =
         try {
-          client.post(config.restBaseUrl) {
-            url { appendPathSegments("api", "v1", path.trimStart('/')) }
+          client.request(config.restBaseUrl) {
+            method = httpMethod
+            url {
+              appendPathSegments(listOf("api", "v1") + pathSegments, encodeSlash = encodeSlash)
+            }
             header(HttpHeaders.Origin, config.origin)
-            contentType(ContentType.Application.Json)
+            if (jsonContentType) contentType(ContentType.Application.Json)
             config.accessToken()?.let { bearerAuth(it) }
             parameters()
           }
@@ -118,12 +106,12 @@ internal class DecibelApi(
           attempt += 1
           lastError =
             DecibelApiError(
-              endpointPath = normalizedDecibelPath(path),
+              endpointPath = endpointPath,
               statusCode = 0,
               message = error.message ?: "Decibel request transport failed",
-              retryable = true,
+              retryable = maxAttempts > 1,
             )
-          if (attempt >= DECIBEL_MAX_ATTEMPTS) throw lastError
+          if (attempt >= maxAttempts) throw lastError
           delay(retryDelayMs(attempt))
           continue
         }
@@ -133,9 +121,10 @@ internal class DecibelApi(
           return json.decodeFromString(body)
         } catch (error: SerializationException) {
           throw DecibelApiError(
-            endpointPath = normalizedDecibelPath(path),
+            endpointPath = endpointPath,
             statusCode = response.status.value,
-            message = "Decibel returned an incompatible response for $path: ${error.message}",
+            message =
+              "Decibel returned an incompatible response for $endpointPath: ${error.message}",
             retryable = false,
           )
         }
@@ -144,13 +133,13 @@ internal class DecibelApi(
       val retryable = response.status in DECIBEL_RETRYABLE_STATUSES
       lastError =
         DecibelApiError(
-          endpointPath = normalizedDecibelPath(path),
+          endpointPath = endpointPath,
           statusCode = response.status.value,
           message = decodeDecibelMessage(json, body, response.status),
           retryable = retryable,
         )
       attempt += 1
-      if (!retryable || attempt >= DECIBEL_MAX_ATTEMPTS) throw lastError
+      if (!retryable || attempt >= maxAttempts) throw lastError
       val retryAfterMs =
         response.headers[HttpHeaders.RetryAfter]
           ?.toLongOrNull()
@@ -181,6 +170,10 @@ internal val DECIBEL_RETRYABLE_STATUSES =
 @PublishedApi
 internal fun normalizedDecibelPath(path: String): String =
   "/api/v1/" + path.substringBefore('?').substringBefore('#').trim('/')
+
+@PublishedApi
+internal fun normalizedDecibelSegments(segments: List<String>): String =
+  "/api/v1/" + segments.joinToString("/") { it.encodeURLPathPart() }
 
 @PublishedApi
 internal fun decodeDecibelMessage(json: Json, body: String, status: HttpStatusCode): String =

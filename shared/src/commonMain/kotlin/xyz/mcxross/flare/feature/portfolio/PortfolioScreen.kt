@@ -231,7 +231,12 @@ fun PortfolioScreen(
                 }
               if (state.spotHoldings.isEmpty()) item { HoldingsEmptyState(state) }
               else if (visible.isEmpty()) item { QuietPortfolioMessage("No matching holdings") }
-              items(visible) { holding ->
+              items(
+                visible,
+                key = {
+                  "${if (it.isCollateral) "margin" else "spot"}:${it.assetId ?: it.marketAddress ?: it.symbol}"
+                },
+              ) { holding ->
                 HoldingRow(
                   holding,
                   holding.marketAddress != null && !state.busy,

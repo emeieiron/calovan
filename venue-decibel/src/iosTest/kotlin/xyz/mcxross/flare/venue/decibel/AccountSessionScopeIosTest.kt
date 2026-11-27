@@ -155,7 +155,21 @@ class AccountSessionScopeIosTest {
                 val value = Json.parseToJsonElement((request.body as TextContent).text).jsonObject
                 requestedWallet = value.getValue("walletAddress").jsonPrimitive.content
                 requestedScope = value["subaccount"]?.jsonPrimitive?.contentOrNull
-                """{"challenge":"FLARE_AUTH_V1\ntest","expiresAt":$expires}"""
+                val challengeNow = Clock.System.now().toEpochMilliseconds()
+                val challengeExpires = challengeNow + 5 * 60_000
+                val challenge =
+                  listOf(
+                      "FLARE_AUTH_V1",
+                      "network=mainnet",
+                      "origin=flare://mobile",
+                      "wallet_address=$requestedWallet",
+                      "subaccount=${requestedScope.orEmpty()}",
+                      "nonce=${"ef".repeat(32)}",
+                      "issued_at=$challengeNow",
+                      "expires_at=$challengeExpires",
+                    )
+                    .joinToString("\n")
+                """{"challenge":${Json.encodeToString(challenge)},"expiresAt":$challengeExpires}"""
               }
               "session" -> {
                 val role = if (requestedWallet == owner) "owner" else "api"

@@ -5,9 +5,12 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.view.Window
 import android.view.WindowManager
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheetProperties
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.window.SecureFlagPolicy
 
 // How many shown screens want each window kept secure. Two can overlap while one slides over the
 // other, and the first to leave mustn't unprotect the second.
@@ -37,6 +40,17 @@ actual fun ProtectFromScreenCapture() {
     }
   }
 }
+
+@OptIn(ExperimentalMaterial3Api::class)
+internal actual fun flareSheetProperties(
+  dismissible: Boolean,
+  secure: Boolean,
+): ModalBottomSheetProperties =
+  ModalBottomSheetProperties(
+    securePolicy = if (secure) SecureFlagPolicy.SecureOn else SecureFlagPolicy.Inherit,
+    shouldDismissOnBackPress = dismissible,
+    shouldDismissOnClickOutside = dismissible,
+  )
 
 private tailrec fun Context.findActivity(): Activity? =
   when (this) {

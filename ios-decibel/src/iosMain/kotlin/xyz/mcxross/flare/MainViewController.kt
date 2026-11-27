@@ -11,7 +11,7 @@ import xyz.mcxross.flare.store.iosPreferencesDataStore
 import xyz.mcxross.flare.venue.decibel.DecibelRuntimeConfig
 import xyz.mcxross.flare.venue.decibel.DecibelVenue
 
-private var hostedWorkerUrl: String? = null
+private var hostedConfig: DecibelRuntimeConfig? = null
 private var hostedVenue: DecibelVenue? = null
 private var hostedApp: FlareAppHost? = null
 
@@ -21,8 +21,12 @@ private var hostedApp: FlareAppHost? = null
  */
 fun MainViewController(infoPlist: Map<String, String>) = run {
   val workerUrl = infoPlist["FlareWorkerURL"] ?: MAINNET_WORKER_URL
+  val builderAddress =
+    infoPlist["FlareBuilderAddress"] ?: DecibelRuntimeConfig().defaultBuilderAddress
+  val config =
+    DecibelRuntimeConfig(workerBaseUrl = workerUrl, defaultBuilderAddress = builderAddress)
   val host =
-    if (hostedApp != null && hostedWorkerUrl == workerUrl) {
+    if (hostedApp != null && hostedConfig == config) {
       checkNotNull(hostedApp)
     } else {
       hostedApp?.close()
@@ -38,8 +42,8 @@ fun MainViewController(infoPlist: Map<String, String>) = run {
           namespaceForVenue = { VenueStorageNamespace.LegacySingleVenue },
         )
         .also {
-          hostedWorkerUrl = workerUrl
-          hostedVenue = DecibelVenue(DecibelRuntimeConfig(workerBaseUrl = workerUrl))
+          hostedConfig = config
+          hostedVenue = DecibelVenue(config)
           hostedApp = it
         }
     }

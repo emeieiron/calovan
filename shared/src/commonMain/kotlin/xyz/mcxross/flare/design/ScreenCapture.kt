@@ -1,5 +1,7 @@
 package xyz.mcxross.flare.design
 
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheetProperties
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 
@@ -12,3 +14,9 @@ val LocalProtectSecrets = staticCompositionLocalOf { true }
  * leave it alone.
  */
 @Composable expect fun ProtectFromScreenCapture()
+
+@OptIn(ExperimentalMaterial3Api::class)
+internal expect fun flareSheetProperties(
+  dismissible: Boolean,
+  secure: Boolean,
+): ModalBottomSheetProperties

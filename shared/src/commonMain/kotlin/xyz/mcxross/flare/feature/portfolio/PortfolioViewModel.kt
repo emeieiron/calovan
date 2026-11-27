@@ -268,6 +268,7 @@ class PortfolioViewModel(
                   symbol,
                   assetCatalog?.assetFor(symbol)?.name
                     ?: if (symbol == chain.feeToken) chain.name else symbol,
+                  assetId = address,
                   marketAddress = quote?.market?.id,
                   quantity = quantity,
                   markPrice = if (quantity > 0) value / quantity else 0.0,

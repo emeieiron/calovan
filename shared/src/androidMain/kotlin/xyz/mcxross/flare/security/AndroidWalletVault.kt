@@ -2,6 +2,7 @@ package xyz.mcxross.flare.security
 
 import android.content.Context
 import android.os.Build
+import android.os.Looper
 import android.os.SystemClock
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyPermanentlyInvalidatedException
@@ -12,6 +13,7 @@ import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.Lifecycle
 import java.security.GeneralSecurityException
 import java.security.InvalidAlgorithmParameterException
 import java.security.KeyStore
@@ -25,9 +27,12 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
 import kotlin.coroutines.resume
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /**
  * Hardware-backed envelope vault that outlives any single activity; each activity [attach]es itself
@@ -38,10 +43,16 @@ import kotlinx.coroutines.sync.withLock
  * short-lived auth on API 24–29). The unwrapped DEK stays in RAM only for the current foreground
  * visit and is zeroed immediately on [lock].
  */
-class AndroidWalletVault(context: Context) : WalletVault {
+class AndroidWalletVault(
+  context: Context,
+  private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+  private val mainDispatcher: CoroutineDispatcher = Dispatchers.Main.immediate,
+) : WalletVault {
   private val appContext = context.applicationContext
   private val host = ResumedHost<FragmentActivity>()
-  private val preferences = appContext.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
+  private val preferences by lazy {
+    appContext.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
+  }
   private val mutex = Mutex()
   private val lockGeneration = AtomicLong(0L)
   private val random = SecureRandom()
@@ -53,93 +64,101 @@ class AndroidWalletVault(context: Context) : WalletVault {
 
   override suspend fun authenticate(prompt: VaultPrompt) {
     mutex.withLock {
-      val dek =
-        ensureDek(
-          prompt = prompt,
-          forceFresh = prompt.requireFreshAuthorization,
-          createIfMissing = !hasWrappedDek(),
-        )
-      dek.fill(0)
+      withContext(ioDispatcher) {
+        val dek =
+          ensureDek(
+            prompt = prompt,
+            forceFresh = prompt.requireFreshAuthorization,
+            createIfMissing = !hasWrappedDek(),
+          )
+        dek.fill(0)
+      }
     }
   }
 
   override suspend fun store(slot: WalletSecretSlot, secret: ByteArray, prompt: VaultPrompt) {
     mutex.withLock {
-      val dek =
-        ensureDek(
-          prompt = prompt,
-          forceFresh = prompt.requireFreshAuthorization,
-          createIfMissing = !hasWrappedDek(),
-        )
-      try {
-        val iv = ByteArray(GCM_IV_BYTES).also(random::nextBytes)
-        val ciphertext = softwareGcm(Cipher.ENCRYPT_MODE, dek, iv, secret)
+      withContext(ioDispatcher) {
+        val dek =
+          ensureDek(
+            prompt = prompt,
+            forceFresh = prompt.requireFreshAuthorization,
+            createIfMissing = !hasWrappedDek(),
+          )
         try {
-          val committed =
-            preferences
-              .edit()
-              .putString(ivKey(slot), Base64.encodeToString(iv, Base64.NO_WRAP))
-              .putString(dataKey(slot), Base64.encodeToString(ciphertext, Base64.NO_WRAP))
-              .commit()
-          check(committed) { "Unable to persist encrypted wallet material" }
+          val iv = ByteArray(GCM_IV_BYTES).also(random::nextBytes)
+          val ciphertext = softwareGcm(Cipher.ENCRYPT_MODE, dek, iv, secret)
+          try {
+            val committed =
+              preferences
+                .edit()
+                .putString(ivKey(slot), Base64.encodeToString(iv, Base64.NO_WRAP))
+                .putString(dataKey(slot), Base64.encodeToString(ciphertext, Base64.NO_WRAP))
+                .commit()
+            check(committed) { "Unable to persist encrypted wallet material" }
+          } finally {
+            iv.fill(0)
+            ciphertext.fill(0)
+          }
         } finally {
-          iv.fill(0)
-          ciphertext.fill(0)
+          dek.fill(0)
         }
-      } finally {
-        dek.fill(0)
       }
     }
   }
 
   override suspend fun read(slot: WalletSecretSlot, prompt: VaultPrompt): ByteArray {
     return mutex.withLock {
-      val iv =
-        preferences.getString(ivKey(slot), null)?.let(::decode)
-          ?: throw WalletVaultException.Corrupted()
-      val ciphertext =
-        preferences.getString(dataKey(slot), null)?.let(::decode)
-          ?: run {
+      withContext(ioDispatcher) {
+        val iv =
+          preferences.getString(ivKey(slot), null)?.let(::decode)
+            ?: throw WalletVaultException.Corrupted()
+        val ciphertext =
+          preferences.getString(dataKey(slot), null)?.let(::decode)
+            ?: run {
+              iv.fill(0)
+              throw WalletVaultException.Corrupted()
+            }
+        val dek =
+          try {
+            ensureDek(
+              prompt = prompt,
+              forceFresh = prompt.requireFreshAuthorization,
+              createIfMissing = false,
+            )
+          } catch (error: Throwable) {
             iv.fill(0)
-            throw WalletVaultException.Corrupted()
+            ciphertext.fill(0)
+            throw error
           }
-      val dek =
         try {
-          ensureDek(
-            prompt = prompt,
-            forceFresh = prompt.requireFreshAuthorization,
-            createIfMissing = false,
-          )
-        } catch (error: Throwable) {
+          softwareGcm(Cipher.DECRYPT_MODE, dek, iv, ciphertext)
+        } catch (error: AEADBadTagException) {
+          throw WalletVaultException.Corrupted(error)
+        } catch (error: GeneralSecurityException) {
+          throw WalletVaultException.Corrupted(error)
+        } finally {
           iv.fill(0)
           ciphertext.fill(0)
-          throw error
+          dek.fill(0)
         }
-      try {
-        softwareGcm(Cipher.DECRYPT_MODE, dek, iv, ciphertext)
-      } catch (error: AEADBadTagException) {
-        throw WalletVaultException.Corrupted(error)
-      } catch (error: GeneralSecurityException) {
-        throw WalletVaultException.Corrupted(error)
-      } finally {
-        iv.fill(0)
-        ciphertext.fill(0)
-        dek.fill(0)
       }
     }
   }
 
   override suspend fun remove(slot: WalletSecretSlot, prompt: VaultPrompt) {
     mutex.withLock {
-      val dek =
-        ensureDek(
-          prompt = prompt,
-          forceFresh = prompt.requireFreshAuthorization,
-          createIfMissing = !hasWrappedDek(),
-        )
-      dek.fill(0)
-      val committed = preferences.edit().remove(ivKey(slot)).remove(dataKey(slot)).commit()
-      check(committed) { "Unable to remove encrypted wallet material" }
+      withContext(ioDispatcher) {
+        val dek =
+          ensureDek(
+            prompt = prompt,
+            forceFresh = prompt.requireFreshAuthorization,
+            createIfMissing = !hasWrappedDek(),
+          )
+        dek.fill(0)
+        val committed = preferences.edit().remove(ivKey(slot)).remove(dataKey(slot)).commit()
+        check(committed) { "Unable to remove encrypted wallet material" }
+      }
     }
   }
 
@@ -300,41 +319,46 @@ class AndroidWalletVault(context: Context) : WalletVault {
       } catch (_: UserNotAuthenticatedException) {
         throw WalletVaultException.Cancelled()
       }
-    val activity = host.await()
-    val authedCipher = suspendCancellableCoroutine { continuation ->
-      val callback =
-        object : BiometricPrompt.AuthenticationCallback() {
-          override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
-            val authenticated = result.cryptoObject?.cipher
-            if (!continuation.isActive) return
-            if (authenticated != null) continuation.resume(authenticated)
-            else {
-              continuation.resumeWith(
-                Result.failure(
-                  WalletVaultException.Unavailable(
-                    "Hardware-backed cryptographic verification did not return a cipher",
-                  ),
-                ),
-              )
-            }
-          }
+    val authedCipher =
+      withContext(mainDispatcher) {
+        val activity = awaitResumedActivity()
+        suspendCancellableCoroutine { continuation ->
+          val callback =
+            object : BiometricPrompt.AuthenticationCallback() {
+              override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                val authenticated = result.cryptoObject?.cipher
+                if (!continuation.isActive) return
+                if (authenticated != null) continuation.resume(authenticated)
+                else {
+                  continuation.resumeWith(
+                    Result.failure(
+                      WalletVaultException.Unavailable(
+                        "Hardware-backed cryptographic verification did not return a cipher",
+                      ),
+                    ),
+                  )
+                }
+              }
 
-          override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
-            if (!continuation.isActive) return
-            continuation.resumeWith(Result.failure(mapAuthError(errorCode, errString)))
+              override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                if (!continuation.isActive) return
+                continuation.resumeWith(Result.failure(mapAuthError(errorCode, errString)))
+              }
+            }
+          val biometricPrompt =
+            BiometricPrompt(activity, ContextCompat.getMainExecutor(activity), callback)
+          continuation.invokeOnCancellation {
+            cancelPromptOnMain(activity, biometricPrompt)
           }
+          val info =
+            BiometricPrompt.PromptInfo.Builder()
+              .setTitle(prompt.title)
+              .setSubtitle(prompt.subtitle)
+              .setAllowedAuthenticators(authenticators)
+              .build()
+          biometricPrompt.authenticate(info, BiometricPrompt.CryptoObject(cipher))
         }
-      val biometricPrompt =
-        BiometricPrompt(activity, ContextCompat.getMainExecutor(activity), callback)
-      continuation.invokeOnCancellation { biometricPrompt.cancelAuthentication() }
-      val info =
-        BiometricPrompt.PromptInfo.Builder()
-          .setTitle(prompt.title)
-          .setSubtitle(prompt.subtitle)
-          .setAllowedAuthenticators(authenticators)
-          .build()
-      biometricPrompt.authenticate(info, BiometricPrompt.CryptoObject(cipher))
-    }
+      }
     return try {
       onCipher(authedCipher)
     } catch (_: UserNotAuthenticatedException) {
@@ -354,32 +378,55 @@ class AndroidWalletVault(context: Context) : WalletVault {
     if (!force && SystemClock.elapsedRealtime() < legacyAuthorizedUntilElapsedMs) return
     val authenticators = promptAuthenticators()
     ensureCanAuthenticate(authenticators)
-    val activity = host.await()
-    suspendCancellableCoroutine { continuation ->
-      val callback =
-        object : BiometricPrompt.AuthenticationCallback() {
-          override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
-            legacyAuthorizedUntilElapsedMs =
-              SystemClock.elapsedRealtime() + LEGACY_VALIDITY_SECONDS * 1_000L
-            if (continuation.isActive) continuation.resume(Unit)
-          }
+    withContext(mainDispatcher) {
+      val activity = awaitResumedActivity()
+      suspendCancellableCoroutine { continuation ->
+        val callback =
+          object : BiometricPrompt.AuthenticationCallback() {
+            override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+              legacyAuthorizedUntilElapsedMs =
+                SystemClock.elapsedRealtime() + LEGACY_VALIDITY_SECONDS * 1_000L
+              if (continuation.isActive) continuation.resume(Unit)
+            }
 
-          override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
-            if (continuation.isActive) {
-              continuation.resumeWith(Result.failure(mapAuthError(errorCode, errString)))
+            override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+              if (continuation.isActive) {
+                continuation.resumeWith(Result.failure(mapAuthError(errorCode, errString)))
+              }
             }
           }
+        val biometricPrompt =
+          BiometricPrompt(activity, ContextCompat.getMainExecutor(activity), callback)
+        continuation.invokeOnCancellation {
+          cancelPromptOnMain(activity, biometricPrompt)
         }
-      val biometricPrompt =
-        BiometricPrompt(activity, ContextCompat.getMainExecutor(activity), callback)
-      continuation.invokeOnCancellation { biometricPrompt.cancelAuthentication() }
-      val info =
-        BiometricPrompt.PromptInfo.Builder()
-          .setTitle(prompt.title)
-          .setSubtitle(prompt.subtitle)
-          .setAllowedAuthenticators(authenticators)
-          .build()
-      biometricPrompt.authenticate(info)
+        val info =
+          BiometricPrompt.PromptInfo.Builder()
+            .setTitle(prompt.title)
+            .setSubtitle(prompt.subtitle)
+            .setAllowedAuthenticators(authenticators)
+            .build()
+        biometricPrompt.authenticate(info)
+      }
+    }
+  }
+
+  private suspend fun awaitResumedActivity(): FragmentActivity {
+    val activity = host.await()
+    if (
+      activity.supportFragmentManager.isStateSaved ||
+        !activity.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
+    ) {
+      throw WalletVaultException.Cancelled()
+    }
+    return activity
+  }
+
+  private fun cancelPromptOnMain(activity: FragmentActivity, prompt: BiometricPrompt) {
+    if (Looper.myLooper() == Looper.getMainLooper()) {
+      prompt.cancelAuthentication()
+    } else {
+      ContextCompat.getMainExecutor(activity).execute { prompt.cancelAuthentication() }
     }
   }
 

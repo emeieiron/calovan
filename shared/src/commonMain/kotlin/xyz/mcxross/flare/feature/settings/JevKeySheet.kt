@@ -18,13 +18,11 @@ import xyz.mcxross.flare.design.FlareButtonStyle
 import xyz.mcxross.flare.design.FlareColors
 import xyz.mcxross.flare.design.FlareSheet
 import xyz.mcxross.flare.design.FlareTextField
-import xyz.mcxross.flare.design.ProtectFromScreenCapture
 import xyz.mcxross.flare.design.SwitchRow
 
 @Composable
 fun JevKeySheet(state: JevSettingsUiState, onIntent: (JevSettingsIntent) -> Unit) {
-  ProtectFromScreenCapture()
-  FlareSheet("Jev confluence", { onIntent(JevSettingsIntent.Dismiss) }) {
+  FlareSheet("Jev confluence", { onIntent(JevSettingsIntent.Dismiss) }, secure = true) {
     Text(
       "Optional second opinion for strategy signals. Requests go directly from this device to Jev " +
         "with your API key and market indicators. Your wallet keys are never included. " +

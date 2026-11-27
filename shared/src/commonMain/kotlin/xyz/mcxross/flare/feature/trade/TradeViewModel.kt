@@ -536,11 +536,17 @@ class TradeViewModel(
         }
       is TradeIntent.SetTwapDurationMinutes ->
         mutableUiState.update {
-          it.copy(twapDurationMinutesInput = decimalCharacters(intent.value), orderError = null)
+          it.copy(
+            twapDurationMinutesInput = intent.value.filter(Char::isDigit),
+            orderError = null,
+          )
         }
       is TradeIntent.SetTwapFrequencyMinutes ->
         mutableUiState.update {
-          it.copy(twapFrequencyMinutesInput = decimalCharacters(intent.value), orderError = null)
+          it.copy(
+            twapFrequencyMinutesInput = intent.value.filter(Char::isDigit),
+            orderError = null,
+          )
         }
       TradeIntent.DismissOrderReceipt -> {
         val sent = mutableUiState.value.let { !it.orderBusy && it.orderSent }

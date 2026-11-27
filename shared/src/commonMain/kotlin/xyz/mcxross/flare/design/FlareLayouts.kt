@@ -268,9 +268,12 @@ fun FlareSheet(
   onDismiss: () -> Unit,
   dismissible: Boolean = true,
   heightFraction: Float? = null,
+  secure: Boolean = false,
   content: @Composable ColumnScope.() -> Unit,
 ) {
   val canDismiss by rememberUpdatedState(dismissible)
+  val protect = secure && LocalProtectSecrets.current
+  if (protect) ProtectFromScreenCapture()
   ModalBottomSheet(
     onDismissRequest = { if (canDismiss) onDismiss() },
     sheetState =
@@ -285,11 +288,7 @@ fun FlareSheet(
     contentColor = FlareColors.TextPrimary,
     tonalElevation = 0.dp,
     scrimColor = Color.Black.copy(alpha = 0.64f),
-    properties =
-      ModalBottomSheetProperties(
-        shouldDismissOnBackPress = dismissible,
-        shouldDismissOnClickOutside = dismissible,
-      ),
+    properties = flareSheetProperties(dismissible = dismissible, secure = protect),
   ) {
     // The sheet pads its content above the navigation bar, so that inset is part of the height.
     val density = LocalDensity.current

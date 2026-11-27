@@ -4,6 +4,7 @@ import kotlin.math.abs
 import xyz.mcxross.flare.core.decimalUnits
 import xyz.mcxross.flare.data.formatBalance
 import xyz.mcxross.flare.data.formatTokenBalance
+import xyz.mcxross.flare.decimals.ExactDecimal
 import xyz.mcxross.flare.venue.model.MarketKind
 import xyz.mcxross.flare.venue.model.OrderCheck
 import xyz.mcxross.flare.venue.model.OrderRequest
@@ -37,13 +38,15 @@ internal fun TradeUiState.orderInput(side: OrderSide): OrderRequest {
     stopLossLimit = stopLoss,
     builderAddress = activeBuilderAddress,
     builderFeeBps = activeBuilderFeeBps,
-    twap = if (orderType == OrderType.TWAP) twapSchedule() else null,
+    twap = if (orderType == OrderType.TWAP) twapScheduleOrNull() else null,
   )
 }
 
 /** Validates attached exits against the live entry before resolving venue order rules. */
 internal fun TradeUiState.orderRequest(side: OrderSide): OrderRequest {
-  val request = orderInput(side)
+  val baseRequest = orderInput(side)
+  val request =
+    if (orderType == OrderType.TWAP) baseRequest.copy(twap = requireTwapSchedule()) else baseRequest
   val market = checkNotNull(quote).market
   val takeProfit = request.takeProfitTrigger
   val stopLoss = request.stopLossTrigger
@@ -64,12 +67,49 @@ internal fun TradeUiState.orderRequest(side: OrderSide): OrderRequest {
   return request
 }
 
-/** The TWAP schedule as entered, falling back to one slice a minute for an hour. */
-internal fun TradeUiState.twapSchedule(): TwapSchedule =
-  TwapSchedule(
-    frequencySeconds = (twapFrequencyMinutesInput.toULongOrNull()?.times(60uL) ?: 60uL).toLong(),
-    durationSeconds = (twapDurationMinutesInput.toULongOrNull()?.times(60uL) ?: 3600uL).toLong(),
+private fun TradeUiState.parseTwapDurationMinutes(): ULong? =
+  twapDurationMinutesInput.trim().toULongOrNull()?.takeIf { it in 2uL..1440uL }
+
+private fun TradeUiState.parseTwapFrequencyMinutes(durationMinutes: ULong): ULong? =
+  if (!capabilities.twapInterval) 1uL
+  else twapFrequencyMinutesInput.trim().toULongOrNull()?.takeIf { it in 1uL..durationMinutes }
+
+/** The TWAP schedule when both inputs parse cleanly, or null for non-fatal key reads. */
+internal fun TradeUiState.twapScheduleOrNull(): TwapSchedule? {
+  val durationMinutes = parseTwapDurationMinutes() ?: return null
+  val frequencyMinutes = parseTwapFrequencyMinutes(durationMinutes) ?: return null
+  return TwapSchedule(
+    frequencySeconds = (frequencyMinutes * 60uL).toLong(),
+    durationSeconds = (durationMinutes * 60uL).toLong(),
   )
+}
+
+/**
+ * Validates TWAP inputs without silent fallbacks, rejecting fractional, zero, or out-of-range
+ * values.
+ */
+internal fun TradeUiState.requireTwapSchedule(): TwapSchedule {
+  val durationMinutes =
+    parseTwapDurationMinutes()
+      ?: throw IllegalArgumentException(
+        "Duration must be a whole number of minutes between 2 minutes and 24 hours",
+      )
+  if (!capabilities.twapInterval) {
+    return TwapSchedule(
+      frequencySeconds = 60L,
+      durationSeconds = (durationMinutes * 60uL).toLong(),
+    )
+  }
+  val frequencyMinutes = twapFrequencyMinutesInput.trim().toULongOrNull()
+  require(frequencyMinutes != null && frequencyMinutes >= 1uL) {
+    "Frequency must be at least 1 minute"
+  }
+  require(frequencyMinutes <= durationMinutes) { "Frequency cannot exceed duration" }
+  return TwapSchedule(
+    frequencySeconds = (frequencyMinutes * 60uL).toLong(),
+    durationSeconds = (durationMinutes * 60uL).toLong(),
+  )
+}
 
 /** The order the market's rules accept for [side], or the reasons they don't, one per line. */
 internal fun TradeUiState.checkedOrder(side: OrderSide): OrderRequest {
@@ -89,13 +129,7 @@ internal fun TradeUiState.orderInputError(side: OrderSide): String? = runCatchin
     }
   }
   if (orderType == OrderType.TWAP) {
-    val duration = twapDurationMinutesInput.toULongOrNull()?.times(60uL) ?: 3600uL
-    val frequency = twapFrequencyMinutesInput.toULongOrNull()?.times(60uL) ?: 60uL
-    require(duration in 120uL..86400uL) { "Duration must be between 2 minutes and 24 hours" }
-    if (capabilities.twapInterval) {
-      require(frequency >= 60uL) { "Frequency must be at least 1 minute" }
-      require(frequency <= duration) { "Frequency cannot exceed duration" }
-    }
+    requireTwapSchedule()
   }
   checkedOrder(side)
   balanceError(side)?.let { error(it) }
@@ -127,14 +161,33 @@ internal fun TradeUiState.balanceError(side: OrderSide): String? {
     } else null
   }
   // Closing part of an opposite position releases margin instead of using it.
-  val position = positionSize?.toDoubleOrNull() ?: 0.0
-  val opposite = if (side == OrderSide.BUY) position < 0 else position > 0
-  val opening = if (opposite) (size - abs(position)).coerceAtLeast(0.0) else size
+  val opening = openingSize(side, sizeInput, size, positionSize)
   if (opening == 0.0) return null
-  val needed = estimate.margin * (opening / size) + fee
+  val effLeverage = leverage.coerceAtLeast(1)
+  val needed = (estimate.entryPrice * opening) / effLeverage + fee
   return if (exceeds(needed, available)) {
     "Not enough margin for this order. Available ${formatBalance(available)}"
   } else null
+}
+
+private fun openingSize(
+  side: OrderSide,
+  sizeInput: String,
+  size: Double,
+  positionSize: String?,
+): Double {
+  val position = positionSize?.toDoubleOrNull() ?: 0.0
+  val opposite = if (side == OrderSide.BUY) position < 0 else position > 0
+  if (!opposite) return size
+  val exactOpening = runCatching {
+    val exactSize = ExactDecimal.parseOrNull(sizeInput) ?: return@runCatching null
+    val exactPosition =
+      ExactDecimal.parseOrNull(positionSize ?: return@runCatching null) ?: return@runCatching null
+    val diff = exactSize - exactPosition.abs()
+    if (diff.signum <= 0) 0.0 else diff.toString().toDouble()
+  }
+    .getOrNull()
+  return exactOpening ?: (size - abs(position)).coerceAtLeast(0.0)
 }
 
 private fun exceeds(needed: Double, available: Double): Boolean =

@@ -259,7 +259,7 @@ internal class DefaultAccountDataService(private val api: DecibelApi) : AccountD
     }
 
   override suspend fun verifyReferralCode(code: String): ReferralCodeInfo =
-    api.get("referrals/code/$code")
+    api.get(listOf("referrals", "code", requirePathSegment(code, "referral code")))
 
   override suspend fun redeemReferralCode(
     account: String,
@@ -270,50 +270,58 @@ internal class DefaultAccountDataService(private val api: DecibelApi) : AccountD
     }
 
   override suspend fun activeTwaps(account: String): List<TwapOrder> =
-    runCatching<List<TwapOrder>> {
-        val element = api.get<JsonElement>("active_twaps") { parameter("account", account) }
-        when (element) {
-          is JsonArray -> api.json.decodeFromJsonElement<List<TwapOrder>>(element)
-          is JsonObject -> {
-            val items = element["items"] ?: element["twaps"] ?: JsonArray(emptyList())
-            api.json.decodeFromJsonElement<List<TwapOrder>>(items)
-          }
-          else -> emptyList()
-        }
-      }
-      .getOrElse { emptyList() }
+    try {
+      val element = api.get<JsonElement>("active_twaps") { parameter("account", account) }
+      decodeTwaps(element)
+    } catch (error: DecibelApiError) {
+      if (error.statusCode == 404) emptyList() else throw error
+    }
 
   override suspend fun twapHistory(account: String, limit: Int): List<TwapOrder> =
-    runCatching<List<TwapOrder>> {
-        val element =
-          api.get<JsonElement>("twap_history") {
-            parameter("account", account)
-            parameter("limit", limit.coerceIn(1, 200))
-          }
-        when (element) {
-          is JsonArray -> api.json.decodeFromJsonElement<List<TwapOrder>>(element)
-          is JsonObject -> {
-            val items = element["items"] ?: element["twaps"] ?: JsonArray(emptyList())
-            api.json.decodeFromJsonElement<List<TwapOrder>>(items)
-          }
-          else -> emptyList()
+    try {
+      val element =
+        api.get<JsonElement>("twap_history") {
+          parameter("account", account)
+          parameter("limit", limit.coerceIn(1, 200))
         }
+      decodeTwaps(element)
+    } catch (error: DecibelApiError) {
+      if (error.statusCode == 404) emptyList() else throw error
+    }
+
+  private fun decodeTwaps(element: JsonElement): List<TwapOrder> =
+    when (element) {
+      is JsonArray -> api.json.decodeFromJsonElement<List<TwapOrder>>(element)
+      is JsonObject -> {
+        val items = element["items"] ?: element["twaps"] ?: JsonArray(emptyList())
+        api.json.decodeFromJsonElement<List<TwapOrder>>(items)
       }
-      .getOrElse { emptyList() }
+      else -> emptyList()
+    }
 
   override suspend fun referrerStats(owner: String): ReferrerStats? =
     try {
-      api.get<ReferrerStats>("referrals/stats/$owner")
+      api.get<ReferrerStats>(listOf("referrals", "stats", requirePathSegment(owner, "owner")))
     } catch (error: DecibelApiError) {
       if (error.statusCode == 404) null else throw error
     }
 
   override suspend fun accountReferral(owner: String): AccountReferralInfo? =
     try {
-      api.get<AccountReferralInfo>("referrals/account/$owner")
+      api.get<AccountReferralInfo>(
+        listOf("referrals", "account", requirePathSegment(owner, "owner")),
+      )
     } catch (error: DecibelApiError) {
       if (error.statusCode == 404) null else throw error
     }
+
+  private fun requirePathSegment(value: String, name: String): String {
+    val trimmed = value.trim()
+    require(trimmed.isNotEmpty() && trimmed != "." && trimmed != "..") {
+      "Invalid $name path segment"
+    }
+    return trimmed
+  }
 
   override suspend fun globalPoints(): GlobalPointsStats = api.get("points/global")
 

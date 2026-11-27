@@ -4,6 +4,7 @@ import kotlin.test.*
 import xyz.mcxross.flare.data.MarketDetails
 import xyz.mcxross.flare.data.MarketQuote
 import xyz.mcxross.flare.testing.AcceptingOrderRules
+import xyz.mcxross.flare.venue.VenueCapabilities
 import xyz.mcxross.flare.venue.model.FeeRates
 import xyz.mcxross.flare.venue.model.Market
 import xyz.mcxross.flare.venue.model.MarketKind
@@ -221,5 +222,80 @@ class OrderEntryTest {
       spot.orderInputError(OrderSide.BUY),
     )
     assertNull(spot.copy(quoteBalance = 8.415).orderInputError(OrderSide.BUY))
+  }
+
+  @Test
+  fun twapRejectsBlankFractionalOverflowingAndOutOfRangeInputs() {
+    val book =
+      OrderBook("0x123", listOf(OrderBookLevel("69990", "1")), listOf(OrderBookLevel("70010", "1")))
+    val baseTwap =
+      state()
+        .copy(
+          orderType = OrderType.TWAP,
+          takeProfitInput = "",
+          stopLossInput = "",
+          marketDetails = MarketDetails(orderBook = book),
+        )
+    listOf("", "0", "1", "1.5", "1441", "-5", "3074457345618258603").forEach { badDuration ->
+      val invalid = baseTwap.copy(twapDurationMinutesInput = badDuration)
+      assertNotNull(invalid.orderInputError(OrderSide.BUY), "duration=$badDuration")
+      assertFailsWith<IllegalArgumentException>("duration=$badDuration") {
+        invalid.orderRequest(OrderSide.BUY)
+      }
+      assertNull(invalid.orderInput(OrderSide.BUY).twap, "duration=$badDuration")
+    }
+
+    listOf("", "0", "1.5", "61").forEach { badFrequency ->
+      val invalid =
+        baseTwap.copy(twapDurationMinutesInput = "60", twapFrequencyMinutesInput = badFrequency)
+      assertNotNull(invalid.orderInputError(OrderSide.BUY), "frequency=$badFrequency")
+      assertFailsWith<IllegalArgumentException>("frequency=$badFrequency") {
+        invalid.orderRequest(OrderSide.BUY)
+      }
+      assertNull(invalid.orderInput(OrderSide.BUY).twap, "frequency=$badFrequency")
+    }
+
+    // Venues without configurable TWAP interval ignore blank frequency while enforcing duration.
+    val hyperliquidTwap =
+      baseTwap.copy(
+        capabilities = VenueCapabilities.All.copy(twapInterval = false),
+        twapDurationMinutesInput = "30",
+        twapFrequencyMinutesInput = "",
+      )
+    assertNull(hyperliquidTwap.orderInputError(OrderSide.BUY))
+    val hlSchedule = assertNotNull(hyperliquidTwap.orderRequest(OrderSide.BUY).twap)
+    assertEquals(1800L, hlSchedule.durationSeconds)
+
+    val valid = baseTwap.copy(twapDurationMinutesInput = "120", twapFrequencyMinutesInput = "5")
+    assertNull(valid.orderInputError(OrderSide.BUY))
+    val schedule = assertNotNull(valid.orderRequest(OrderSide.BUY).twap)
+    assertEquals(7200L, schedule.durationSeconds)
+    assertEquals(300L, schedule.frequencySeconds)
+  }
+
+  @Test
+  fun exactOppositePositionClosingAvoidsFloatingPointMarginDrift() {
+    val closing =
+      state()
+        .copy(
+          sizeInput = "0.3",
+          positionSize = "-0.3",
+          quoteBalance = 0.0,
+          takeProfitInput = "",
+          stopLossInput = "",
+        )
+    assertNull(closing.orderInputError(OrderSide.BUY))
+
+    // Flipping from -0.2 to +0.1 at $70,000 requires exactly $7,000 opening margin (no fees).
+    val flip =
+      state()
+        .copy(
+          sizeInput = "0.3",
+          positionSize = "-0.2",
+          quoteBalance = 7_000.0,
+          takeProfitInput = "",
+          stopLossInput = "",
+        )
+    assertNull(flip.orderInputError(OrderSide.BUY))
   }
 }

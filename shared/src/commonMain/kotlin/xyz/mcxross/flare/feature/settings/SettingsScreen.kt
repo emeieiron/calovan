@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -43,6 +42,7 @@ import xyz.mcxross.flare.design.ActionRow
 import xyz.mcxross.flare.design.BackBar
 import xyz.mcxross.flare.design.DetailRow
 import xyz.mcxross.flare.design.FlareButton
+import xyz.mcxross.flare.design.FlareButtonStyle
 import xyz.mcxross.flare.design.FlareChip
 import xyz.mcxross.flare.design.FlareColors
 import xyz.mcxross.flare.design.FlareConfirmSheet
@@ -56,6 +56,7 @@ import xyz.mcxross.flare.design.SwitchRow
 import xyz.mcxross.flare.design.UnavailableNotice
 import xyz.mcxross.flare.design.rememberAppVersion
 import xyz.mcxross.flare.design.rememberFlareShimmer
+import xyz.mcxross.flare.design.rememberSensitiveClipboard
 import xyz.mcxross.flare.design.shortAddress
 import xyz.mcxross.flare.feature.auto.AutoTradingRuntime
 import xyz.mcxross.flare.feature.referrals.ReferralCodeField
@@ -348,16 +349,41 @@ fun SettingsScreen(
   }
 
   state.revealedSecret?.let { secret ->
-    FlareSheet(state.revealedSecretLabel.orEmpty(), { onIntent(SettingsIntent.HideSecret) }) {
+    FlareSheet(
+      state.revealedSecretLabel.orEmpty(),
+      { onIntent(SettingsIntent.HideSecret) },
+      secure = true,
+    ) {
+      val sensitiveClipboard = rememberSensitiveClipboard()
+      var copied by remember(secret) { mutableStateOf(false) }
       Text(
         "Keep this private. Anyone who has it can use your account.",
         color = FlareColors.TextSecondary,
         style = MaterialTheme.typography.bodyMedium,
       )
-      SelectionContainer {
-        Text(secret, Modifier.padding(vertical = 24.dp), style = MaterialTheme.typography.bodyLarge)
+      Text(secret, Modifier.padding(vertical = 24.dp), style = MaterialTheme.typography.bodyLarge)
+      if (copied) {
+        Text(
+          "Copied. Clipboard clears automatically in 60 seconds.",
+          Modifier.padding(bottom = 12.dp),
+          color = FlareColors.TextSecondary,
+          style = MaterialTheme.typography.bodySmall,
+        )
       }
-      FlareButton("Done", { onIntent(SettingsIntent.HideSecret) }, Modifier.fillMaxWidth())
+      FlareButton(
+        if (copied) "Copied" else "Copy",
+        onClick = {
+          sensitiveClipboard.copy(state.revealedSecretLabel ?: "Secret", secret)
+          copied = true
+        },
+        Modifier.fillMaxWidth(),
+        style = FlareButtonStyle.OUTLINE,
+      )
+      FlareButton(
+        "Done",
+        { onIntent(SettingsIntent.HideSecret) },
+        Modifier.fillMaxWidth().padding(top = 12.dp),
+      )
     }
   }
 

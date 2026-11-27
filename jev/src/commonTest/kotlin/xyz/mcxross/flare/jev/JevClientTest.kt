@@ -114,8 +114,12 @@ class JevClientTest {
     try {
       listOf(
           "{}",
+          "[]",
+          good.replace("\"jev-1.13.0\"", "null"),
           good.replace("jev-1.13.0", "jev-latest"),
+          good.replace("\"choice\",", "1,"),
           good.replace("\"choice\",", "\"score\","),
+          good.replace("\"choice\":\"buy\"", "\"choice\":null"),
           good.replace("\"buy\":0.8", "\"buy\":1.8"),
           good.replace("\"buy\":0.8", "\"buy\":0.7"),
           good.replace("\"confidence\":0.6", "\"confidence\":\"0.6\""),
@@ -123,11 +127,33 @@ class JevClientTest {
           good.replace("\"wait\":0.2", "\"sell\":0.2"),
         )
         .forEach { body ->
-          assertEquals(
-            JevFailure.INVALID_RESPONSE,
-            assertFailsWith<JevException> { client.parseAnswers(query, body) }.failure,
-          )
+          val ex = assertFailsWith<JevException> { client.parseAnswers(query, body) }
+          assertEquals(JevFailure.INVALID_RESPONSE, ex.failure)
+          assertNull(ex.cause)
         }
+    } finally {
+      client.close()
+      transport.close()
+    }
+  }
+
+  @Test
+  fun rejectsInvalidUtf8ResponseBytesAsInvalidResponse() = runTest {
+    val transport =
+      HttpClient(
+        testEngine {
+          respond(
+            content = byteArrayOf(0xFF.toByte(), 0xFE.toByte()),
+            status = HttpStatusCode.OK,
+            headers = headersOf(HttpHeaders.ContentType, "application/json"),
+          )
+        },
+      )
+    val client = JevClient(transport)
+    try {
+      val failure = assertFailsWith<JevException> { client.evaluate(query, "test-only-key") }
+      assertEquals(JevFailure.INVALID_RESPONSE, failure.failure)
+      assertNull(failure.cause)
     } finally {
       client.close()
       transport.close()
