@@ -74,9 +74,9 @@ On macOS, also run the iOS tests and build the app:
 ```sh
 ./gradlew :shared:iosSimulatorArm64Test :venue-decibel:iosSimulatorArm64Test \
   :venue-hyperliquid:iosSimulatorArm64Test
-xcodebuild -project iosApp/iosApp.xcodeproj -scheme "Flare Decibel" -configuration Debug-Decibel \
+xcodebuild -project iosApp/iosApp.xcodeproj -scheme "Flare Decibel" -configuration Debug \
   -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' build
-xcodebuild -project iosApp/iosApp.xcodeproj -scheme "Flare Hyperliquid" -configuration Debug-Hyperliquid \
+xcodebuild -project iosApp/iosApp.xcodeproj -scheme "Flare Hyperliquid" -configuration Debug \
   -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' build
 ```
 

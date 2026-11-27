@@ -2,5 +2,9 @@
 // file and names its own app.
 TEAM_ID=
 
+INFOPLIST_KEY_NSFaceIDUsageDescription=Flare uses Face ID to unlock wallet signing keys.
+KOTLIN_FRAMEWORK_BUILD_TYPE[config=Debug]=debug
+KOTLIN_FRAMEWORK_BUILD_TYPE[config=Release]=release
+
 // Exchange versions and build numbers, shared with Android. Each exchange selects its own values.
 #include "../../version.properties"

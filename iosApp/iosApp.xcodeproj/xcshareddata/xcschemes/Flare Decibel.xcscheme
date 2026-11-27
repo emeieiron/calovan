@@ -17,21 +17,21 @@
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "AB3DFBBEA3E77FB2B988198D"
                BuildableName = "flare.app"
-               BlueprintName = "iosApp"
+               BlueprintName = "FlareDecibel"
                ReferencedContainer = "container:iosApp.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
       </BuildActionEntries>
    </BuildAction>
    <TestAction
-      buildConfiguration = "Debug-Decibel"
+      buildConfiguration = "Debug"
       selectedDebuggerIdentifier = "Xcode.DebuggerFoundation.Debugger.LLDB"
       selectedLauncherIdentifier = "Xcode.DebuggerFoundation.Launcher.LLDB"
       shouldUseLaunchSchemeArgsEnv = "YES"
       shouldAutocreateTestPlan = "YES">
    </TestAction>
    <LaunchAction
-      buildConfiguration = "Debug-Decibel"
+      buildConfiguration = "Debug"
       selectedDebuggerIdentifier = "Xcode.DebuggerFoundation.Debugger.LLDB"
       selectedLauncherIdentifier = "Xcode.DebuggerFoundation.Launcher.LLDB"
       launchStyle = "0"
@@ -46,13 +46,13 @@
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "AB3DFBBEA3E77FB2B988198D"
             BuildableName = "flare.app"
-            BlueprintName = "iosApp"
+            BlueprintName = "FlareDecibel"
             ReferencedContainer = "container:iosApp.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
    </LaunchAction>
    <ProfileAction
-      buildConfiguration = "Release-Decibel"
+      buildConfiguration = "Release"
       shouldUseLaunchSchemeArgsEnv = "YES"
       savedToolIdentifier = ""
       useCustomWorkingDirectory = "NO"
@@ -63,16 +63,16 @@
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "AB3DFBBEA3E77FB2B988198D"
             BuildableName = "flare.app"
-            BlueprintName = "iosApp"
+            BlueprintName = "FlareDecibel"
             ReferencedContainer = "container:iosApp.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
    </ProfileAction>
    <AnalyzeAction
-      buildConfiguration = "Debug-Decibel">
+      buildConfiguration = "Debug">
    </AnalyzeAction>
    <ArchiveAction
-      buildConfiguration = "Release-Decibel"
+      buildConfiguration = "Release"
       revealArchiveInOrganizer = "YES">
    </ArchiveAction>
 </Scheme>

@@ -69,7 +69,7 @@ jobs:
           -project iosApp/iosApp.xcodeproj
           -scheme "Flare Decibel"
           -sdk iphonesimulator
-          -configuration Debug-Decibel
+          -configuration Debug
           CODE_SIGNING_ALLOWED=NO
           build
       - name: Build the Hyperliquid iOS simulator application
@@ -78,7 +78,7 @@ jobs:
           -project iosApp/iosApp.xcodeproj
           -scheme "Flare Hyperliquid"
           -sdk iphonesimulator
-          -configuration Debug-Hyperliquid
+          -configuration Debug
           CODE_SIGNING_ALLOWED=NO
           build
 
