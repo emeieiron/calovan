@@ -3,6 +3,8 @@ package xyz.mcxross.flare.feature.trade
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -39,7 +41,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
@@ -250,6 +256,21 @@ fun FlarePriceChart(
     remember(candles, style, visibleIndices) {
       visiblePriceBounds(candles, visibleIndices, includeWicks = style == ChartStyle.CANDLESTICK)
     }
+  val glowAccent by
+    animateColorAsState(
+      targetValue = if (rising) FlareColors.Positive else FlareColors.Negative,
+      animationSpec = tween(durationMillis = 450),
+      label = "chartAmbientGlow",
+    )
+  val latestClose = candles.last().close
+  val priceSpan = (bounds.endInclusive - bounds.start).takeIf { it > 0.0 } ?: 1.0
+  val rawYFraction = (1.0 - (latestClose - bounds.start) / priceSpan).toFloat().coerceIn(0f, 1f)
+  val liveYFraction by
+    animateFloatAsState(
+      targetValue = rawYFraction.coerceIn(0.32f, 0.68f),
+      animationSpec = tween(durationMillis = 350),
+      label = "chartGlowAnchorY",
+    )
   // A short history keeps its candles at their usual width, sitting at the latest end, rather than
   // stretching to fill the chart.
   val minX = minOf(slots.first(), slots.last() - (INITIAL_CANDLES - 1)).toDouble()
@@ -290,6 +311,7 @@ fun FlarePriceChart(
           listOf(if (rising) FlareColors.Positive else FlareColors.Negative),
           rangeProvider,
           pointSpacing = CANDLE_SPACING,
+          showAreaFill = true,
         )
       ChartStyle.CANDLESTICK ->
         rememberCandlestickCartesianLayer(
@@ -451,6 +473,7 @@ fun FlarePriceChart(
       modifier =
         modifier
           .fillMaxSize()
+          .chartAmbientGlow(accent = glowAccent, style = style, liveYFraction = liveYFraction)
           .pointerInput(touchTracker) {
             awaitEachGesture {
               val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
@@ -480,6 +503,55 @@ fun FlarePriceChart(
       scrollState = scrollState,
       zoomState = zoomState,
     )
+  }
+}
+
+private fun Modifier.chartAmbientGlow(
+  accent: Color,
+  style: ChartStyle,
+  liveYFraction: Float,
+): Modifier = drawBehind {
+  if (size.width <= 0f || size.height <= 0f) return@drawBehind
+
+  val primaryCenter = Offset(size.width * 0.54f, size.height * 0.48f)
+  val primaryRadius = size.height * 0.49f
+  val primaryBrush =
+    if (style == ChartStyle.CANDLESTICK) {
+      Brush.radialGradient(
+        0.00f to accent.copy(alpha = 0.14f),
+        0.38f to accent.copy(alpha = 0.075f),
+        0.72f to accent.copy(alpha = 0.025f),
+        1.00f to Color.Transparent,
+        center = primaryCenter,
+        radius = primaryRadius,
+      )
+    } else {
+      Brush.radialGradient(
+        0.00f to accent.copy(alpha = 0.085f),
+        0.42f to accent.copy(alpha = 0.04f),
+        0.75f to accent.copy(alpha = 0.012f),
+        1.00f to Color.Transparent,
+        center = primaryCenter,
+        radius = primaryRadius,
+      )
+    }
+
+  withTransform({ scale(scaleX = 1.65f, scaleY = 1f, pivot = primaryCenter) }) {
+    drawCircle(brush = primaryBrush, radius = primaryRadius, center = primaryCenter)
+  }
+
+  val liveCenter = Offset(size.width * 0.86f, size.height * liveYFraction)
+  val liveRadius = size.height * 0.30f
+  val liveBrush =
+    Brush.radialGradient(
+      0.00f to accent.copy(alpha = 0.11f),
+      0.50f to accent.copy(alpha = 0.035f),
+      1.00f to Color.Transparent,
+      center = liveCenter,
+      radius = liveRadius,
+    )
+  withTransform({ scale(scaleX = 1.15f, scaleY = 1f, pivot = liveCenter) }) {
+    drawCircle(brush = liveBrush, radius = liveRadius, center = liveCenter)
   }
 }
 
@@ -797,6 +869,7 @@ private fun flareLineLayer(
   colors: List<Color>,
   rangeProvider: CartesianLayerRangeProvider = CartesianLayerRangeProvider.Intrinsic,
   pointSpacing: Dp = 32.dp,
+  showAreaFill: Boolean = false,
 ) =
   rememberLineCartesianLayer(
     rangeProvider = rangeProvider,
@@ -804,7 +877,24 @@ private fun flareLineLayer(
     lineProvider =
       LineCartesianLayer.LineProvider.series(
         colors.map { color ->
-          LineCartesianLayer.Line(fill = LineCartesianLayer.LineFill.single(Fill(color)))
+          LineCartesianLayer.Line(
+            fill = LineCartesianLayer.LineFill.single(Fill(color)),
+            areaFill =
+              if (showAreaFill) {
+                LineCartesianLayer.AreaFill.single(
+                  fill =
+                    Fill(
+                      Brush.verticalGradient(
+                        0.0f to color.copy(alpha = 0.24f),
+                        0.55f to color.copy(alpha = 0.07f),
+                        1.0f to Color.Transparent,
+                      ),
+                    ),
+                )
+              } else {
+                null
+              },
+          )
         },
       ),
   )
