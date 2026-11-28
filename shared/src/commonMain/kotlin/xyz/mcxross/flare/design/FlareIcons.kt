@@ -177,6 +177,24 @@ object FlareIcons {
     }
   }
 
+  val Room: ImageVector by lazy {
+    icon("Room") {
+      stroke("M6.5 8.5 A3 3 0 1 1 12.5 8.5 A3 3 0 1 1 6.5 8.5 Z")
+      stroke("M3.75 19.25 C3.75 15.8 6.4 13.75 9.5 13.75 C12.6 13.75 15.25 15.8 15.25 19.25")
+      stroke("M14.25 6.5 A2.5 2.5 0 0 1 14.25 11.25")
+      stroke("M16.25 14 C18.5 14.5 20.25 16.25 20.25 19.25")
+    }
+  }
+
+  val Share: ImageVector by lazy {
+    icon("Share") {
+      stroke("M15.75 5.25 A2.25 2.25 0 1 1 20.25 5.25 A2.25 2.25 0 1 1 15.75 5.25 Z")
+      stroke("M3.75 12 A2.25 2.25 0 1 1 8.25 12 A2.25 2.25 0 1 1 3.75 12 Z")
+      stroke("M15.75 18.75 A2.25 2.25 0 1 1 20.25 18.75 A2.25 2.25 0 1 1 15.75 18.75 Z")
+      stroke("M8.1 10.9 L15.9 6.35 M8.1 13.1 L15.9 17.65")
+    }
+  }
+
   val DrawTrendLine: ImageVector by lazy {
     icon("DrawTrendLine") {
       stroke("M6.5 17.5 L17.5 6.5")

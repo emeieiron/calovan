@@ -70,12 +70,14 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import org.koin.compose.KoinIsolatedContext
+import org.koin.compose.currentKoinScope
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import xyz.mcxross.flare.core.FlareRuntimeConfig
@@ -122,7 +124,14 @@ import xyz.mcxross.flare.feature.predictions.PredictionDetailRoute
 import xyz.mcxross.flare.feature.settings.AccountRoute
 import xyz.mcxross.flare.feature.settings.LocalWalletViewModels
 import xyz.mcxross.flare.feature.settings.SettingsRoute
+import xyz.mcxross.flare.feature.trade.ActiveRoomController
+import xyz.mcxross.flare.feature.trade.FloatingActiveRoomPill
+import xyz.mcxross.flare.feature.trade.RoomInvite
+import xyz.mcxross.flare.feature.trade.RoomVoiceCommand
+import xyz.mcxross.flare.feature.trade.TradeRoomClient
 import xyz.mcxross.flare.feature.trade.TradeRoute
+import xyz.mcxross.flare.feature.trade.rememberRoomVoiceController
+import xyz.mcxross.flare.feature.trade.resolveRoomMarketQuote
 import xyz.mcxross.flare.security.JevCredentials
 import xyz.mcxross.flare.security.VaultPrompt
 import xyz.mcxross.flare.security.VenueWalletVault
@@ -145,7 +154,8 @@ private const val RECONNECT_MAX_DELAY_MS = 30_000L
 
 @Serializable data object MarketsDestination
 
-@Serializable data class TradeDestination(val marketAddress: String? = null)
+@Serializable
+data class TradeDestination(val marketAddress: String? = null, val roomId: String? = null)
 
 @Serializable
 data class PredictionDetailDestination(val eventId: String, val marketId: String? = null)
@@ -216,6 +226,8 @@ fun App(
   venue: Venue,
   isForeground: StateFlow<Boolean>? = null,
   configureImageLoader: Boolean = true,
+  pendingRoomInvite: StateFlow<RoomInvite?>? = null,
+  onConsumeRoomInvite: () -> Unit = {},
 ) {
   App(
     host = host,
@@ -223,6 +235,8 @@ fun App(
     activeVenueId = venue.descriptor.id,
     isForeground = isForeground,
     configureImageLoader = configureImageLoader,
+    pendingRoomInvite = pendingRoomInvite,
+    onConsumeRoomInvite = onConsumeRoomInvite,
   )
 }
 
@@ -234,6 +248,8 @@ fun App(
   activeVenueId: String,
   isForeground: StateFlow<Boolean>? = null,
   configureImageLoader: Boolean = true,
+  pendingRoomInvite: StateFlow<RoomInvite?>? = null,
+  onConsumeRoomInvite: () -> Unit = {},
 ) {
   require(venues.isNotEmpty()) { "At least one venue is required" }
   val activeVenue = venues.firstOrNull { it.descriptor.id == activeVenueId } ?: venues.first()
@@ -259,6 +275,8 @@ fun App(
             container = container,
             venueId = activeVenue.descriptor.id,
             externalForeground = isForeground,
+            pendingRoomInvite = pendingRoomInvite,
+            onConsumeRoomInvite = onConsumeRoomInvite,
           )
         }
       }
@@ -272,6 +290,8 @@ private fun FlareAppFlow(
   container: VenueContainer,
   venueId: String,
   externalForeground: StateFlow<Boolean>?,
+  pendingRoomInvite: StateFlow<RoomInvite?>?,
+  onConsumeRoomInvite: () -> Unit,
 ) {
   val appPreferences: AppPreferences = koinInject()
   val vault: VenueWalletVault = koinInject()
@@ -325,6 +345,50 @@ private fun FlareAppFlow(
   }
   val trading: TradingRepository = koinInject()
   val wallets: WalletRepository = koinInject()
+  val activeRoom: ActiveRoomController = koinInject()
+  val voiceController = rememberRoomVoiceController()
+  LaunchedEffect(activeRoom, voiceController) {
+    activeRoom.voiceCommands.collect { command ->
+      when (command) {
+        is RoomVoiceCommand.Connect ->
+          voiceController.connect(command.authToken, command.startMuted)
+        is RoomVoiceCommand.SetMuted -> voiceController.setMuted(command.muted)
+        is RoomVoiceCommand.SelectAudioDevice -> voiceController.selectAudioDevice(command.deviceId)
+        RoomVoiceCommand.Disconnect -> voiceController.disconnect()
+      }
+    }
+  }
+  LaunchedEffect(activeRoom, voiceController) {
+    combine(
+        voiceController.status,
+        voiceController.micMuted,
+        voiceController.error,
+        voiceController.activeSpeakerId,
+        voiceController.unmutedParticipantIds,
+        voiceController.audioDevices,
+        voiceController.selectedAudioDeviceId,
+      ) { values ->
+        val status = values[0] as xyz.mcxross.flare.feature.trade.RoomVoiceStatus
+        val muted = values[1] as Boolean
+        val error = values[2] as String?
+        val speakerId = values[3] as String?
+        @Suppress("UNCHECKED_CAST") val unmuted = values[4] as Set<String>
+        @Suppress("UNCHECKED_CAST")
+        val devices = values[5] as List<xyz.mcxross.flare.feature.trade.RoomAudioDevice>
+        val selectedDeviceId = values[6] as String?
+        activeRoom.updateVoiceState(
+          status = status,
+          muted = muted,
+          error = error,
+          activeSpeakerId = speakerId,
+          unmutedParticipantIds = unmuted,
+          audioDevices = devices,
+          selectedAudioDeviceId = selectedDeviceId,
+        )
+      }
+      .collect {}
+  }
+  LaunchedEffect(activeRoom, foreground) { activeRoom.onBackgroundChanged(!foreground) }
   val persisted by
     appPreferences.values.collectAsStateWithLifecycle(initialValue = appPreferences.latestValues)
   val initialWalletProfile =
@@ -495,6 +559,8 @@ private fun FlareAppFlow(
               FlareShell(
                 startTab = currentTab,
                 accountChanged = shellAccount != selectedAccount,
+                pendingRoomInvite = pendingRoomInvite,
+                onConsumeRoomInvite = onConsumeRoomInvite,
                 onTabShown = { tab ->
                   shownWalletId = lastCompletedProfileId
                   shownTabIndex = tab
@@ -645,12 +711,55 @@ private fun LaunchCurtain(
 }
 
 @Composable
-private fun FlareShell(startTab: Int, accountChanged: Boolean, onTabShown: (Int) -> Unit) {
+private fun FlareShell(
+  startTab: Int,
+  accountChanged: Boolean,
+  pendingRoomInvite: StateFlow<RoomInvite?>?,
+  onConsumeRoomInvite: () -> Unit,
+  onTabShown: (Int) -> Unit,
+) {
   // Fixed for this shell: a changed start would replace the navigation graph under it.
   val firstTab = remember { startTab }
   val navController = rememberNavController()
+  val koinScope = currentKoinScope()
+  val roomClient = remember(koinScope) { koinScope.getOrNull<TradeRoomClient>() }
+  val markets: MarketsRepository = koinInject()
+  val activeRoomController: ActiveRoomController = koinInject()
+  val currentRoom by activeRoomController.room.collectAsStateWithLifecycle()
+  val incomingInvite by
+    (pendingRoomInvite?.collectAsStateWithLifecycle() ?: remember { mutableStateOf(null) })
+  LaunchedEffect(incomingInvite) {
+    val invite = incomingInvite ?: return@LaunchedEffect
+    val meta =
+      if (invite.marketId == null) runCatching { roomClient?.peekRoom(invite.roomId) }.getOrNull()
+      else null
+    val rawMarketId = meta?.marketId ?: invite.marketId
+    val resolvedMarketId =
+      resolveRoomMarketQuote(
+          markets.catalog.value.quotes,
+          rawMarketId,
+          meta?.marketSymbol,
+        )
+        ?.market
+        ?.id ?: rawMarketId
+    navController.navigate(TradeDestination(resolvedMarketId, invite.roomId)) {
+      launchSingleTop = true
+    }
+    onConsumeRoomInvite()
+  }
   val backStack by navController.currentBackStackEntryAsState()
   val destination = backStack?.destination
+  val currentTradeDest =
+    if (destination?.hasRoute<TradeDestination>() == true) {
+      runCatching { backStack?.toRoute<TradeDestination>() }.getOrNull()
+    } else null
+  LaunchedEffect(activeRoomController, navController) {
+    activeRoomController.marketNavigationEvents.collect { (marketId, roomId) ->
+      if (navController.currentDestination?.hasRoute<TradeDestination>() == true) {
+        navController.navigate(TradeDestination(marketId, roomId)) { launchSingleTop = true }
+      }
+    }
+  }
   val isDetailDestination = destination?.isDetailPage() == true
   val selectedIndex =
     when {
@@ -742,123 +851,147 @@ private fun FlareShell(startTab: Int, accountChanged: Boolean, onTabShown: (Int)
       // No background of its own: the scaffold paints the same black beneath, and each detail page
       // paints
       // its own as it slides over, so another full-screen layer here would only be overdraw.
-      NavHost(
-        navController = navController,
-        startDestination = tabRoute(firstTab),
-        modifier =
-          Modifier.fillMaxSize()
-            .padding(contentPadding)
-            .consumeWindowInsets(contentPadding)
-            .clipToBounds(),
-        enterTransition = {
-          if (targetState.destination.isDetailPage()) pagePushEnter() else EnterTransition.None
-        },
-        exitTransition = {
-          if (targetState.destination.isDetailPage()) pagePushExit() else ExitTransition.None
-        },
-        popEnterTransition = {
-          if (initialState.destination.isDetailPage()) pagePopEnter() else EnterTransition.None
-        },
-        popExitTransition = {
-          if (initialState.destination.isDetailPage()) pagePopExit() else ExitTransition.None
-        },
-        predictivePopEnterTransition = { edge ->
-          if (initialState.destination.isDetailPage()) pagePredictivePopEnter(edge)
-          else EnterTransition.None
-        },
-        predictivePopExitTransition = { edge ->
-          if (initialState.destination.isDetailPage()) pagePredictivePopExit(edge)
-          else ExitTransition.None
-        },
-        sizeTransform = { null },
-      ) {
-        composable<PortfolioDestination> {
-          PortfolioRoute(
-            onOpenSetup = onOpenSetup,
-            reselections = remember { reselectionsOf(1) },
-            onMarketClick = { marketAddress ->
-              navController.navigate(TradeDestination(marketAddress)) { launchSingleTop = true }
-            },
-            onPositionClick = { market ->
-              navController.navigate(PositionDestination(market)) { launchSingleTop = true }
-            },
-            onPredictionClick = { eventId, marketId ->
-              navController.navigate(PredictionDetailDestination(eventId, marketId)) {
+      Box(Modifier.fillMaxSize().padding(contentPadding).consumeWindowInsets(contentPadding)) {
+        NavHost(
+          navController = navController,
+          startDestination = tabRoute(firstTab),
+          modifier = Modifier.fillMaxSize().clipToBounds(),
+          enterTransition = {
+            if (targetState.destination.isDetailPage()) pagePushEnter() else EnterTransition.None
+          },
+          exitTransition = {
+            if (targetState.destination.isDetailPage()) pagePushExit() else ExitTransition.None
+          },
+          popEnterTransition = {
+            if (initialState.destination.isDetailPage()) pagePopEnter() else EnterTransition.None
+          },
+          popExitTransition = {
+            if (initialState.destination.isDetailPage()) pagePopExit() else ExitTransition.None
+          },
+          predictivePopEnterTransition = { edge ->
+            if (initialState.destination.isDetailPage()) pagePredictivePopEnter(edge)
+            else EnterTransition.None
+          },
+          predictivePopExitTransition = { edge ->
+            if (initialState.destination.isDetailPage()) pagePredictivePopExit(edge)
+            else ExitTransition.None
+          },
+          sizeTransform = { null },
+        ) {
+          composable<PortfolioDestination> {
+            PortfolioRoute(
+              onOpenSetup = onOpenSetup,
+              reselections = remember { reselectionsOf(1) },
+              onMarketClick = { marketAddress ->
+                navController.navigate(TradeDestination(marketAddress)) { launchSingleTop = true }
+              },
+              onPositionClick = { market ->
+                navController.navigate(PositionDestination(market)) { launchSingleTop = true }
+              },
+              onPredictionClick = { eventId, marketId ->
+                navController.navigate(PredictionDetailDestination(eventId, marketId)) {
+                  launchSingleTop = true
+                }
+              },
+            )
+          }
+          composable<PositionDestination> { backStackEntry ->
+            // Shares the portfolio's view model, so the list and the position never disagree.
+            val portfolioEntry =
+              remember(backStackEntry) { navController.getBackStackEntry<PortfolioDestination>() }
+            PositionRoute(
+              market = backStackEntry.toRoute<PositionDestination>().market,
+              onBack = { navController.popBackStack() },
+              viewModel = koinViewModel(viewModelStoreOwner = portfolioEntry),
+            )
+          }
+          composable<MarketsDestination> {
+            MarketsRoute(
+              reselections = remember { reselectionsOf(0) },
+              onMarketClick = { marketAddress ->
+                navController.navigate(TradeDestination(marketAddress)) { launchSingleTop = true }
+              },
+              onPredictionClick = { eventId, marketId ->
+                navController.navigate(PredictionDetailDestination(eventId, marketId)) {
+                  launchSingleTop = true
+                }
+              },
+              onJoinRoom = { marketAddress, roomId ->
+                navController.navigate(TradeDestination(marketAddress, roomId)) {
+                  launchSingleTop = true
+                }
+              },
+            )
+          }
+          composable<PredictionDetailDestination> { backStackEntry ->
+            val dest = backStackEntry.toRoute<PredictionDetailDestination>()
+            PredictionDetailRoute(
+              eventId = dest.eventId,
+              marketId = dest.marketId,
+              onBack = { navController.popBackStack() },
+              onOpenSetup = onOpenSetup,
+            )
+          }
+          composable<TradeDestination> { backStackEntry ->
+            val dest = backStackEntry.toRoute<TradeDestination>()
+            TradeRoute(
+              onOpenActivity = {
+                // The finished order isn't kept: returning to Markets shows the list, not the
+                // receipt.
+                navController.popBackStack()
+                navigateTo(2)
+              },
+              marketAddress = dest.marketAddress,
+              roomId = dest.roomId,
+              onBack = { navController.popBackStack() },
+              onOpenSetup = onOpenSetup,
+            )
+          }
+          composable<OrdersDestination> { OrdersRoute(onOpenSetup) }
+          composable<AccountDestination> {
+            AccountRoute(
+              onOpenSettings = { navController.navigate(SettingsDestination) },
+              onCreateAccount = { navController.navigate(AccountSetupDestination("CREATE")) },
+              onImportAccount = { navController.navigate(AccountSetupDestination("IMPORT")) },
+              onContinueSetup = { id ->
+                navController.navigate(AccountSetupDestination("CONTINUE", id))
+              },
+              openReceive = receiveRequested,
+              onReceiveOpened = { receiveRequested = false },
+            )
+          }
+          composable<SettingsDestination> {
+            SettingsRoute(
+              onBack = { navController.popBackStack() },
+            )
+          }
+          composable<AccountSetupDestination> { backStackEntry ->
+            val setup = backStackEntry.toRoute<AccountSetupDestination>()
+            OnboardingRoute(
+              initialMode = setup.mode,
+              profileId = setup.profileId,
+              onCompleted = { navController.popBackStack() },
+              onBack = { navController.popBackStack() },
+            )
+          }
+        }
+        val roomForPill = currentRoom
+        val viewingActiveRoomMarket =
+          currentTradeDest != null &&
+            roomForPill != null &&
+            (currentTradeDest.roomId == roomForPill.roomId ||
+              currentTradeDest.marketAddress == null ||
+              currentTradeDest.marketAddress == roomForPill.marketId)
+        if (roomForPill != null && !viewingActiveRoomMarket) {
+          FloatingActiveRoomPill(
+            room = roomForPill,
+            onToggleMic = { activeRoomController.toggleMic() },
+            onClick = {
+              navController.navigate(TradeDestination(roomForPill.marketId, roomForPill.roomId)) {
                 launchSingleTop = true
               }
             },
-          )
-        }
-        composable<PositionDestination> { backStackEntry ->
-          // Shares the portfolio's view model, so the list and the position never disagree.
-          val portfolioEntry =
-            remember(backStackEntry) { navController.getBackStackEntry<PortfolioDestination>() }
-          PositionRoute(
-            market = backStackEntry.toRoute<PositionDestination>().market,
-            onBack = { navController.popBackStack() },
-            viewModel = koinViewModel(viewModelStoreOwner = portfolioEntry),
-          )
-        }
-        composable<MarketsDestination> {
-          MarketsRoute(
-            reselections = remember { reselectionsOf(0) },
-            onMarketClick = { marketAddress ->
-              navController.navigate(TradeDestination(marketAddress)) { launchSingleTop = true }
-            },
-            onPredictionClick = { eventId, marketId ->
-              navController.navigate(PredictionDetailDestination(eventId, marketId)) {
-                launchSingleTop = true
-              }
-            },
-          )
-        }
-        composable<PredictionDetailDestination> { backStackEntry ->
-          val dest = backStackEntry.toRoute<PredictionDetailDestination>()
-          PredictionDetailRoute(
-            eventId = dest.eventId,
-            marketId = dest.marketId,
-            onBack = { navController.popBackStack() },
-            onOpenSetup = onOpenSetup,
-          )
-        }
-        composable<TradeDestination> { backStackEntry ->
-          TradeRoute(
-            onOpenActivity = {
-              // The finished order isn't kept: returning to Markets shows the list, not the
-              // receipt.
-              navController.popBackStack()
-              navigateTo(2)
-            },
-            marketAddress = backStackEntry.toRoute<TradeDestination>().marketAddress,
-            onBack = { navController.popBackStack() },
-            onOpenSetup = onOpenSetup,
-          )
-        }
-        composable<OrdersDestination> { OrdersRoute(onOpenSetup) }
-        composable<AccountDestination> {
-          AccountRoute(
-            onOpenSettings = { navController.navigate(SettingsDestination) },
-            onCreateAccount = { navController.navigate(AccountSetupDestination("CREATE")) },
-            onImportAccount = { navController.navigate(AccountSetupDestination("IMPORT")) },
-            onContinueSetup = { id ->
-              navController.navigate(AccountSetupDestination("CONTINUE", id))
-            },
-            openReceive = receiveRequested,
-            onReceiveOpened = { receiveRequested = false },
-          )
-        }
-        composable<SettingsDestination> {
-          SettingsRoute(
-            onBack = { navController.popBackStack() },
-          )
-        }
-        composable<AccountSetupDestination> { backStackEntry ->
-          val setup = backStackEntry.toRoute<AccountSetupDestination>()
-          OnboardingRoute(
-            initialMode = setup.mode,
-            profileId = setup.profileId,
-            onCompleted = { navController.popBackStack() },
-            onBack = { navController.popBackStack() },
+            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 14.dp),
           )
         }
       }

@@ -91,6 +91,7 @@ import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlin.math.roundToLong
 import kotlin.math.sqrt
 import kotlin.time.Clock
 import xyz.mcxross.flare.data.formatPrice
@@ -144,7 +145,11 @@ fun RoomLiveDot(connected: Boolean, modifier: Modifier = Modifier) {
  * compact `+N` counter when more members are present.
  */
 @Composable
-fun RoomAvatarStack(participants: List<RoomParticipant>, modifier: Modifier = Modifier) {
+fun RoomAvatarStack(
+  participants: List<RoomParticipant>,
+  activeSpeakerId: String? = null,
+  modifier: Modifier = Modifier,
+) {
   if (participants.isEmpty()) return
   val visible = participants.take(TradeRoomState.MAX_VISIBLE_ROOM_AVATARS)
   val overflow = (participants.size - visible.size).coerceAtLeast(0)
@@ -161,6 +166,7 @@ fun RoomAvatarStack(participants: List<RoomParticipant>, modifier: Modifier = Mo
         participant = participant,
         size = 22.dp,
         ringColor = FlareColors.Canvas,
+        speaking = activeSpeakerId != null && participant.id == activeSpeakerId,
       )
     }
     if (overflow > 0) {
@@ -194,13 +200,23 @@ internal fun RoomAvatar(
   participant: RoomParticipant,
   size: Dp,
   ringColor: Color = FlareColors.Canvas,
+  speaking: Boolean = false,
   modifier: Modifier = Modifier,
 ) {
   val palette = remember(participant.avatarSeed) { avatarPalette(participant.avatarSeed) }
   val pattern = remember(participant.avatarSeed) { identiconBits(participant.avatarSeed) }
+  val effectiveRing = if (speaking) FlareColors.Positive else ringColor
   Box(
     modifier =
-      modifier.size(size).clip(CircleShape).background(ringColor).padding(1.5.dp).clip(CircleShape),
+      modifier
+        .size(size)
+        .clip(CircleShape)
+        .background(effectiveRing)
+        .then(
+          if (speaking) Modifier.border(1.5.dp, FlareColors.Positive, CircleShape) else Modifier,
+        )
+        .padding(1.5.dp)
+        .clip(CircleShape),
     contentAlignment = Alignment.Center,
   ) {
     Canvas(Modifier.fillMaxSize()) {
@@ -285,6 +301,61 @@ private fun identiconBits(seed: Int): Int {
     mask = mask or 0x2AD5
   }
   return mask
+}
+
+/** Persistent compact pill shown when the trader navigates away from the room's market. */
+@Composable
+fun FloatingActiveRoomPill(
+  room: TradeRoomState,
+  onToggleMic: () -> Unit,
+  onClick: () -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  val micBg by
+    animateColorAsState(if (room.micMuted) FlareColors.Elevated else FlareColors.Positive)
+  val micTint by animateColorAsState(if (room.micMuted) FlareColors.TextPrimary else Color.Black)
+  Row(
+    modifier =
+      modifier
+        .height(42.dp)
+        .clip(CircleShape)
+        .background(FlareColors.Surface.copy(alpha = 0.96f))
+        .border(1.dp, FlareColors.BorderDefault, CircleShape)
+        .clickable(onClick = onClick)
+        .padding(start = 12.dp, end = 6.dp),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(8.dp),
+  ) {
+    RoomLiveDot(connected = room.connected)
+    val label = room.marketSymbol ?: room.marketId ?: "Room"
+    val count = room.participants.size.coerceAtLeast(1)
+    Text(
+      "$label · Live ($count)",
+      color = FlareColors.TextPrimary,
+      style = MaterialTheme.typography.labelMedium,
+      fontWeight = FontWeight.Medium,
+      maxLines = 1,
+    )
+    Box(
+      modifier =
+        Modifier.size(30.dp)
+          .clip(CircleShape)
+          .background(micBg)
+          .clearAndSetSemantics {
+            contentDescription = if (room.micMuted) "Unmute microphone" else "Mute microphone"
+            role = Role.Button
+          }
+          .clickable(onClick = onToggleMic),
+      contentAlignment = Alignment.Center,
+    ) {
+      Icon(
+        if (room.micMuted) FlareIcons.MicOff else FlareIcons.Mic,
+        contentDescription = null,
+        modifier = Modifier.size(15.dp),
+        tint = micTint,
+      )
+    }
+  }
 }
 
 /** Vertical floating tool rail shown on the left edge of the chart after a hold-down gesture. */
@@ -401,9 +472,8 @@ private fun RailIconButton(
 
 /**
  * Non-interactive visual layer over [FlarePriceChart] rendering synced open positions and synced
- * chart drawings anchored to Vico's [ChartWindow.plotMetrics]. Pointer handling lives on the
- * enclosing chart container via [roomChartGestures] so drawings can be moved even when the left
- * tool rail is dismissed.
+ * chart drawings anchored in domain `(timeMs, price)` coordinates via [ChartWindow.plotMetrics],
+ * plus quiet off-screen jump indicators, Follow pill, Undo toast, and "Use setup" pill.
  */
 @Composable
 fun TradeRoomChartVisuals(
@@ -411,6 +481,11 @@ fun TradeRoomChartVisuals(
   window: ChartWindow,
   priceDecimals: Int,
   selectedDrawingId: String? = null,
+  showTradeActions: Boolean = true,
+  onFollowPresenter: () -> Unit = {},
+  onJumpToTime: (Long) -> Unit = {},
+  onUsePositionSetup: (SyncedChartDrawing.PositionSetup) -> Unit = {},
+  onUndoRecentDelete: () -> Unit = {},
   modifier: Modifier = Modifier,
 ) {
   val metrics = window.plotMetrics ?: return
@@ -434,23 +509,24 @@ fun TradeRoomChartVisuals(
     val positionChipOffsetPx = with(density) { positionChipOffsetDp.toPx() }
 
     Canvas(Modifier.fillMaxSize()) {
-      // 1. Synced shared chart drawings (rendered behind positions & labels).
+      // 1. Synced shared chart drawings in domain (timeMs, price) coordinates.
       room.drawings.forEach { drawing ->
-        val showHandles = room.editingDrawings || drawing.id == selectedDrawingId
+        val showHandles =
+          room.canEditDrawings && (room.editingDrawings || drawing.id == selectedDrawingId)
         when (drawing) {
           is SyncedChartDrawing.PositionSetup -> {
             val leftX =
-              min(metrics.viewportXToPx(drawing.startX), metrics.viewportXToPx(drawing.endX))
+              min(metrics.timeToX(drawing.startTimeMs), metrics.timeToX(drawing.endTimeMs))
             val rightX =
               max(
-                max(metrics.viewportXToPx(drawing.startX), metrics.viewportXToPx(drawing.endX)),
+                max(metrics.timeToX(drawing.startTimeMs), metrics.timeToX(drawing.endTimeMs)),
                 leftX + 36.dp.toPx(),
               )
-            val yEntry = metrics.viewportYToPx(drawing.entryY)
-            val yTarget = metrics.viewportYToPx(drawing.targetY)
-            val yStop = metrics.viewportYToPx(drawing.stopY)
+            if (rightX < metrics.left - 8f || leftX > metrics.right + 8f) return@forEach
+            val yEntry = metrics.priceToY(drawing.entryPrice)
+            val yTarget = metrics.priceToY(drawing.targetPrice)
+            val yStop = metrics.priceToY(drawing.stopPrice)
 
-            // Target reward region gradient.
             val rewardTop = min(yEntry, yTarget)
             val rewardBottom = max(yEntry, yTarget)
             drawRect(
@@ -473,7 +549,7 @@ fun TradeRoomChartVisuals(
               topLeft = Offset(leftX, rewardTop),
               size = Size(rightX - leftX, (rewardBottom - rewardTop).coerceAtLeast(1f)),
             )
-            // Stop loss risk region gradient.
+
             val riskTop = min(yEntry, yStop)
             val riskBottom = max(yEntry, yStop)
             drawRect(
@@ -496,7 +572,7 @@ fun TradeRoomChartVisuals(
               topLeft = Offset(leftX, riskTop),
               size = Size(rightX - leftX, (riskBottom - riskTop).coerceAtLeast(1f)),
             )
-            // Dashed target & stop boundaries + solid entry midline.
+
             drawLine(
               color = FlareColors.Positive,
               start = Offset(leftX, yTarget),
@@ -536,7 +612,7 @@ fun TradeRoomChartVisuals(
             }
           }
           is SyncedChartDrawing.HorizontalLevel -> {
-            val y = metrics.viewportYToPx(drawing.y)
+            val y = metrics.priceToY(drawing.price)
             if (y >= metrics.top - 4f && y <= metrics.bottom + 4f) {
               drawLine(
                 color = FlareColors.IndicatorCyan.copy(alpha = 0.9f),
@@ -554,9 +630,8 @@ fun TradeRoomChartVisuals(
           }
           is SyncedChartDrawing.TrendLine -> {
             val start =
-              Offset(metrics.viewportXToPx(drawing.startX), metrics.viewportYToPx(drawing.startY))
-            val end =
-              Offset(metrics.viewportXToPx(drawing.endX), metrics.viewportYToPx(drawing.endY))
+              Offset(metrics.timeToX(drawing.startTimeMs), metrics.priceToY(drawing.startPrice))
+            val end = Offset(metrics.timeToX(drawing.endTimeMs), metrics.priceToY(drawing.endPrice))
             drawLine(
               color = FlareColors.IndicatorCyan,
               start = start,
@@ -570,10 +645,10 @@ fun TradeRoomChartVisuals(
             }
           }
           is SyncedChartDrawing.Rectangle -> {
-            val sx = metrics.viewportXToPx(drawing.startX)
-            val sy = metrics.viewportYToPx(drawing.startY)
-            val ex = metrics.viewportXToPx(drawing.endX)
-            val ey = metrics.viewportYToPx(drawing.endY)
+            val sx = metrics.timeToX(drawing.startTimeMs)
+            val sy = metrics.priceToY(drawing.startPrice)
+            val ex = metrics.timeToX(drawing.endTimeMs)
+            val ey = metrics.priceToY(drawing.endPrice)
             val topLeft = Offset(min(sx, ex), min(sy, ey))
             val boxSize = Size(abs(ex - sx).coerceAtLeast(1f), abs(ey - sy).coerceAtLeast(1f))
             drawRect(
@@ -593,14 +668,13 @@ fun TradeRoomChartVisuals(
             }
           }
           is SyncedChartDrawing.FibRetracement -> {
-            val sx = metrics.viewportXToPx(drawing.startX)
-            val sy = metrics.viewportYToPx(drawing.startY)
-            val ex = metrics.viewportXToPx(drawing.endX)
-            val ey = metrics.viewportYToPx(drawing.endY)
+            val sx = metrics.timeToX(drawing.startTimeMs)
+            val sy = metrics.priceToY(drawing.startPrice)
+            val ex = metrics.timeToX(drawing.endTimeMs)
+            val ey = metrics.priceToY(drawing.endPrice)
             val leftX = min(sx, ex)
             val rightX =
               max(ex, sx).let { if (it - leftX < 28.dp.toPx()) leftX + 28.dp.toPx() else it }
-            // Highlight golden pocket band (0.5 - 0.618) subtly.
             val yHalf = sy + (ey - sy) * 0.5f
             val yGolden = sy + (ey - sy) * 0.618f
             drawRect(
@@ -633,11 +707,11 @@ fun TradeRoomChartVisuals(
             }
           }
           is SyncedChartDrawing.PriceRange -> {
-            val sx = metrics.viewportXToPx(drawing.startX)
-            val sy = metrics.viewportYToPx(drawing.startY)
-            val ex = metrics.viewportXToPx(drawing.endX)
-            val ey = metrics.viewportYToPx(drawing.endY)
-            val rising = drawing.endY <= drawing.startY
+            val sx = metrics.timeToX(drawing.startTimeMs)
+            val sy = metrics.priceToY(drawing.startPrice)
+            val ex = metrics.timeToX(drawing.endTimeMs)
+            val ey = metrics.priceToY(drawing.endPrice)
+            val rising = drawing.endPrice >= drawing.startPrice
             val tint = if (rising) FlareColors.Positive else FlareColors.Negative
             val topLeft = Offset(min(sx, ex), min(sy, ey))
             val boxSize = Size(abs(ex - sx).coerceAtLeast(1f), abs(ey - sy).coerceAtLeast(1f))
@@ -686,17 +760,17 @@ fun TradeRoomChartVisuals(
       }
     }
 
-    // 3. PositionSetup labels (Target / Entry / Stop).
+    // 3. PositionSetup labels (exact domain Target / Entry / Stop prices).
     room.drawings.filterIsInstance<SyncedChartDrawing.PositionSetup>().forEach { setup ->
-      val leftX = min(metrics.viewportXToPx(setup.startX), metrics.viewportXToPx(setup.endX))
+      val leftX = min(metrics.timeToX(setup.startTimeMs), metrics.timeToX(setup.endTimeMs))
       val rightX =
         max(
-          max(metrics.viewportXToPx(setup.startX), metrics.viewportXToPx(setup.endX)),
+          max(metrics.timeToX(setup.startTimeMs), metrics.timeToX(setup.endTimeMs)),
           leftX + with(density) { 36.dp.toPx() },
         )
-      val yEntry = metrics.viewportYToPx(setup.entryY)
-      val yTarget = metrics.viewportYToPx(setup.targetY)
-      val yStop = metrics.viewportYToPx(setup.stopY)
+      val yEntry = metrics.priceToY(setup.entryPrice)
+      val yTarget = metrics.priceToY(setup.targetPrice)
+      val yStop = metrics.priceToY(setup.stopPrice)
       val minY = min(yEntry, min(yTarget, yStop))
       val maxY = max(yEntry, max(yTarget, yStop))
       if (
@@ -711,9 +785,6 @@ fun TradeRoomChartVisuals(
       ) {
         return@forEach
       }
-      val entryPrice = metrics.viewportYToPrice(setup.entryY)
-      val targetPrice = metrics.viewportYToPrice(setup.targetY)
-      val stopPrice = metrics.viewportYToPrice(setup.stopY)
       val labelX =
         leftX.coerceIn(
           if (room.editingDrawings) positionChipOffsetPx else sideInsetPx,
@@ -734,7 +805,7 @@ fun TradeRoomChartVisuals(
 
       if (yTarget in visibleYRange) {
         Text(
-          "Target ${formatPrice(targetPrice)} (${formatSignedPercent(setup.targetPercent(entryPrice, targetPrice))})",
+          "Target ${formatPrice(setup.targetPrice)} (${formatSignedPercent(setup.targetPercent)})",
           modifier = Modifier.offset { IntOffset(labelX.roundToInt(), targetLabelY.roundToInt()) },
           color = FlareColors.Positive,
           style = MaterialTheme.typography.labelSmall,
@@ -745,7 +816,7 @@ fun TradeRoomChartVisuals(
       }
       if (yEntry in visibleYRange) {
         Text(
-          "Entry ${formatPrice(entryPrice)}",
+          "Entry ${formatPrice(setup.entryPrice)}",
           modifier =
             Modifier.offset {
               val xRightLabel =
@@ -768,7 +839,7 @@ fun TradeRoomChartVisuals(
       }
       if (yStop in visibleYRange) {
         Text(
-          "Stop ${formatPrice(stopPrice)} (${formatSignedPercent(setup.stopPercent(entryPrice, stopPrice))})",
+          "Stop ${formatPrice(setup.stopPrice)} (${formatSignedPercent(setup.stopPercent)})",
           modifier = Modifier.offset { IntOffset(labelX.roundToInt(), stopLabelY.roundToInt()) },
           color = FlareColors.Negative,
           style = MaterialTheme.typography.labelSmall,
@@ -781,17 +852,15 @@ fun TradeRoomChartVisuals(
 
     // 4. PriceRange measurement pills.
     room.drawings.filterIsInstance<SyncedChartDrawing.PriceRange>().forEach { range ->
-      val sx = metrics.viewportXToPx(range.startX)
-      val sy = metrics.viewportYToPx(range.startY)
-      val ex = metrics.viewportXToPx(range.endX)
-      val ey = metrics.viewportYToPx(range.endY)
+      val sx = metrics.timeToX(range.startTimeMs)
+      val sy = metrics.priceToY(range.startPrice)
+      val ex = metrics.timeToX(range.endTimeMs)
+      val ey = metrics.priceToY(range.endPrice)
       if (!isRectVisibleInPlot(min(sx, ex), max(sx, ex), min(sy, ey), max(sy, ey), metrics)) {
         return@forEach
       }
-      val startPrice = metrics.viewportYToPrice(range.startY)
-      val endPrice = metrics.viewportYToPrice(range.endY)
-      val delta = endPrice - startPrice
-      val pct = if (startPrice > 0.0) (delta / startPrice) * 100.0 else 0.0
+      val delta = range.endPrice - range.startPrice
+      val pct = if (range.startPrice > 0.0) (delta / range.startPrice) * 100.0 else 0.0
       val tint = if (delta >= 0.0) FlareColors.Positive else FlareColors.Negative
       val centerX =
         ((sx + ex) / 2f).coerceIn(
@@ -856,7 +925,7 @@ fun TradeRoomChartVisuals(
 
     // 6. Right-aligned compact price pills for horizontal levels.
     room.drawings.filterIsInstance<SyncedChartDrawing.HorizontalLevel>().forEach { level ->
-      val rawY = metrics.viewportYToPx(level.y)
+      val rawY = metrics.priceToY(level.price)
       if (rawY >= metrics.top - 4f && rawY <= metrics.bottom + 4f) {
         val pillY =
           (rawY - pillHeightPx / 2f).coerceIn(
@@ -873,15 +942,290 @@ fun TradeRoomChartVisuals(
               .padding(horizontal = 7.dp, vertical = 2.dp),
         ) {
           Text(
-            formatPrice(metrics.viewportYToPrice(level.y)),
+            formatPrice(level.price),
             color = FlareColors.IndicatorCyan,
             style = MaterialTheme.typography.labelSmall,
           )
         }
       }
     }
+
+    // 7. Ephemeral peer active-drag indicator badges.
+    room.editingLocks.forEach { (lockedId, peerId) ->
+      if (peerId == room.participantId) return@forEach
+      val peer = room.participants.firstOrNull { it.id == peerId } ?: return@forEach
+      val drawing = room.drawings.firstOrNull { it.id == lockedId } ?: return@forEach
+      val anchor = drawingBadgeAnchor(drawing, metrics) ?: return@forEach
+      if (anchor.x in metrics.left..metrics.right && anchor.y in metrics.top..metrics.bottom) {
+        RoomAvatar(
+          participant = peer,
+          size = 16.dp,
+          ringColor = FlareColors.IndicatorCyan,
+          modifier =
+            Modifier.offset {
+              IntOffset(
+                (anchor.x - with(density) { 8.dp.toPx() }).roundToInt(),
+                (anchor.y - with(density) { 20.dp.toPx() }).coerceAtLeast(4f).roundToInt(),
+              )
+            },
+        )
+      }
+    }
+
+    // 8. Off-screen horizontal & vertical drawing jump/edge pills (Option A).
+    val offscreenSummary =
+      remember(room.drawings, metrics) { computeOffscreenDrawings(room.drawings, metrics) }
+    val verticalOffscreen =
+      remember(room.drawings, metrics) { computeOffscreenVerticalPrices(room.drawings, metrics) }
+    verticalOffscreen.abovePrice?.let { price ->
+      ChartPillButton(
+        text = "↑ ${formatPrice(price)}",
+        accent = FlareColors.IndicatorCyan,
+        onClick = {},
+        modifier =
+          Modifier.align(Alignment.TopEnd)
+            .padding(
+              top = if (!room.isPresenter && room.participants.size > 1) 36.dp else 6.dp,
+              end = 12.dp,
+            ),
+      )
+    }
+    verticalOffscreen.belowPrice?.let { price ->
+      ChartPillButton(
+        text = "↓ ${formatPrice(price)}",
+        accent = FlareColors.IndicatorCyan,
+        onClick = {},
+        modifier =
+          Modifier.align(Alignment.BottomEnd)
+            .padding(
+              bottom = if (offscreenSummary.rightCount > 0) 42.dp else 10.dp,
+              end = 12.dp,
+            ),
+      )
+    }
+    if (offscreenSummary.leftCount > 0 && offscreenSummary.nearestLeftTimeMs != null) {
+      ChartPillButton(
+        text = "← ${offscreenSummary.leftCount}",
+        onClick = { onJumpToTime(offscreenSummary.nearestLeftTimeMs) },
+        modifier =
+          Modifier.align(Alignment.BottomStart)
+            .padding(start = if (room.editingDrawings) 56.dp else 10.dp, bottom = 10.dp),
+      )
+    }
+    if (offscreenSummary.rightCount > 0 && offscreenSummary.nearestRightTimeMs != null) {
+      ChartPillButton(
+        text = "${offscreenSummary.rightCount} →",
+        onClick = { onJumpToTime(offscreenSummary.nearestRightTimeMs) },
+        modifier = Modifier.align(Alignment.BottomEnd).padding(end = 10.dp, bottom = 10.dp),
+      )
+    }
+
+    // 9. Presenter Follow / Following badge at top-right.
+    val presenter = room.participants.firstOrNull { it.id == room.presenterId }
+    if (!room.isPresenter && room.participants.size > 1 && presenter != null) {
+      val following = room.followingPresenter
+      Row(
+        modifier =
+          Modifier.align(Alignment.TopEnd)
+            .padding(top = 6.dp, end = 12.dp)
+            .clip(CircleShape)
+            .background(
+              if (following) FlareColors.Surface.copy(alpha = 0.88f) else FlareColors.Positive,
+            )
+            .border(
+              1.dp,
+              if (following) FlareColors.BorderDefault else FlareColors.Positive,
+              CircleShape,
+            )
+            .then(if (!following) Modifier.clickable(onClick = onFollowPresenter) else Modifier)
+            .padding(start = 5.dp, end = 10.dp, top = 4.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+      ) {
+        RoomAvatar(
+          participant = presenter,
+          size = 15.dp,
+          ringColor = if (following) FlareColors.Surface else FlareColors.Positive,
+        )
+        Text(
+          if (following) "Following" else "Follow",
+          color = if (following) FlareColors.TextSecondary else Color.Black,
+          style = MaterialTheme.typography.labelSmall,
+          fontWeight = FontWeight.SemiBold,
+        )
+      }
+    }
+
+    // 10. Selected PositionSetup -> pre-fill order ticket ("Use setup").
+    val selectedSetup =
+      if (showTradeActions && selectedDrawingId != null) {
+        room.drawings.firstOrNull { it.id == selectedDrawingId }
+          as? SyncedChartDrawing.PositionSetup
+      } else null
+    if (selectedSetup != null) {
+      ChartPillButton(
+        text = "Use setup",
+        accent = if (selectedSetup.isLong) FlareColors.Positive else FlareColors.Negative,
+        onClick = { onUsePositionSetup(selectedSetup) },
+        modifier =
+          Modifier.align(Alignment.BottomEnd)
+            .padding(
+              end = 10.dp,
+              bottom = if (offscreenSummary.rightCount > 0) 42.dp else 10.dp,
+            ),
+      )
+    }
+
+    // 11. Fling-delete undo toast pill.
+    if (room.recentDeletedDrawing != null) {
+      ChartPillButton(
+        text = "Removed · Undo",
+        onClick = onUndoRecentDelete,
+        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp),
+      )
+    }
   }
 }
+
+@Composable
+private fun ChartPillButton(
+  text: String,
+  onClick: () -> Unit,
+  modifier: Modifier = Modifier,
+  accent: Color = FlareColors.TextPrimary,
+) {
+  Box(
+    modifier =
+      modifier
+        .clip(CircleShape)
+        .background(FlareColors.Surface.copy(alpha = 0.94f))
+        .border(1.dp, FlareColors.BorderDefault, CircleShape)
+        .clickable(onClick = onClick)
+        .padding(horizontal = 10.dp, vertical = 5.dp),
+  ) {
+    Text(
+      text = text,
+      color = accent,
+      style = MaterialTheme.typography.labelSmall,
+      fontWeight = FontWeight.Medium,
+      maxLines = 1,
+    )
+  }
+}
+
+internal data class OffscreenDrawingSummary(
+  val leftCount: Int,
+  val rightCount: Int,
+  val nearestLeftTimeMs: Long?,
+  val nearestRightTimeMs: Long?,
+)
+
+internal data class OffscreenVerticalSummary(
+  val abovePrice: Double? = null,
+  val belowPrice: Double? = null,
+)
+
+internal fun computeOffscreenVerticalPrices(
+  drawings: List<SyncedChartDrawing>,
+  metrics: ChartPlotMetrics,
+): OffscreenVerticalSummary {
+  var above: Double? = null
+  var below: Double? = null
+  for (d in drawings) {
+    val candidate =
+      when (d) {
+        is SyncedChartDrawing.HorizontalLevel -> d.price
+        is SyncedChartDrawing.PositionSetup -> {
+          val lx = min(metrics.timeToX(d.startTimeMs), metrics.timeToX(d.endTimeMs))
+          val rx = max(metrics.timeToX(d.startTimeMs), metrics.timeToX(d.endTimeMs))
+          if (rx < metrics.left || lx > metrics.right) null else d.entryPrice
+        }
+        else -> null
+      } ?: continue
+    if (candidate > metrics.maxY && (above == null || candidate < above)) {
+      above = candidate
+    } else if (candidate < metrics.minY && (below == null || candidate > below)) {
+      below = candidate
+    }
+  }
+  return OffscreenVerticalSummary(abovePrice = above, belowPrice = below)
+}
+
+internal fun computeOffscreenDrawings(
+  drawings: List<SyncedChartDrawing>,
+  metrics: ChartPlotMetrics,
+): OffscreenDrawingSummary {
+  var leftCount = 0
+  var rightCount = 0
+  var nearestLeftTime: Long? = null
+  var nearestLeftX = Float.NEGATIVE_INFINITY
+  var nearestRightTime: Long? = null
+  var nearestRightX = Float.POSITIVE_INFINITY
+
+  for (d in drawings) {
+    val (minTime, maxTime) =
+      when (d) {
+        is SyncedChartDrawing.HorizontalLevel -> continue
+        is SyncedChartDrawing.TrendLine ->
+          min(d.startTimeMs, d.endTimeMs) to max(d.startTimeMs, d.endTimeMs)
+        is SyncedChartDrawing.PositionSetup ->
+          min(d.startTimeMs, d.endTimeMs) to max(d.startTimeMs, d.endTimeMs)
+        is SyncedChartDrawing.Rectangle ->
+          min(d.startTimeMs, d.endTimeMs) to max(d.startTimeMs, d.endTimeMs)
+        is SyncedChartDrawing.FibRetracement ->
+          min(d.startTimeMs, d.endTimeMs) to max(d.startTimeMs, d.endTimeMs)
+        is SyncedChartDrawing.PriceRange ->
+          min(d.startTimeMs, d.endTimeMs) to max(d.startTimeMs, d.endTimeMs)
+      }
+    val lx = metrics.timeToX(minTime)
+    val rx = metrics.timeToX(maxTime)
+    if (rx < metrics.left) {
+      leftCount++
+      if (rx > nearestLeftX) {
+        nearestLeftX = rx
+        nearestLeftTime = maxTime
+      }
+    } else if (lx > metrics.right) {
+      rightCount++
+      if (lx < nearestRightX) {
+        nearestRightX = lx
+        nearestRightTime = maxTime
+      }
+    }
+  }
+  return OffscreenDrawingSummary(leftCount, rightCount, nearestLeftTime, nearestRightTime)
+}
+
+private fun drawingBadgeAnchor(
+  drawing: SyncedChartDrawing,
+  metrics: ChartPlotMetrics,
+): Offset? =
+  when (drawing) {
+    is SyncedChartDrawing.HorizontalLevel ->
+      Offset(metrics.right - 64f, metrics.priceToY(drawing.price))
+    is SyncedChartDrawing.PositionSetup ->
+      Offset(
+        max(metrics.timeToX(drawing.startTimeMs), metrics.timeToX(drawing.endTimeMs)),
+        metrics.priceToY(max(drawing.entryPrice, max(drawing.targetPrice, drawing.stopPrice))),
+      )
+    is SyncedChartDrawing.TrendLine ->
+      Offset(metrics.timeToX(drawing.endTimeMs), metrics.priceToY(drawing.endPrice))
+    is SyncedChartDrawing.Rectangle ->
+      Offset(
+        max(metrics.timeToX(drawing.startTimeMs), metrics.timeToX(drawing.endTimeMs)),
+        metrics.priceToY(max(drawing.startPrice, drawing.endPrice)),
+      )
+    is SyncedChartDrawing.FibRetracement ->
+      Offset(
+        max(metrics.timeToX(drawing.startTimeMs), metrics.timeToX(drawing.endTimeMs)),
+        metrics.priceToY(max(drawing.startPrice, drawing.endPrice)),
+      )
+    is SyncedChartDrawing.PriceRange ->
+      Offset(
+        max(metrics.timeToX(drawing.startTimeMs), metrics.timeToX(drawing.endTimeMs)),
+        metrics.priceToY(max(drawing.startPrice, drawing.endPrice)),
+      )
+  }
 
 /**
  * Watches chart pointer input on [PointerEventPass.Initial] so existing drawings can be grabbed,
@@ -895,7 +1239,12 @@ fun Modifier.roomChartGestures(
   localAuthorId: String = "self",
   selectedDrawingId: String? = null,
   onEnterEditMode: () -> Unit,
+  onDrawingLockedHint: () -> Unit = {},
   onSelectDrawing: (String?) -> Unit,
+  onBeginDrag: (drawingId: String, initialSnapshot: SyncedChartDrawing?) -> Unit = { _, _ -> },
+  onEndDrag: (drawingId: String, finalDrawing: SyncedChartDrawing?, deleted: Boolean) -> Unit =
+    { _, _, _ ->
+    },
   onUpsertDrawing: (SyncedChartDrawing) -> Unit,
   onRemoveDrawing: (String) -> Unit = {},
 ): Modifier {
@@ -903,7 +1252,10 @@ fun Modifier.roomChartGestures(
   val latestMetrics by rememberUpdatedState(window.plotMetrics)
   val latestSelectedDrawingId by rememberUpdatedState(selectedDrawingId)
   val latestEnterEdit by rememberUpdatedState(onEnterEditMode)
+  val latestLockedHint by rememberUpdatedState(onDrawingLockedHint)
   val latestSelectDrawing by rememberUpdatedState(onSelectDrawing)
+  val latestBeginDrag by rememberUpdatedState(onBeginDrag)
+  val latestEndDrag by rememberUpdatedState(onEndDrag)
   val latestUpsert by rememberUpdatedState(onUpsertDrawing)
   val latestRemoveDrawing by rememberUpdatedState(onRemoveDrawing)
   val haptic = LocalHapticFeedback.current
@@ -931,16 +1283,22 @@ fun Modifier.roomChartGestures(
         )
 
       if (hit != null) {
+        if (!current.canEditDrawings) {
+          latestSelectDrawing(hit.drawing.id)
+          return@awaitEachGesture
+        }
         down.consume()
         val wasAlreadySelected = hit.drawing.id == latestSelectedDrawingId
         val canFlingDelete = wasAlreadySelected
         latestSelectDrawing(hit.drawing.id)
+        latestBeginDrag(hit.drawing.id, hit.drawing)
         var target: DragTarget = hit
         var moved = false
         val dragSlop = viewConfiguration.touchSlop * 0.5f
         val samples = mutableListOf(PointerSample(down.uptimeMillis, down.position))
         var upTimeMs = down.uptimeMillis
         var lifted = false
+        var deleted = false
         while (true) {
           val event = awaitPointerEvent(PointerEventPass.Initial)
           event.changes.forEach { it.consume() }
@@ -960,14 +1318,14 @@ fun Modifier.roomChartGestures(
             moved = true
           }
           if (moved) {
-            val clampedX = primary.position.x.coerceIn(m.left, m.right)
             val clampedY = primary.position.y.coerceIn(m.top, m.bottom)
             val updated =
               applyDragTarget(
                 currentDrawings = latestRoom.drawings,
                 target = target,
-                x = m.pxToViewportX(clampedX).coerceIn(0.0, 1.0),
-                y = m.pxToViewportY(clampedY).coerceIn(0.0, 1.0),
+                timeMs = m.xToTimeMs(primary.position.x),
+                price = m.yToPrice(clampedY),
+                intervalMs = m.intervalMs,
               )
             if (updated != null) {
               target = target.withDrawing(updated)
@@ -990,8 +1348,10 @@ fun Modifier.roomChartGestures(
             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
             latestSelectDrawing(null)
             latestRemoveDrawing(target.drawing.id)
+            deleted = true
           }
         }
+        latestEndDrag(target.drawing.id, if (deleted) null else target.drawing, deleted)
         return@awaitEachGesture
       }
 
@@ -1026,7 +1386,11 @@ fun Modifier.roomChartGestures(
         } else if (timedOut) {
           haptic.performHapticFeedback(HapticFeedbackType.LongPress)
           latestSelectDrawing(null)
-          latestEnterEdit()
+          if (current.canEditDrawings) {
+            latestEnterEdit()
+          } else {
+            latestLockedHint()
+          }
           while (true) {
             val event = awaitPointerEvent(PointerEventPass.Initial)
             event.changes.forEach { it.consume() }
@@ -1035,6 +1399,8 @@ fun Modifier.roomChartGestures(
         }
         return@awaitEachGesture
       }
+
+      if (!current.canEditDrawings) return@awaitEachGesture
 
       // Drawing rail open & empty space touched: require a deliberate drag (> 8.dp) before
       // spawning shapes (except LEVEL which intentionally places a horizontal level on tap).
@@ -1045,7 +1411,8 @@ fun Modifier.roomChartGestures(
         val primary = event.changes.firstOrNull { it.id == down.id }
         if (pressed > 1) break
         if (primary == null || !primary.pressed) {
-          if (draft == null) {
+          val activeDraft = draft
+          if (activeDraft == null) {
             if (current.activeTool == ChartDrawTool.LEVEL) {
               val created =
                 createDraftTarget(
@@ -1054,11 +1421,15 @@ fun Modifier.roomChartGestures(
                   start = down.position,
                   authorId = localAuthorId,
                 )
+              latestBeginDrag(created.drawing.id, null)
               latestUpsert(created.drawing)
+              latestEndDrag(created.drawing.id, created.drawing, false)
               latestSelectDrawing(created.drawing.id)
             } else {
               latestSelectDrawing(null)
             }
+          } else {
+            latestEndDrag(activeDraft.drawing.id, activeDraft.drawing, false)
           }
           break
         }
@@ -1073,19 +1444,20 @@ fun Modifier.roomChartGestures(
               authorId = localAuthorId,
             )
           draft = created
+          latestBeginDrag(created.drawing.id, null)
           latestUpsert(created.drawing)
           latestSelectDrawing(created.drawing.id)
         }
         val activeDraft = draft
         if (activeDraft != null) {
-          val clampedX = primary.position.x.coerceIn(m.left, m.right)
           val clampedY = primary.position.y.coerceIn(m.top, m.bottom)
           val updated =
             applyDragTarget(
               currentDrawings = latestRoom.drawings,
               target = activeDraft,
-              x = m.pxToViewportX(clampedX).coerceIn(0.0, 1.0),
-              y = m.pxToViewportY(clampedY).coerceIn(0.0, 1.0),
+              timeMs = m.xToTimeMs(primary.position.x),
+              price = m.yToPrice(clampedY),
+              intervalMs = m.intervalMs,
             )
           if (updated != null) {
             draft = activeDraft.withDrawing(updated)
@@ -1135,6 +1507,7 @@ private fun SyncedPositionChip(
 ) {
   val accent = if (position.isLong) FlareColors.Positive else FlareColors.Negative
   val sideText = if (position.isLong) "L" else "S"
+  val sizeSuffix = position.sizeLabel?.takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty()
   Row(
     modifier =
       modifier
@@ -1152,7 +1525,7 @@ private fun SyncedPositionChip(
       ringColor = FlareColors.Surface,
     )
     Text(
-      "$sideText ${position.leverage}× · ${formatPrice(position.entryPrice)}",
+      "$sideText ${position.leverage}× · ${formatPrice(position.entryPrice)}$sizeSuffix",
       color = accent,
       style = MaterialTheme.typography.labelSmall,
       fontWeight = FontWeight.SemiBold,
@@ -1168,8 +1541,8 @@ internal sealed class DragTarget(open val drawing: SyncedChartDrawing) {
 
   data class MoveTrendLine(
     val origin: SyncedChartDrawing.TrendLine,
-    val anchorX: Double,
-    val anchorY: Double,
+    val anchorTimeMs: Long,
+    val anchorPrice: Double,
     override val drawing: SyncedChartDrawing.TrendLine = origin,
   ) : DragTarget(drawing)
 
@@ -1185,8 +1558,8 @@ internal sealed class DragTarget(open val drawing: SyncedChartDrawing) {
 
   data class MovePositionSetup(
     val origin: SyncedChartDrawing.PositionSetup,
-    val anchorX: Double,
-    val anchorY: Double,
+    val anchorTimeMs: Long,
+    val anchorPrice: Double,
     override val drawing: SyncedChartDrawing.PositionSetup = origin,
   ) : DragTarget(drawing)
 
@@ -1196,8 +1569,8 @@ internal sealed class DragTarget(open val drawing: SyncedChartDrawing) {
 
   data class MoveRectangle(
     val origin: SyncedChartDrawing.Rectangle,
-    val anchorX: Double,
-    val anchorY: Double,
+    val anchorTimeMs: Long,
+    val anchorPrice: Double,
     override val drawing: SyncedChartDrawing.Rectangle = origin,
   ) : DragTarget(drawing)
 
@@ -1210,8 +1583,8 @@ internal sealed class DragTarget(open val drawing: SyncedChartDrawing) {
 
   data class MoveFib(
     val origin: SyncedChartDrawing.FibRetracement,
-    val anchorX: Double,
-    val anchorY: Double,
+    val anchorTimeMs: Long,
+    val anchorPrice: Double,
     override val drawing: SyncedChartDrawing.FibRetracement = origin,
   ) : DragTarget(drawing)
 
@@ -1221,8 +1594,8 @@ internal sealed class DragTarget(open val drawing: SyncedChartDrawing) {
 
   data class MovePriceRange(
     val origin: SyncedChartDrawing.PriceRange,
-    val anchorX: Double,
-    val anchorY: Double,
+    val anchorTimeMs: Long,
+    val anchorPrice: Double,
     override val drawing: SyncedChartDrawing.PriceRange = origin,
   ) : DragTarget(drawing)
 
@@ -1331,7 +1704,6 @@ internal fun findDrawingTarget(
   bodyHitRadiusPx: Float = handleHitRadiusPx,
   minSetupWidthPx: Float = 0f,
 ): DragTarget? {
-  // Pass 1: endpoints, corners, and Target/Stop/Level bars take priority over whole-shape move.
   var bestHandleDistance = handleHitRadiusPx
   var bestHandle: DragTarget? = null
   fun considerPoint(target: DragTarget, x: Float, y: Float) {
@@ -1364,23 +1736,23 @@ internal fun findDrawingTarget(
       is SyncedChartDrawing.TrendLine -> {
         considerPoint(
           DragTarget.TrendStart(drawing),
-          metrics.viewportXToPx(drawing.startX),
-          metrics.viewportYToPx(drawing.startY),
+          metrics.timeToX(drawing.startTimeMs),
+          metrics.priceToY(drawing.startPrice),
         )
         considerPoint(
           DragTarget.TrendEnd(drawing),
-          metrics.viewportXToPx(drawing.endX),
-          metrics.viewportYToPx(drawing.endY),
+          metrics.timeToX(drawing.endTimeMs),
+          metrics.priceToY(drawing.endPrice),
         )
       }
       is SyncedChartDrawing.PositionSetup -> {
-        val rawLeftX = metrics.viewportXToPx(drawing.startX)
-        val rawRightX = metrics.viewportXToPx(drawing.endX)
+        val rawLeftX = metrics.timeToX(drawing.startTimeMs)
+        val rawRightX = metrics.timeToX(drawing.endTimeMs)
         val leftX = min(rawLeftX, rawRightX)
         val rightX = max(max(rawLeftX, rawRightX), leftX + minSetupWidthPx)
-        val yEntry = metrics.viewportYToPx(drawing.entryY)
-        val yTarget = metrics.viewportYToPx(drawing.targetY)
-        val yStop = metrics.viewportYToPx(drawing.stopY)
+        val yEntry = metrics.priceToY(drawing.entryPrice)
+        val yTarget = metrics.priceToY(drawing.targetPrice)
+        val yStop = metrics.priceToY(drawing.stopPrice)
         val midX = (leftX + rightX) / 2f
         considerPoint(DragTarget.SetupTarget(drawing), midX, yTarget)
         considerPoint(DragTarget.SetupStop(drawing), midX, yStop)
@@ -1400,17 +1772,17 @@ internal fun findDrawingTarget(
       is SyncedChartDrawing.Rectangle -> {
         considerPoint(
           DragTarget.RectStart(drawing),
-          metrics.viewportXToPx(drawing.startX),
-          metrics.viewportYToPx(drawing.startY),
+          metrics.timeToX(drawing.startTimeMs),
+          metrics.priceToY(drawing.startPrice),
         )
         considerPoint(
           DragTarget.RectEnd(drawing),
-          metrics.viewportXToPx(drawing.endX),
-          metrics.viewportYToPx(drawing.endY),
+          metrics.timeToX(drawing.endTimeMs),
+          metrics.priceToY(drawing.endPrice),
         )
       }
       is SyncedChartDrawing.HorizontalLevel -> {
-        val y = metrics.viewportYToPx(drawing.y)
+        val y = metrics.priceToY(drawing.price)
         val dy = abs(pointer.y - y)
         if (dy < bestHandleDistance) {
           bestHandleDistance = dy
@@ -1420,47 +1792,44 @@ internal fun findDrawingTarget(
       is SyncedChartDrawing.FibRetracement -> {
         considerPoint(
           DragTarget.FibStart(drawing),
-          metrics.viewportXToPx(drawing.startX),
-          metrics.viewportYToPx(drawing.startY),
+          metrics.timeToX(drawing.startTimeMs),
+          metrics.priceToY(drawing.startPrice),
         )
         considerPoint(
           DragTarget.FibEnd(drawing),
-          metrics.viewportXToPx(drawing.endX),
-          metrics.viewportYToPx(drawing.endY),
+          metrics.timeToX(drawing.endTimeMs),
+          metrics.priceToY(drawing.endPrice),
         )
       }
       is SyncedChartDrawing.PriceRange -> {
         considerPoint(
           DragTarget.RangeStart(drawing),
-          metrics.viewportXToPx(drawing.startX),
-          metrics.viewportYToPx(drawing.startY),
+          metrics.timeToX(drawing.startTimeMs),
+          metrics.priceToY(drawing.startPrice),
         )
         considerPoint(
           DragTarget.RangeEnd(drawing),
-          metrics.viewportXToPx(drawing.endX),
-          metrics.viewportYToPx(drawing.endY),
+          metrics.timeToX(drawing.endTimeMs),
+          metrics.priceToY(drawing.endPrice),
         )
       }
     }
   }
   if (bestHandle != null) return bestHandle
 
-  // Pass 2: trendline segments and filled shape interiors grab & translate the whole drawing.
-  val anchorX =
-    metrics.pxToViewportX(pointer.x.coerceIn(metrics.left, metrics.right)).coerceIn(0.0, 1.0)
-  val anchorY =
-    metrics.pxToViewportY(pointer.y.coerceIn(metrics.top, metrics.bottom)).coerceIn(0.0, 1.0)
+  val anchorTimeMs = metrics.xToTimeMs(pointer.x)
+  val anchorPrice = metrics.yToPrice(pointer.y.coerceIn(metrics.top, metrics.bottom))
 
   var bestSegmentDistance = bodyHitRadiusPx
   var bestSegment: DragTarget? = null
   for (drawing in drawings.asReversed()) {
     if (drawing is SyncedChartDrawing.TrendLine) {
-      val a = Offset(metrics.viewportXToPx(drawing.startX), metrics.viewportYToPx(drawing.startY))
-      val b = Offset(metrics.viewportXToPx(drawing.endX), metrics.viewportYToPx(drawing.endY))
+      val a = Offset(metrics.timeToX(drawing.startTimeMs), metrics.priceToY(drawing.startPrice))
+      val b = Offset(metrics.timeToX(drawing.endTimeMs), metrics.priceToY(drawing.endPrice))
       val d = distanceToSegment(pointer, a, b)
       if (d < bestSegmentDistance) {
         bestSegmentDistance = d
-        bestSegment = DragTarget.MoveTrendLine(drawing, anchorX, anchorY)
+        bestSegment = DragTarget.MoveTrendLine(drawing, anchorTimeMs, anchorPrice)
       }
     }
   }
@@ -1469,60 +1838,60 @@ internal fun findDrawingTarget(
   for (drawing in drawings.asReversed()) {
     when (drawing) {
       is SyncedChartDrawing.PositionSetup -> {
-        val leftX = min(metrics.viewportXToPx(drawing.startX), metrics.viewportXToPx(drawing.endX))
+        val leftX = min(metrics.timeToX(drawing.startTimeMs), metrics.timeToX(drawing.endTimeMs))
         val rightX =
           max(
-            max(metrics.viewportXToPx(drawing.startX), metrics.viewportXToPx(drawing.endX)),
+            max(metrics.timeToX(drawing.startTimeMs), metrics.timeToX(drawing.endTimeMs)),
             leftX + minSetupWidthPx,
           )
-        val yEntry = metrics.viewportYToPx(drawing.entryY)
-        val yTarget = metrics.viewportYToPx(drawing.targetY)
-        val yStop = metrics.viewportYToPx(drawing.stopY)
+        val yEntry = metrics.priceToY(drawing.entryPrice)
+        val yTarget = metrics.priceToY(drawing.targetPrice)
+        val yStop = metrics.priceToY(drawing.stopPrice)
         val minY = min(yEntry, min(yTarget, yStop))
         val maxY = max(yEntry, max(yTarget, yStop))
         if (
           pointer.x in (leftX - bodyHitRadiusPx)..(rightX + bodyHitRadiusPx) &&
             pointer.y in (minY - bodyHitRadiusPx)..(maxY + bodyHitRadiusPx)
         ) {
-          return DragTarget.MovePositionSetup(drawing, anchorX, anchorY)
+          return DragTarget.MovePositionSetup(drawing, anchorTimeMs, anchorPrice)
         }
       }
       is SyncedChartDrawing.Rectangle -> {
-        val sx = metrics.viewportXToPx(drawing.startX)
-        val sy = metrics.viewportYToPx(drawing.startY)
-        val ex = metrics.viewportXToPx(drawing.endX)
-        val ey = metrics.viewportYToPx(drawing.endY)
+        val sx = metrics.timeToX(drawing.startTimeMs)
+        val sy = metrics.priceToY(drawing.startPrice)
+        val ex = metrics.timeToX(drawing.endTimeMs)
+        val ey = metrics.priceToY(drawing.endPrice)
         if (
           pointer.x in (min(sx, ex) - bodyHitRadiusPx)..(max(sx, ex) + bodyHitRadiusPx) &&
             pointer.y in (min(sy, ey) - bodyHitRadiusPx)..(max(sy, ey) + bodyHitRadiusPx)
         ) {
-          return DragTarget.MoveRectangle(drawing, anchorX, anchorY)
+          return DragTarget.MoveRectangle(drawing, anchorTimeMs, anchorPrice)
         }
       }
       is SyncedChartDrawing.FibRetracement -> {
-        val sx = metrics.viewportXToPx(drawing.startX)
-        val sy = metrics.viewportYToPx(drawing.startY)
-        val ex = metrics.viewportXToPx(drawing.endX)
-        val ey = metrics.viewportYToPx(drawing.endY)
+        val sx = metrics.timeToX(drawing.startTimeMs)
+        val sy = metrics.priceToY(drawing.startPrice)
+        val ex = metrics.timeToX(drawing.endTimeMs)
+        val ey = metrics.priceToY(drawing.endPrice)
         val leftX = min(sx, ex)
         val rightX = max(max(sx, ex), leftX + minSetupWidthPx)
         if (
           pointer.x in (leftX - bodyHitRadiusPx)..(rightX + bodyHitRadiusPx) &&
             pointer.y in (min(sy, ey) - bodyHitRadiusPx)..(max(sy, ey) + bodyHitRadiusPx)
         ) {
-          return DragTarget.MoveFib(drawing, anchorX, anchorY)
+          return DragTarget.MoveFib(drawing, anchorTimeMs, anchorPrice)
         }
       }
       is SyncedChartDrawing.PriceRange -> {
-        val sx = metrics.viewportXToPx(drawing.startX)
-        val sy = metrics.viewportYToPx(drawing.startY)
-        val ex = metrics.viewportXToPx(drawing.endX)
-        val ey = metrics.viewportYToPx(drawing.endY)
+        val sx = metrics.timeToX(drawing.startTimeMs)
+        val sy = metrics.priceToY(drawing.startPrice)
+        val ex = metrics.timeToX(drawing.endTimeMs)
+        val ey = metrics.priceToY(drawing.endPrice)
         if (
           pointer.x in (min(sx, ex) - bodyHitRadiusPx)..(max(sx, ex) + bodyHitRadiusPx) &&
             pointer.y in (min(sy, ey) - bodyHitRadiusPx)..(max(sy, ey) + bodyHitRadiusPx)
         ) {
-          return DragTarget.MovePriceRange(drawing, anchorX, anchorY)
+          return DragTarget.MovePriceRange(drawing, anchorTimeMs, anchorPrice)
         }
       }
       is SyncedChartDrawing.TrendLine,
@@ -1532,8 +1901,11 @@ internal fun findDrawingTarget(
   return null
 }
 
-private fun clampDelta(delta: Double, minCoord: Double, maxCoord: Double): Double =
-  delta.coerceIn(-minCoord, 1.0 - maxCoord)
+private fun clampTimeDelta(deltaMs: Long, minTimeMs: Long): Long =
+  if (minTimeMs + deltaMs < 0L) -minTimeMs else deltaMs
+
+private fun clampPriceDelta(deltaPrice: Double, minPrice: Double): Double =
+  if (minPrice + deltaPrice <= 1e-6) 1e-6 - minPrice else deltaPrice
 
 internal fun createDraftTarget(
   tool: ChartDrawTool,
@@ -1542,39 +1914,80 @@ internal fun createDraftTarget(
   authorId: String,
 ): DragTarget {
   val now = Clock.System.now().toEpochMilliseconds()
-  val vx = metrics.pxToViewportX(start.x.coerceIn(metrics.left, metrics.right)).coerceIn(0.0, 1.0)
-  val vy = metrics.pxToViewportY(start.y.coerceIn(metrics.top, metrics.bottom)).coerceIn(0.0, 1.0)
+  val tag = "${authorId.hashCode().toUInt().toString(16)}-$now"
+  val startTimeMs = metrics.xToTimeMs(start.x.coerceIn(metrics.left, metrics.right))
+  val price = metrics.yToPrice(start.y.coerceIn(metrics.top, metrics.bottom)).coerceAtLeast(1e-6)
+  val visibleCandles =
+    if (metrics.xSpacing > 0f) (metrics.width / metrics.xSpacing).toDouble() else 60.0
+  val defaultSpanMs =
+    (visibleCandles * 0.28 * metrics.intervalMs.coerceAtLeast(1_000L))
+      .roundToLong()
+      .coerceAtLeast(metrics.intervalMs.coerceAtLeast(1_000L) * 3L)
+  val priceSpan = (metrics.maxY - metrics.minY).takeIf { it > 0.0 } ?: (price * 0.02)
+
   return when (tool) {
     ChartDrawTool.TREND_LINE ->
       DragTarget.TrendEnd(
-        SyncedChartDrawing.TrendLine("trend-$now", vx, vy, vx, vy, authorId, now),
+        SyncedChartDrawing.TrendLine(
+          "trend-$tag",
+          startTimeMs,
+          price,
+          startTimeMs,
+          price,
+          authorId,
+          now,
+        ),
       )
     ChartDrawTool.POSITION_SETUP ->
       DragTarget.SetupEnd(
         SyncedChartDrawing.PositionSetup(
-          id = "setup-$now",
-          startX = vx,
-          endX = (vx + 0.28).coerceAtMost(0.98),
-          entryY = vy,
-          targetY = (vy - 0.20).coerceAtLeast(0.06),
-          stopY = (vy + 0.10).coerceAtMost(0.94),
+          id = "setup-$tag",
+          startTimeMs = startTimeMs,
+          endTimeMs = startTimeMs + defaultSpanMs,
+          entryPrice = price,
+          targetPrice = price + priceSpan * 0.20,
+          stopPrice = (price - priceSpan * 0.10).coerceAtLeast(price * 0.05),
           authorId = authorId,
           updatedAtMs = now,
         ),
       )
     ChartDrawTool.RECTANGLE ->
       DragTarget.RectEnd(
-        SyncedChartDrawing.Rectangle("rect-$now", vx, vy, vx, vy, authorId, now),
+        SyncedChartDrawing.Rectangle(
+          "rect-$tag",
+          startTimeMs,
+          price,
+          startTimeMs,
+          price,
+          authorId,
+          now,
+        ),
       )
     ChartDrawTool.LEVEL ->
-      DragTarget.LevelLine(SyncedChartDrawing.HorizontalLevel("lvl-$now", vy, authorId, now))
+      DragTarget.LevelLine(SyncedChartDrawing.HorizontalLevel("lvl-$tag", price, authorId, now))
     ChartDrawTool.FIB_RETRACEMENT ->
       DragTarget.FibEnd(
-        SyncedChartDrawing.FibRetracement("fib-$now", vx, vy, vx, vy, authorId, now),
+        SyncedChartDrawing.FibRetracement(
+          "fib-$tag",
+          startTimeMs,
+          price,
+          startTimeMs,
+          price,
+          authorId,
+          now,
+        ),
       )
     ChartDrawTool.PRICE_RANGE ->
       DragTarget.RangeEnd(
-        SyncedChartDrawing.PriceRange("range-$now", vx, vy, vx, vy, authorId, now),
+        SyncedChartDrawing.PriceRange(
+          "range-$tag",
+          startTimeMs,
+          price,
+          startTimeMs,
+          price,
+          authorId,
+          now,
+        ),
       )
   }
 }
@@ -1582,199 +1995,194 @@ internal fun createDraftTarget(
 internal fun applyDragTarget(
   currentDrawings: List<SyncedChartDrawing>,
   target: DragTarget,
-  x: Double,
-  y: Double,
+  timeMs: Long,
+  price: Double,
+  intervalMs: Long = 60_000L,
 ): SyncedChartDrawing? {
   val now = Clock.System.now().toEpochMilliseconds()
-  val cx = x.coerceIn(0.0, 1.0)
-  val cy = y.coerceIn(0.0, 1.0)
+  val safeTimeMs = timeMs.coerceAtLeast(0L)
+  val safePrice = price.coerceAtLeast(1e-6)
   val latest = currentDrawings.firstOrNull { it.id == target.drawing.id } ?: target.drawing
   return when (target) {
     is DragTarget.TrendStart ->
       (latest as? SyncedChartDrawing.TrendLine)?.copy(
-        startX = cx,
-        startY = cy,
+        startTimeMs = safeTimeMs,
+        startPrice = safePrice,
         updatedAtMs = now,
       )
     is DragTarget.TrendEnd ->
       (latest as? SyncedChartDrawing.TrendLine)?.copy(
-        endX = cx,
-        endY = cy,
+        endTimeMs = safeTimeMs,
+        endPrice = safePrice,
         updatedAtMs = now,
       )
     is DragTarget.MoveTrendLine -> {
-      val dx =
-        clampDelta(
-          cx - target.anchorX,
-          min(target.origin.startX, target.origin.endX),
-          max(target.origin.startX, target.origin.endX),
+      val dt =
+        clampTimeDelta(
+          safeTimeMs - target.anchorTimeMs,
+          min(target.origin.startTimeMs, target.origin.endTimeMs),
         )
-      val dy =
-        clampDelta(
-          cy - target.anchorY,
-          min(target.origin.startY, target.origin.endY),
-          max(target.origin.startY, target.origin.endY),
+      val dp =
+        clampPriceDelta(
+          safePrice - target.anchorPrice,
+          min(target.origin.startPrice, target.origin.endPrice),
         )
       target.origin.copy(
-        startX = target.origin.startX + dx,
-        startY = target.origin.startY + dy,
-        endX = target.origin.endX + dx,
-        endY = target.origin.endY + dy,
+        startTimeMs = target.origin.startTimeMs + dt,
+        startPrice = target.origin.startPrice + dp,
+        endTimeMs = target.origin.endTimeMs + dt,
+        endPrice = target.origin.endPrice + dp,
         updatedAtMs = now,
       )
     }
     is DragTarget.SetupTarget ->
-      (latest as? SyncedChartDrawing.PositionSetup)?.copy(targetY = cy, updatedAtMs = now)
+      (latest as? SyncedChartDrawing.PositionSetup)?.copy(
+        targetPrice = safePrice,
+        updatedAtMs = now,
+      )
     is DragTarget.SetupStop ->
-      (latest as? SyncedChartDrawing.PositionSetup)?.copy(stopY = cy, updatedAtMs = now)
+      (latest as? SyncedChartDrawing.PositionSetup)?.copy(stopPrice = safePrice, updatedAtMs = now)
     is DragTarget.SetupEntry ->
       (latest as? SyncedChartDrawing.PositionSetup)?.let { s ->
-        val dy =
-          clampDelta(
-            cy - s.entryY,
-            min(s.entryY, min(s.targetY, s.stopY)),
-            max(s.entryY, max(s.targetY, s.stopY)),
-          )
+        val minPrice = min(s.entryPrice, min(s.targetPrice, s.stopPrice))
+        val dp = clampPriceDelta(safePrice - s.entryPrice, minPrice)
         s.copy(
-          startX = cx,
-          entryY = s.entryY + dy,
-          targetY = s.targetY + dy,
-          stopY = s.stopY + dy,
+          startTimeMs = safeTimeMs,
+          endTimeMs = max(s.endTimeMs, safeTimeMs + intervalMs.coerceAtLeast(1_000L)),
+          entryPrice = s.entryPrice + dp,
+          targetPrice = s.targetPrice + dp,
+          stopPrice = s.stopPrice + dp,
           updatedAtMs = now,
         )
       }
     is DragTarget.SetupEnd ->
       (latest as? SyncedChartDrawing.PositionSetup)?.let { s ->
-        val reward = abs(cy - s.entryY)
-        if (reward > 1e-6) {
-          val stopY =
-            if (cy <= s.entryY) (s.entryY + reward * 0.5).coerceAtMost(0.98)
-            else (s.entryY - reward * 0.5).coerceAtLeast(0.02)
-          s.copy(endX = cx, targetY = cy, stopY = stopY, updatedAtMs = now)
+        val reward = abs(safePrice - s.entryPrice)
+        if (reward > s.entryPrice * 1e-5) {
+          val stopPrice =
+            if (safePrice >= s.entryPrice)
+              (s.entryPrice - reward * 0.5).coerceAtLeast(s.entryPrice * 0.01)
+            else s.entryPrice + reward * 0.5
+          s.copy(
+            endTimeMs = safeTimeMs,
+            targetPrice = safePrice,
+            stopPrice = stopPrice,
+            updatedAtMs = now,
+          )
         } else {
-          s.copy(endX = cx, updatedAtMs = now)
+          s.copy(endTimeMs = safeTimeMs, updatedAtMs = now)
         }
       }
     is DragTarget.MovePositionSetup -> {
-      val dx =
-        clampDelta(
-          cx - target.anchorX,
-          min(target.origin.startX, target.origin.endX),
-          max(target.origin.startX, target.origin.endX),
+      val dt =
+        clampTimeDelta(
+          safeTimeMs - target.anchorTimeMs,
+          min(target.origin.startTimeMs, target.origin.endTimeMs),
         )
-      val dy =
-        clampDelta(
-          cy - target.anchorY,
-          min(target.origin.entryY, min(target.origin.targetY, target.origin.stopY)),
-          max(target.origin.entryY, max(target.origin.targetY, target.origin.stopY)),
-        )
+      val minP =
+        min(target.origin.entryPrice, min(target.origin.targetPrice, target.origin.stopPrice))
+      val dp = clampPriceDelta(safePrice - target.anchorPrice, minP)
       target.origin.copy(
-        startX = target.origin.startX + dx,
-        endX = target.origin.endX + dx,
-        entryY = target.origin.entryY + dy,
-        targetY = target.origin.targetY + dy,
-        stopY = target.origin.stopY + dy,
+        startTimeMs = target.origin.startTimeMs + dt,
+        endTimeMs = target.origin.endTimeMs + dt,
+        entryPrice = target.origin.entryPrice + dp,
+        targetPrice = target.origin.targetPrice + dp,
+        stopPrice = target.origin.stopPrice + dp,
         updatedAtMs = now,
       )
     }
     is DragTarget.RectStart ->
       (latest as? SyncedChartDrawing.Rectangle)?.copy(
-        startX = cx,
-        startY = cy,
+        startTimeMs = safeTimeMs,
+        startPrice = safePrice,
         updatedAtMs = now,
       )
     is DragTarget.RectEnd ->
       (latest as? SyncedChartDrawing.Rectangle)?.copy(
-        endX = cx,
-        endY = cy,
+        endTimeMs = safeTimeMs,
+        endPrice = safePrice,
         updatedAtMs = now,
       )
     is DragTarget.MoveRectangle -> {
-      val dx =
-        clampDelta(
-          cx - target.anchorX,
-          min(target.origin.startX, target.origin.endX),
-          max(target.origin.startX, target.origin.endX),
+      val dt =
+        clampTimeDelta(
+          safeTimeMs - target.anchorTimeMs,
+          min(target.origin.startTimeMs, target.origin.endTimeMs),
         )
-      val dy =
-        clampDelta(
-          cy - target.anchorY,
-          min(target.origin.startY, target.origin.endY),
-          max(target.origin.startY, target.origin.endY),
+      val dp =
+        clampPriceDelta(
+          safePrice - target.anchorPrice,
+          min(target.origin.startPrice, target.origin.endPrice),
         )
       target.origin.copy(
-        startX = target.origin.startX + dx,
-        startY = target.origin.startY + dy,
-        endX = target.origin.endX + dx,
-        endY = target.origin.endY + dy,
+        startTimeMs = target.origin.startTimeMs + dt,
+        startPrice = target.origin.startPrice + dp,
+        endTimeMs = target.origin.endTimeMs + dt,
+        endPrice = target.origin.endPrice + dp,
         updatedAtMs = now,
       )
     }
     is DragTarget.LevelLine ->
-      (latest as? SyncedChartDrawing.HorizontalLevel)?.copy(y = cy, updatedAtMs = now)
+      (latest as? SyncedChartDrawing.HorizontalLevel)?.copy(price = safePrice, updatedAtMs = now)
     is DragTarget.FibStart ->
       (latest as? SyncedChartDrawing.FibRetracement)?.copy(
-        startX = cx,
-        startY = cy,
+        startTimeMs = safeTimeMs,
+        startPrice = safePrice,
         updatedAtMs = now,
       )
     is DragTarget.FibEnd ->
       (latest as? SyncedChartDrawing.FibRetracement)?.copy(
-        endX = cx,
-        endY = cy,
+        endTimeMs = safeTimeMs,
+        endPrice = safePrice,
         updatedAtMs = now,
       )
     is DragTarget.MoveFib -> {
-      val dx =
-        clampDelta(
-          cx - target.anchorX,
-          min(target.origin.startX, target.origin.endX),
-          max(target.origin.startX, target.origin.endX),
+      val dt =
+        clampTimeDelta(
+          safeTimeMs - target.anchorTimeMs,
+          min(target.origin.startTimeMs, target.origin.endTimeMs),
         )
-      val dy =
-        clampDelta(
-          cy - target.anchorY,
-          min(target.origin.startY, target.origin.endY),
-          max(target.origin.startY, target.origin.endY),
+      val dp =
+        clampPriceDelta(
+          safePrice - target.anchorPrice,
+          min(target.origin.startPrice, target.origin.endPrice),
         )
       target.origin.copy(
-        startX = target.origin.startX + dx,
-        startY = target.origin.startY + dy,
-        endX = target.origin.endX + dx,
-        endY = target.origin.endY + dy,
+        startTimeMs = target.origin.startTimeMs + dt,
+        startPrice = target.origin.startPrice + dp,
+        endTimeMs = target.origin.endTimeMs + dt,
+        endPrice = target.origin.endPrice + dp,
         updatedAtMs = now,
       )
     }
     is DragTarget.RangeStart ->
       (latest as? SyncedChartDrawing.PriceRange)?.copy(
-        startX = cx,
-        startY = cy,
+        startTimeMs = safeTimeMs,
+        startPrice = safePrice,
         updatedAtMs = now,
       )
     is DragTarget.RangeEnd ->
       (latest as? SyncedChartDrawing.PriceRange)?.copy(
-        endX = cx,
-        endY = cy,
+        endTimeMs = safeTimeMs,
+        endPrice = safePrice,
         updatedAtMs = now,
       )
     is DragTarget.MovePriceRange -> {
-      val dx =
-        clampDelta(
-          cx - target.anchorX,
-          min(target.origin.startX, target.origin.endX),
-          max(target.origin.startX, target.origin.endX),
+      val dt =
+        clampTimeDelta(
+          safeTimeMs - target.anchorTimeMs,
+          min(target.origin.startTimeMs, target.origin.endTimeMs),
         )
-      val dy =
-        clampDelta(
-          cy - target.anchorY,
-          min(target.origin.startY, target.origin.endY),
-          max(target.origin.startY, target.origin.endY),
+      val dp =
+        clampPriceDelta(
+          safePrice - target.anchorPrice,
+          min(target.origin.startPrice, target.origin.endPrice),
         )
       target.origin.copy(
-        startX = target.origin.startX + dx,
-        startY = target.origin.startY + dy,
-        endX = target.origin.endX + dx,
-        endY = target.origin.endY + dy,
+        startTimeMs = target.origin.startTimeMs + dt,
+        startPrice = target.origin.startPrice + dp,
+        endTimeMs = target.origin.endTimeMs + dt,
+        endPrice = target.origin.endPrice + dp,
         updatedAtMs = now,
       )
     }
@@ -1840,14 +2248,12 @@ private class CutoutPillShape(private val geometry: CutoutPillGeometry) : Shape 
     val path =
       Path().apply {
         moveTo(fxLocal, 0f)
-        // Top-left fillet transitioning from top edge (270 deg) into concave arc (180 - alpha).
         arcTo(
           rect = Rect(left = fxLocal - f, top = 0f, right = fxLocal + f, bottom = 2f * f),
           startAngleDegrees = 270f,
           sweepAngleDegrees = -(90f + alpha),
           forceMoveTo = false,
         )
-        // Concave circular cutout cradling the mic circle centered at (cxLocal, r).
         arcTo(
           rect =
             Rect(left = cxLocal - rCut, top = r - rCut, right = cxLocal + rCut, bottom = r + rCut),
@@ -1855,8 +2261,6 @@ private class CutoutPillShape(private val geometry: CutoutPillGeometry) : Shape 
           sweepAngleDegrees = 2f * alpha,
           forceMoveTo = false,
         )
-        // Bottom-left fillet transitioning out of concave arc (180 + alpha) to bottom edge (90
-        // deg).
         arcTo(
           rect = Rect(left = fxLocal - f, top = h - 2f * f, right = fxLocal + f, bottom = h),
           startAngleDegrees = 180f + alpha,
@@ -1864,7 +2268,6 @@ private class CutoutPillShape(private val geometry: CutoutPillGeometry) : Shape 
           forceMoveTo = false,
         )
         lineTo((w - r).coerceAtLeast(fxLocal), h)
-        // Right semicircular pill cap.
         arcTo(
           rect = Rect(left = (w - 2f * r).coerceAtLeast(0f), top = 0f, right = w, bottom = h),
           startAngleDegrees = 90f,
@@ -1920,7 +2323,6 @@ fun RoomTradeCompoundButton(
   Layout(
     modifier = modifier.fillMaxWidth(),
     content = {
-      // Child 0: Circular microphone toggle matching the left disc of the compound pill.
       Box(
         modifier =
           Modifier.clip(CircleShape)
@@ -1944,7 +2346,6 @@ fun RoomTradeCompoundButton(
         )
       }
 
-      // Child 1: Concave-cutout primary CTA that wraps snugly around Child 0.
       Box(
         modifier =
           Modifier.then(if (working) Modifier.shimmer(rememberFlareShimmer()) else Modifier)

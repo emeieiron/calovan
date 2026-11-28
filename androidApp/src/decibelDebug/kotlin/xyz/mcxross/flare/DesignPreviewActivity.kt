@@ -100,7 +100,7 @@ private fun PreviewScreens(initialScreen: String, showLabel: Boolean) {
         tradingEnabled = initialScreen != "trade-offline",
         quoteBalance = 10000.0,
         sizeInput = if (initialScreen.startsWith("trade-")) "0.01" else "",
-        room = if (initialScreen == "room") previewRoomState() else null,
+        room = if (initialScreen == "room") previewRoomState(sampleCandles) else null,
       ),
     )
   }
@@ -291,7 +291,6 @@ private fun PreviewScreens(initialScreen: String, showLabel: Boolean) {
                     trade.copy(room = trade.room?.upsertDrawing(intent.drawing))
                   is TradeIntent.RemoveRoomDrawing ->
                     trade.copy(room = trade.room?.removeDrawing(intent.drawingId))
-                  is TradeIntent.SyncRoomState -> trade.copy(room = intent.room)
                   TradeIntent.ToggleRoomMic ->
                     trade.copy(room = trade.room?.let { it.copy(micMuted = !it.micMuted) })
                   is TradeIntent.SetTwapDurationMinutes ->
@@ -664,13 +663,16 @@ private object PreviewOrderRules : OrderRules {
   override fun checkExitPrices(takeProfit: String?, stopLoss: String?): String? = null
 }
 
-private fun previewRoomState(): TradeRoomState {
+private fun previewRoomState(candles: List<Candle>): TradeRoomState {
+  val lastTime = candles.lastOrNull()?.openTimeMs ?: (180L * 60_000L)
+  val startTime = (lastTime - 28L * 60_000L).coerceAtLeast(0L)
+  val setupStart = (lastTime - 18L * 60_000L).coerceAtLeast(0L)
   return TradeRoomState(
     roomId = "btc-room-preview",
     connected = true,
     participants =
       listOf(
-        RoomParticipant("peer-1", avatarSeed = 101),
+        RoomParticipant("peer-1", avatarSeed = 101, isHost = true),
         RoomParticipant("peer-2", avatarSeed = 212),
         RoomParticipant("peer-3", avatarSeed = 333),
         RoomParticipant("peer-4", avatarSeed = 404),
@@ -680,20 +682,20 @@ private fun previewRoomState(): TradeRoomState {
       listOf(
         SyncedChartDrawing.TrendLine(
           id = "trend-up",
-          startX = 0.40,
-          startY = 0.56,
-          endX = 0.69,
-          endY = 0.34,
+          startTimeMs = startTime,
+          startPrice = 67_050.0,
+          endTimeMs = lastTime,
+          endPrice = 67_580.0,
           authorId = "peer-2",
           updatedAtMs = 1_790_518_610_000L,
         ),
         SyncedChartDrawing.PositionSetup(
           id = "setup-btc-long",
-          startX = 0.65,
-          endX = 0.99,
-          entryY = 0.48,
-          targetY = 0.14,
-          stopY = 0.69,
+          startTimeMs = setupStart,
+          endTimeMs = lastTime,
+          entryPrice = 67_320.0,
+          targetPrice = 67_840.0,
+          stopPrice = 67_060.0,
           authorId = "peer-1",
           updatedAtMs = 1_790_518_620_000L,
         ),

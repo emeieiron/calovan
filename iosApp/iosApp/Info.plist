@@ -14,6 +14,8 @@
 	<string>$(FLARE_JUPITER_RPC_URL)</string>
 	<key>FlareJupiterWorkerURL</key>
 	<string>$(FLARE_JUPITER_WORKER_URL)</string>
+	<key>FlareRoomsURL</key>
+	<string>$(FLARE_ROOMS_URL)</string>
 	<key>FlareWorkerURL</key>
 	<string>$(FLARE_WORKER_URL)</string>
 	<key>UILaunchScreen</key>

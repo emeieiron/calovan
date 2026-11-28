@@ -34,6 +34,8 @@ import xyz.mcxross.flare.feature.settings.JevKeyChecker
 import xyz.mcxross.flare.feature.settings.JevSettingsViewModel
 import xyz.mcxross.flare.feature.settings.SettingsViewModel
 import xyz.mcxross.flare.feature.strategies.StrategiesViewModel
+import xyz.mcxross.flare.feature.trade.ActiveRoomController
+import xyz.mcxross.flare.feature.trade.TradeRoomClient
 import xyz.mcxross.flare.feature.trade.TradeViewModel
 import xyz.mcxross.flare.jev.JevClient
 import xyz.mcxross.flare.security.ForegroundWalletVault
@@ -110,6 +112,7 @@ fun flareModule(
   } onClose { it?.close() }
   single { JevClient(get(named("jev"))) } onClose { it?.close() }
   single<JevKeyChecker> { DirectJevKeyChecker(get(named("jev"))) }
+  single { TradeRoomClient(get(), get(named("ws")), get<FlareRuntimeConfig>()) }
   single { walletVault }
   single<VenueStorageNamespace> { VenueStorageNamespace.LegacySingleVenue }
   includes(
@@ -135,6 +138,7 @@ fun flareVenueModule(
   single(named("jev")) { root.jevHttpClient }
   single { root.jevClient }
   single { root.jevKeyChecker }
+  single { TradeRoomClient(get(), get(named("ws")), get<FlareRuntimeConfig>()) }
   single { root.walletVault }
   single { storage.namespace }
   single { venue.descriptor }
@@ -169,6 +173,16 @@ private fun venueStorageAndFeatureModule(
   viewModelOf(::JevSettingsViewModel)
   single {
     AutoTradingRuntime(get(), get(), get(), get(), get(), get(), get(), get(), get())
+  } onClose { it?.close() }
+  single {
+    ActiveRoomController(
+      roomClient = getOrNull(),
+      markets = get(),
+      accounts = get(),
+      wallets = get(),
+      preferences = get(),
+      venue = get(),
+    )
   } onClose { it?.close() }
   viewModelOf(::AutoTradingViewModel)
   viewModel { StrategiesViewModel(get(), get(), get(), get(), get(), get()) }
@@ -208,7 +222,20 @@ private fun venueStorageAndFeatureModule(
       setupGate = getOrNull(),
     )
   }
-  viewModelOf(::TradeViewModel)
+  viewModel {
+    TradeViewModel(
+      charts = get(),
+      markets = get(),
+      marketDetails = get(),
+      trading = get(),
+      accounts = get(),
+      wallets = get(),
+      preferences = get(),
+      venue = get(),
+      activeRoom = get(),
+      setupGate = getOrNull(),
+    )
+  }
   // Only venues with a backend session or reward programs bind those ports.
   viewModel {
     SettingsViewModel(

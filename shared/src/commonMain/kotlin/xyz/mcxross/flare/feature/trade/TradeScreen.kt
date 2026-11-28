@@ -3,6 +3,8 @@ package xyz.mcxross.flare.feature.trade
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
@@ -17,9 +19,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -35,6 +41,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
@@ -55,6 +63,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
+import xyz.mcxross.flare.core.FlareRuntimeConfig
 import xyz.mcxross.flare.data.AssetCatalogRepository
 import xyz.mcxross.flare.data.formatCompact
 import xyz.mcxross.flare.data.formatPrice
@@ -66,9 +75,11 @@ import xyz.mcxross.flare.design.DetailRow
 import xyz.mcxross.flare.design.EmptyState
 import xyz.mcxross.flare.design.FlareButton
 import xyz.mcxross.flare.design.FlareColors
+import xyz.mcxross.flare.design.FlareIcons
 import xyz.mcxross.flare.design.IndicatorChip
 import xyz.mcxross.flare.design.LocalFinishSetup
 import xyz.mcxross.flare.design.LocalTransactionExplorer
+import xyz.mcxross.flare.design.LocalVenue
 import xyz.mcxross.flare.design.NoticeTone
 import xyz.mcxross.flare.design.SectionLabel
 import xyz.mcxross.flare.design.TradeScreenSkeleton
@@ -86,6 +97,7 @@ import xyz.mcxross.flare.venue.model.OrderType
 fun TradeRoute(
   marketAddress: String?,
   modifier: Modifier = Modifier,
+  roomId: String? = null,
   onBack: () -> Unit = {},
   onOpenSetup: () -> Unit = {},
   onOpenActivity: (() -> Unit)? = null,
@@ -95,8 +107,13 @@ fun TradeRoute(
   var showStrategies by rememberSaveable { mutableStateOf(false) }
   var showAuto by rememberSaveable { mutableStateOf(false) }
   val assetCatalog: AssetCatalogRepository = koinInject()
+  val runtime: FlareRuntimeConfig = koinInject()
+  val venue = LocalVenue.current
   val assets by assetCatalog.assets.collectAsStateWithLifecycle()
   LaunchedEffect(marketAddress) { viewModel.onIntent(TradeIntent.SelectMarket(marketAddress)) }
+  LaunchedEffect(roomId) {
+    if (roomId != null) viewModel.onIntent(TradeIntent.JoinRoom(roomId))
+  }
   val lifecycleOwner = LocalLifecycleOwner.current
   LaunchedEffect(lifecycleOwner, viewModel) {
     lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -113,6 +130,8 @@ fun TradeRoute(
     onOpenSetup,
     onOpenActivity,
     onOpenStrategies = { showStrategies = true },
+    roomBaseUrl = runtime.roomBaseUrl,
+    currentVenueId = venue.id,
   )
   val market = state.quote?.market
   if (showStrategies && market != null) {
@@ -159,6 +178,8 @@ fun TradeScreen(
   onOpenSetup: () -> Unit = {},
   onOpenActivity: (() -> Unit)? = null,
   onOpenStrategies: (() -> Unit)? = null,
+  roomBaseUrl: String = FlareRuntimeConfig.DEFAULT_ROOM_BASE_URL,
+  currentVenueId: String = "",
 ) {
   val quote = state.quote
   var showBook by rememberSaveable(quote?.market?.id) { mutableStateOf(false) }
@@ -169,6 +190,14 @@ fun TradeScreen(
       mutableStateOf(state.takeProfitInput.isNotBlank() || state.stopLossInput.isNotBlank())
     }
   var showTimeframes by rememberSaveable { mutableStateOf(false) }
+  var showRoomSheet by rememberSaveable { mutableStateOf(false) }
+  var autoDismissOnJoin by remember { mutableStateOf(false) }
+  LaunchedEffect(state.room?.roomId) {
+    if (autoDismissOnJoin && state.room != null) {
+      showRoomSheet = false
+      autoDismissOnJoin = false
+    }
+  }
   // Shared by the price chart and the indicators under it; a new market or timeframe starts over.
   val chartWindow = remember(quote?.market?.id, state.timeframe) { ChartWindow() }
   var reviewing by
@@ -261,25 +290,70 @@ fun TradeScreen(
       Modifier.padding(horizontal = 8.dp),
       backEnabled = !state.orderBusy,
       action = {
+        val activeRoom = state.room
         when {
           stage == TradeStage.REVIEW && !state.orderBusy -> {
-            TextButton({
-              clearFocus()
-              reviewing = false
-            }) {
-              Text("Edit")
+            Row(
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+              if (activeRoom != null) {
+                CompactMicButton(
+                  muted = activeRoom.micMuted,
+                  onClick = { onIntent(TradeIntent.ToggleRoomMic) },
+                )
+              }
+              TextButton({
+                clearFocus()
+                reviewing = false
+              }) {
+                Text("Edit")
+              }
             }
           }
-          stage == TradeStage.MARKET &&
-            state.room != null &&
-            state.room.participants.isNotEmpty() -> {
-            RoomAvatarStack(state.room.participants, Modifier.padding(end = 16.dp))
+          stage != TradeStage.MARKET && activeRoom != null -> {
+            CompactMicButton(
+              muted = activeRoom.micMuted,
+              onClick = { onIntent(TradeIntent.ToggleRoomMic) },
+              modifier = Modifier.padding(end = 6.dp),
+            )
+          }
+          stage == TradeStage.MARKET && activeRoom != null -> {
+            val participants =
+              activeRoom.participants.ifEmpty {
+                listOf(
+                  RoomParticipant(activeRoom.participantId, activeRoom.participantId.hashCode()),
+                )
+              }
+            Box(
+              Modifier.heightIn(min = 48.dp)
+                .padding(end = 8.dp)
+                .clip(CircleShape)
+                .clickable { showRoomSheet = true }
+                .padding(horizontal = 8.dp, vertical = 10.dp)
+                .semantics { contentDescription = "Manage live room" },
+              contentAlignment = Alignment.Center,
+            ) {
+              RoomAvatarStack(participants, activeSpeakerId = activeRoom.activeSpeakerId)
+            }
+          }
+          stage == TradeStage.MARKET -> {
+            IconButton(
+              onClick = { showRoomSheet = true },
+              modifier =
+                Modifier.size(48.dp).semantics { contentDescription = "Start or join live room" },
+            ) {
+              Icon(FlareIcons.Room, null, tint = FlareColors.TextPrimary)
+            }
           }
         }
       },
       titleDecoration =
-        if (stage == TradeStage.MARKET && state.room != null) {
-          { RoomLiveDot(state.room.connected) }
+        if (
+          stage == TradeStage.MARKET && (state.room != null || state.activeRoomElsewhere != null)
+        ) {
+          val liveRoom = state.room ?: state.activeRoomElsewhere!!
+          { RoomLiveDot(liveRoom.connected) }
         } else null,
     )
     if (quote == null) {
@@ -318,16 +392,33 @@ fun TradeScreen(
             stage,
             chartWindow,
             onReachHistoryStart = { onIntent(TradeIntent.LoadOlderCandles) },
+            onViewportChanged = { rightTimeMs, visibleCandles, isUserGesture ->
+              onIntent(
+                TradeIntent.LocalChartViewportChanged(rightTimeMs, visibleCandles, isUserGesture),
+              )
+            },
             onEnterRoomDrawingEdit = { onIntent(TradeIntent.SetRoomDrawingEdit(true)) },
+            onDrawingLockedHint = { onIntent(TradeIntent.RoomDrawingLockedHint) },
             onCloseRoomDrawingEdit = { onIntent(TradeIntent.SetRoomDrawingEdit(false)) },
             onSelectRoomDrawTool = { onIntent(TradeIntent.SelectRoomDrawTool(it)) },
-            onUpsertRoomDrawing = { onIntent(TradeIntent.UpsertRoomDrawing(it)) },
-            onUndoRoomDrawing = {
-              state.room?.drawings?.lastOrNull()?.let { last ->
-                onIntent(TradeIntent.RemoveRoomDrawing(last.id))
-              }
+            onBeginRoomDrawingDrag = { id, snapshot ->
+              onIntent(TradeIntent.BeginRoomDrawingDrag(id, snapshot))
             },
+            onEndRoomDrawingDrag = { id, finalDrawing, deleted ->
+              onIntent(TradeIntent.EndRoomDrawingDrag(id, finalDrawing, deleted))
+            },
+            onUpsertRoomDrawing = { onIntent(TradeIntent.UpsertRoomDrawing(it)) },
+            onUndoRoomDrawing = { onIntent(TradeIntent.UndoRoomDrawing) },
+            onUndoRecentDelete = { onIntent(TradeIntent.UndoRecentRoomDelete) },
             onRemoveRoomDrawing = { onIntent(TradeIntent.RemoveRoomDrawing(it)) },
+            onFollowPresenter = { onIntent(TradeIntent.FollowRoomPresenter) },
+            onJumpToTime = { onIntent(TradeIntent.JumpRoomChartToTime(it)) },
+            onUsePositionSetup = { setup ->
+              onIntent(TradeIntent.ApplyPositionSetup(setup))
+              side = if (setup.isLong) OrderSide.BUY else OrderSide.SELL
+              exitsOpen = quote.market.kind != MarketKind.SPOT
+              trading = true
+            },
           ) {
             onIntent(TradeIntent.SelectChartStyle(state.chartStyle.flipped()))
           }
@@ -588,6 +679,94 @@ fun TradeScreen(
         showTimeframes = false
       },
       onDismiss = { showTimeframes = false },
+    )
+  }
+  if (showRoomSheet) {
+    TradeRoomSheet(
+      room = state.room,
+      activeRoomElsewhere = state.activeRoomElsewhere,
+      marketSymbol = quote?.market?.symbol ?: "market",
+      isSpot = quote?.market?.kind == MarketKind.SPOT,
+      roomBaseUrl = roomBaseUrl,
+      currentVenueId = currentVenueId,
+      roomBusy = state.roomBusy,
+      roomError = state.roomError,
+      onStartRoom = {
+        autoDismissOnJoin = false
+        onIntent(TradeIntent.StartRoom)
+      },
+      onJoinRoom = { codeOrLink ->
+        autoDismissOnJoin = true
+        onIntent(TradeIntent.JoinRoom(codeOrLink))
+      },
+      onLeaveRoom = {
+        autoDismissOnJoin = false
+        showRoomSheet = false
+        onIntent(TradeIntent.LeaveRoom)
+      },
+      onEndRoomForEveryone = {
+        autoDismissOnJoin = false
+        showRoomSheet = false
+        onIntent(TradeIntent.EndRoomForEveryone)
+      },
+      onReturnToActiveRoom = {
+        showRoomSheet = false
+        state.activeRoomElsewhere?.marketId?.let { targetMarket ->
+          onIntent(TradeIntent.SelectMarket(targetMarket))
+        }
+      },
+      onMoveRoomHere = {
+        showRoomSheet = false
+        onIntent(TradeIntent.SwitchRoomToCurrentMarket)
+      },
+      onSetPresenter = { onIntent(TradeIntent.SetRoomPresenter(it)) },
+      onFollowPresenter = {
+        showRoomSheet = false
+        onIntent(TradeIntent.FollowRoomPresenter)
+      },
+      onSetHostOnlyDraw = { onIntent(TradeIntent.SetRoomHostOnlyDraw(it)) },
+      onSetRoomLocked = { onIntent(TradeIntent.SetRoomLocked(it)) },
+      onClearDrawings = { onIntent(TradeIntent.ClearRoomDrawings) },
+      onMuteParticipant = { onIntent(TradeIntent.MuteRoomParticipant(it)) },
+      onKickParticipant = { onIntent(TradeIntent.KickRoomParticipant(it)) },
+      onUpdateDisplayName = { onIntent(TradeIntent.UpdateRoomDisplayName(it)) },
+      onSetSharePosition = { onIntent(TradeIntent.SetRoomSharePosition(it)) },
+      onSetHidePositionSize = { onIntent(TradeIntent.SetRoomHidePositionSize(it)) },
+      onSelectAudioDevice = { onIntent(TradeIntent.SelectRoomAudioDevice(it)) },
+      onClearError = { onIntent(TradeIntent.ClearRoomError) },
+      onDismiss = {
+        autoDismissOnJoin = false
+        onIntent(TradeIntent.ClearRoomError)
+        showRoomSheet = false
+      },
+    )
+  }
+}
+
+@Composable
+private fun CompactMicButton(
+  muted: Boolean,
+  onClick: () -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  Box(
+    modifier =
+      modifier
+        .size(36.dp)
+        .clip(CircleShape)
+        .background(if (muted) FlareColors.Elevated else FlareColors.Positive)
+        .then(
+          if (muted) Modifier.border(1.dp, FlareColors.BorderDefault, CircleShape) else Modifier,
+        )
+        .clickable(onClick = onClick)
+        .semantics { contentDescription = if (muted) "Unmute microphone" else "Mute microphone" },
+    contentAlignment = Alignment.Center,
+  ) {
+    Icon(
+      if (muted) FlareIcons.MicOff else FlareIcons.Mic,
+      contentDescription = null,
+      modifier = Modifier.size(16.dp),
+      tint = if (muted) FlareColors.TextPrimary else Color.Black,
     )
   }
 }

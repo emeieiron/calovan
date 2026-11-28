@@ -4,7 +4,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlin.math.pow
+import kotlin.math.roundToLong
 import kotlin.time.Clock
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -119,6 +122,10 @@ data class TradeUiState(
   val showsNetworkFees: Boolean = true,
   val feeToken: String = "",
   val room: TradeRoomState? = null,
+  val activeRoomElsewhere: TradeRoomState? = null,
+  val roomBusy: Boolean = false,
+  val roomError: String? = null,
+  val roomViewportSyncTarget: RoomViewportSyncTarget? = null,
 ) {
   /** The order is on its way or landed: its receipt shows while it settles. */
   val orderSent: Boolean
@@ -197,13 +204,80 @@ sealed interface TradeIntent {
 
   data class SelectRoomDrawTool(val tool: ChartDrawTool) : TradeIntent
 
-  data class UpsertRoomDrawing(val drawing: SyncedChartDrawing) : TradeIntent
+  data class BeginRoomDrawingDrag(
+    val drawingId: String,
+    val initialSnapshot: SyncedChartDrawing?,
+  ) : TradeIntent
 
-  data class RemoveRoomDrawing(val drawingId: String) : TradeIntent
+  data class EndRoomDrawingDrag(
+    val drawingId: String,
+    val finalDrawing: SyncedChartDrawing?,
+    val deleted: Boolean,
+  ) : TradeIntent
 
-  data class SyncRoomState(val room: TradeRoomState?) : TradeIntent
+  data class UpsertRoomDrawing(
+    val drawing: SyncedChartDrawing,
+    val recordUndo: Boolean = false,
+  ) : TradeIntent
+
+  data class RemoveRoomDrawing(
+    val drawingId: String,
+    val showUndoPill: Boolean = true,
+  ) : TradeIntent
+
+  data object UndoRoomDrawing : TradeIntent
+
+  data object UndoRecentRoomDelete : TradeIntent
+
+  data class LocalChartViewportChanged(
+    val rightTimeMs: Long,
+    val visibleCandles: Double,
+    val isUserGesture: Boolean,
+  ) : TradeIntent
+
+  data object FollowRoomPresenter : TradeIntent
+
+  data class JumpRoomChartToTime(val timeMs: Long) : TradeIntent
+
+  data class SetRoomPresenter(val participantId: String) : TradeIntent
+
+  data class SetRoomHostOnlyDraw(val hostOnly: Boolean) : TradeIntent
+
+  data class SetRoomLocked(val locked: Boolean) : TradeIntent
+
+  data object ClearRoomDrawings : TradeIntent
+
+  data class MuteRoomParticipant(val participantId: String) : TradeIntent
+
+  data class KickRoomParticipant(val participantId: String) : TradeIntent
+
+  data object SwitchRoomToCurrentMarket : TradeIntent
+
+  data class UpdateRoomDisplayName(val displayName: String) : TradeIntent
+
+  data class SetRoomSharePosition(val share: Boolean) : TradeIntent
+
+  data class SetRoomHidePositionSize(val hideSize: Boolean) : TradeIntent
+
+  data class SelectRoomAudioDevice(val deviceId: String) : TradeIntent
+
+  data object RoomDrawingLockedHint : TradeIntent
+
+  data object ClearRoomNotice : TradeIntent
+
+  data class ApplyPositionSetup(val setup: SyncedChartDrawing.PositionSetup) : TradeIntent
 
   data object ToggleRoomMic : TradeIntent
+
+  data object StartRoom : TradeIntent
+
+  data class JoinRoom(val codeOrLink: String) : TradeIntent
+
+  data object LeaveRoom : TradeIntent
+
+  data object EndRoomForEveryone : TradeIntent
+
+  data object ClearRoomError : TradeIntent
 }
 
 class TradeViewModel(
@@ -215,6 +289,7 @@ class TradeViewModel(
   private val wallets: WalletRepository,
   private val preferences: AppPreferences,
   venue: VenueDescriptor,
+  private val activeRoom: ActiveRoomController? = null,
   private val setupGate: AccountSetupGate? = null,
 ) : ViewModel() {
   private val capabilities = venue.capabilities
@@ -269,6 +344,7 @@ class TradeViewModel(
   private var baseBalanceJob: Job? = null
   private var lastBaseBalanceKey: String? = null
   private var feeAccount: String? = null
+  private var lastPrefChartRange: String? = null
 
   init {
     setupGate?.let { gate ->
@@ -337,10 +413,15 @@ class TradeViewModel(
             ?: ChartTimeframe.Default
         val chartStyle =
           ChartStyle.entries.firstOrNull { it.name == values.chartStyle } ?: ChartStyle.LINE
-        val timeframeChanged = timeframe != mutableUiState.value.timeframe
+        val prefRangeChanged = lastPrefChartRange != values.chartRange
+        lastPrefChartRange = values.chartRange
+        val followingPresenter =
+          mutableUiState.value.room?.let { !it.isPresenter && it.followingPresenter } == true
+        val timeframeChanged =
+          prefRangeChanged && !followingPresenter && timeframe != mutableUiState.value.timeframe
         mutableUiState.update {
           it.copy(
-            timeframe = timeframe,
+            timeframe = if (prefRangeChanged && !followingPresenter) timeframe else it.timeframe,
             chartStyle = chartStyle,
             showRsi = values.showRsi,
             showMacd = values.showMacd,
@@ -360,6 +441,44 @@ class TradeViewModel(
       accounts.snapshot.collect {
         syncPositionLeverage()
         syncBalances(forceBase = true)
+      }
+    }
+    activeRoom?.let { controller ->
+      viewModelScope.launch {
+        controller.room.collect { rawRoom ->
+          val currentQuote = mutableUiState.value.quote
+          val matches =
+            rawRoom != null && (currentQuote == null || rawRoom.marketId == currentQuote.market.id)
+          val activeHere = if (matches) rawRoom else null
+          val activeElsewhere = if (rawRoom != null && !matches) rawRoom else null
+          val targetTimeframe =
+            if (activeHere != null && !activeHere.isPresenter && activeHere.followingPresenter) {
+              activeHere.presenterViewport?.timeframe
+            } else null
+          val timeframeChanged =
+            targetTimeframe != null && targetTimeframe != mutableUiState.value.timeframe
+          mutableUiState.update { state ->
+            state.copy(
+              room = activeHere,
+              activeRoomElsewhere = activeElsewhere,
+              timeframe = targetTimeframe ?: state.timeframe,
+            )
+          }
+          if (timeframeChanged && targetTimeframe != null) {
+            mutableUiState.value.quote?.let { loadCandles(it, targetTimeframe) }
+          }
+        }
+      }
+      viewModelScope.launch {
+        controller.roomBusy.collect { busy -> mutableUiState.update { it.copy(roomBusy = busy) } }
+      }
+      viewModelScope.launch {
+        controller.roomError.collect { err -> mutableUiState.update { it.copy(roomError = err) } }
+      }
+      viewModelScope.launch {
+        controller.viewportSyncTarget.collect { target ->
+          mutableUiState.update { it.copy(roomViewportSyncTarget = target) }
+        }
       }
     }
   }
@@ -388,33 +507,11 @@ class TradeViewModel(
                 1,
                 state.quote?.market?.maxLeverage?.coerceIn(1, 100) ?: 1,
               )
-        val nextRoom =
-          state.room?.let { room ->
-            val others = room.positions.filterNot { it.isSelf }
-            val selfId = state.tradingAccountAddress ?: state.tradingKeyAddress ?: "self"
-            val selfPosition = position?.let {
-              val signedSize = it.size.toDoubleOrNull()
-              if (signedSize == null || signedSize == 0.0) null
-              else
-                SyncedRoomPosition(
-                  id = "self:${it.marketId}",
-                  participantId = selfId,
-                  avatarSeed = selfId.hashCode(),
-                  isLong = signedSize > 0.0,
-                  entryPrice = it.entryPrice,
-                  leverage = it.leverage,
-                  sizeLabel = it.size,
-                  isSelf = true,
-                )
-            }
-            room.syncPositions(if (selfPosition != null) listOf(selfPosition) + others else others)
-          }
         state.copy(
           positionLeverage = position?.leverage,
           positionIsolated = position?.isolated,
           positionSize = position?.size,
           leverage = nextLeverage,
-          room = nextRoom,
         )
       }
     }
@@ -493,13 +590,28 @@ class TradeViewModel(
     when (intent) {
       is TradeIntent.SelectMarket -> {
         viewModelScope.launch {
+          if (
+            intent.marketAddress == null &&
+              (mutableUiState.value.room != null || activeRoom?.room?.value != null)
+          ) {
+            return@launch
+          }
           val marketAddress = intent.marketAddress ?: preferences.values.first().selectedMarket
           requestedMarket = marketAddress
           val quote =
             marketAddress?.let { address ->
               markets.catalog.value.quotes.firstOrNull { it.market.id == address }
             } ?: markets.catalog.value.quotes.firstOrNull()
-          mutableUiState.update { it.copy(quote = quote) }
+          val rawRoom = activeRoom?.room?.value
+          val matchesRoom =
+            rawRoom != null && (quote == null || rawRoom.marketId == quote.market.id)
+          mutableUiState.update {
+            it.copy(
+              quote = quote,
+              room = if (matchesRoom) rawRoom else null,
+              activeRoomElsewhere = if (rawRoom != null && !matchesRoom) rawRoom else null,
+            )
+          }
           syncPositionLeverage()
           syncBalances(forceBase = true)
           preferences.setSelectedMarket(quote?.market?.id)
@@ -509,6 +621,7 @@ class TradeViewModel(
       is TradeIntent.SelectTimeframe -> {
         mutableUiState.update { it.copy(timeframe = intent.timeframe) }
         mutableUiState.value.quote?.let { loadCandles(it, intent.timeframe) }
+        activeRoom?.onTimeframeChangedByUser(intent.timeframe)
         viewModelScope.launch { preferences.setChartRange(intent.timeframe.name) }
       }
       TradeIntent.LoadOlderCandles -> loadOlderCandles()
@@ -600,32 +713,88 @@ class TradeViewModel(
             )
         }
       }
-      TradeIntent.ToggleRoomDrawingEdit ->
-        mutableUiState.update { state ->
-          state.room?.let { state.copy(room = it.copy(editingDrawings = !it.editingDrawings)) }
-            ?: state
-        }
-      is TradeIntent.SetRoomDrawingEdit ->
-        mutableUiState.update { state ->
-          state.room?.let { state.copy(room = it.copy(editingDrawings = intent.editing)) } ?: state
-        }
-      is TradeIntent.SelectRoomDrawTool ->
-        mutableUiState.update { state ->
-          state.room?.let { state.copy(room = it.copy(activeTool = intent.tool)) } ?: state
-        }
+      TradeIntent.ToggleRoomDrawingEdit -> {
+        val editing = mutableUiState.value.room?.editingDrawings ?: false
+        activeRoom?.setEditingDrawings(!editing)
+      }
+      is TradeIntent.SetRoomDrawingEdit -> activeRoom?.setEditingDrawings(intent.editing)
+      is TradeIntent.SelectRoomDrawTool -> activeRoom?.selectDrawTool(intent.tool)
+      is TradeIntent.BeginRoomDrawingDrag ->
+        activeRoom?.beginDrawingDrag(intent.drawingId, intent.initialSnapshot)
+      is TradeIntent.EndRoomDrawingDrag ->
+        activeRoom?.endDrawingDrag(intent.drawingId, intent.finalDrawing, intent.deleted)
       is TradeIntent.UpsertRoomDrawing ->
-        mutableUiState.update { state ->
-          state.room?.let { state.copy(room = it.upsertDrawing(intent.drawing)) } ?: state
-        }
+        activeRoom?.upsertDrawing(intent.drawing, intent.recordUndo)
       is TradeIntent.RemoveRoomDrawing ->
-        mutableUiState.update { state ->
-          state.room?.let { state.copy(room = it.removeDrawing(intent.drawingId)) } ?: state
+        activeRoom?.removeDrawing(intent.drawingId, intent.showUndoPill)
+      TradeIntent.UndoRoomDrawing -> activeRoom?.undoLastDrawingAction()
+      TradeIntent.UndoRecentRoomDelete -> activeRoom?.undoRecentDelete()
+      is TradeIntent.LocalChartViewportChanged ->
+        activeRoom?.onLocalViewportChanged(
+          timeframe = mutableUiState.value.timeframe,
+          rightTimeMs = intent.rightTimeMs,
+          visibleCandles = intent.visibleCandles,
+          isUserGesture = intent.isUserGesture,
+        )
+      TradeIntent.FollowRoomPresenter -> {
+        val targetTf = mutableUiState.value.room?.presenterViewport?.timeframe
+        activeRoom?.followPresenter()
+        if (targetTf != null && targetTf != mutableUiState.value.timeframe) {
+          mutableUiState.update { it.copy(timeframe = targetTf) }
+          mutableUiState.value.quote?.let { loadCandles(it, targetTf) }
         }
-      is TradeIntent.SyncRoomState -> mutableUiState.update { it.copy(room = intent.room) }
-      TradeIntent.ToggleRoomMic ->
-        mutableUiState.update { state ->
-          state.room?.let { state.copy(room = it.copy(micMuted = !it.micMuted)) } ?: state
+      }
+      is TradeIntent.JumpRoomChartToTime -> activeRoom?.jumpToTime(intent.timeMs)
+      is TradeIntent.SetRoomPresenter -> activeRoom?.setPresenter(intent.participantId)
+      is TradeIntent.SetRoomHostOnlyDraw -> activeRoom?.setHostOnlyDraw(intent.hostOnly)
+      is TradeIntent.SetRoomLocked -> activeRoom?.setRoomLocked(intent.locked)
+      TradeIntent.ClearRoomDrawings -> activeRoom?.clearAllDrawings()
+      is TradeIntent.MuteRoomParticipant -> activeRoom?.muteParticipant(intent.participantId)
+      is TradeIntent.KickRoomParticipant -> activeRoom?.kickParticipant(intent.participantId)
+      TradeIntent.SwitchRoomToCurrentMarket -> {
+        val market = mutableUiState.value.quote?.market
+        if (market != null) {
+          activeRoom?.switchRoomMarket(market.id, market.symbol, mutableUiState.value.timeframe)
         }
+      }
+      is TradeIntent.UpdateRoomDisplayName -> activeRoom?.updateDisplayName(intent.displayName)
+      is TradeIntent.SetRoomSharePosition -> activeRoom?.setSharePosition(intent.share)
+      is TradeIntent.SetRoomHidePositionSize -> activeRoom?.setHidePositionSize(intent.hideSize)
+      is TradeIntent.SelectRoomAudioDevice -> activeRoom?.selectAudioDevice(intent.deviceId)
+      TradeIntent.RoomDrawingLockedHint -> activeRoom?.showDrawingLockedNotice()
+      TradeIntent.ClearRoomNotice -> activeRoom?.clearNotice()
+      is TradeIntent.ApplyPositionSetup -> {
+        val decimals = mutableUiState.value.quote?.market?.priceDecimals ?: 2
+        mutableUiState.update {
+          it.copy(
+            orderType = OrderType.LIMIT,
+            limitPriceInput = formatEditablePrice(intent.setup.entryPrice, decimals),
+            takeProfitInput = formatEditablePrice(intent.setup.targetPrice, decimals),
+            stopLossInput = formatEditablePrice(intent.setup.stopPrice, decimals),
+            orderError = null,
+          )
+        }
+      }
+      TradeIntent.ToggleRoomMic -> activeRoom?.toggleMic()
+      TradeIntent.StartRoom -> {
+        val quote = mutableUiState.value.quote
+        if (quote == null) {
+          mutableUiState.update { it.copy(roomError = "Select a market first.") }
+        } else {
+          activeRoom?.startRoom(
+            quote.market.id,
+            quote.market.symbol,
+            mutableUiState.value.timeframe,
+          )
+        }
+      }
+      is TradeIntent.JoinRoom ->
+        activeRoom?.joinRoom(intent.codeOrLink) { marketId ->
+          onIntent(TradeIntent.SelectMarket(marketId))
+        }
+      TradeIntent.LeaveRoom -> activeRoom?.leaveRoom()
+      TradeIntent.EndRoomForEveryone -> activeRoom?.endRoomForEveryone()
+      TradeIntent.ClearRoomError -> activeRoom?.clearError()
     }
   }
 
@@ -1005,6 +1174,18 @@ class TradeViewModel(
   }
 
   private data class ChartKey(val market: String, val timeframe: ChartTimeframe)
+}
+
+internal fun formatEditablePrice(price: Double, priceDecimals: Int): String {
+  if (!price.isFinite() || price <= 0.0) return ""
+  val decimals = priceDecimals.coerceIn(0, 8)
+  val factor = 10.0.pow(decimals)
+  val scaled = (price * factor).roundToLong()
+  if (decimals == 0) return scaled.toString()
+  val factorLong = factor.roundToLong().coerceAtLeast(1L)
+  val whole = scaled / factorLong
+  val frac = (scaled % factorLong).toString().padStart(decimals, '0').trimEnd('0')
+  return if (frac.isEmpty()) whole.toString() else "$whole.$frac"
 }
 
 /**

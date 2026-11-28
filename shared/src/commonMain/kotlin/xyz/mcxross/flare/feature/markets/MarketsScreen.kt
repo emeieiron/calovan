@@ -38,9 +38,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -58,6 +61,7 @@ import androidx.navigationevent.compose.rememberNavigationEventState
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
+import org.koin.compose.currentKoinScope
 import org.koin.compose.viewmodel.koinViewModel
 import xyz.mcxross.flare.data.MarketQuote
 import xyz.mcxross.flare.data.assetKey
@@ -73,6 +77,10 @@ import xyz.mcxross.flare.design.FlareTopBar
 import xyz.mcxross.flare.design.MarketListRow
 import xyz.mcxross.flare.design.MarketListSkeleton
 import xyz.mcxross.flare.design.resolveMarketIdentity
+import xyz.mcxross.flare.feature.trade.JoinRoomSheet
+import xyz.mcxross.flare.feature.trade.TradeRoomClient
+import xyz.mcxross.flare.feature.trade.parseRoomInvite
+import xyz.mcxross.flare.feature.trade.resolveRoomMarketQuote
 import xyz.mcxross.flare.venue.model.MarketKind
 import xyz.mcxross.flare.venue.model.PredictionCategory
 import xyz.mcxross.flare.venue.model.PredictionEvent
@@ -83,12 +91,20 @@ import xyz.mcxross.flare.venue.model.formatPredictionCents
 fun MarketsRoute(
   onMarketClick: (String) -> Unit,
   onPredictionClick: (eventId: String, marketId: String?) -> Unit = { _, _ -> },
+  onJoinRoom: (marketAddress: String?, roomId: String) -> Unit = { _, _ -> },
   modifier: Modifier = Modifier,
   reselections: Flow<Unit> = emptyFlow(),
   viewModel: MarketsViewModel = koinViewModel(),
 ) {
   val state by viewModel.uiState.collectAsStateWithLifecycle()
   val focus = LocalFocusManager.current
+  val scope = rememberCoroutineScope()
+  val koinScope = currentKoinScope()
+  val roomClient = remember(koinScope) { koinScope.getOrNull<TradeRoomClient>() }
+  var showJoinRoomSheet by rememberSaveable { mutableStateOf(false) }
+  var joiningRoom by remember { mutableStateOf(false) }
+  var joinRoomError by remember { mutableStateOf<String?>(null) }
+
   LaunchedEffect(reselections) {
     reselections.collect {
       focus.clearFocus()
@@ -100,8 +116,54 @@ fun MarketsRoute(
     onIntent = viewModel::onIntent,
     onMarketClick = onMarketClick,
     onPredictionClick = onPredictionClick,
+    onOpenJoinRoom = {
+      joinRoomError = null
+      showJoinRoomSheet = true
+    },
     modifier = modifier,
   )
+  if (showJoinRoomSheet) {
+    JoinRoomSheet(
+      joining = joiningRoom,
+      error = joinRoomError,
+      onJoin = { raw ->
+        val invite = parseRoomInvite(raw)
+        if (invite == null) {
+          joinRoomError = "Enter a valid room code or invite link."
+          return@JoinRoomSheet
+        }
+        if (invite.marketId != null || roomClient == null) {
+          showJoinRoomSheet = false
+          joinRoomError = null
+          onJoinRoom(invite.marketId, invite.roomId)
+          return@JoinRoomSheet
+        }
+        joiningRoom = true
+        joinRoomError = null
+        scope.launch {
+          runCatching { roomClient.peekRoom(invite.roomId) }
+            .onSuccess { meta ->
+              joiningRoom = false
+              showJoinRoomSheet = false
+              val resolvedMarketId =
+                resolveRoomMarketQuote(state.quotes, meta.marketId, meta.marketSymbol)?.market?.id
+                  ?: meta.marketId
+              onJoinRoom(resolvedMarketId, meta.roomId)
+            }
+            .onFailure { error ->
+              joiningRoom = false
+              joinRoomError = error.message ?: "Room not found or has ended."
+            }
+        }
+      },
+      onClearError = { joinRoomError = null },
+      onDismiss = {
+        joiningRoom = false
+        joinRoomError = null
+        showJoinRoomSheet = false
+      },
+    )
+  }
 }
 
 @Composable
@@ -110,6 +172,7 @@ fun MarketsScreen(
   onIntent: (MarketsIntent) -> Unit,
   onMarketClick: (String) -> Unit,
   onPredictionClick: (eventId: String, marketId: String?) -> Unit = { _, _ -> },
+  onOpenJoinRoom: () -> Unit = {},
   modifier: Modifier = Modifier,
 ) {
   val focus = LocalFocusManager.current
@@ -148,11 +211,19 @@ fun MarketsScreen(
         FlareTopBar(
           title = "Markets",
           action = {
-            IconButton(
-              { onIntent(MarketsIntent.OpenSearch) },
-              Modifier.size(48.dp).semantics { contentDescription = "Search markets" },
-            ) {
-              Icon(FlareIcons.Search, null, tint = FlareColors.TextPrimary)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+              IconButton(
+                onClick = onOpenJoinRoom,
+                modifier = Modifier.size(48.dp).semantics { contentDescription = "Join live room" },
+              ) {
+                Icon(FlareIcons.Room, null, tint = FlareColors.TextPrimary)
+              }
+              IconButton(
+                { onIntent(MarketsIntent.OpenSearch) },
+                Modifier.size(48.dp).semantics { contentDescription = "Search markets" },
+              ) {
+                Icon(FlareIcons.Search, null, tint = FlareColors.TextPrimary)
+              }
             }
           },
         )

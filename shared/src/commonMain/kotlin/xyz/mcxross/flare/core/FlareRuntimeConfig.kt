@@ -6,10 +6,15 @@ import xyz.mcxross.flare.venue.Network
 data class FlareRuntimeConfig(
   val network: Network = Network.MAINNET,
   val appOrigin: String = "flare://mobile",
+  val roomBaseUrl: String = DEFAULT_ROOM_BASE_URL,
 ) {
   init {
     require(appOrigin == "flare://mobile") {
       "The application origin must match the configured authentication domain"
     }
+  }
+
+  companion object {
+    const val DEFAULT_ROOM_BASE_URL = "https://live.mcxross.xyz"
   }
 }

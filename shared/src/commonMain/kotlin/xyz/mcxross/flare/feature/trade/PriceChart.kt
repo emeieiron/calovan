@@ -10,6 +10,8 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -38,6 +40,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -83,6 +87,8 @@ import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.pow
+import kotlin.math.roundToLong
+import kotlin.time.Clock
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.filterNotNull
@@ -113,6 +119,7 @@ data class ChartPlotMetrics(
   val scrollOffset: Float,
   val minY: Double,
   val maxY: Double,
+  val intervalMs: Long = 60_000L,
 ) {
   val width: Float
     get() = (right - left).coerceAtLeast(1f)
@@ -129,6 +136,16 @@ data class ChartPlotMetrics(
     val safeStep = if (xStep > 0.0) xStep else 1.0
     val safeSpacing = if (xSpacing > 0f) xSpacing else 1f
     return minX + ((x - left - startPadding + scrollOffset) / safeSpacing) * safeStep
+  }
+
+  fun timeToX(timeMs: Long): Float {
+    val stepMs = intervalMs.coerceAtLeast(1L).toDouble()
+    return slotToX(timeMs.toDouble() / stepMs)
+  }
+
+  fun xToTimeMs(x: Float): Long {
+    val stepMs = intervalMs.coerceAtLeast(1L).toDouble()
+    return (xToSlot(x) * stepMs).roundToLong().coerceAtLeast(0L)
   }
 
   fun priceToY(price: Double): Float {
@@ -166,7 +183,8 @@ data class ChartPlotMetrics(
       abs(maxX - other.maxX) < 1e-6 &&
       abs(xStep - other.xStep) < 1e-6 &&
       abs(minY - other.minY) < 1e-9 &&
-      abs(maxY - other.maxY) < 1e-9
+      abs(maxY - other.maxY) < 1e-9 &&
+      intervalMs == other.intervalMs
   }
 }
 
@@ -193,6 +211,10 @@ fun FlarePriceChart(
   rising: Boolean,
   window: ChartWindow,
   modifier: Modifier = Modifier,
+  syncedViewport: RoomViewportSyncTarget? = null,
+  onViewportChanged:
+    ((rightTimeMs: Long, visibleCandles: Double, isUserGesture: Boolean) -> Unit)? =
+    null,
   onReachHistoryStart: () -> Unit = {},
 ) {
   if (candles.isEmpty()) {
@@ -293,16 +315,86 @@ fun FlarePriceChart(
     }
   // A new market or timeframe starts over at its latest candles.
   key(window) {
+    val intervalMs = remember(candles) { candles.firstOrNull()?.timeframe?.durationMs ?: 60_000L }
     val follow = remember { FollowLatest() }
     val viewportFlow = remember { MutableStateFlow<LongRange?>(null) }
-    LaunchedEffect(window, viewportFlow) {
+    val touchTracker = remember { ChartTouchTracker() }
+    val scrollState =
+      rememberVicoScrollState(
+        initialScroll = Scroll.Absolute.End,
+        autoScroll = Scroll.Absolute.End,
+        autoScrollCondition =
+          remember(follow) {
+            AutoScrollCondition { _, newModel ->
+              val latestX = newModel.models.maxOf { it.maxX }
+              val grew = latestX > follow.latestX
+              follow.latestX = latestX
+              grew && follow.atLatest
+            }
+          },
+      )
+    val zoomState =
+      rememberVicoZoomState(
+        initialZoom = InitialZoom,
+        minZoom = WidestZoom,
+        maxZoom = ClosestZoom,
+      )
+    LaunchedEffect(window, viewportFlow, intervalMs) {
+      var lastEmittedRightMs = Long.MIN_VALUE
+      var lastEmittedCount = -1.0
       viewportFlow.filterNotNull().collect { visible ->
         if (window.slots != visible) window.slots = visible
+        val count = (visible.last - visible.first + 1).coerceAtLeast(1).toDouble()
+        val rightTimeMs = visible.last * intervalMs
+        val now = Clock.System.now().toEpochMilliseconds()
+        val isUserGesture =
+          now > touchTracker.programmaticSyncUntilMs && (now - touchTracker.lastTouchMs < 750L)
+        if (
+          rightTimeMs != lastEmittedRightMs || abs(count - lastEmittedCount) > 0.5 || isUserGesture
+        ) {
+          lastEmittedRightMs = rightTimeMs
+          lastEmittedCount = count
+          onViewportChanged?.invoke(rightTimeMs, count, isUserGesture)
+        }
         delay(VIEWPORT_SYNC_THROTTLE_MS)
       }
     }
+    LaunchedEffect(
+      syncedViewport?.generation,
+      syncedViewport?.rightTimeMs,
+      candles.firstOrNull()?.openTimeMs,
+      candles.lastOrNull()?.openTimeMs,
+    ) {
+      val target = syncedViewport ?: return@LaunchedEffect
+      val firstOpen = candles.firstOrNull()?.openTimeMs ?: return@LaunchedEffect
+      val lastOpen = candles.lastOrNull()?.openTimeMs ?: return@LaunchedEffect
+      if (target.rightTimeMs < firstOpen + intervalMs * 20L) {
+        onReachHistoryStart()
+      }
+      val now = Clock.System.now().toEpochMilliseconds()
+      touchTracker.programmaticSyncUntilMs = now + 900L
+      target.visibleCandles?.let { desiredCandles ->
+        val currentCount =
+          window.slots?.let { (it.last - it.first + 1).coerceAtLeast(1).toDouble() }
+            ?: INITIAL_CANDLES.toDouble()
+        val bounded = desiredCandles.coerceIn(12.0, 240.0)
+        if (abs(currentCount - bounded) / bounded > 0.08) {
+          runCatching { zoomState.zoom(Zoom.max(Zoom.Content, Zoom.x(bounded))) }
+        }
+      }
+      val clampedTimeMs = target.rightTimeMs.coerceIn(firstOpen, lastOpen)
+      val targetSlot = clampedTimeMs.toDouble() / intervalMs.coerceAtLeast(1L).toDouble()
+      runCatching {
+        if (target.animate) {
+          scrollState.animateScroll(Scroll.Absolute.x(targetSlot, bias = 1f))
+        } else {
+          scrollState.scroll(Scroll.Absolute.x(targetSlot, bias = 1f))
+        }
+      }
+      touchTracker.programmaticSyncUntilMs = Clock.System.now().toEpochMilliseconds() + 250L
+    }
     val viewportObserver =
-      remember(window, viewportFlow) {
+      remember(window, viewportFlow, intervalMs) {
         object : Decoration {
           override fun drawUnderLayers(context: CartesianDrawingContext) {
             // The measured plot, after Vico applies pan and zoom.
@@ -332,6 +424,7 @@ fun FlarePriceChart(
                 scrollOffset = scrollOffset,
                 minY = yRange.minY,
                 maxY = yRange.maxY,
+                intervalMs = intervalMs,
               )
             if (!metrics.approxEquals(window.plotMetrics)) {
               window.plotMetrics = metrics
@@ -340,15 +433,6 @@ fun FlarePriceChart(
         }
       }
     val decorations = remember(viewportObserver) { listOf(viewportObserver) }
-    val followCondition =
-      remember(follow) {
-        AutoScrollCondition { _, newModel ->
-          val latestX = newModel.models.maxOf { it.maxX }
-          val grew = latestX > follow.latestX
-          follow.latestX = latestX
-          grew && follow.atLatest
-        }
-      }
     CartesianChartHost(
       chart =
         rememberCartesianChart(
@@ -359,24 +443,43 @@ fun FlarePriceChart(
         ),
       model = model,
       modifier =
-        modifier.fillMaxSize().semantics {
-          contentDescription =
-            if (style == ChartStyle.LINE) "Market price line chart" else "Market candlestick chart"
-        },
-      scrollState =
-        rememberVicoScrollState(
-          initialScroll = Scroll.Absolute.End,
-          autoScroll = Scroll.Absolute.End,
-          autoScrollCondition = followCondition,
-        ),
-      zoomState =
-        rememberVicoZoomState(
-          initialZoom = InitialZoom,
-          minZoom = WidestZoom,
-          maxZoom = ClosestZoom,
-        ),
+        modifier
+          .fillMaxSize()
+          .pointerInput(touchTracker) {
+            awaitEachGesture {
+              val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+              if (down.isConsumed) return@awaitEachGesture
+              while (true) {
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+                if (event.changes.any { it.isConsumed }) break
+                if (
+                  event.changes.size > 1 ||
+                    event.changes.any {
+                      it.pressed &&
+                        (it.position - down.position).getDistance() >
+                          viewConfiguration.touchSlop * 0.4f
+                    }
+                ) {
+                  touchTracker.lastTouchMs = Clock.System.now().toEpochMilliseconds()
+                }
+                if (event.changes.none { it.pressed }) break
+              }
+            }
+          }
+          .semantics {
+            contentDescription =
+              if (style == ChartStyle.LINE) "Market price line chart"
+              else "Market candlestick chart"
+          },
+      scrollState = scrollState,
+      zoomState = zoomState,
     )
   }
+}
+
+private class ChartTouchTracker {
+  var lastTouchMs: Long = 0L
+  var programmaticSyncUntilMs: Long = 0L
 }
 
 /** Whether the latest candle is in view, updated as the chart draws. */

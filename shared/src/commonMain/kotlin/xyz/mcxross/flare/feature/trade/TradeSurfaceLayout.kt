@@ -1,14 +1,20 @@
 package xyz.mcxross.flare.feature.trade
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -23,7 +29,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerInputScope
@@ -86,7 +94,6 @@ internal fun TradeSurfaceLayout(
             (remaining * MARKET_CONTEXT_FRACTION).roundToInt(),
           )
         if (currentStage == TradeStage.MARKET) return@derivedStateOf currentStage to marketCap
-        // Until the new body has measured itself, hold the chart where it is.
         val natural = naturalBodyHeight().takeIf { it > 0 } ?: return@derivedStateOf null
         val floor = minOf(with(density) { MinContext.roundToPx() }, remaining / 3)
         currentStage to (remaining - natural).coerceIn(floor, maxOf(floor, marketCap))
@@ -100,8 +107,6 @@ internal fun TradeSurfaceLayout(
       .collectLatest { (targetStage, height) ->
         when {
           contextHeight.value < 0f -> contextHeight.snapTo(height.toFloat())
-          // Stage changes share the pull and page timing; content growing in place follows on a
-          // spring.
           targetStage != lastStage -> contextHeight.animateTo(height.toFloat(), tween(280))
           else ->
             contextHeight.animateTo(height.toFloat(), spring(stiffness = Spring.StiffnessMediumLow))
@@ -126,8 +131,6 @@ internal fun TradeSurfaceLayout(
       if (contextHeight.value >= 0f) contextHeight.value.roundToInt()
       else minOf(MarketContextLimit.roundToPx(), (remaining * MARKET_CONTEXT_FRACTION).roundToInt())
     val contextH = contextHeightPx.coerceIn(0, remaining)
-    // A pull grows the chart and slides the body down without resizing it, so the form never
-    // reflows.
     val pull = pullOffset().roundToInt().coerceIn(0, remaining - contextH)
     val header = measurables[0].measure(Constraints.fixed(width, contextH + pull))
     val content = measurables[1].measure(Constraints.fixed(width, remaining - contextH))
@@ -146,16 +149,25 @@ internal fun MarketContext(
   stage: TradeStage,
   window: ChartWindow,
   onReachHistoryStart: () -> Unit = {},
+  onViewportChanged:
+    ((rightTimeMs: Long, visibleCandles: Double, isUserGesture: Boolean) -> Unit)? =
+    null,
   onEnterRoomDrawingEdit: () -> Unit = {},
+  onDrawingLockedHint: () -> Unit = {},
   onCloseRoomDrawingEdit: () -> Unit = {},
   onSelectRoomDrawTool: (ChartDrawTool) -> Unit = {},
+  onBeginRoomDrawingDrag: (String, SyncedChartDrawing?) -> Unit = { _, _ -> },
+  onEndRoomDrawingDrag: (String, SyncedChartDrawing?, Boolean) -> Unit = { _, _, _ -> },
   onUpsertRoomDrawing: (SyncedChartDrawing) -> Unit = {},
   onUndoRoomDrawing: () -> Unit = {},
+  onUndoRecentDelete: () -> Unit = {},
   onRemoveRoomDrawing: (String) -> Unit = {},
+  onFollowPresenter: () -> Unit = {},
+  onJumpToTime: (Long) -> Unit = {},
+  onUsePositionSetup: (SyncedChartDrawing.PositionSetup) -> Unit = {},
   onToggleStyle: () -> Unit = {},
 ) {
   val quote = state.quote ?: return
-  // Only the text keeps the screen gutter; the chart runs to the screen edges.
   BoxWithConstraints(Modifier.fillMaxSize()) {
     val contextHeight = maxHeight
     val expansion by
@@ -201,16 +213,36 @@ internal fun MarketContext(
         DeltaLabel(formatPercent(quote.changePercent24h), positive = quote.changePercent24h >= 0)
       }
       var selectedDrawingId by remember { mutableStateOf<String?>(null) }
+      val density = LocalDensity.current
+      val handleHitRadiusPx = with(density) { 28.dp.toPx() }
+      val bodyHitRadiusPx = with(density) { 18.dp.toPx() }
+      val minSetupWidthPx = with(density) { 36.dp.toPx() }
       Box(Modifier.fillMaxWidth().weight(1f).clipToBounds()) {
         if (state.chartLoading)
           PriceChartSkeleton(Modifier.fillMaxSize(), chartStyle = state.chartStyle)
         else {
           val room = state.room
+          val latestRoom by rememberUpdatedState(room)
+          val latestMetrics by rememberUpdatedState(window.plotMetrics)
+          val canDoubleTapToggle: (Offset) -> Boolean = { pos ->
+            val m = latestMetrics
+            val r = latestRoom
+            if (m == null || r == null) true
+            else
+              findDrawingTarget(
+                drawings = r.drawings,
+                metrics = m,
+                pointer = pos,
+                handleHitRadiusPx = handleHitRadiusPx,
+                bodyHitRadiusPx = bodyHitRadiusPx,
+                minSetupWidthPx = minSetupWidthPx,
+              ) == null
+          }
           val chartContainerModifier =
             Modifier.fillMaxSize()
               .then(
                 if (stage == TradeStage.MARKET && room?.editingDrawings != true)
-                  Modifier.onDoubleTap(onToggleStyle)
+                  Modifier.onDoubleTapIf(canDoubleTapToggle, onToggleStyle)
                 else Modifier,
               )
               .then(
@@ -219,10 +251,15 @@ internal fun MarketContext(
                     room = room,
                     window = window,
                     localAuthorId =
-                      state.tradingAccountAddress ?: state.tradingKeyAddress ?: "self",
+                      room.participantId.ifBlank {
+                        state.tradingAccountAddress ?: state.tradingKeyAddress ?: "self"
+                      },
                     selectedDrawingId = selectedDrawingId,
                     onEnterEditMode = onEnterRoomDrawingEdit,
+                    onDrawingLockedHint = onDrawingLockedHint,
                     onSelectDrawing = { selectedDrawingId = it },
+                    onBeginDrag = onBeginRoomDrawingDrag,
+                    onEndDrag = onEndRoomDrawingDrag,
                     onUpsertDrawing = onUpsertRoomDrawing,
                     onRemoveDrawing = onRemoveRoomDrawing,
                   )
@@ -237,6 +274,8 @@ internal fun MarketContext(
               rising = quote.changePercent24h >= 0,
               window = window,
               modifier = Modifier.fillMaxSize(),
+              syncedViewport = if (room != null) state.roomViewportSyncTarget else null,
+              onViewportChanged = onViewportChanged,
               onReachHistoryStart = onReachHistoryStart,
             )
             if (room != null) {
@@ -245,20 +284,47 @@ internal fun MarketContext(
                 window = window,
                 priceDecimals = quote.market.priceDecimals,
                 selectedDrawingId = selectedDrawingId,
+                showTradeActions = stage == TradeStage.MARKET,
+                onFollowPresenter = onFollowPresenter,
+                onJumpToTime = onJumpToTime,
+                onUsePositionSetup = onUsePositionSetup,
+                onUndoRecentDelete = onUndoRecentDelete,
                 modifier = Modifier.fillMaxSize(),
               )
             }
           }
           if (room != null) {
             RoomDrawingToolRail(
-              visible = room.editingDrawings,
+              visible = room.editingDrawings && room.canEditDrawings,
               activeTool = room.activeTool,
-              canUndo = room.drawings.isNotEmpty(),
+              canUndo = room.canUndo,
               onSelectTool = onSelectRoomDrawTool,
               onUndo = onUndoRoomDrawing,
               onDone = onCloseRoomDrawingEdit,
               modifier = Modifier.align(Alignment.CenterStart).padding(start = 10.dp),
             )
+            androidx.compose.animation.AnimatedVisibility(
+              visible = room.notice != null,
+              modifier = Modifier.align(Alignment.TopCenter).padding(top = 6.dp),
+              enter = fadeIn(tween(150)),
+              exit = fadeOut(tween(180)),
+            ) {
+              room.notice?.let { noticeText ->
+                Box(
+                  Modifier.clip(CircleShape)
+                    .background(FlareColors.Surface.copy(alpha = 0.94f))
+                    .border(1.dp, FlareColors.BorderDefault, CircleShape)
+                    .padding(horizontal = 12.dp, vertical = 5.dp),
+                ) {
+                  Text(
+                    noticeText,
+                    color = FlareColors.TextPrimary,
+                    style = MaterialTheme.typography.labelSmall,
+                    maxLines = 1,
+                  )
+                }
+              }
+            }
           }
         }
       }
@@ -267,18 +333,23 @@ internal fun MarketContext(
 }
 
 /**
- * A double-tap switches line and candles, a shortcut for the toggle under the chart. The chart
- * consumes its own touches for scrubbing, so taps are watched on the way down, before it sees them,
- * and left unconsumed.
+ * A double-tap switches line and candles, a shortcut for the toggle under the chart. Skips toggles
+ * when the tap lands on a room chart annotation so drawing taps stay quiet.
  */
 @Composable
-private fun Modifier.onDoubleTap(action: () -> Unit): Modifier {
-  // Live prices recompose this often; the gesture must survive that between two taps.
+private fun Modifier.onDoubleTapIf(
+  shouldTrigger: (Offset) -> Boolean,
+  action: () -> Unit,
+): Modifier {
+  val currentShouldTrigger by rememberUpdatedState(shouldTrigger)
   val currentAction by rememberUpdatedState(action)
-  return pointerInput(Unit) { detectDoubleTap { currentAction() } }
+  return pointerInput(Unit) { detectDoubleTapIf(currentShouldTrigger) { currentAction() } }
 }
 
-private suspend fun PointerInputScope.detectDoubleTap(action: () -> Unit) {
+private suspend fun PointerInputScope.detectDoubleTapIf(
+  shouldTrigger: (Offset) -> Boolean,
+  action: () -> Unit,
+) {
   var lastTapUp = 0L
   awaitEachGesture {
     val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
@@ -286,7 +357,7 @@ private suspend fun PointerInputScope.detectDoubleTap(action: () -> Unit) {
     val isTap =
       up.uptimeMillis - down.uptimeMillis < viewConfiguration.longPressTimeoutMillis &&
         (up.position - down.position).getDistance() < viewConfiguration.touchSlop
-    if (!isTap) {
+    if (!isTap || !shouldTrigger(down.position)) {
       lastTapUp = 0L
     } else if (down.uptimeMillis - lastTapUp <= viewConfiguration.doubleTapTimeoutMillis) {
       lastTapUp = 0L

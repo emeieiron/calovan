@@ -47,6 +47,7 @@ kotlin {
       implementation(libs.compose.uiToolingPreview)
       implementation(libs.compose.uiTooling)
       implementation(libs.ktor.client.okhttp)
+      implementation(libs.cloudflare.realtimekit.core)
     }
     commonMain.dependencies {
       implementation(project(":decimals"))

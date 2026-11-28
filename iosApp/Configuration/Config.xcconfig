@@ -1,6 +1,7 @@
 // Settings every Flare build shares. Each exchange's xcconfig (Decibel.xcconfig, …) includes this
 // file and names its own app.
 TEAM_ID=
+FLARE_ROOMS_URL=https:/$()/live.mcxross.xyz
 
 INFOPLIST_KEY_NSFaceIDUsageDescription=Flare uses Face ID to unlock wallet signing keys.
 KOTLIN_FRAMEWORK_BUILD_TYPE[config=Debug]=debug

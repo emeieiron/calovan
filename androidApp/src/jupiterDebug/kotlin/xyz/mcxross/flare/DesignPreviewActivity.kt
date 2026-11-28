@@ -29,9 +29,15 @@ import xyz.mcxross.flare.design.FlareTheme
 import xyz.mcxross.flare.design.LocalTransactionExplorer
 import xyz.mcxross.flare.design.LocalVenue
 import xyz.mcxross.flare.design.TransactionExplorer
+import xyz.mcxross.flare.feature.markets.MarketInstrumentFilter
+import xyz.mcxross.flare.feature.markets.MarketPageKey
+import xyz.mcxross.flare.feature.markets.MarketsIntent
+import xyz.mcxross.flare.feature.markets.MarketsScreen
+import xyz.mcxross.flare.feature.markets.MarketsUiState
 import xyz.mcxross.flare.feature.onboarding.LocalCredentialParser
 import xyz.mcxross.flare.feature.trade.ChartDrawTool
 import xyz.mcxross.flare.feature.trade.ChartStyle
+import xyz.mcxross.flare.feature.trade.JoinRoomSheet
 import xyz.mcxross.flare.feature.trade.RoomParticipant
 import xyz.mcxross.flare.feature.trade.SyncedChartDrawing
 import xyz.mcxross.flare.feature.trade.SyncedRoomPosition
@@ -79,12 +85,28 @@ private fun JupiterPreviewScreens(
   onBack: () -> Unit,
 ) {
   val candles = remember { previewCandles() }
-  val quote = remember { previewBtcQuote() }
+  val quotes = remember { listOf(previewBtcQuote(), previewSolQuote()) }
+  var activeScreen by remember { mutableStateOf(initialScreen) }
+  var showJoinSheet by remember { mutableStateOf(false) }
+  var marketsState by remember {
+    mutableStateOf(
+      MarketsUiState(
+        quotes = quotes,
+        pageQuotes =
+          mapOf(
+            MarketPageKey(MarketInstrumentFilter.PERPETUALS, favoritesOnly = true) to quotes,
+            MarketPageKey(MarketInstrumentFilter.PERPETUALS, favoritesOnly = false) to quotes,
+          ),
+        loading = false,
+        stale = false,
+      ),
+    )
+  }
   var trade by remember {
     mutableStateOf(
       TradeUiState(
-        quote = quote,
-        marketDetails = previewBook(quote),
+        quote = quotes.first(),
+        marketDetails = previewBook(quotes.first()),
         candles = candles,
         timeframe = ChartTimeframe.ONE_MINUTE,
         stale = false,
@@ -94,7 +116,7 @@ private fun JupiterPreviewScreens(
         tradingKeyAddress = "preview",
         tradingEnabled = true,
         quoteBalance = 10_000.0,
-        room = if (initialScreen == "room") previewRoomState() else null,
+        room = if (initialScreen == "room") previewRoomState(candles) else null,
       ),
     )
   }
@@ -108,35 +130,81 @@ private fun JupiterPreviewScreens(
       )
     }
     Box(Modifier.weight(1f)) {
-      TradeScreen(
-        state = trade,
-        onIntent = { intent ->
-          trade =
-            when (intent) {
-              is TradeIntent.SelectChartStyle -> trade.copy(chartStyle = intent.style)
-              is TradeIntent.SelectTimeframe -> trade.copy(timeframe = intent.timeframe)
-              TradeIntent.ToggleRsi -> trade.copy(showRsi = !trade.showRsi)
-              TradeIntent.ToggleMacd -> trade.copy(showMacd = !trade.showMacd)
-              TradeIntent.ToggleRoomDrawingEdit ->
-                trade.copy(
-                  room = trade.room?.let { it.copy(editingDrawings = !it.editingDrawings) },
-                )
-              is TradeIntent.SetRoomDrawingEdit ->
-                trade.copy(room = trade.room?.let { it.copy(editingDrawings = intent.editing) })
-              is TradeIntent.SelectRoomDrawTool ->
-                trade.copy(room = trade.room?.copy(activeTool = intent.tool))
-              is TradeIntent.UpsertRoomDrawing ->
-                trade.copy(room = trade.room?.upsertDrawing(intent.drawing))
-              is TradeIntent.RemoveRoomDrawing ->
-                trade.copy(room = trade.room?.removeDrawing(intent.drawingId))
-              is TradeIntent.SyncRoomState -> trade.copy(room = intent.room)
-              TradeIntent.ToggleRoomMic ->
-                trade.copy(room = trade.room?.let { it.copy(micMuted = !it.micMuted) })
-              else -> trade
-            }
-        },
-        onBack = onBack,
-      )
+      if (activeScreen == "markets") {
+        MarketsScreen(
+          state = marketsState,
+          onIntent = { intent ->
+            marketsState =
+              when (intent) {
+                MarketsIntent.OpenSearch -> marketsState.copy(searching = true)
+                MarketsIntent.CloseSearch -> marketsState.copy(searching = false, query = "")
+                is MarketsIntent.Search -> marketsState.copy(query = intent.value)
+                else -> marketsState
+              }
+          },
+          onMarketClick = { marketId ->
+            val picked = quotes.firstOrNull { it.market.id == marketId } ?: quotes.first()
+            trade = trade.copy(quote = picked, marketDetails = previewBook(picked))
+            activeScreen = "trade"
+          },
+          onOpenJoinRoom = { showJoinSheet = true },
+        )
+        if (showJoinSheet) {
+          JoinRoomSheet(
+            joining = false,
+            error = null,
+            onJoin = { raw ->
+              val roomId = xyz.mcxross.flare.feature.trade.parseRoomInvite(raw)?.roomId ?: "DEMO01"
+              trade = trade.copy(room = previewRoomState(candles).copy(roomId = roomId))
+              showJoinSheet = false
+              activeScreen = "room"
+            },
+            onClearError = {},
+            onDismiss = { showJoinSheet = false },
+          )
+        }
+      } else {
+        TradeScreen(
+          state = trade,
+          onIntent = { intent ->
+            trade =
+              when (intent) {
+                is TradeIntent.SelectChartStyle -> trade.copy(chartStyle = intent.style)
+                is TradeIntent.SelectTimeframe -> trade.copy(timeframe = intent.timeframe)
+                TradeIntent.ToggleRsi -> trade.copy(showRsi = !trade.showRsi)
+                TradeIntent.ToggleMacd -> trade.copy(showMacd = !trade.showMacd)
+                TradeIntent.ToggleRoomDrawingEdit ->
+                  trade.copy(
+                    room = trade.room?.let { it.copy(editingDrawings = !it.editingDrawings) },
+                  )
+                is TradeIntent.SetRoomDrawingEdit ->
+                  trade.copy(room = trade.room?.let { it.copy(editingDrawings = intent.editing) })
+                is TradeIntent.SelectRoomDrawTool ->
+                  trade.copy(room = trade.room?.copy(activeTool = intent.tool))
+                is TradeIntent.UpsertRoomDrawing ->
+                  trade.copy(room = trade.room?.upsertDrawing(intent.drawing))
+                is TradeIntent.RemoveRoomDrawing ->
+                  trade.copy(room = trade.room?.removeDrawing(intent.drawingId))
+                TradeIntent.ToggleRoomMic ->
+                  trade.copy(room = trade.room?.let { it.copy(micMuted = !it.micMuted) })
+                TradeIntent.StartRoom ->
+                  trade.copy(
+                    room = previewRoomState(candles).copy(roomId = "FLR82K", isHost = true),
+                  )
+                is TradeIntent.JoinRoom -> {
+                  val id =
+                    xyz.mcxross.flare.feature.trade.parseRoomInvite(intent.codeOrLink)?.roomId
+                      ?: "FLR82K"
+                  trade.copy(room = previewRoomState(candles).copy(roomId = id, isHost = false))
+                }
+                TradeIntent.LeaveRoom -> trade.copy(room = null)
+                TradeIntent.ClearRoomError -> trade.copy(roomError = null)
+                else -> trade
+              }
+          },
+          onBack = onBack,
+        )
+      }
     }
   }
 }
@@ -173,6 +241,28 @@ private fun previewBtcQuote() =
     fundingRateBps = 0.012,
   )
 
+private fun previewSolQuote() =
+  MarketQuote(
+    market =
+      Market(
+        id = "SOL-PERP",
+        symbol = "SOL",
+        displayName = "SOL-PERP",
+        kind = MarketKind.PERP,
+        category = "crypto",
+        priceDecimals = 2,
+        sizeDecimals = 3,
+        maxLeverage = 100,
+        isolatedOnly = false,
+        rules = PreviewOrderRules,
+      ),
+    markPrice = 186.42,
+    changePercent24h = 4.18,
+    volume24h = 94_200_000.0,
+    openInterest = 31_600_000.0,
+    fundingRateBps = 0.010,
+  )
+
 private fun previewCandles(): List<Candle> =
   List(180) { index ->
     val close = 65_890.0 + index * 8.4 + sin(index * 0.19) * 175 + sin(index * 0.71) * 45
@@ -200,13 +290,16 @@ private fun previewBook(quote: MarketQuote) =
     stale = false,
   )
 
-private fun previewRoomState(): TradeRoomState {
+private fun previewRoomState(candles: List<Candle>): TradeRoomState {
+  val lastTime = candles.lastOrNull()?.openTimeMs ?: (180L * 60_000L)
+  val startTime = (lastTime - 28L * 60_000L).coerceAtLeast(0L)
+  val setupStart = (lastTime - 18L * 60_000L).coerceAtLeast(0L)
   return TradeRoomState(
     roomId = "btc-room-preview",
     connected = true,
     participants =
       listOf(
-        RoomParticipant("peer-1", avatarSeed = 101),
+        RoomParticipant("peer-1", avatarSeed = 101, isHost = true),
         RoomParticipant("peer-2", avatarSeed = 212),
         RoomParticipant("peer-3", avatarSeed = 333),
         RoomParticipant("peer-4", avatarSeed = 404),
@@ -216,20 +309,20 @@ private fun previewRoomState(): TradeRoomState {
       listOf(
         SyncedChartDrawing.TrendLine(
           id = "trend-up",
-          startX = 0.40,
-          startY = 0.56,
-          endX = 0.69,
-          endY = 0.34,
+          startTimeMs = startTime,
+          startPrice = 67_050.0,
+          endTimeMs = lastTime,
+          endPrice = 67_580.0,
           authorId = "peer-2",
           updatedAtMs = 1_790_518_610_000L,
         ),
         SyncedChartDrawing.PositionSetup(
           id = "setup-btc-long",
-          startX = 0.65,
-          endX = 0.99,
-          entryY = 0.48,
-          targetY = 0.14,
-          stopY = 0.69,
+          startTimeMs = setupStart,
+          endTimeMs = lastTime,
+          entryPrice = 67_320.0,
+          targetPrice = 67_840.0,
+          stopPrice = 67_060.0,
           authorId = "peer-1",
           updatedAtMs = 1_790_518_620_000L,
         ),

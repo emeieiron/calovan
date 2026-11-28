@@ -125,6 +125,9 @@ data class FlarePreferences(
   /** Whether the person turned builder support on for the wallet, which new accounts follow. */
   val builderOptedIn: Boolean = false,
   val spotBuilderOptedIn: Boolean = false,
+  val roomDisplayName: String? = null,
+  val roomSharePosition: Boolean = true,
+  val roomHidePositionSize: Boolean = true,
 )
 
 /**
@@ -177,6 +180,9 @@ class AppPreferences(private val dataStore: DataStore<Preferences>) {
           spotBuilderApproved = active?.carriesBuilderFee(spot = true) ?: false,
           builderOptedIn = active?.builderApproved ?: false,
           spotBuilderOptedIn = active?.spotBuilderApproved ?: false,
+          roomDisplayName = preferences[RoomDisplayNameKey],
+          roomSharePosition = preferences[RoomSharePositionKey] ?: true,
+          roomHidePositionSize = preferences[RoomHidePositionSizeKey] ?: true,
         )
       }
       .onEach { lastEmitted.value = it }
@@ -328,6 +334,21 @@ class AppPreferences(private val dataStore: DataStore<Preferences>) {
 
   suspend fun setSpotWatchlistSeeded(seeded: Boolean) {
     dataStore.edit { it[SpotWatchlistSeededKey] = seeded }
+  }
+
+  suspend fun setRoomDisplayName(name: String?) {
+    val clean = name?.trim()?.take(32)?.takeIf { it.isNotEmpty() }
+    dataStore.edit {
+      if (clean == null) it.remove(RoomDisplayNameKey) else it[RoomDisplayNameKey] = clean
+    }
+  }
+
+  suspend fun setRoomSharePosition(enabled: Boolean) {
+    dataStore.edit { it[RoomSharePositionKey] = enabled }
+  }
+
+  suspend fun setRoomHidePositionSize(hidden: Boolean) {
+    dataStore.edit { it[RoomHidePositionSizeKey] = hidden }
   }
 
   suspend fun installationId(): String {
@@ -604,6 +625,9 @@ class AppPreferences(private val dataStore: DataStore<Preferences>) {
     val ApiWalletAddressKey = stringPreferencesKey("api_wallet_address")
     val OwnerBackupConfirmedKey = booleanPreferencesKey("owner_backup_confirmed")
     val SelectedSubaccountKey = stringPreferencesKey("selected_subaccount")
+    val RoomDisplayNameKey = stringPreferencesKey("room_display_name")
+    val RoomSharePositionKey = booleanPreferencesKey("room_share_position")
+    val RoomHidePositionSizeKey = booleanPreferencesKey("room_hide_position_size")
   }
 }
 

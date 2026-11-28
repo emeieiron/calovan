@@ -24,6 +24,8 @@ val flareHyperliquidBuilderAddress =
 // RPC/referral overrides for local development.
 val flareJupiterWorkerUrl =
   providers.gradleProperty("flareJupiterWorkerUrl").orElse("https://jupiter.mcxross.xyz")
+val flareRoomsUrl =
+  providers.gradleProperty("flareRoomsUrl").orElse("https://live.mcxross.xyz")
 val flareJupiterRpcUrl = providers.gradleProperty("flareJupiterRpcUrl").orElse("")
 val flareJupiterReferralAccount =
   providers.gradleProperty("flareJupiterReferralAccount").orElse("")
@@ -76,6 +78,7 @@ kotlin {
 }
 
 dependencies {
+  coreLibraryDesugaring(libs.desugar.jdk.libs)
   implementation(project(":shared"))
 
   implementation(libs.androidx.activity.compose)
@@ -110,6 +113,12 @@ android {
     targetSdk {
       version = release(libs.versions.android.targetSdk.get().toInt())
     }
+    resValue("string", "flare_rooms_url", flareRoomsUrl.get())
+    if (releaseSigned) {
+      check(flareRoomsUrl.get().startsWith("https://")) {
+        "A signed release needs an HTTPS flareRoomsUrl, not ${flareRoomsUrl.get()}"
+      }
+    }
   }
   // One app per exchange: each flavor links its :venue-* module, provides VenueEntry from
   // src/<flavor>, and installs under its own application ID.
@@ -120,6 +129,7 @@ android {
       applicationId = "xyz.mcxross.flare.decibel"
       versionCode = decibelVersion.code
       versionName = decibelVersion.name
+      manifestPlaceholders["flareVenueScheme"] = "flare-decibel"
       resValue("string", "flare_worker_url", flareWorkerUrl.get())
       resValue("string", "flare_builder_address", flareBuilderAddress.get())
       if (releaseSigned) {
@@ -134,6 +144,7 @@ android {
       applicationId = "xyz.mcxross.flare.hyperliquid"
       versionCode = hyperliquidVersion.code
       versionName = hyperliquidVersion.name
+      manifestPlaceholders["flareVenueScheme"] = "flare-hyperliquid"
       resValue("string", "flare_hyperliquid_builder_address", flareHyperliquidBuilderAddress.get())
     }
     create("jupiter") {
@@ -141,6 +152,7 @@ android {
       applicationId = "xyz.mcxross.flare.jupiter"
       versionCode = jupiterVersion.code
       versionName = jupiterVersion.name
+      manifestPlaceholders["flareVenueScheme"] = "flare-jupiter"
       resValue("string", "flare_jupiter_worker_url", flareJupiterWorkerUrl.get())
       resValue("string", "flare_jupiter_rpc_url", flareJupiterRpcUrl.get())
       resValue("string", "flare_jupiter_referral_account", flareJupiterReferralAccount.get())
@@ -184,6 +196,7 @@ android {
     }
   }
   compileOptions {
+    isCoreLibraryDesugaringEnabled = true
     sourceCompatibility = JavaVersion.VERSION_11
     targetCompatibility = JavaVersion.VERSION_11
   }

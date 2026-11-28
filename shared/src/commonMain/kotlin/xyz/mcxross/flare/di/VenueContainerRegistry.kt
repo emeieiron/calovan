@@ -91,6 +91,7 @@ class VenueContainerRegistry(
   val root: FlareAppRoot,
   private val storageProvider: VenueStorageProvider,
   private val namespaceForVenue: (Venue) -> VenueStorageNamespace,
+  private val roomBaseUrl: String = FlareRuntimeConfig.DEFAULT_ROOM_BASE_URL,
 ) {
   private val containers = mutableMapOf<VenueStorageNamespace, VenueContainer>()
 
@@ -98,7 +99,8 @@ class VenueContainerRegistry(
     val namespace = namespaceForVenue(venue)
     return containers.getOrPut(namespace) {
       val storage = storageProvider.storageFor(venue, namespace)
-      val runtime = FlareRuntimeConfig(network = venue.descriptor.network)
+      val runtime =
+        FlareRuntimeConfig(network = venue.descriptor.network, roomBaseUrl = roomBaseUrl)
       val application = koinApplication {
         modules(flareVenueModule(root = root, venue = venue, runtime = runtime, storage = storage))
       }

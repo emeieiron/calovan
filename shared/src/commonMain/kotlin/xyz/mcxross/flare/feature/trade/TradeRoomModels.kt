@@ -2,6 +2,7 @@ package xyz.mcxross.flare.feature.trade
 
 import androidx.compose.runtime.Immutable
 import kotlin.math.abs
+import xyz.mcxross.flare.venue.model.ChartTimeframe
 
 /**
  * A person currently inside the collaborative room. Only [MAX_VISIBLE_ROOM_AVATARS] portraits
@@ -12,97 +13,107 @@ data class RoomParticipant(
   val id: String,
   val avatarSeed: Int,
   val avatarUrl: String? = null,
+  val displayName: String? = null,
+  val venue: String? = null,
+  val isHost: Boolean = false,
 )
 
 /**
- * Shared chart annotations synchronized across every room member in normalized chart viewport
- * coordinates (`0.0..1.0` across plot width and height) so placed tools stay fixed on screen while
- * chart history scrolls underneath and read live prices from the visible scale.
+ * Shared chart annotations synchronized across every room member in domain coordinates (`timeMs`
+ * epoch milliseconds on X and USD `price` on Y) so drawings anchor to the exact same candles and
+ * prices on every device and timeframe.
  */
 @Immutable
 sealed interface SyncedChartDrawing {
   val id: String
   val authorId: String
   val updatedAtMs: Long
+  val revision: Long
 
   @Immutable
   data class HorizontalLevel(
     override val id: String,
-    val y: Double,
+    val price: Double,
     override val authorId: String,
     override val updatedAtMs: Long = 0L,
+    override val revision: Long = 0L,
   ) : SyncedChartDrawing
 
   @Immutable
   data class TrendLine(
     override val id: String,
-    val startX: Double,
-    val startY: Double,
-    val endX: Double,
-    val endY: Double,
+    val startTimeMs: Long,
+    val startPrice: Double,
+    val endTimeMs: Long,
+    val endPrice: Double,
     override val authorId: String,
     override val updatedAtMs: Long = 0L,
+    override val revision: Long = 0L,
   ) : SyncedChartDrawing
 
   @Immutable
   data class PositionSetup(
     override val id: String,
-    val startX: Double,
-    val endX: Double,
-    val entryY: Double,
-    val targetY: Double,
-    val stopY: Double,
+    val startTimeMs: Long,
+    val endTimeMs: Long,
+    val entryPrice: Double,
+    val targetPrice: Double,
+    val stopPrice: Double,
     override val authorId: String,
     override val updatedAtMs: Long = 0L,
+    override val revision: Long = 0L,
   ) : SyncedChartDrawing {
     val isLong: Boolean
-      get() = targetY <= entryY
+      get() = targetPrice >= entryPrice
 
     val riskRewardRatio: Double?
       get() {
-        val risk = abs(stopY - entryY)
-        val reward = abs(entryY - targetY)
+        val risk = abs(entryPrice - stopPrice)
+        val reward = abs(targetPrice - entryPrice)
         return if (risk > 1e-9) reward / risk else null
       }
 
-    fun targetPercent(entryPrice: Double, targetPrice: Double): Double =
-      if (entryPrice > 0.0) ((targetPrice - entryPrice) / entryPrice) * 100.0 else 0.0
+    val targetPercent: Double
+      get() = if (entryPrice > 0.0) ((targetPrice - entryPrice) / entryPrice) * 100.0 else 0.0
 
-    fun stopPercent(entryPrice: Double, stopPrice: Double): Double =
-      if (entryPrice > 0.0) ((stopPrice - entryPrice) / entryPrice) * 100.0 else 0.0
+    val stopPercent: Double
+      get() = if (entryPrice > 0.0) ((stopPrice - entryPrice) / entryPrice) * 100.0 else 0.0
   }
 
   @Immutable
   data class Rectangle(
     override val id: String,
-    val startX: Double,
-    val startY: Double,
-    val endX: Double,
-    val endY: Double,
+    val startTimeMs: Long,
+    val startPrice: Double,
+    val endTimeMs: Long,
+    val endPrice: Double,
     override val authorId: String,
     override val updatedAtMs: Long = 0L,
+    override val revision: Long = 0L,
   ) : SyncedChartDrawing
 
   @Immutable
   data class FibRetracement(
     override val id: String,
-    val startX: Double,
-    val startY: Double,
-    val endX: Double,
-    val endY: Double,
+    val startTimeMs: Long,
+    val startPrice: Double,
+    val endTimeMs: Long,
+    val endPrice: Double,
     override val authorId: String,
     override val updatedAtMs: Long = 0L,
+    override val revision: Long = 0L,
   ) : SyncedChartDrawing
 
   @Immutable
   data class PriceRange(
     override val id: String,
-    val startX: Double,
-    val startY: Double,
-    val endX: Double,
-    val endY: Double,
+    val startTimeMs: Long,
+    val startPrice: Double,
+    val endTimeMs: Long,
+    val endPrice: Double,
     override val authorId: String,
     override val updatedAtMs: Long = 0L,
+    override val revision: Long = 0L,
   ) : SyncedChartDrawing
 }
 
@@ -118,8 +129,30 @@ data class SyncedRoomPosition(
   val isLong: Boolean,
   val entryPrice: Double,
   val leverage: Int,
-  val sizeLabel: String,
+  val sizeLabel: String? = null,
   val isSelf: Boolean = false,
+)
+
+@Immutable
+data class RoomViewportState(
+  val timeframe: ChartTimeframe,
+  val rightTimeMs: Long? = null,
+  val visibleCandles: Double? = null,
+  val updatedAtMs: Long = 0L,
+)
+
+@Immutable
+data class RoomViewportSyncTarget(
+  val generation: Long,
+  val rightTimeMs: Long,
+  val visibleCandles: Double? = null,
+  val animate: Boolean = true,
+)
+
+@Immutable
+data class RoomAudioDevice(
+  val id: String,
+  val label: String,
 )
 
 enum class ChartDrawTool {
@@ -134,14 +167,44 @@ enum class ChartDrawTool {
 @Immutable
 data class TradeRoomState(
   val roomId: String,
+  val marketId: String? = null,
+  val marketSymbol: String? = null,
+  val participantId: String = "",
+  val participantToken: String? = null,
+  val ownerId: String = "",
+  val presenterId: String = "",
+  val isHost: Boolean = false,
   val connected: Boolean = true,
+  val hostOnlyDraw: Boolean = false,
+  val locked: Boolean = false,
+  val followingPresenter: Boolean = true,
+  val presenterViewport: RoomViewportState? = null,
+  val sharePosition: Boolean = true,
+  val hidePositionSize: Boolean = true,
+  val selfDisplayName: String? = null,
   val participants: List<RoomParticipant> = emptyList(),
   val drawings: List<SyncedChartDrawing> = emptyList(),
   val positions: List<SyncedRoomPosition> = emptyList(),
+  val editingLocks: Map<String, String> = emptyMap(),
+  val canUndo: Boolean = false,
+  val recentDeletedDrawing: SyncedChartDrawing? = null,
   val editingDrawings: Boolean = false,
   val activeTool: ChartDrawTool = ChartDrawTool.TREND_LINE,
   val micMuted: Boolean = false,
+  val voiceStatus: RoomVoiceStatus = RoomVoiceStatus.IDLE,
+  val voiceError: String? = null,
+  val activeSpeakerId: String? = null,
+  val unmutedParticipantIds: Set<String> = emptySet(),
+  val audioDevices: List<RoomAudioDevice> = emptyList(),
+  val selectedAudioDeviceId: String? = null,
+  val notice: String? = null,
 ) {
+  val isPresenter: Boolean
+    get() = presenterId.isNotBlank() && presenterId == participantId
+
+  val canEditDrawings: Boolean
+    get() = !hostOnlyDraw || isHost
+
   val visibleAvatars: List<RoomParticipant>
     get() = participants.take(MAX_VISIBLE_ROOM_AVATARS)
 

@@ -2,9 +2,11 @@ package xyz.mcxross.flare.di
 
 import coil3.ImageLoader
 import coil3.PlatformContext
+import xyz.mcxross.flare.core.FlareRuntimeConfig
 import xyz.mcxross.flare.data.AccountRepository
 import xyz.mcxross.flare.design.createVerifiedImageLoader
 import xyz.mcxross.flare.feature.auto.AutoTradingRuntime
+import xyz.mcxross.flare.feature.trade.ActiveRoomController
 import xyz.mcxross.flare.security.ForegroundWalletVault
 import xyz.mcxross.flare.security.WalletVault
 import xyz.mcxross.flare.store.VenueStorageNamespace
@@ -23,11 +25,12 @@ class FlareAppHost(
   namespaceForVenue: (Venue) -> VenueStorageNamespace = {
     VenueStorageNamespace.Namespaced(it.descriptor.id)
   },
+  roomBaseUrl: String = FlareRuntimeConfig.DEFAULT_ROOM_BASE_URL,
 ) {
   val walletVault: ForegroundWalletVault = ForegroundWalletVault(walletVault)
   val root: FlareAppRoot = FlareAppRoot(this.walletVault)
   val registry: VenueContainerRegistry =
-    VenueContainerRegistry(root, storageProvider, namespaceForVenue)
+    VenueContainerRegistry(root, storageProvider, namespaceForVenue, roomBaseUrl)
 
   private var activeContainer: VenueContainer? = null
   private val adoptedNetworks = mutableMapOf<VenueStorageNamespace, Network>()
@@ -69,6 +72,7 @@ class FlareAppHost(
 
   private fun teardownSession(container: VenueContainer, pauseReason: String) {
     val koin = container.koinApplication.koin
+    koin.getOrNull<ActiveRoomController>()?.onBackgroundChanged(true)
     koin.getOrNull<AutoTradingRuntime>()?.pause(pauseReason)
     koin.getOrNull<AccountRepository>()?.setForeground(false)
     walletVault.lock()

@@ -53,6 +53,7 @@ class FlareApplication :
             )
           },
         namespaceForVenue = { VenueStorageNamespace.LegacySingleVenue },
+        roomBaseUrl = getString(R.string.flare_rooms_url),
       )
     registerActivityLifecycleCallbacks(this)
   }
