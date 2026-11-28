@@ -20,9 +20,14 @@ import org.koin.dsl.module
 import org.koin.dsl.onClose
 import xyz.mcxross.flare.core.FlareRuntimeConfig
 import xyz.mcxross.flare.data.AccountSetupGate
+import xyz.mcxross.flare.data.AlertPolicyLimits
 import xyz.mcxross.flare.data.AssetCatalogRepository
 import xyz.mcxross.flare.data.DefaultAssetCatalogRepository
+import xyz.mcxross.flare.data.GitLivePushTokenProvider
 import xyz.mcxross.flare.data.PriceAlertMonitor
+import xyz.mcxross.flare.data.PriceAlertRemoteSync
+import xyz.mcxross.flare.data.PushTokenProvider
+import xyz.mcxross.flare.data.WorkerPriceAlertRemoteSync
 import xyz.mcxross.flare.design.PlatformNotifier
 import xyz.mcxross.flare.design.createPlatformNotifier
 import xyz.mcxross.flare.feature.auto.AutoTradingRuntime
@@ -53,6 +58,7 @@ import xyz.mcxross.flare.store.VenueStorageNamespace
 import xyz.mcxross.flare.store.buildFlareDatabase
 import xyz.mcxross.flare.strategies.DecisionModel
 import xyz.mcxross.flare.venue.Venue
+import xyz.mcxross.flare.venue.VenueDescriptor
 
 /**
  * The bindings every Flare build shares in a single-venue configuration, wrapping root clients and
@@ -167,6 +173,16 @@ private fun venueStorageAndFeatureModule(
   single { get<FlareDatabase>().priceAlertDao() }
   single { get<FlareDatabase>().sessionRecapDao() }
   single<PlatformNotifier> { createPlatformNotifier() }
+  single<PushTokenProvider> { GitLivePushTokenProvider() }
+  single<PriceAlertRemoteSync> {
+    WorkerPriceAlertRemoteSync(
+      http = get(),
+      runtime = get(),
+      venue = get(),
+      preferences = get(),
+      tokenProvider = get(),
+    )
+  }
   single {
     PriceAlertMonitor(
       alerts = get(),
@@ -175,6 +191,18 @@ private fun venueStorageAndFeatureModule(
       onRoomAlertHit = { symbol, targetPrice, direction ->
         getOrNull<ActiveRoomController>()?.sendPriceAlertHit(symbol, targetPrice, direction)
       },
+      remoteSync = get(),
+      tokenProvider = get(),
+      venueDisplayName = get<VenueDescriptor>().displayName,
+      preferences = get(),
+      assetCatalog = get(),
+      initialLimits =
+        get<FlareRuntimeConfig>().let { cfg ->
+          AlertPolicyLimits(
+            maxActiveAlerts = cfg.defaultMaxActiveAlerts,
+            duplicateToleranceBps = cfg.defaultDuplicateAlertToleranceBps,
+          )
+        },
     )
   }
   single { preferences }

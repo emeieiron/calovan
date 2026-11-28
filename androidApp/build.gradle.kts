@@ -69,6 +69,7 @@ plugins {
   alias(libs.plugins.androidApplication)
   alias(libs.plugins.composeCompiler)
   alias(libs.plugins.baselineprofile)
+  alias(libs.plugins.googleServices)
 }
 
 kotlin {
@@ -88,6 +89,8 @@ dependencies {
   implementation(libs.androidx.room3.runtime)
   implementation(libs.coil.compose)
   implementation(libs.kotlinx.coroutines.core)
+  implementation(libs.gitlive.firebase.app)
+  implementation(libs.gitlive.firebase.messaging)
   // Hands the shipped baseline profile to ART on installs that don't apply it themselves, like
   // sideloads.
   implementation(libs.androidx.profileinstaller)

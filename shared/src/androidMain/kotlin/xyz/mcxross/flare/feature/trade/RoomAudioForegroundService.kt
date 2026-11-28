@@ -105,7 +105,8 @@ class RoomAudioForegroundService : Service() {
       )
     val statusText = "$participantCount in room · ${if (micMuted) "Mic muted" else "Mic live"}"
     return NotificationCompat.Builder(this, CHANNEL_ID)
-      .setSmallIcon(android.R.drawable.ic_btn_speak_now)
+      .setSmallIcon(xyz.mcxross.flare.shared.R.drawable.ic_stat_flare)
+      .setColor(0xFF111111.toInt())
       .setContentTitle("$symbol · Live room")
       .setContentText(statusText)
       .setContentIntent(contentIntent)

@@ -6,6 +6,8 @@ import android.os.Bundle
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
+import dev.gitlive.firebase.Firebase
+import dev.gitlive.firebase.initialize
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -42,6 +44,7 @@ class FlareApplication :
   override fun onCreate() {
     super.onCreate()
     AndroidPlatformNotifier.init(applicationContext)
+    runCatching { Firebase.initialize(this) }
     walletVault = AndroidWalletVault(applicationContext)
     venue = VenueEntry.venue(applicationContext)
     host =

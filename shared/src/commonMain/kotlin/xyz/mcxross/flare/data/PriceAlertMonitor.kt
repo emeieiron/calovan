@@ -1,19 +1,25 @@
 package xyz.mcxross.flare.data
 
+import kotlin.math.abs
+import kotlin.math.max
 import kotlin.time.Clock
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import xyz.mcxross.flare.core.runSuspendCatching
 import xyz.mcxross.flare.design.PlatformNotifier
+import xyz.mcxross.flare.store.AppPreferences
 import xyz.mcxross.flare.store.PriceAlertDao
 import xyz.mcxross.flare.store.PriceAlertEntity
 
@@ -24,6 +30,16 @@ data class TriggeredAlertBanner(
   val direction: String,
   val triggeredAtMs: Long,
 )
+
+sealed interface CreatePriceAlertResult {
+  data class Created(val alert: PriceAlertEntity) : CreatePriceAlertResult
+
+  data class LimitReached(val maxActiveAlerts: Int, val message: String) : CreatePriceAlertResult
+
+  data class Duplicate(val existingPrice: Double, val message: String) : CreatePriceAlertResult
+
+  data class RateLimited(val message: String) : CreatePriceAlertResult
+}
 
 fun shouldTriggerPriceAlert(
   direction: String,
@@ -48,10 +64,20 @@ class PriceAlertMonitor(
   private val notifier: PlatformNotifier,
   private val onRoomAlertHit: ((symbol: String, targetPrice: Double, direction: String) -> Unit)? =
     null,
+  private val remoteSync: PriceAlertRemoteSync? = null,
+  private val tokenProvider: PushTokenProvider? = null,
+  private val venueDisplayName: String? = null,
+  private val preferences: AppPreferences? = null,
+  private val assetCatalog: AssetCatalogRepository? = null,
+  initialLimits: AlertPolicyLimits = AlertPolicyLimits(),
+  dispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) {
-  private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+  private val scope = CoroutineScope(SupervisorJob() + dispatcher)
   private val mutableBanner = MutableStateFlow<TriggeredAlertBanner?>(null)
   val latestBanner: StateFlow<TriggeredAlertBanner?> = mutableBanner.asStateFlow()
+
+  private val mutableLimits = MutableStateFlow(initialLimits)
+  val limits: StateFlow<AlertPolicyLimits> = mutableLimits.asStateFlow()
 
   private val firedIds = mutableSetOf<String>()
   private var bannerClearJob: Job? = null
@@ -62,6 +88,18 @@ class PriceAlertMonitor(
     mutableBanner.value = null
   }
 
+  suspend fun refreshLimits() {
+    preferences?.let { prefs ->
+      runSuspendCatching { prefs.cachedMaxActiveAlerts() }
+        .getOrNull()
+        ?.let { cached ->
+          mutableLimits.value = mutableLimits.value.copy(maxActiveAlerts = cached)
+        }
+    }
+    val remote = runSuspendCatching { remoteSync?.fetchLimits() }.getOrNull() ?: return
+    mutableLimits.value = remote
+  }
+
   suspend fun createAlert(
     marketId: String,
     symbol: String,
@@ -69,9 +107,38 @@ class PriceAlertMonitor(
     currentMarkPrice: Double,
     notifyRoom: Boolean,
     roomId: String?,
-  ): PriceAlertEntity {
-    val now = Clock.System.now().toEpochMilliseconds()
+  ): CreatePriceAlertResult {
+    val active = alerts.activeAlerts()
+    val currentLimits = mutableLimits.value
+    if (active.size >= currentLimits.maxActiveAlerts) {
+      val maxAllowed = currentLimits.maxActiveAlerts
+      return CreatePriceAlertResult.LimitReached(
+        maxActiveAlerts = maxAllowed,
+        message =
+          "You can keep up to $maxAllowed active alerts at a time. Remove one to add another.",
+      )
+    }
+
     val direction = if (targetPrice >= currentMarkPrice) "ABOVE" else "BELOW"
+    val toleranceBps = currentLimits.duplicateToleranceBps
+    if (toleranceBps > 0) {
+      val duplicate = active.firstOrNull { existing ->
+        existing.marketId == marketId &&
+          existing.direction.equals(direction, ignoreCase = true) &&
+          existing.targetPrice > 0.0 &&
+          abs(existing.targetPrice - targetPrice) / max(existing.targetPrice, targetPrice) <=
+            toleranceBps / 10_000.0
+      }
+      if (duplicate != null) {
+        return CreatePriceAlertResult.Duplicate(
+          existingPrice = duplicate.targetPrice,
+          message =
+            "You already have an active alert near ${formatAlertPrice(duplicate.targetPrice)}.",
+        )
+      }
+    }
+
+    val now = Clock.System.now().toEpochMilliseconds()
     val entity =
       PriceAlertEntity(
         id = "alert_${now}_${++alertCounter}",
@@ -86,23 +153,94 @@ class PriceAlertMonitor(
         createdAtMs = now,
       )
     alerts.upsert(entity)
-    return entity
+    assetCatalog?.assetFor(symbol)?.iconUrl?.let { iconUrl ->
+      val meta = assetCatalog.assetFor(symbol)
+      notifier.cacheAssetIcons(mapOf(assetKey(symbol) to (iconUrl to meta?.sha256)))
+    }
+
+    val syncOutcome = runSuspendCatching { remoteSync?.syncAlert(entity) }.getOrNull()
+    when (syncOutcome) {
+      is RemoteAlertSyncResult.Accepted -> {
+        syncOutcome.limits?.let { mutableLimits.value = it }
+        return CreatePriceAlertResult.Created(entity)
+      }
+      is RemoteAlertSyncResult.LimitReached -> {
+        mutableLimits.value =
+          mutableLimits.value.copy(maxActiveAlerts = syncOutcome.maxActiveAlerts)
+        runSuspendCatching { preferences?.setCachedMaxActiveAlerts(syncOutcome.maxActiveAlerts) }
+        alerts.delete(entity.id)
+        return CreatePriceAlertResult.LimitReached(
+          maxActiveAlerts = syncOutcome.maxActiveAlerts,
+          message = syncOutcome.message,
+        )
+      }
+      is RemoteAlertSyncResult.Duplicate -> {
+        alerts.delete(entity.id)
+        return CreatePriceAlertResult.Duplicate(
+          existingPrice = targetPrice,
+          message = syncOutcome.message,
+        )
+      }
+      is RemoteAlertSyncResult.RateLimited -> {
+        alerts.delete(entity.id)
+        return CreatePriceAlertResult.RateLimited(syncOutcome.message)
+      }
+      RemoteAlertSyncResult.SkippedOrOffline,
+      null -> {
+        return CreatePriceAlertResult.Created(entity)
+      }
+    }
   }
 
   suspend fun deleteAlert(id: String) {
     firedIds.remove(id)
     alerts.delete(id)
+    scope.launch { runSuspendCatching { remoteSync?.deleteAlert(id) } }
   }
 
   suspend fun observe() {
-    markets.catalog.collectLatest { catalog ->
-      if (catalog.quotes.isEmpty()) return@collectLatest
-      try {
-        evaluateQuotes(catalog.quotes)
-      } catch (cancelled: CancellationException) {
-        throw cancelled
-      } catch (_: Throwable) {
-        // Keep alert monitor resilient across transient DB or catalog states.
+    coroutineScope {
+      launch { refreshLimits() }
+      assetCatalog?.let { catalog ->
+        launch {
+          catalog.assets.collectLatest { metadataByKey ->
+            val icons =
+              metadataByKey.values
+                .mapNotNull { meta ->
+                  val url = meta.iconUrl ?: return@mapNotNull null
+                  assetKey(meta.symbol) to (url to meta.sha256)
+                }
+                .toMap()
+            if (icons.isNotEmpty()) {
+              notifier.cacheAssetIcons(icons)
+            }
+          }
+        }
+      }
+      launch {
+        runSuspendCatching { tokenProvider?.refreshToken() }
+        tokenProvider?.token?.filterNotNull()?.collectLatest { fcmToken ->
+          val active = runSuspendCatching { alerts.activeAlerts() }.getOrNull().orEmpty()
+          if (active.isNotEmpty()) {
+            val updatedLimits = runSuspendCatching {
+              remoteSync?.syncAll(active, fcmToken)
+            }
+              .getOrNull()
+            if (updatedLimits != null) {
+              mutableLimits.value = updatedLimits
+            }
+          }
+        }
+      }
+      markets.catalog.collectLatest { catalog ->
+        if (catalog.quotes.isEmpty()) return@collectLatest
+        try {
+          evaluateQuotes(catalog.quotes)
+        } catch (cancelled: CancellationException) {
+          throw cancelled
+        } catch (_: Throwable) {
+          // Keep alert monitor resilient across transient DB or catalog states.
+        }
       }
     }
   }
@@ -118,14 +256,23 @@ class PriceAlertMonitor(
       if (!shouldTriggerPriceAlert(alert.direction, alert.targetPrice, quote.markPrice)) continue
       firedIds.add(alert.id)
       alerts.markTriggered(alert.id, now)
-      val dirWord = if (alert.direction.equals("ABOVE", ignoreCase = true)) "above" else "below"
-      val priceText = formatPrice(alert.targetPrice)
-      notifier.notifyPriceAlert(
-        id = alert.id,
-        title = "${alert.symbol} price alert",
-        body =
-          "${alert.symbol} crossed $dirWord $priceText (mark ${formatPrice(quote.markPrice)}).",
-      )
+      scope.launch { runSuspendCatching { remoteSync?.deleteAlert(alert.id) } }
+      val dirTitle = if (alert.direction.equals("ABOVE", ignoreCase = true)) "Above" else "Below"
+      val targetText = formatAlertPrice(alert.targetPrice)
+      val markText = formatAlertPrice(quote.markPrice)
+      val venueSuffix =
+        venueDisplayName?.trim()?.takeIf { it.isNotEmpty() }?.let { " on $it" }.orEmpty()
+      if (!notifier.wasDelivered(alert.id)) {
+        val assetMeta = assetCatalog?.assetFor(alert.symbol)
+        notifier.notifyPriceAlert(
+          id = alert.id,
+          title = "${alert.symbol} · $dirTitle $targetText",
+          body = "Mark hit $markText$venueSuffix",
+          symbol = alert.symbol,
+          iconUrl = assetMeta?.iconUrl,
+          iconSha256 = assetMeta?.sha256,
+        )
+      }
       mutableBanner.value =
         TriggeredAlertBanner(
           id = alert.id,
@@ -149,5 +296,12 @@ class PriceAlertMonitor(
 
   companion object {
     private const val BANNER_DURATION_MS = 6_000L
+
+    private fun formatAlertPrice(price: Double): String =
+      when {
+        !price.isFinite() || price <= 0.0 -> "—"
+        price >= 10.0 -> formatBalance(price)
+        else -> formatPrice(price).trimEnd('0').trimEnd('.')
+      }
   }
 }

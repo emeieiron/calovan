@@ -401,6 +401,30 @@ class AppPreferences(private val dataStore: DataStore<Preferences>) {
     return resolved
   }
 
+  suspend fun pushDeviceSecret(): String {
+    dataStore.data
+      .first()[PushDeviceSecretKey]
+      ?.takeIf { it.length >= 16 }
+      ?.let {
+        return it
+      }
+    val candidate = randomInstallationId()
+    var resolved = candidate
+    dataStore.edit { preferences ->
+      resolved = preferences[PushDeviceSecretKey]?.takeIf { it.length >= 16 } ?: candidate
+      preferences[PushDeviceSecretKey] = resolved
+    }
+    return resolved
+  }
+
+  suspend fun cachedMaxActiveAlerts(): Int? =
+    dataStore.data.first()[CachedMaxActiveAlertsKey]?.takeIf { it in 1..100 }
+
+  suspend fun setCachedMaxActiveAlerts(limit: Int) {
+    if (limit !in 1..100) return
+    dataStore.edit { preferences -> preferences[CachedMaxActiveAlertsKey] = limit }
+  }
+
   /**
    * The next value of the counter [name]: above every value it returned before, and at least
    * [floor]. Saved before it's returned, so a value is never handed out twice, even across
@@ -658,6 +682,8 @@ class AppPreferences(private val dataStore: DataStore<Preferences>) {
     val FavoriteMarketsKey = stringSetPreferencesKey("favorite_markets")
     val SpotWatchlistSeededKey = booleanPreferencesKey("spot_watchlist_seeded")
     val InstallationIdKey = stringPreferencesKey("installation_id")
+    val PushDeviceSecretKey = stringPreferencesKey("push_device_secret")
+    val CachedMaxActiveAlertsKey = intPreferencesKey("cached_max_active_alerts")
     val OwnerAddressKey = stringPreferencesKey("owner_address")
     val ApiWalletAddressKey = stringPreferencesKey("api_wallet_address")
     val OwnerBackupConfirmedKey = booleanPreferencesKey("owner_backup_confirmed")

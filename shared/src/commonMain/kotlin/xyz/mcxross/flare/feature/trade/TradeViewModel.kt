@@ -24,10 +24,12 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import xyz.mcxross.flare.core.FlareRuntimeConfig
 import xyz.mcxross.flare.core.runSuspendCatching
 import xyz.mcxross.flare.data.AccountRepository
 import xyz.mcxross.flare.data.AccountSetupGate
 import xyz.mcxross.flare.data.ChartRepository
+import xyz.mcxross.flare.data.CreatePriceAlertResult
 import xyz.mcxross.flare.data.FeePayment
 import xyz.mcxross.flare.data.LiveCandles
 import xyz.mcxross.flare.data.MarketDetails
@@ -141,6 +143,11 @@ data class TradeUiState(
   val activePosition: Position? = null,
   val marketOpenOrders: List<OpenOrder> = emptyList(),
   val marketAlerts: List<PriceAlertEntity> = emptyList(),
+  val activeAlerts: List<PriceAlertEntity> = emptyList(),
+  val maxActiveAlerts: Int = FlareRuntimeConfig.DEFAULT_MAX_ACTIVE_ALERTS,
+  val alertBusy: Boolean = false,
+  val alertError: String? = null,
+  val alertCreatedSeq: Long = 0L,
   val chartPositionBusy: Boolean = false,
   val chartPositionNotice: String? = null,
   val lastCommittedRecap: SessionRecapEntity? = null,
@@ -318,6 +325,8 @@ sealed interface TradeIntent {
   data class CreatePriceAlert(val targetPrice: Double, val notifyRoom: Boolean) : TradeIntent
 
   data class DeletePriceAlert(val alertId: String) : TradeIntent
+
+  data object ClearAlertError : TradeIntent
 }
 
 class TradeViewModel(
@@ -491,6 +500,13 @@ class TradeViewModel(
     }
     priceAlertDao?.let { dao ->
       viewModelScope.launch {
+        dao.observeAll().collect { allAlerts ->
+          mutableUiState.update {
+            it.copy(activeAlerts = allAlerts.filter { alert -> alert.enabled })
+          }
+        }
+      }
+      viewModelScope.launch {
         mutableUiState
           .map { it.quote?.market?.id }
           .distinctUntilChanged()
@@ -503,6 +519,13 @@ class TradeViewModel(
               }
             }
           }
+      }
+    }
+    priceAlertMonitor?.let { monitor ->
+      viewModelScope.launch {
+        monitor.limits.collect { policy ->
+          mutableUiState.update { it.copy(maxActiveAlerts = policy.maxActiveAlerts) }
+        }
       }
     }
     activeRoom?.let { controller ->
@@ -921,6 +944,7 @@ class TradeViewModel(
         mutableUiState.update { it.copy(chartPositionNotice = null) }
       is TradeIntent.CreatePriceAlert -> createPriceAlert(intent.targetPrice, intent.notifyRoom)
       is TradeIntent.DeletePriceAlert -> deletePriceAlert(intent.alertId)
+      TradeIntent.ClearAlertError -> mutableUiState.update { it.copy(alertError = null) }
     }
   }
 
@@ -950,10 +974,12 @@ class TradeViewModel(
   private fun createPriceAlert(targetPrice: Double, notifyRoom: Boolean) {
     val monitor = priceAlertMonitor ?: return
     val quote = mutableUiState.value.quote ?: return
+    if (mutableUiState.value.alertBusy) return
     if (!targetPrice.isFinite() || targetPrice <= 0.0) return
     val roomId = mutableUiState.value.room?.roomId
     viewModelScope.launch {
-      runSuspendCatching {
+      mutableUiState.update { it.copy(alertBusy = true, alertError = null) }
+      val outcome = runSuspendCatching {
         monitor.createAlert(
           marketId = quote.market.id,
           symbol = quote.market.symbol,
@@ -963,11 +989,39 @@ class TradeViewModel(
           roomId = roomId,
         )
       }
+        .getOrNull()
+      when (outcome) {
+        is CreatePriceAlertResult.Created ->
+          mutableUiState.update {
+            it.copy(
+              alertBusy = false,
+              alertError = null,
+              alertCreatedSeq = it.alertCreatedSeq + 1,
+            )
+          }
+        is CreatePriceAlertResult.LimitReached ->
+          mutableUiState.update {
+            it.copy(
+              alertBusy = false,
+              maxActiveAlerts = outcome.maxActiveAlerts,
+              alertError = outcome.message,
+            )
+          }
+        is CreatePriceAlertResult.Duplicate ->
+          mutableUiState.update { it.copy(alertBusy = false, alertError = outcome.message) }
+        is CreatePriceAlertResult.RateLimited ->
+          mutableUiState.update { it.copy(alertBusy = false, alertError = outcome.message) }
+        null ->
+          mutableUiState.update {
+            it.copy(alertBusy = false, alertError = "Couldn't save alert. Try again.")
+          }
+      }
     }
   }
 
   private fun deletePriceAlert(alertId: String) {
     val monitor = priceAlertMonitor ?: return
+    mutableUiState.update { it.copy(alertError = null) }
     viewModelScope.launch { runSuspendCatching { monitor.deleteAlert(alertId) } }
   }
 

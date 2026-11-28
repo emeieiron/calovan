@@ -83,6 +83,8 @@ kotlin {
       implementation(libs.compose.shimmer)
       implementation(libs.compottie)
       implementation(libs.qrose)
+      implementation(libs.gitlive.firebase.app)
+      implementation(libs.gitlive.firebase.messaging)
     }
     commonTest.dependencies {
       implementation(libs.kotlin.test)

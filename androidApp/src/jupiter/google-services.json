@@ -1,0 +1,263 @@
+{
+  "project_info": {
+    "project_number": "284882057281",
+    "firebase_url": "https://mcxross-default-rtdb.firebaseio.com",
+    "project_id": "mcxross",
+    "storage_bucket": "mcxross.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:284882057281:android:d568b2232fb027dba0aec0",
+        "android_client_info": {
+          "package_name": "xyz.mcxross.allo"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "284882057281-74tk392njouvqiv1lhul0kroqnngkja0.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDFmnCefzheegpAq6wWN0VklJ0MhDTWx3o"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "284882057281-74tk392njouvqiv1lhul0kroqnngkja0.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "284882057281-fgsdehdsd6ivlduhsmllvlc1973nkuj3.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "xyz.mcxross.zero.ios"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:284882057281:android:aea7ecee48b1a1eba0aec0",
+        "android_client_info": {
+          "package_name": "xyz.mcxross.chatter"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "284882057281-74tk392njouvqiv1lhul0kroqnngkja0.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDFmnCefzheegpAq6wWN0VklJ0MhDTWx3o"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "284882057281-74tk392njouvqiv1lhul0kroqnngkja0.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "284882057281-fgsdehdsd6ivlduhsmllvlc1973nkuj3.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "xyz.mcxross.zero.ios"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:284882057281:android:120b2a6a2be7e9a8a0aec0",
+        "android_client_info": {
+          "package_name": "xyz.mcxross.flare.decibel"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "284882057281-74tk392njouvqiv1lhul0kroqnngkja0.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDFmnCefzheegpAq6wWN0VklJ0MhDTWx3o"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "284882057281-74tk392njouvqiv1lhul0kroqnngkja0.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "284882057281-fgsdehdsd6ivlduhsmllvlc1973nkuj3.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "xyz.mcxross.zero.ios"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:284882057281:android:94184cf16134dfd4a0aec0",
+        "android_client_info": {
+          "package_name": "xyz.mcxross.flare.hyperliquid"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "284882057281-74tk392njouvqiv1lhul0kroqnngkja0.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDFmnCefzheegpAq6wWN0VklJ0MhDTWx3o"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "284882057281-74tk392njouvqiv1lhul0kroqnngkja0.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "284882057281-fgsdehdsd6ivlduhsmllvlc1973nkuj3.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "xyz.mcxross.zero.ios"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:284882057281:android:63df3ef7ed98cebfa0aec0",
+        "android_client_info": {
+          "package_name": "xyz.mcxross.flare.jupiter"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "284882057281-74tk392njouvqiv1lhul0kroqnngkja0.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDFmnCefzheegpAq6wWN0VklJ0MhDTWx3o"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "284882057281-74tk392njouvqiv1lhul0kroqnngkja0.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "284882057281-fgsdehdsd6ivlduhsmllvlc1973nkuj3.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "xyz.mcxross.zero.ios"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:284882057281:android:b3fa4c97859ed2c9a0aec0",
+        "android_client_info": {
+          "package_name": "xyz.mcxross.gm"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "284882057281-74tk392njouvqiv1lhul0kroqnngkja0.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDFmnCefzheegpAq6wWN0VklJ0MhDTWx3o"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "284882057281-74tk392njouvqiv1lhul0kroqnngkja0.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "284882057281-fgsdehdsd6ivlduhsmllvlc1973nkuj3.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "xyz.mcxross.zero.ios"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:284882057281:android:1cfdc1699a330e3ea0aec0",
+        "android_client_info": {
+          "package_name": "xyz.mcxross.seekers"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "284882057281-74tk392njouvqiv1lhul0kroqnngkja0.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDFmnCefzheegpAq6wWN0VklJ0MhDTWx3o"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "284882057281-74tk392njouvqiv1lhul0kroqnngkja0.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "284882057281-fgsdehdsd6ivlduhsmllvlc1973nkuj3.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "xyz.mcxross.zero.ios"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

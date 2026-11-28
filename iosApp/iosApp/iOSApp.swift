@@ -1,14 +1,72 @@
 import SwiftUI
 import UIKit
+import UserNotifications
+import FirebaseCore
+import FirebaseMessaging
 import Shared
+
+final class FlareAppDelegate:
+    NSObject,
+    UIApplicationDelegate,
+    UNUserNotificationCenterDelegate,
+    MessagingDelegate
+{
+    static func configureFirebaseIfNeeded() {
+        guard FirebaseApp.app() == nil else { return }
+        let venue = (Bundle.main.object(forInfoDictionaryKey: "FlareVenue") as? String)?
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .lowercased() ?? "jupiter"
+        let plistName = "GoogleService-Info-\(venue.isEmpty ? "jupiter" : venue)"
+        if let path = Bundle.main.path(forResource: plistName, ofType: "plist"),
+           let options = FirebaseOptions(contentsOfFile: path)
+        {
+            FirebaseApp.configure(options: options)
+        } else {
+            FirebaseApp.configure()
+        }
+    }
+
+    func application(
+        _ application: UIApplication,
+        didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
+    ) -> Bool {
+        Self.configureFirebaseIfNeeded()
+        UNUserNotificationCenter.current().delegate = self
+        Messaging.messaging().delegate = self
+        application.registerForRemoteNotifications()
+        return true
+    }
+
+    func application(
+        _ application: UIApplication,
+        didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data
+    ) {
+        Messaging.messaging().apnsToken = deviceToken
+    }
+
+    func messaging(_ messaging: Messaging, didReceiveRegistrationToken fcmToken: String?) {
+        guard let token = fcmToken, !token.isEmpty else { return }
+        IosPushBridge.shared.onFcmTokenReceived(token: token)
+    }
+
+    func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        willPresent notification: UNNotification,
+        withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
+    ) {
+        completionHandler([.banner, .badge, .sound])
+    }
+}
 
 @main
 struct iOSApp: App {
+    @UIApplicationDelegateAdaptor(FlareAppDelegate.self) private var appDelegate
     @Environment(\.scenePhase) private var scenePhase
     @State private var resignActiveOrBackground = false
     @State private var screenCaptured = UIScreen.main.isCaptured
 
     init() {
+        FlareAppDelegate.configureFirebaseIfNeeded()
         RoomVoiceBridge.shared.install()
     }
 

@@ -22,6 +22,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -43,12 +44,19 @@ import xyz.mcxross.flare.store.PriceAlertEntity
 
 @Composable
 internal fun PriceAlertsSheet(
+  currentMarketId: String,
   symbol: String,
   markPrice: Double,
   priceDecimals: Int,
   initialPrice: Double?,
   inLiveRoom: Boolean,
   alerts: List<PriceAlertEntity>,
+  activeAlerts: List<PriceAlertEntity>,
+  maxActiveAlerts: Int,
+  alertBusy: Boolean,
+  alertError: String?,
+  alertCreatedSeq: Long,
+  onClearError: () -> Unit,
   onCreateAlert: (targetPrice: Double, notifyRoom: Boolean) -> Unit,
   onDeleteAlert: (alertId: String) -> Unit,
   onDismiss: () -> Unit,
@@ -61,6 +69,18 @@ internal fun PriceAlertsSheet(
       )
     }
   var notifyRoom by remember(inLiveRoom) { mutableStateOf(inLiveRoom) }
+  val initialSeq = remember { alertCreatedSeq }
+  LaunchedEffect(alertCreatedSeq) {
+    if (alertCreatedSeq > initialSeq) {
+      onDismiss()
+    }
+  }
+  val activeCount = activeAlerts.size
+  val atLimit = activeCount >= maxActiveAlerts
+  val otherActiveAlerts =
+    remember(activeAlerts, currentMarketId) {
+      activeAlerts.filter { it.marketId != currentMarketId }
+    }
   val parsedTarget = priceInput.toDoubleOrNull()?.takeIf { it.isFinite() && it > 0.0 }
   val directionHint =
     when {
@@ -75,9 +95,29 @@ internal fun PriceAlertsSheet(
       Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
       verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+      Row(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        Text(
+          text = "$activeCount / $maxActiveAlerts active alerts",
+          style = MaterialTheme.typography.labelMedium,
+          color = if (atLimit) FlareColors.Warning else FlareColors.TextSecondary,
+          fontWeight = FontWeight.Medium,
+        )
+        if (atLimit) {
+          Text(
+            text = "Limit reached",
+            style = MaterialTheme.typography.labelSmall,
+            color = FlareColors.Warning,
+          )
+        }
+      }
       FlareTextField(
         value = priceInput,
         onValueChange = { next ->
+          onClearError()
           val filtered = next.filter { it.isDigit() || it == '.' }
           val dot = filtered.indexOf('.')
           priceInput =
@@ -92,6 +132,20 @@ internal fun PriceAlertsSheet(
           text = directionHint,
           style = MaterialTheme.typography.labelSmall,
           color = FlareColors.TextSecondary,
+        )
+      }
+      val displayError =
+        alertError
+          ?: if (atLimit) {
+            "You can keep up to $maxActiveAlerts active alerts at a time. Remove one to add another."
+          } else {
+            null
+          }
+      if (displayError != null) {
+        Text(
+          text = displayError,
+          style = MaterialTheme.typography.labelSmall,
+          color = if (alertError != null) FlareColors.Negative else FlareColors.Warning,
         )
       }
       if (inLiveRoom) {
@@ -116,13 +170,12 @@ internal fun PriceAlertsSheet(
         }
       }
       FlareButton(
-        text = "Set alert",
-        enabled = parsedTarget != null,
+        text = if (alertBusy) "Saving alert..." else "Set alert",
+        enabled = parsedTarget != null && !atLimit && !alertBusy,
         onClick = {
           val target = parsedTarget ?: return@FlareButton
           requestNotificationPermission()
           onCreateAlert(target, notifyRoom && inLiveRoom)
-          onDismiss()
         },
         modifier = Modifier.fillMaxWidth(),
       )
@@ -136,66 +189,88 @@ internal fun PriceAlertsSheet(
           color = FlareColors.TextSecondary,
         )
         alerts.forEach { alert ->
-          val isAbove = alert.direction.equals("ABOVE", ignoreCase = true)
-          val statusLabel =
-            when {
-              !alert.enabled && alert.triggeredAtMs != null ->
-                "Triggered ${formatRelativeTime(alert.triggeredAtMs)}"
-              !alert.enabled -> "Paused"
-              alert.notifyRoom -> "Active · notifies room"
-              else -> "Active"
-            }
-          Row(
-            Modifier.fillMaxWidth().padding(vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-          ) {
-            Box(
-              Modifier.clip(CircleShape)
-                .background(FlareColors.Elevated)
-                .border(
-                  1.dp,
-                  if (alert.enabled) FlareColors.IndicatorOrange.copy(alpha = 0.55f)
-                  else FlareColors.BorderSubtle,
-                  CircleShape,
-                )
-                .padding(horizontal = 8.dp, vertical = 3.dp),
-            ) {
-              Text(
-                text = if (isAbove) "Above" else "Below",
-                style = MaterialTheme.typography.labelSmall,
-                color =
-                  if (alert.enabled) FlareColors.IndicatorOrange else FlareColors.TextTertiary,
-                fontWeight = FontWeight.Medium,
-              )
-            }
-            Column(Modifier.weight(1f)) {
-              Text(
-                text = formatPrice(alert.targetPrice),
-                style = MaterialTheme.typography.bodyMedium,
-                color = if (alert.enabled) FlareColors.TextPrimary else FlareColors.TextSecondary,
-              )
-              Text(
-                text = statusLabel,
-                style = MaterialTheme.typography.labelSmall,
-                color = FlareColors.TextTertiary,
-              )
-            }
-            IconButton(
-              onClick = { onDeleteAlert(alert.id) },
-              modifier = Modifier.size(36.dp),
-            ) {
-              Icon(
-                FlareIcons.Close,
-                contentDescription = "Delete alert",
-                modifier = Modifier.size(16.dp),
-                tint = FlareColors.TextSecondary,
-              )
-            }
-          }
+          AlertRowItem(alert = alert, showSymbol = false, onDelete = { onDeleteAlert(alert.id) })
           HorizontalDivider(color = FlareColors.BorderSubtle)
         }
       }
+
+      if (otherActiveAlerts.isNotEmpty()) {
+        Spacer(Modifier.height(4.dp))
+        Text(
+          text = "Active on other markets",
+          style = MaterialTheme.typography.labelMedium,
+          color = FlareColors.TextSecondary,
+        )
+        otherActiveAlerts.forEach { alert ->
+          AlertRowItem(alert = alert, showSymbol = true, onDelete = { onDeleteAlert(alert.id) })
+          HorizontalDivider(color = FlareColors.BorderSubtle)
+        }
+      }
+    }
+  }
+}
+
+@Composable
+private fun AlertRowItem(
+  alert: PriceAlertEntity,
+  showSymbol: Boolean,
+  onDelete: () -> Unit,
+) {
+  val isAbove = alert.direction.equals("ABOVE", ignoreCase = true)
+  val statusLabel =
+    when {
+      !alert.enabled && alert.triggeredAtMs != null ->
+        "Triggered ${formatRelativeTime(alert.triggeredAtMs)}"
+      !alert.enabled -> "Paused"
+      alert.notifyRoom -> "Active · notifies room"
+      else -> "Active"
+    }
+  val titlePrefix = if (showSymbol) "${alert.symbol} · " else ""
+  Row(
+    Modifier.fillMaxWidth().padding(vertical = 4.dp),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(10.dp),
+  ) {
+    Box(
+      Modifier.clip(CircleShape)
+        .background(FlareColors.Elevated)
+        .border(
+          1.dp,
+          if (alert.enabled) FlareColors.IndicatorOrange.copy(alpha = 0.55f)
+          else FlareColors.BorderSubtle,
+          CircleShape,
+        )
+        .padding(horizontal = 8.dp, vertical = 3.dp),
+    ) {
+      Text(
+        text = if (isAbove) "Above" else "Below",
+        style = MaterialTheme.typography.labelSmall,
+        color = if (alert.enabled) FlareColors.IndicatorOrange else FlareColors.TextTertiary,
+        fontWeight = FontWeight.Medium,
+      )
+    }
+    Column(Modifier.weight(1f)) {
+      Text(
+        text = "$titlePrefix${formatPrice(alert.targetPrice)}",
+        style = MaterialTheme.typography.bodyMedium,
+        color = if (alert.enabled) FlareColors.TextPrimary else FlareColors.TextSecondary,
+      )
+      Text(
+        text = statusLabel,
+        style = MaterialTheme.typography.labelSmall,
+        color = FlareColors.TextTertiary,
+      )
+    }
+    IconButton(
+      onClick = onDelete,
+      modifier = Modifier.size(36.dp),
+    ) {
+      Icon(
+        FlareIcons.Close,
+        contentDescription = "Delete alert",
+        modifier = Modifier.size(16.dp),
+        tint = FlareColors.TextSecondary,
+      )
     }
   }
 }

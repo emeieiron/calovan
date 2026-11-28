@@ -945,17 +945,25 @@ fun TradeScreen(
   }
   if (showAlertsSheet && quote != null) {
     PriceAlertsSheet(
+      currentMarketId = quote.market.id,
       symbol = quote.market.symbol,
       markPrice = quote.markPrice,
       priceDecimals = quote.market.priceDecimals,
       initialPrice = alertPrefillPrice,
       inLiveRoom = state.room != null,
       alerts = state.marketAlerts,
+      activeAlerts = state.activeAlerts,
+      maxActiveAlerts = state.maxActiveAlerts,
+      alertBusy = state.alertBusy,
+      alertError = state.alertError,
+      alertCreatedSeq = state.alertCreatedSeq,
+      onClearError = { onIntent(TradeIntent.ClearAlertError) },
       onCreateAlert = { targetPrice, notifyRoom ->
         onIntent(TradeIntent.CreatePriceAlert(targetPrice, notifyRoom))
       },
       onDeleteAlert = { alertId -> onIntent(TradeIntent.DeletePriceAlert(alertId)) },
       onDismiss = {
+        onIntent(TradeIntent.ClearAlertError)
         showAlertsSheet = false
         alertPrefillPrice = null
       },

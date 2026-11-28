@@ -7,46 +7,118 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		5A9C51FF146F56F1C5A5885B /* RTKWebRTC in Frameworks */ = {isa = PBXBuildFile; productRef = 059234F1F0A406FE1EFE1598 /* RTKWebRTC */; };
-		6D4E3D501C13057675EBEAA0 /* RealtimeKit in Frameworks */ = {isa = PBXBuildFile; productRef = FA28875FC3C40A83F12E0B0D /* RealtimeKit */; };
-		8494D794811CD4A971AA55AC /* RealtimeKit in Frameworks */ = {isa = PBXBuildFile; productRef = 3E424D582AF4CB594810E248 /* RealtimeKit */; };
-		A95E00D7685DE78E246F9194 /* RTKWebRTC in Frameworks */ = {isa = PBXBuildFile; productRef = 88AFA479215BA9B8B796184F /* RTKWebRTC */; };
-		B1F003B7F19BDF4F66E7A6E1 /* RealtimeKit in Frameworks */ = {isa = PBXBuildFile; productRef = 697CC810CFFB77D3F88BF7A0 /* RealtimeKit */; };
-		E952FA459921B17275635ED7 /* RTKWebRTC in Frameworks */ = {isa = PBXBuildFile; productRef = 34C2DCF1102FDC8498DFC460 /* RTKWebRTC */; };
+		5A9C51FF146F56F1C5A5885B = {
+			isa = PBXBuildFile;
+			productRef = 059234F1F0A406FE1EFE1598;
+		};
+		6D4E3D501C13057675EBEAA0 = {
+			isa = PBXBuildFile;
+			productRef = FA28875FC3C40A83F12E0B0D;
+		};
+		8494D794811CD4A971AA55AC = {
+			isa = PBXBuildFile;
+			productRef = 3E424D582AF4CB594810E248;
+		};
+		9CC4F73F1C5603DF974552A5 = {
+			isa = PBXBuildFile;
+			productRef = 0FFE7B1259B6A03CCFA3181B;
+		};
+		A95E00D7685DE78E246F9194 = {
+			isa = PBXBuildFile;
+			productRef = 88AFA479215BA9B8B796184F;
+		};
+		B1F003B7F19BDF4F66E7A6E1 = {
+			isa = PBXBuildFile;
+			productRef = 697CC810CFFB77D3F88BF7A0;
+		};
+		E952FA459921B17275635ED7 = {
+			isa = PBXBuildFile;
+			productRef = 34C2DCF1102FDC8498DFC460;
+		};
+		F1B2C3D4E5061728394A5B21 = {
+			isa = PBXBuildFile;
+			productRef = F1B2C3D4E5061728394A5B11;
+		};
+		F1B2C3D4E5061728394A5B22 = {
+			isa = PBXBuildFile;
+			productRef = F1B2C3D4E5061728394A5B12;
+		};
+		F1B2C3D4E5061728394A5B41 = {
+			isa = PBXBuildFile;
+			productRef = F1B2C3D4E5061728394A5B31;
+		};
+		F1B2C3D4E5061728394A5B42 = {
+			isa = PBXBuildFile;
+			productRef = F1B2C3D4E5061728394A5B32;
+		};
+		F1B2C3D4E5061728394A5B43 = {
+			isa = PBXBuildFile;
+			productRef = F1B2C3D4E5061728394A5B33;
+		};
+		F1B2C3D4E5061728394A5B61 = {
+			isa = PBXBuildFile;
+			productRef = F1B2C3D4E5061728394A5B51;
+		};
+		F1B2C3D4E5061728394A5B62 = {
+			isa = PBXBuildFile;
+			productRef = F1B2C3D4E5061728394A5B52;
+		};
+		F1B2C3D4E5061728394A5B63 = {
+			isa = PBXBuildFile;
+			productRef = F1B2C3D4E5061728394A5B53;
+		};
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
-		1F55D44F7EA921983107025F /* flare.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = flare.app; sourceTree = BUILT_PRODUCTS_DIR; };
-		B1C2D3E4F5061728394A5B02 /* flare-hyperliquid.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "flare-hyperliquid.app"; sourceTree = BUILT_PRODUCTS_DIR; };
-		C2D3E4F5061728394A5B6C02 /* flare-jupiter.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "flare-jupiter.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		1F55D44F7EA921983107025F = {
+			isa = PBXFileReference;
+			explicitFileType = wrapper.application;
+			includeInIndex = 0;
+			path = flare.app;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		B1C2D3E4F5061728394A5B02 = {
+			isa = PBXFileReference;
+			explicitFileType = wrapper.application;
+			includeInIndex = 0;
+			path = "flare-hyperliquid.app";
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		C2D3E4F5061728394A5B6C02 = {
+			isa = PBXFileReference;
+			explicitFileType = wrapper.application;
+			includeInIndex = 0;
+			path = "flare-jupiter.app";
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
-		676CFD14BA401E8EEFC31385 /* PBXFileSystemSynchronizedBuildFileExceptionSet */ = {
+		676CFD14BA401E8EEFC31385 = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				Info.plist,
 			);
-			target = AB3DFBBEA3E77FB2B988198D /* FlareDecibel */;
+			target = AB3DFBBEA3E77FB2B988198D;
 		};
-		B1C2D3E4F5061728394A5B03 /* PBXFileSystemSynchronizedBuildFileExceptionSet */ = {
+		B1C2D3E4F5061728394A5B03 = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				Info.plist,
 			);
-			target = B1C2D3E4F5061728394A5B01 /* FlareHyperliquid */;
+			target = B1C2D3E4F5061728394A5B01;
 		};
-		C2D3E4F5061728394A5B6C03 /* PBXFileSystemSynchronizedBuildFileExceptionSet */ = {
+		C2D3E4F5061728394A5B6C03 = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				Info.plist,
 			);
-			target = C2D3E4F5061728394A5B6C01 /* FlareJupiter */;
+			target = C2D3E4F5061728394A5B6C01;
 		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
-		4FA3320B7539173E518452AD /* Configuration */ = {
+		4FA3320B7539173E518452AD = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			explicitFileTypes = {
 			};
@@ -55,12 +127,12 @@
 			path = Configuration;
 			sourceTree = "<group>";
 		};
-		F85BEF4A2BC6938BBCCC572F /* iosApp */ = {
+		F85BEF4A2BC6938BBCCC572F = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
-				676CFD14BA401E8EEFC31385 /* PBXFileSystemSynchronizedBuildFileExceptionSet */,
-				B1C2D3E4F5061728394A5B03 /* PBXFileSystemSynchronizedBuildFileExceptionSet */,
-				C2D3E4F5061728394A5B6C03 /* PBXFileSystemSynchronizedBuildFileExceptionSet */,
+				676CFD14BA401E8EEFC31385,
+				B1C2D3E4F5061728394A5B03,
+				C2D3E4F5061728394A5B6C03,
 			);
 			explicitFileTypes = {
 			};
@@ -72,42 +144,51 @@
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
-		9130F8B42FF249324487CE1B /* Frameworks */ = {
+		9130F8B42FF249324487CE1B = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				B1F003B7F19BDF4F66E7A6E1 /* RealtimeKit in Frameworks */,
-				5A9C51FF146F56F1C5A5885B /* RTKWebRTC in Frameworks */,
+				B1F003B7F19BDF4F66E7A6E1,
+				5A9C51FF146F56F1C5A5885B,
+				9CC4F73F1C5603DF974552A5,
+				F1B2C3D4E5061728394A5B41,
+				F1B2C3D4E5061728394A5B61,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		B1C2D3E4F5061728394A5B06 /* Frameworks */ = {
+		B1C2D3E4F5061728394A5B06 = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				6D4E3D501C13057675EBEAA0 /* RealtimeKit in Frameworks */,
-				E952FA459921B17275635ED7 /* RTKWebRTC in Frameworks */,
+				6D4E3D501C13057675EBEAA0,
+				E952FA459921B17275635ED7,
+				F1B2C3D4E5061728394A5B21,
+				F1B2C3D4E5061728394A5B42,
+				F1B2C3D4E5061728394A5B62,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		C2D3E4F5061728394A5B6C06 /* Frameworks */ = {
+		C2D3E4F5061728394A5B6C06 = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				8494D794811CD4A971AA55AC /* RealtimeKit in Frameworks */,
-				A95E00D7685DE78E246F9194 /* RTKWebRTC in Frameworks */,
+				8494D794811CD4A971AA55AC,
+				A95E00D7685DE78E246F9194,
+				F1B2C3D4E5061728394A5B22,
+				F1B2C3D4E5061728394A5B43,
+				F1B2C3D4E5061728394A5B63,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
-		4ABE578322F6E64CE5560E88 /* Products */ = {
+		4ABE578322F6E64CE5560E88 = {
 			isa = PBXGroup;
 			children = (
-				1F55D44F7EA921983107025F /* flare.app */,
-				B1C2D3E4F5061728394A5B02 /* flare-hyperliquid.app */,
-				C2D3E4F5061728394A5B6C02 /* flare-jupiter.app */,
+				1F55D44F7EA921983107025F,
+				B1C2D3E4F5061728394A5B02,
+				C2D3E4F5061728394A5B6C02,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -115,94 +196,103 @@
 		A4F796D0D128405E20558DBF = {
 			isa = PBXGroup;
 			children = (
-				4FA3320B7539173E518452AD /* Configuration */,
-				F85BEF4A2BC6938BBCCC572F /* iosApp */,
-				4ABE578322F6E64CE5560E88 /* Products */,
+				4FA3320B7539173E518452AD,
+				F85BEF4A2BC6938BBCCC572F,
+				4ABE578322F6E64CE5560E88,
 			);
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
-		AB3DFBBEA3E77FB2B988198D /* FlareDecibel */ = {
+		AB3DFBBEA3E77FB2B988198D = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = F5B71B34A7F09C1E52331887 /* Build configuration list for PBXNativeTarget "FlareDecibel" */;
+			buildConfigurationList = F5B71B34A7F09C1E52331887;
 			buildPhases = (
-				717A201210C1D05D561990E4 /* Compile Kotlin Framework */,
-				0BF912CD6D4C43930C749AD4 /* Sources */,
-				9130F8B42FF249324487CE1B /* Frameworks */,
-				B886D78F80FACB585240EB4E /* Resources */,
+				717A201210C1D05D561990E4,
+				0BF912CD6D4C43930C749AD4,
+				9130F8B42FF249324487CE1B,
+				B886D78F80FACB585240EB4E,
 			);
 			buildRules = (
 			);
 			dependencies = (
 			);
 			fileSystemSynchronizedGroups = (
-				F85BEF4A2BC6938BBCCC572F /* iosApp */,
+				F85BEF4A2BC6938BBCCC572F,
 			);
 			name = FlareDecibel;
 			packageProductDependencies = (
-				697CC810CFFB77D3F88BF7A0 /* RealtimeKit */,
-				059234F1F0A406FE1EFE1598 /* RTKWebRTC */,
+				697CC810CFFB77D3F88BF7A0,
+				059234F1F0A406FE1EFE1598,
+				0FFE7B1259B6A03CCFA3181B,
+				F1B2C3D4E5061728394A5B31,
+				F1B2C3D4E5061728394A5B51,
 			);
 			productName = flare;
-			productReference = 1F55D44F7EA921983107025F /* flare.app */;
+			productReference = 1F55D44F7EA921983107025F;
 			productType = "com.apple.product-type.application";
 		};
-		B1C2D3E4F5061728394A5B01 /* FlareHyperliquid */ = {
+		B1C2D3E4F5061728394A5B01 = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = B1C2D3E4F5061728394A5B08 /* Build configuration list for PBXNativeTarget "FlareHyperliquid" */;
+			buildConfigurationList = B1C2D3E4F5061728394A5B08;
 			buildPhases = (
-				B1C2D3E4F5061728394A5B04 /* Compile Kotlin Framework */,
-				B1C2D3E4F5061728394A5B05 /* Sources */,
-				B1C2D3E4F5061728394A5B06 /* Frameworks */,
-				B1C2D3E4F5061728394A5B07 /* Resources */,
+				B1C2D3E4F5061728394A5B04,
+				B1C2D3E4F5061728394A5B05,
+				B1C2D3E4F5061728394A5B06,
+				B1C2D3E4F5061728394A5B07,
 			);
 			buildRules = (
 			);
 			dependencies = (
 			);
 			fileSystemSynchronizedGroups = (
-				F85BEF4A2BC6938BBCCC572F /* iosApp */,
+				F85BEF4A2BC6938BBCCC572F,
 			);
 			name = FlareHyperliquid;
 			packageProductDependencies = (
-				FA28875FC3C40A83F12E0B0D /* RealtimeKit */,
-				34C2DCF1102FDC8498DFC460 /* RTKWebRTC */,
+				FA28875FC3C40A83F12E0B0D,
+				34C2DCF1102FDC8498DFC460,
+				F1B2C3D4E5061728394A5B11,
+				F1B2C3D4E5061728394A5B32,
+				F1B2C3D4E5061728394A5B52,
 			);
 			productName = "flare-hyperliquid";
-			productReference = B1C2D3E4F5061728394A5B02 /* flare-hyperliquid.app */;
+			productReference = B1C2D3E4F5061728394A5B02;
 			productType = "com.apple.product-type.application";
 		};
-		C2D3E4F5061728394A5B6C01 /* FlareJupiter */ = {
+		C2D3E4F5061728394A5B6C01 = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = C2D3E4F5061728394A5B6C08 /* Build configuration list for PBXNativeTarget "FlareJupiter" */;
+			buildConfigurationList = C2D3E4F5061728394A5B6C08;
 			buildPhases = (
-				C2D3E4F5061728394A5B6C04 /* Compile Kotlin Framework */,
-				C2D3E4F5061728394A5B6C05 /* Sources */,
-				C2D3E4F5061728394A5B6C06 /* Frameworks */,
-				C2D3E4F5061728394A5B6C07 /* Resources */,
+				C2D3E4F5061728394A5B6C04,
+				C2D3E4F5061728394A5B6C05,
+				C2D3E4F5061728394A5B6C06,
+				C2D3E4F5061728394A5B6C07,
 			);
 			buildRules = (
 			);
 			dependencies = (
 			);
 			fileSystemSynchronizedGroups = (
-				F85BEF4A2BC6938BBCCC572F /* iosApp */,
+				F85BEF4A2BC6938BBCCC572F,
 			);
 			name = FlareJupiter;
 			packageProductDependencies = (
-				3E424D582AF4CB594810E248 /* RealtimeKit */,
-				88AFA479215BA9B8B796184F /* RTKWebRTC */,
+				3E424D582AF4CB594810E248,
+				88AFA479215BA9B8B796184F,
+				F1B2C3D4E5061728394A5B12,
+				F1B2C3D4E5061728394A5B33,
+				F1B2C3D4E5061728394A5B53,
 			);
 			productName = "flare-jupiter";
-			productReference = C2D3E4F5061728394A5B6C02 /* flare-jupiter.app */;
+			productReference = C2D3E4F5061728394A5B6C02;
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
-		E4A3B0E57F1D13C5CA39F62B /* Project object */ = {
+		E4A3B0E57F1D13C5CA39F62B = {
 			isa = PBXProject;
 			attributes = {
 				BuildIndependentTargetsInParallel = 1;
@@ -220,7 +310,7 @@
 					};
 				};
 			};
-			buildConfigurationList = 0B7E5268F826629C66922137 /* Build configuration list for PBXProject "iosApp" */;
+			buildConfigurationList = 0B7E5268F826629C66922137;
 			developmentRegion = en;
 			hasScannedForEncodings = 0;
 			knownRegions = (
@@ -230,36 +320,38 @@
 			mainGroup = A4F796D0D128405E20558DBF;
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
-				148A2906C4D16CEF8396C86D /* XCRemoteSwiftPackageReference "realtimekit-ios-core" */,
+				148A2906C4D16CEF8396C86D,
+				4DD26AD69BEC79657DA49022,
+				F1B2C3D4E5061728394A5B00,
 			);
 			preferredProjectObjectVersion = 77;
-			productRefGroup = 4ABE578322F6E64CE5560E88 /* Products */;
+			productRefGroup = 4ABE578322F6E64CE5560E88;
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
-				AB3DFBBEA3E77FB2B988198D /* FlareDecibel */,
-				B1C2D3E4F5061728394A5B01 /* FlareHyperliquid */,
-				C2D3E4F5061728394A5B6C01 /* FlareJupiter */,
+				AB3DFBBEA3E77FB2B988198D,
+				B1C2D3E4F5061728394A5B01,
+				C2D3E4F5061728394A5B6C01,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
-		B1C2D3E4F5061728394A5B07 /* Resources */ = {
+		B1C2D3E4F5061728394A5B07 = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		B886D78F80FACB585240EB4E /* Resources */ = {
+		B886D78F80FACB585240EB4E = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		C2D3E4F5061728394A5B6C07 /* Resources */ = {
+		C2D3E4F5061728394A5B6C07 = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -269,7 +361,7 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXShellScriptBuildPhase section */
-		717A201210C1D05D561990E4 /* Compile Kotlin Framework */ = {
+		717A201210C1D05D561990E4 = {
 			isa = PBXShellScriptBuildPhase;
 			alwaysOutOfDate = 1;
 			buildActionMask = 2147483647;
@@ -288,7 +380,7 @@
 			shellPath = /bin/sh;
 			shellScript = "if [ \"YES\" = \"$OVERRIDE_KOTLIN_BUILD_IDE_SUPPORTED\" ]; then\n  echo \"Skipping Gradle build task invocation due to OVERRIDE_KOTLIN_BUILD_IDE_SUPPORTED environment variable set to \\\"YES\\\"\"\n  exit 0\nfi\nif [ -z \"$FLARE_VENUE\" ]; then\n  echo \"error: FLARE_VENUE is not set. Build a venue scheme, such as Flare Decibel.\"\n  exit 1\nfi\ncd \"$SRCROOT/..\"\n./gradlew \":ios-${FLARE_VENUE}:embedAndSignAppleFrameworkForXcode\"\n";
 		};
-		B1C2D3E4F5061728394A5B04 /* Compile Kotlin Framework */ = {
+		B1C2D3E4F5061728394A5B04 = {
 			isa = PBXShellScriptBuildPhase;
 			alwaysOutOfDate = 1;
 			buildActionMask = 2147483647;
@@ -307,7 +399,7 @@
 			shellPath = /bin/sh;
 			shellScript = "if [ \"YES\" = \"$OVERRIDE_KOTLIN_BUILD_IDE_SUPPORTED\" ]; then\n  echo \"Skipping Gradle build task invocation due to OVERRIDE_KOTLIN_BUILD_IDE_SUPPORTED environment variable set to \\\"YES\\\"\"\n  exit 0\nfi\nif [ -z \"$FLARE_VENUE\" ]; then\n  echo \"error: FLARE_VENUE is not set. Build a venue scheme, such as Flare Decibel.\"\n  exit 1\nfi\ncd \"$SRCROOT/..\"\n./gradlew \":ios-${FLARE_VENUE}:embedAndSignAppleFrameworkForXcode\"\n";
 		};
-		C2D3E4F5061728394A5B6C04 /* Compile Kotlin Framework */ = {
+		C2D3E4F5061728394A5B6C04 = {
 			isa = PBXShellScriptBuildPhase;
 			alwaysOutOfDate = 1;
 			buildActionMask = 2147483647;
@@ -329,21 +421,21 @@
 /* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
-		0BF912CD6D4C43930C749AD4 /* Sources */ = {
+		0BF912CD6D4C43930C749AD4 = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		B1C2D3E4F5061728394A5B05 /* Sources */ = {
+		B1C2D3E4F5061728394A5B05 = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		C2D3E4F5061728394A5B6C05 /* Sources */ = {
+		C2D3E4F5061728394A5B6C05 = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -353,7 +445,7 @@
 /* End PBXSourcesBuildPhase section */
 
 /* Begin XCBuildConfiguration section */
-		291B4F7886FEA341EE43518D /* Release */ = {
+		291B4F7886FEA341EE43518D = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
@@ -409,9 +501,9 @@
 			};
 			name = Release;
 		};
-		2BCDC1E4BD2F61E5FBA3EB0E /* Debug */ = {
+		2BCDC1E4BD2F61E5FBA3EB0E = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReferenceAnchor = 4FA3320B7539173E518452AD /* Configuration */;
+			baseConfigurationReferenceAnchor = 4FA3320B7539173E518452AD;
 			baseConfigurationReferenceRelativePath = Decibel.xcconfig;
 			buildSettings = {
 				ARCHS = arm64;
@@ -439,7 +531,7 @@
 			};
 			name = Debug;
 		};
-		52B1F0F22F1B45A5DA919FC8 /* Debug */ = {
+		52B1F0F22F1B45A5DA919FC8 = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
@@ -502,9 +594,9 @@
 			};
 			name = Debug;
 		};
-		95F6E7B9B049B8857149570F /* Release */ = {
+		95F6E7B9B049B8857149570F = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReferenceAnchor = 4FA3320B7539173E518452AD /* Configuration */;
+			baseConfigurationReferenceAnchor = 4FA3320B7539173E518452AD;
 			baseConfigurationReferenceRelativePath = Decibel.xcconfig;
 			buildSettings = {
 				ARCHS = arm64;
@@ -532,9 +624,9 @@
 			};
 			name = Release;
 		};
-		B1C2D3E4F5061728394A5B09 /* Debug */ = {
+		B1C2D3E4F5061728394A5B09 = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReferenceAnchor = 4FA3320B7539173E518452AD /* Configuration */;
+			baseConfigurationReferenceAnchor = 4FA3320B7539173E518452AD;
 			baseConfigurationReferenceRelativePath = Hyperliquid.xcconfig;
 			buildSettings = {
 				ARCHS = arm64;
@@ -562,9 +654,9 @@
 			};
 			name = Debug;
 		};
-		B1C2D3E4F5061728394A5B0A /* Release */ = {
+		B1C2D3E4F5061728394A5B0A = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReferenceAnchor = 4FA3320B7539173E518452AD /* Configuration */;
+			baseConfigurationReferenceAnchor = 4FA3320B7539173E518452AD;
 			baseConfigurationReferenceRelativePath = Hyperliquid.xcconfig;
 			buildSettings = {
 				ARCHS = arm64;
@@ -592,9 +684,9 @@
 			};
 			name = Release;
 		};
-		C2D3E4F5061728394A5B6C09 /* Debug */ = {
+		C2D3E4F5061728394A5B6C09 = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReferenceAnchor = 4FA3320B7539173E518452AD /* Configuration */;
+			baseConfigurationReferenceAnchor = 4FA3320B7539173E518452AD;
 			baseConfigurationReferenceRelativePath = Jupiter.xcconfig;
 			buildSettings = {
 				ARCHS = arm64;
@@ -622,9 +714,9 @@
 			};
 			name = Debug;
 		};
-		C2D3E4F5061728394A5B6C0A /* Release */ = {
+		C2D3E4F5061728394A5B6C0A = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReferenceAnchor = 4FA3320B7539173E518452AD /* Configuration */;
+			baseConfigurationReferenceAnchor = 4FA3320B7539173E518452AD;
 			baseConfigurationReferenceRelativePath = Jupiter.xcconfig;
 			buildSettings = {
 				ARCHS = arm64;
@@ -655,46 +747,53 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
-		0B7E5268F826629C66922137 /* Build configuration list for PBXProject "iosApp" */ = {
+		0B7E5268F826629C66922137 = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
-				52B1F0F22F1B45A5DA919FC8 /* Debug */,
-				291B4F7886FEA341EE43518D /* Release */,
+				52B1F0F22F1B45A5DA919FC8,
+				291B4F7886FEA341EE43518D,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		B1C2D3E4F5061728394A5B08 /* Build configuration list for PBXNativeTarget "FlareHyperliquid" */ = {
+		B1C2D3E4F5061728394A5B08 = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
-				B1C2D3E4F5061728394A5B09 /* Debug */,
-				B1C2D3E4F5061728394A5B0A /* Release */,
+				B1C2D3E4F5061728394A5B09,
+				B1C2D3E4F5061728394A5B0A,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		C2D3E4F5061728394A5B6C08 /* Build configuration list for PBXNativeTarget "FlareJupiter" */ = {
+		C2D3E4F5061728394A5B6C08 = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
-				C2D3E4F5061728394A5B6C09 /* Debug */,
-				C2D3E4F5061728394A5B6C0A /* Release */,
+				C2D3E4F5061728394A5B6C09,
+				C2D3E4F5061728394A5B6C0A,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		F5B71B34A7F09C1E52331887 /* Build configuration list for PBXNativeTarget "FlareDecibel" */ = {
+		F5B71B34A7F09C1E52331887 = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
-				2BCDC1E4BD2F61E5FBA3EB0E /* Debug */,
-				95F6E7B9B049B8857149570F /* Release */,
+				2BCDC1E4BD2F61E5FBA3EB0E,
+				95F6E7B9B049B8857149570F,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
 
+/* Begin XCLocalSwiftPackageReference section */
+		4DD26AD69BEC79657DA49022 = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = KotlinMultiplatformLinkedPackage;
+		};
+/* End XCLocalSwiftPackageReference section */
+
 /* Begin XCRemoteSwiftPackageReference section */
-		148A2906C4D16CEF8396C86D /* XCRemoteSwiftPackageReference "realtimekit-ios-core" */ = {
+		148A2906C4D16CEF8396C86D = {
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/cloudflare/realtimekit-ios-core.git";
 			requirement = {
@@ -702,40 +801,90 @@
 				minimumVersion = 3.3.0;
 			};
 		};
+		F1B2C3D4E5061728394A5B00 = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/firebase/firebase-ios-sdk.git";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 13.1.1;
+			};
+		};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
-		059234F1F0A406FE1EFE1598 /* RTKWebRTC */ = {
+		059234F1F0A406FE1EFE1598 = {
 			isa = XCSwiftPackageProductDependency;
-			package = 148A2906C4D16CEF8396C86D /* XCRemoteSwiftPackageReference "realtimekit-ios-core" */;
+			package = 148A2906C4D16CEF8396C86D;
 			productName = RTKWebRTC;
 		};
-		34C2DCF1102FDC8498DFC460 /* RTKWebRTC */ = {
+		0FFE7B1259B6A03CCFA3181B = {
 			isa = XCSwiftPackageProductDependency;
-			package = 148A2906C4D16CEF8396C86D /* XCRemoteSwiftPackageReference "realtimekit-ios-core" */;
+			productName = KotlinMultiplatformLinkedPackage;
+		};
+		34C2DCF1102FDC8498DFC460 = {
+			isa = XCSwiftPackageProductDependency;
+			package = 148A2906C4D16CEF8396C86D;
 			productName = RTKWebRTC;
 		};
-		3E424D582AF4CB594810E248 /* RealtimeKit */ = {
+		3E424D582AF4CB594810E248 = {
 			isa = XCSwiftPackageProductDependency;
-			package = 148A2906C4D16CEF8396C86D /* XCRemoteSwiftPackageReference "realtimekit-ios-core" */;
+			package = 148A2906C4D16CEF8396C86D;
 			productName = RealtimeKit;
 		};
-		697CC810CFFB77D3F88BF7A0 /* RealtimeKit */ = {
+		697CC810CFFB77D3F88BF7A0 = {
 			isa = XCSwiftPackageProductDependency;
-			package = 148A2906C4D16CEF8396C86D /* XCRemoteSwiftPackageReference "realtimekit-ios-core" */;
+			package = 148A2906C4D16CEF8396C86D;
 			productName = RealtimeKit;
 		};
-		88AFA479215BA9B8B796184F /* RTKWebRTC */ = {
+		88AFA479215BA9B8B796184F = {
 			isa = XCSwiftPackageProductDependency;
-			package = 148A2906C4D16CEF8396C86D /* XCRemoteSwiftPackageReference "realtimekit-ios-core" */;
+			package = 148A2906C4D16CEF8396C86D;
 			productName = RTKWebRTC;
 		};
-		FA28875FC3C40A83F12E0B0D /* RealtimeKit */ = {
+		F1B2C3D4E5061728394A5B11 = {
 			isa = XCSwiftPackageProductDependency;
-			package = 148A2906C4D16CEF8396C86D /* XCRemoteSwiftPackageReference "realtimekit-ios-core" */;
+			productName = KotlinMultiplatformLinkedPackage;
+		};
+		F1B2C3D4E5061728394A5B12 = {
+			isa = XCSwiftPackageProductDependency;
+			productName = KotlinMultiplatformLinkedPackage;
+		};
+		F1B2C3D4E5061728394A5B31 = {
+			isa = XCSwiftPackageProductDependency;
+			package = F1B2C3D4E5061728394A5B00;
+			productName = FirebaseCore;
+		};
+		F1B2C3D4E5061728394A5B32 = {
+			isa = XCSwiftPackageProductDependency;
+			package = F1B2C3D4E5061728394A5B00;
+			productName = FirebaseCore;
+		};
+		F1B2C3D4E5061728394A5B33 = {
+			isa = XCSwiftPackageProductDependency;
+			package = F1B2C3D4E5061728394A5B00;
+			productName = FirebaseCore;
+		};
+		F1B2C3D4E5061728394A5B51 = {
+			isa = XCSwiftPackageProductDependency;
+			package = F1B2C3D4E5061728394A5B00;
+			productName = FirebaseMessaging;
+		};
+		F1B2C3D4E5061728394A5B52 = {
+			isa = XCSwiftPackageProductDependency;
+			package = F1B2C3D4E5061728394A5B00;
+			productName = FirebaseMessaging;
+		};
+		F1B2C3D4E5061728394A5B53 = {
+			isa = XCSwiftPackageProductDependency;
+			package = F1B2C3D4E5061728394A5B00;
+			productName = FirebaseMessaging;
+		};
+		FA28875FC3C40A83F12E0B0D = {
+			isa = XCSwiftPackageProductDependency;
+			package = 148A2906C4D16CEF8396C86D;
 			productName = RealtimeKit;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};
-	rootObject = E4A3B0E57F1D13C5CA39F62B /* Project object */;
+	rootObject = E4A3B0E57F1D13C5CA39F62B;
 }
