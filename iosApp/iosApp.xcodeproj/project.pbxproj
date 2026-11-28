@@ -6,6 +6,15 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		5A9C51FF146F56F1C5A5885B /* RTKWebRTC in Frameworks */ = {isa = PBXBuildFile; productRef = 059234F1F0A406FE1EFE1598 /* RTKWebRTC */; };
+		6D4E3D501C13057675EBEAA0 /* RealtimeKit in Frameworks */ = {isa = PBXBuildFile; productRef = FA28875FC3C40A83F12E0B0D /* RealtimeKit */; };
+		8494D794811CD4A971AA55AC /* RealtimeKit in Frameworks */ = {isa = PBXBuildFile; productRef = 3E424D582AF4CB594810E248 /* RealtimeKit */; };
+		A95E00D7685DE78E246F9194 /* RTKWebRTC in Frameworks */ = {isa = PBXBuildFile; productRef = 88AFA479215BA9B8B796184F /* RTKWebRTC */; };
+		B1F003B7F19BDF4F66E7A6E1 /* RealtimeKit in Frameworks */ = {isa = PBXBuildFile; productRef = 697CC810CFFB77D3F88BF7A0 /* RealtimeKit */; };
+		E952FA459921B17275635ED7 /* RTKWebRTC in Frameworks */ = {isa = PBXBuildFile; productRef = 34C2DCF1102FDC8498DFC460 /* RTKWebRTC */; };
+/* End PBXBuildFile section */
+
 /* Begin PBXFileReference section */
 		1F55D44F7EA921983107025F /* flare.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = flare.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		B1C2D3E4F5061728394A5B02 /* flare-hyperliquid.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "flare-hyperliquid.app"; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -67,6 +76,8 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				B1F003B7F19BDF4F66E7A6E1 /* RealtimeKit in Frameworks */,
+				5A9C51FF146F56F1C5A5885B /* RTKWebRTC in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -74,6 +85,8 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				6D4E3D501C13057675EBEAA0 /* RealtimeKit in Frameworks */,
+				E952FA459921B17275635ED7 /* RTKWebRTC in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -81,6 +94,8 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				8494D794811CD4A971AA55AC /* RealtimeKit in Frameworks */,
+				A95E00D7685DE78E246F9194 /* RTKWebRTC in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -127,6 +142,8 @@
 			);
 			name = FlareDecibel;
 			packageProductDependencies = (
+				697CC810CFFB77D3F88BF7A0 /* RealtimeKit */,
+				059234F1F0A406FE1EFE1598 /* RTKWebRTC */,
 			);
 			productName = flare;
 			productReference = 1F55D44F7EA921983107025F /* flare.app */;
@@ -150,6 +167,8 @@
 			);
 			name = FlareHyperliquid;
 			packageProductDependencies = (
+				FA28875FC3C40A83F12E0B0D /* RealtimeKit */,
+				34C2DCF1102FDC8498DFC460 /* RTKWebRTC */,
 			);
 			productName = "flare-hyperliquid";
 			productReference = B1C2D3E4F5061728394A5B02 /* flare-hyperliquid.app */;
@@ -173,6 +192,8 @@
 			);
 			name = FlareJupiter;
 			packageProductDependencies = (
+				3E424D582AF4CB594810E248 /* RealtimeKit */,
+				88AFA479215BA9B8B796184F /* RTKWebRTC */,
 			);
 			productName = "flare-jupiter";
 			productReference = C2D3E4F5061728394A5B6C02 /* flare-jupiter.app */;
@@ -208,6 +229,9 @@
 			);
 			mainGroup = A4F796D0D128405E20558DBF;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				148A2906C4D16CEF8396C86D /* XCRemoteSwiftPackageReference "realtimekit-ios-core" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 4ABE578322F6E64CE5560E88 /* Products */;
 			projectDirPath = "";
@@ -228,14 +252,14 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		C2D3E4F5061728394A5B6C07 /* Resources */ = {
+		B886D78F80FACB585240EB4E /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		B886D78F80FACB585240EB4E /* Resources */ = {
+		C2D3E4F5061728394A5B6C07 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -668,6 +692,50 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		148A2906C4D16CEF8396C86D /* XCRemoteSwiftPackageReference "realtimekit-ios-core" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/cloudflare/realtimekit-ios-core.git";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 3.3.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		059234F1F0A406FE1EFE1598 /* RTKWebRTC */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 148A2906C4D16CEF8396C86D /* XCRemoteSwiftPackageReference "realtimekit-ios-core" */;
+			productName = RTKWebRTC;
+		};
+		34C2DCF1102FDC8498DFC460 /* RTKWebRTC */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 148A2906C4D16CEF8396C86D /* XCRemoteSwiftPackageReference "realtimekit-ios-core" */;
+			productName = RTKWebRTC;
+		};
+		3E424D582AF4CB594810E248 /* RealtimeKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 148A2906C4D16CEF8396C86D /* XCRemoteSwiftPackageReference "realtimekit-ios-core" */;
+			productName = RealtimeKit;
+		};
+		697CC810CFFB77D3F88BF7A0 /* RealtimeKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 148A2906C4D16CEF8396C86D /* XCRemoteSwiftPackageReference "realtimekit-ios-core" */;
+			productName = RealtimeKit;
+		};
+		88AFA479215BA9B8B796184F /* RTKWebRTC */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 148A2906C4D16CEF8396C86D /* XCRemoteSwiftPackageReference "realtimekit-ios-core" */;
+			productName = RTKWebRTC;
+		};
+		FA28875FC3C40A83F12E0B0D /* RealtimeKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 148A2906C4D16CEF8396C86D /* XCRemoteSwiftPackageReference "realtimekit-ios-core" */;
+			productName = RealtimeKit;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = E4A3B0E57F1D13C5CA39F62B /* Project object */;
 }

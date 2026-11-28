@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import xyz.mcxross.flare.di.FlareAppHost
+import xyz.mcxross.flare.feature.trade.RoomAudioForegroundService
 import xyz.mcxross.flare.security.AndroidWalletVault
 import xyz.mcxross.flare.store.VenueStorage
 import xyz.mcxross.flare.store.VenueStorageNamespace
@@ -55,6 +56,7 @@ class FlareApplication :
         namespaceForVenue = { VenueStorageNamespace.LegacySingleVenue },
         roomBaseUrl = getString(R.string.flare_rooms_url),
       )
+    RoomAudioForegroundService.onToggleMic = { host.toggleActiveRoomMic() }
     registerActivityLifecycleCallbacks(this)
   }
 

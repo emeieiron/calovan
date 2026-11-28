@@ -130,7 +130,70 @@ data class SyncedRoomPosition(
   val entryPrice: Double,
   val leverage: Int,
   val sizeLabel: String? = null,
+  val roePercent: Double? = null,
   val isSelf: Boolean = false,
+)
+
+fun computePositionRoePercent(position: SyncedRoomPosition, markPrice: Double): Double? {
+  if (
+    !markPrice.isFinite() ||
+      markPrice <= 0.0 ||
+      !position.entryPrice.isFinite() ||
+      position.entryPrice <= 0.0
+  ) {
+    return null
+  }
+  val move =
+    ((markPrice - position.entryPrice) / position.entryPrice) * if (position.isLong) 1.0 else -1.0
+  return move * position.leverage.coerceAtLeast(1) * 100.0
+}
+
+@Immutable
+data class RoomLaserPointer(
+  val participantId: String,
+  val avatarSeed: Int,
+  val displayName: String? = null,
+  val timeMs: Long,
+  val price: Double,
+  val updatedAtMs: Long = 0L,
+)
+
+@Immutable
+data class RoomTradeCallout(
+  val id: String,
+  val participantId: String,
+  val avatarSeed: Int,
+  val displayName: String? = null,
+  val venue: String? = null,
+  val action: String,
+  val isLong: Boolean,
+  val price: Double,
+  val leverage: Int? = null,
+  val pnlPercent: Double? = null,
+  val marketSymbol: String? = null,
+  val createdAtMs: Long = 0L,
+)
+
+enum class RoomReactionKind(val wireName: String, val label: String) {
+  WATCHING("watching", "Watching"),
+  SETUP("setup", "Setup"),
+  TAKING("taking", "Taking"),
+  FIRE("fire", "Fire");
+
+  companion object {
+    fun fromWire(value: String): RoomReactionKind? = entries.firstOrNull { it.wireName == value }
+  }
+}
+
+@Immutable
+data class RoomReaction(
+  val id: String,
+  val participantId: String,
+  val avatarSeed: Int,
+  val displayName: String? = null,
+  val kind: RoomReactionKind,
+  val drawingId: String? = null,
+  val createdAtMs: Long = 0L,
 )
 
 @Immutable
@@ -156,6 +219,7 @@ data class RoomAudioDevice(
 )
 
 enum class ChartDrawTool {
+  POINTER,
   TREND_LINE,
   POSITION_SETUP,
   RECTANGLE,
@@ -186,6 +250,10 @@ data class TradeRoomState(
   val drawings: List<SyncedChartDrawing> = emptyList(),
   val positions: List<SyncedRoomPosition> = emptyList(),
   val editingLocks: Map<String, String> = emptyMap(),
+  val laserPointers: Map<String, RoomLaserPointer> = emptyMap(),
+  val tradeCallouts: List<RoomTradeCallout> = emptyList(),
+  val activeCalloutBanner: RoomTradeCallout? = null,
+  val reactions: List<RoomReaction> = emptyList(),
   val canUndo: Boolean = false,
   val recentDeletedDrawing: SyncedChartDrawing? = null,
   val editingDrawings: Boolean = false,

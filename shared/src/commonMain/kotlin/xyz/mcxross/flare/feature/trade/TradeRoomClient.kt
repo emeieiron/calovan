@@ -101,6 +101,7 @@ data class RoomPositionDto(
   val entryPrice: Double,
   val leverage: Int,
   val sizeLabel: String? = null,
+  val roePercent: Double? = null,
 )
 
 @Serializable
@@ -218,6 +219,31 @@ private data class ParticipantActionEnvelope(
 )
 
 @Serializable
+private data class PointerMoveEnvelope(
+  val type: String = "pointer_move",
+  val timeMs: Long? = null,
+  val price: Double? = null,
+)
+
+@Serializable
+private data class TradeCalloutEnvelope(
+  val type: String = "trade_callout",
+  val action: String,
+  val isLong: Boolean,
+  val price: Double,
+  val leverage: Int? = null,
+  val pnlPercent: Double? = null,
+  val marketSymbol: String? = null,
+)
+
+@Serializable
+private data class ReactEnvelope(
+  val type: String = "react",
+  val kind: String,
+  val drawingId: String? = null,
+)
+
+@Serializable
 private data class PresencePayloadDto(
   val participants: List<RoomParticipantDto> = emptyList(),
 )
@@ -268,6 +294,53 @@ private data class ForceMutePayloadDto(
   val by: String = "",
 )
 
+@Serializable
+private data class PointerUpdatedPayloadDto(
+  val participantId: String = "",
+  val avatarSeed: Int = 0,
+  val displayName: String? = null,
+  val timeMs: Long? = null,
+  val price: Double? = null,
+  val updatedAtMs: Long = 0L,
+)
+
+@Serializable
+private data class RoomTradeCalloutDto(
+  val id: String,
+  val participantId: String,
+  val avatarSeed: Int,
+  val displayName: String? = null,
+  val venue: String? = null,
+  val action: String,
+  val isLong: Boolean,
+  val price: Double,
+  val leverage: Int? = null,
+  val pnlPercent: Double? = null,
+  val marketSymbol: String? = null,
+  val createdAtMs: Long = 0L,
+)
+
+@Serializable
+private data class TradeCalloutPayloadDto(
+  val callout: RoomTradeCalloutDto,
+)
+
+@Serializable
+private data class RoomReactionDto(
+  val id: String,
+  val participantId: String,
+  val avatarSeed: Int,
+  val displayName: String? = null,
+  val kind: String,
+  val drawingId: String? = null,
+  val createdAtMs: Long = 0L,
+)
+
+@Serializable
+private data class ReactionAddedPayloadDto(
+  val reaction: RoomReactionDto,
+)
+
 sealed interface RoomSocketCommand {
   data class UpsertDrawing(val drawing: SyncedChartDrawing) : RoomSocketCommand
 
@@ -297,6 +370,19 @@ sealed interface RoomSocketCommand {
   data class MuteParticipant(val participantId: String) : RoomSocketCommand
 
   data class KickParticipant(val participantId: String) : RoomSocketCommand
+
+  data class PointerMove(val timeMs: Long?, val price: Double?) : RoomSocketCommand
+
+  data class TradeCallout(
+    val action: String,
+    val isLong: Boolean,
+    val price: Double,
+    val leverage: Int? = null,
+    val pnlPercent: Double? = null,
+    val marketSymbol: String? = null,
+  ) : RoomSocketCommand
+
+  data class React(val kind: String, val drawingId: String? = null) : RoomSocketCommand
 }
 
 sealed interface RoomSocketEvent {
@@ -332,6 +418,15 @@ sealed interface RoomSocketEvent {
   data class EditingLock(val participantId: String, val drawingId: String?) : RoomSocketEvent
 
   data class ForceMute(val by: String) : RoomSocketEvent
+
+  data class PointerUpdated(
+    val participantId: String,
+    val pointer: RoomLaserPointer?,
+  ) : RoomSocketEvent
+
+  data class TradeCalloutReceived(val callout: RoomTradeCallout) : RoomSocketEvent
+
+  data class ReactionAdded(val reaction: RoomReaction) : RoomSocketEvent
 
   data object RoomEnded : RoomSocketEvent
 
@@ -385,6 +480,7 @@ fun RoomPositionDto.toDomain(selfId: String): SyncedRoomPosition =
     entryPrice = entryPrice,
     leverage = leverage,
     sizeLabel = sizeLabel,
+    roePercent = roePercent,
     isSelf = participantId == selfId,
   )
 
@@ -397,6 +493,7 @@ fun SyncedRoomPosition.toDto(): RoomPositionDto =
     entryPrice = entryPrice,
     leverage = leverage,
     sizeLabel = sizeLabel,
+    roePercent = roePercent,
   )
 
 fun SyncedChartDrawing.toDto(): RoomDrawingDto =
@@ -603,6 +700,21 @@ internal fun encodeRoomSocketCommand(command: RoomSocketCommand): String =
       RoomJson.encodeToString(
         ParticipantActionEnvelope(type = "kick_participant", participantId = command.participantId),
       )
+    is RoomSocketCommand.PointerMove ->
+      RoomJson.encodeToString(PointerMoveEnvelope(timeMs = command.timeMs, price = command.price))
+    is RoomSocketCommand.TradeCallout ->
+      RoomJson.encodeToString(
+        TradeCalloutEnvelope(
+          action = command.action,
+          isLong = command.isLong,
+          price = command.price,
+          leverage = command.leverage,
+          pnlPercent = command.pnlPercent,
+          marketSymbol = command.marketSymbol,
+        ),
+      )
+    is RoomSocketCommand.React ->
+      RoomJson.encodeToString(ReactEnvelope(kind = command.kind, drawingId = command.drawingId))
   }
 
 internal fun decodeRoomSocketEvent(rawText: String, selfId: String): RoomSocketEvent? {
@@ -650,6 +762,57 @@ internal fun decodeRoomSocketEvent(rawText: String, selfId: String): RoomSocketE
     "force_mute" -> {
       val payload = RoomJson.decodeFromJsonElement<ForceMutePayloadDto>(element)
       RoomSocketEvent.ForceMute(payload.by)
+    }
+    "pointer_updated" -> {
+      val payload = RoomJson.decodeFromJsonElement<PointerUpdatedPayloadDto>(element)
+      val t = payload.timeMs
+      val p = payload.price
+      val pointer =
+        if (t != null && p != null) {
+          RoomLaserPointer(
+            participantId = payload.participantId,
+            avatarSeed = payload.avatarSeed,
+            displayName = payload.displayName,
+            timeMs = t,
+            price = p,
+            updatedAtMs = payload.updatedAtMs,
+          )
+        } else null
+      RoomSocketEvent.PointerUpdated(payload.participantId, pointer)
+    }
+    "trade_callout" -> {
+      val dto = RoomJson.decodeFromJsonElement<TradeCalloutPayloadDto>(element).callout
+      RoomSocketEvent.TradeCalloutReceived(
+        RoomTradeCallout(
+          id = dto.id,
+          participantId = dto.participantId,
+          avatarSeed = dto.avatarSeed,
+          displayName = dto.displayName,
+          venue = dto.venue,
+          action = dto.action,
+          isLong = dto.isLong,
+          price = dto.price,
+          leverage = dto.leverage,
+          pnlPercent = dto.pnlPercent,
+          marketSymbol = dto.marketSymbol,
+          createdAtMs = dto.createdAtMs,
+        ),
+      )
+    }
+    "reaction_added" -> {
+      val dto = RoomJson.decodeFromJsonElement<ReactionAddedPayloadDto>(element).reaction
+      val kind = RoomReactionKind.fromWire(dto.kind) ?: return null
+      RoomSocketEvent.ReactionAdded(
+        RoomReaction(
+          id = dto.id,
+          participantId = dto.participantId,
+          avatarSeed = dto.avatarSeed,
+          displayName = dto.displayName,
+          kind = kind,
+          drawingId = dto.drawingId,
+          createdAtMs = dto.createdAtMs,
+        ),
+      )
     }
     "room_ended" -> RoomSocketEvent.RoomEnded
     "error" -> {
@@ -699,11 +862,18 @@ class TradeRoomClient(
     return response.decodeOrThrow()
   }
 
-  suspend fun joinRoom(roomId: String, request: JoinRoomRequestDto): RoomJoinResponseDto {
+  suspend fun joinRoom(
+    roomId: String,
+    request: JoinRoomRequestDto,
+    existingToken: String? = null,
+  ): RoomJoinResponseDto {
     val cleanId = normalizeRoomCode(roomId) ?: error("Invalid room code")
     val response =
       http.post("$baseUrl/rooms/v1/$cleanId/join") {
         contentType(ContentType.Application.Json)
+        if (!existingToken.isNullOrBlank()) {
+          header(HttpHeaders.Authorization, "Bearer $existingToken")
+        }
         setBody(request)
       }
     return response.decodeOrThrow()

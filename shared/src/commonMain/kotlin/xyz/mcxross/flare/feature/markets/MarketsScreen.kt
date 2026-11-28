@@ -58,10 +58,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
+import kotlin.time.Clock
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
 import org.koin.compose.currentKoinScope
+import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import xyz.mcxross.flare.data.MarketQuote
 import xyz.mcxross.flare.data.assetKey
@@ -77,10 +79,12 @@ import xyz.mcxross.flare.design.FlareTopBar
 import xyz.mcxross.flare.design.MarketListRow
 import xyz.mcxross.flare.design.MarketListSkeleton
 import xyz.mcxross.flare.design.resolveMarketIdentity
+import xyz.mcxross.flare.feature.trade.ActiveRoomController
 import xyz.mcxross.flare.feature.trade.JoinRoomSheet
 import xyz.mcxross.flare.feature.trade.TradeRoomClient
 import xyz.mcxross.flare.feature.trade.parseRoomInvite
 import xyz.mcxross.flare.feature.trade.resolveRoomMarketQuote
+import xyz.mcxross.flare.store.AppPreferences
 import xyz.mcxross.flare.venue.model.MarketKind
 import xyz.mcxross.flare.venue.model.PredictionCategory
 import xyz.mcxross.flare.venue.model.PredictionEvent
@@ -101,6 +105,29 @@ fun MarketsRoute(
   val scope = rememberCoroutineScope()
   val koinScope = currentKoinScope()
   val roomClient = remember(koinScope) { koinScope.getOrNull<TradeRoomClient>() }
+  val appPreferences: AppPreferences = koinInject()
+  val activeRoom: ActiveRoomController = koinInject()
+  val prefs by
+    appPreferences.values.collectAsStateWithLifecycle(initialValue = appPreferences.latestValues)
+  val activeRoomState by activeRoom.room.collectAsStateWithLifecycle()
+  val recentRoom =
+    remember(prefs, activeRoomState) {
+      val roomId = prefs?.recentRoomId
+      val endsAtMs = prefs?.recentRoomEndsAtMs
+      if (
+        activeRoomState == null &&
+          !roomId.isNullOrBlank() &&
+          (endsAtMs == null || endsAtMs > Clock.System.now().toEpochMilliseconds())
+      ) {
+        RecentRoomBanner(
+          roomId = roomId,
+          marketId = prefs?.recentRoomMarketId,
+          marketSymbol = prefs?.recentRoomMarketSymbol,
+        )
+      } else {
+        null
+      }
+    }
   var showJoinRoomSheet by rememberSaveable { mutableStateOf(false) }
   var joiningRoom by remember { mutableStateOf(false) }
   var joinRoomError by remember { mutableStateOf<String?>(null) }
@@ -120,6 +147,14 @@ fun MarketsRoute(
       joinRoomError = null
       showJoinRoomSheet = true
     },
+    recentRoom = recentRoom,
+    onRejoinRecentRoom = { banner ->
+      val resolvedMarketId =
+        resolveRoomMarketQuote(state.quotes, banner.marketId, banner.marketSymbol)?.market?.id
+          ?: banner.marketId
+      onJoinRoom(resolvedMarketId, banner.roomId)
+    },
+    onDismissRecentRoom = { scope.launch { appPreferences.clearRecentRoom() } },
     modifier = modifier,
   )
   if (showJoinRoomSheet) {
@@ -166,6 +201,12 @@ fun MarketsRoute(
   }
 }
 
+data class RecentRoomBanner(
+  val roomId: String,
+  val marketId: String?,
+  val marketSymbol: String?,
+)
+
 @Composable
 fun MarketsScreen(
   state: MarketsUiState,
@@ -173,6 +214,9 @@ fun MarketsScreen(
   onMarketClick: (String) -> Unit,
   onPredictionClick: (eventId: String, marketId: String?) -> Unit = { _, _ -> },
   onOpenJoinRoom: () -> Unit = {},
+  recentRoom: RecentRoomBanner? = null,
+  onRejoinRecentRoom: (RecentRoomBanner) -> Unit = {},
+  onDismissRecentRoom: () -> Unit = {},
   modifier: Modifier = Modifier,
 ) {
   val focus = LocalFocusManager.current
@@ -275,6 +319,47 @@ fun MarketsScreen(
         MarketSearchResults(state, onIntent, onMarketClick, onPredictionClick)
       }
     } else {
+      if (recentRoom != null) {
+        Row(
+          modifier =
+            Modifier.fillMaxWidth()
+              .padding(horizontal = 24.dp, vertical = 6.dp)
+              .clip(RoundedCornerShape(14.dp))
+              .background(FlareColors.Surface)
+              .clickable { onRejoinRecentRoom(recentRoom) }
+              .padding(start = 14.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+          Box(Modifier.size(8.dp).clip(CircleShape).background(FlareColors.Positive))
+          Column(Modifier.weight(1f)) {
+            Text(
+              "Rejoin ${recentRoom.marketSymbol ?: "live"} room · ${recentRoom.roomId}",
+              color = FlareColors.TextPrimary,
+              style = MaterialTheme.typography.labelMedium,
+              maxLines = 1,
+            )
+            Text(
+              "Tap to resume session and voice sync",
+              color = FlareColors.TextSecondary,
+              style = MaterialTheme.typography.labelSmall,
+              maxLines = 1,
+            )
+          }
+          IconButton(
+            onClick = onDismissRecentRoom,
+            modifier =
+              Modifier.size(32.dp).semantics { contentDescription = "Dismiss rejoin room" },
+          ) {
+            Icon(
+              FlareIcons.Close,
+              contentDescription = null,
+              modifier = Modifier.size(16.dp),
+              tint = FlareColors.TextSecondary,
+            )
+          }
+        }
+      }
       HorizontalPager(
         state = pagerState,
         modifier = Modifier.fillMaxSize(),

@@ -4,6 +4,7 @@ TEAM_ID=
 FLARE_ROOMS_URL=https:/$()/live.mcxross.xyz
 
 INFOPLIST_KEY_NSFaceIDUsageDescription=Flare uses Face ID to unlock wallet signing keys.
+CODE_SIGN_ENTITLEMENTS=Configuration/Flare.entitlements
 KOTLIN_FRAMEWORK_BUILD_TYPE[config=Debug]=debug
 KOTLIN_FRAMEWORK_BUILD_TYPE[config=Release]=release
 

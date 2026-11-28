@@ -120,6 +120,43 @@ class TradeFeeReviewTest {
   }
 
   @Test
+  fun applyingCrossVenueSetupSetsBasisNoteAndMatchSetupToMarkPreservesRr() = runTest {
+    val f = fixture()
+    try {
+      f.vm.uiState.first { it.quote?.markPrice == 70_000.0 }
+      val setup =
+        SyncedChartDrawing.PositionSetup(
+          id = "setup-basis",
+          startTimeMs = 1_790_000_000_000L,
+          endTimeMs = 1_790_000_600_000L,
+          entryPrice = 70_700.0, // +1.0% above mark 70,000.0 -> crosses mark for LONG
+          targetPrice = 72_700.0, // +2000 target
+          stopPrice = 69_700.0, // -1000 stop (2:1 R:R)
+          authorId = "presenter",
+        )
+      f.vm.onIntent(TradeIntent.ApplyPositionSetup(setup))
+      val applied = f.vm.uiState.value
+      assertEquals(OrderType.LIMIT, applied.orderType)
+      assertNotNull(applied.appliedSetupBasisNote)
+      assertEquals("70700", applied.limitPriceInput)
+      assertEquals("72700", applied.takeProfitInput)
+      assertEquals("69700", applied.stopLossInput)
+
+      f.vm.onIntent(TradeIntent.MatchSetupToMark)
+      val matched = f.vm.uiState.value
+      assertNull(matched.appliedSetupBasisNote)
+      val newEntry = matched.limitPriceInput.toDouble()
+      val newTarget = matched.takeProfitInput.toDouble()
+      val newStop = matched.stopLossInput.toDouble()
+      assertEquals(70_000.0, newEntry, 0.01)
+      val rr = kotlin.math.abs(newTarget - newEntry) / kotlin.math.abs(newEntry - newStop)
+      assertEquals(2.0, rr, 0.05)
+    } finally {
+      f.close()
+    }
+  }
+
+  @Test
   fun ownerFeePayerNeedsNoTradingWalletTopUpOrExtraConfirmation() = runTest {
     val f = fixture()
     try {

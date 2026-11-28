@@ -1,0 +1,15 @@
+{
+  "originHash" : "8284481c93cf2a514b94428967a36e582bda9a11d1723ff1f3062d9caaf075a0",
+  "pins" : [
+    {
+      "identity" : "realtimekit-ios-core",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/cloudflare/realtimekit-ios-core.git",
+      "state" : {
+        "revision" : "04940fe5499d457c0b54830053eac2b418a69d0c",
+        "version" : "3.3.0"
+      }
+    }
+  ],
+  "version" : 3
+}

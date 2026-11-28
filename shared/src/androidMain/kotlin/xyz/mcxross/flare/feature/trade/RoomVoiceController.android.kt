@@ -10,6 +10,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
@@ -18,6 +19,8 @@ import com.cloudflare.realtimekit.RealtimeKitMeetingBuilder
 import com.cloudflare.realtimekit.RtkMeetingRoomEventListener
 import com.cloudflare.realtimekit.RtkParticipant
 import com.cloudflare.realtimekit.media.AudioDevice
+import com.cloudflare.realtimekit.meta.SocketConnectionState
+import com.cloudflare.realtimekit.meta.SocketState
 import com.cloudflare.realtimekit.models.RtkMeetingInfo
 import com.cloudflare.realtimekit.participants.RtkParticipants
 import com.cloudflare.realtimekit.participants.RtkParticipantsEventListener
@@ -51,6 +54,44 @@ actual fun rememberRoomVoiceController(): RoomVoiceController {
     }
   DisposableEffect(controller) { onDispose { controller.disconnect() } }
   return controller
+}
+
+@Composable
+actual fun RoomAudioBackgroundEffect(room: TradeRoomState?) {
+  val context = LocalContext.current
+  val roomId = room?.roomId
+  val symbol = room?.marketSymbol.orEmpty().ifBlank { "Live room" }
+  val count = room?.participants?.size ?: 0
+  val micMuted = room?.micMuted ?: true
+  val voiceStatus = room?.voiceStatus ?: RoomVoiceStatus.IDLE
+  LaunchedEffect(roomId, symbol, count, micMuted, voiceStatus) {
+    val active =
+      roomId != null &&
+        (voiceStatus == RoomVoiceStatus.CONNECTED || voiceStatus == RoomVoiceStatus.CONNECTING)
+    val hasMicPermission =
+      ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
+        PackageManager.PERMISSION_GRANTED
+    RoomAudioForegroundService.sync(
+      context = context,
+      active = active,
+      symbol = symbol,
+      participantCount = count,
+      micMuted = micMuted,
+      hasMicPermission = hasMicPermission,
+    )
+  }
+  DisposableEffect(context) {
+    onDispose {
+      RoomAudioForegroundService.sync(
+        context = context,
+        active = false,
+        symbol = "",
+        participantCount = 0,
+        micMuted = true,
+        hasMicPermission = false,
+      )
+    }
+  }
 }
 
 private class AndroidRoomVoiceController(
@@ -95,6 +136,22 @@ private class AndroidRoomVoiceController(
         micMuted.value = true
         activeSpeakerId.value = null
         unmutedParticipantIds.value = emptySet()
+      }
+
+      override fun onSocketConnectionUpdate(socketConnectionState: SocketConnectionState) {
+        when {
+          socketConnectionState.socketState == SocketState.FAILED ||
+            socketConnectionState.isReconnectionFailure -> {
+            status.value = RoomVoiceStatus.ERROR
+            micMuted.value = true
+            error.value = "Room audio disconnected."
+          }
+          socketConnectionState.socketState == SocketState.CONNECTED &&
+            status.value == RoomVoiceStatus.ERROR -> {
+            status.value = RoomVoiceStatus.CONNECTED
+            error.value = null
+          }
+        }
       }
     }
 

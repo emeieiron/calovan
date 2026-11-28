@@ -165,6 +165,9 @@ internal fun MarketContext(
   onFollowPresenter: () -> Unit = {},
   onJumpToTime: (Long) -> Unit = {},
   onUsePositionSetup: (SyncedChartDrawing.PositionSetup) -> Unit = {},
+  onSharePositionSetup: (SyncedChartDrawing.PositionSetup) -> Unit = {},
+  onMoveRoomLaserPointer: (Long?, Double?) -> Unit = { _, _ -> },
+  onSendRoomReaction: (RoomReactionKind, String?) -> Unit = { _, _ -> },
   onToggleStyle: () -> Unit = {},
 ) {
   val quote = state.quote ?: return
@@ -262,6 +265,7 @@ internal fun MarketContext(
                     onEndDrag = onEndRoomDrawingDrag,
                     onUpsertDrawing = onUpsertRoomDrawing,
                     onRemoveDrawing = onRemoveRoomDrawing,
+                    onMoveLaserPointer = onMoveRoomLaserPointer,
                   )
                 } else {
                   Modifier
@@ -285,9 +289,12 @@ internal fun MarketContext(
                 priceDecimals = quote.market.priceDecimals,
                 selectedDrawingId = selectedDrawingId,
                 showTradeActions = stage == TradeStage.MARKET,
+                markPrice = quote.markPrice,
                 onFollowPresenter = onFollowPresenter,
                 onJumpToTime = onJumpToTime,
                 onUsePositionSetup = onUsePositionSetup,
+                onSharePositionSetup = onSharePositionSetup,
+                onReact = onSendRoomReaction,
                 onUndoRecentDelete = onUndoRecentDelete,
                 modifier = Modifier.fillMaxSize(),
               )

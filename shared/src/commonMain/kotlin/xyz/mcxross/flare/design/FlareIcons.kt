@@ -186,6 +186,22 @@ object FlareIcons {
     }
   }
 
+  val LaserPointer: ImageVector by lazy {
+    icon("LaserPointer") {
+      stroke("M12 4.25 V7.25 M12 16.75 V19.75 M4.25 12 H7.25 M16.75 12 H19.75")
+      stroke("M6.5 12 A5.5 5.5 0 1 1 17.5 12 A5.5 5.5 0 1 1 6.5 12 Z")
+      solid("M10.8 12 A1.2 1.2 0 1 1 13.2 12 A1.2 1.2 0 1 1 10.8 12 Z")
+    }
+  }
+
+  val Reaction: ImageVector by lazy {
+    icon("Reaction") {
+      stroke(
+        "M12 4.5 L13.85 10.15 L19.5 12 L13.85 13.85 L12 19.5 L10.15 13.85 L4.5 12 L10.15 10.15 Z",
+      )
+    }
+  }
+
   val Share: ImageVector by lazy {
     icon("Share") {
       stroke("M15.75 5.25 A2.25 2.25 0 1 1 20.25 5.25 A2.25 2.25 0 1 1 15.75 5.25 Z")

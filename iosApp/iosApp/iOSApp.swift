@@ -1,11 +1,16 @@
 import SwiftUI
 import UIKit
+import Shared
 
 @main
 struct iOSApp: App {
     @Environment(\.scenePhase) private var scenePhase
     @State private var resignActiveOrBackground = false
     @State private var screenCaptured = UIScreen.main.isCaptured
+
+    init() {
+        RoomVoiceBridge.shared.install()
+    }
 
     private var obscured: Bool {
         scenePhase != .active || resignActiveOrBackground || screenCaptured
@@ -30,6 +35,14 @@ struct iOSApp: App {
             }
             .onReceive(NotificationCenter.default.publisher(for: UIScreen.capturedDidChangeNotification)) { _ in
                 setScreenCapturedWithoutAnimation(UIScreen.main.isCaptured)
+            }
+            .onOpenURL { url in
+                _ = IosRoomInviteBridge.shared.handleUrl(urlString: url.absoluteString)
+            }
+            .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
+                if let url = activity.webpageURL {
+                    _ = IosRoomInviteBridge.shared.handleUrl(urlString: url.absoluteString)
+                }
             }
         }
     }

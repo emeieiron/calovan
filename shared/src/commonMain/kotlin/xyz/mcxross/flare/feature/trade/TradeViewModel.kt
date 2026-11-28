@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlin.math.abs
 import kotlin.math.pow
 import kotlin.math.roundToLong
 import kotlin.time.Clock
@@ -39,6 +40,7 @@ import xyz.mcxross.flare.data.TradingRepository
 import xyz.mcxross.flare.data.WalletRepository
 import xyz.mcxross.flare.data.caughtUpWith
 import xyz.mcxross.flare.data.formatBalance
+import xyz.mcxross.flare.data.formatPercent
 import xyz.mcxross.flare.data.formatTokenBalance
 import xyz.mcxross.flare.data.gatedBy
 import xyz.mcxross.flare.data.mergeCandles
@@ -126,6 +128,7 @@ data class TradeUiState(
   val roomBusy: Boolean = false,
   val roomError: String? = null,
   val roomViewportSyncTarget: RoomViewportSyncTarget? = null,
+  val appliedSetupBasisNote: String? = null,
 ) {
   /** The order is on its way or landed: its receipt shows while it settles. */
   val orderSent: Boolean
@@ -267,6 +270,13 @@ sealed interface TradeIntent {
 
   data class ApplyPositionSetup(val setup: SyncedChartDrawing.PositionSetup) : TradeIntent
 
+  data object MatchSetupToMark : TradeIntent
+
+  data class MoveRoomLaserPointer(val timeMs: Long?, val price: Double?) : TradeIntent
+
+  data class SendRoomReaction(val kind: RoomReactionKind, val drawingId: String? = null) :
+    TradeIntent
+
   data object ToggleRoomMic : TradeIntent
 
   data object StartRoom : TradeIntent
@@ -293,6 +303,8 @@ class TradeViewModel(
   private val setupGate: AccountSetupGate? = null,
 ) : ViewModel() {
   private val capabilities = venue.capabilities
+  private val localVenueId = venue.id
+  private val localVenueDisplayName = venue.displayName
   private val usesTradingKey = venue.setup.enableTrading
   private val defaultBuilderAddress = venue.builderAddress
   private val mutableUiState =
@@ -610,6 +622,7 @@ class TradeViewModel(
               quote = quote,
               room = if (matchesRoom) rawRoom else null,
               activeRoomElsewhere = if (rawRoom != null && !matchesRoom) rawRoom else null,
+              appliedSetupBasisNote = null,
             )
           }
           syncPositionLeverage()
@@ -656,7 +669,11 @@ class TradeViewModel(
         }
       is TradeIntent.SetLimitPrice ->
         mutableUiState.update {
-          it.copy(limitPriceInput = decimalCharacters(intent.value), orderError = null)
+          it.copy(
+            limitPriceInput = decimalCharacters(intent.value),
+            appliedSetupBasisNote = null,
+            orderError = null,
+          )
         }
       is TradeIntent.PrepareOrderFees -> prepareOrderFees(intent.side)
       is TradeIntent.PrefetchOrderFees -> prefetchOrderFees(intent.side)
@@ -709,6 +726,7 @@ class TradeViewModel(
               stopLossInput = "",
               leverageTransaction = null,
               transaction = null,
+              appliedSetupBasisNote = null,
               orderError = null,
             )
         }
@@ -764,17 +782,54 @@ class TradeViewModel(
       TradeIntent.RoomDrawingLockedHint -> activeRoom?.showDrawingLockedNotice()
       TradeIntent.ClearRoomNotice -> activeRoom?.clearNotice()
       is TradeIntent.ApplyPositionSetup -> {
-        val decimals = mutableUiState.value.quote?.market?.priceDecimals ?: 2
+        val currentState = mutableUiState.value
+        val decimals = currentState.quote?.market?.priceDecimals ?: 2
+        val markPrice = currentState.quote?.markPrice ?: 0.0
+        val authorVenue =
+          currentState.room?.participants?.firstOrNull { it.id == intent.setup.authorId }?.venue
+        val basisNote =
+          buildSetupBasisNote(
+            setup = intent.setup,
+            markPrice = markPrice,
+            authorVenue = authorVenue,
+            localVenueId = localVenueId,
+            localVenueName = localVenueDisplayName,
+          )
         mutableUiState.update {
           it.copy(
             orderType = OrderType.LIMIT,
             limitPriceInput = formatEditablePrice(intent.setup.entryPrice, decimals),
             takeProfitInput = formatEditablePrice(intent.setup.targetPrice, decimals),
             stopLossInput = formatEditablePrice(intent.setup.stopPrice, decimals),
+            appliedSetupBasisNote = basisNote,
             orderError = null,
           )
         }
       }
+      TradeIntent.MatchSetupToMark -> {
+        val currentState = mutableUiState.value
+        val markPrice = currentState.quote?.markPrice ?: return
+        val oldLimit = currentState.limitPriceInput.toDoubleOrNull() ?: return
+        if (markPrice <= 0.0 || oldLimit <= 0.0) return
+        val decimals = currentState.quote.market.priceDecimals
+        val shift = markPrice - oldLimit
+        val nextTp =
+          currentState.takeProfitInput.toDoubleOrNull()?.let { (it + shift).coerceAtLeast(1e-8) }
+        val nextSl =
+          currentState.stopLossInput.toDoubleOrNull()?.let { (it + shift).coerceAtLeast(1e-8) }
+        mutableUiState.update {
+          it.copy(
+            limitPriceInput = formatEditablePrice(markPrice, decimals),
+            takeProfitInput = nextTp?.let { tp -> formatEditablePrice(tp, decimals) } ?: "",
+            stopLossInput = nextSl?.let { sl -> formatEditablePrice(sl, decimals) } ?: "",
+            appliedSetupBasisNote = null,
+            orderError = null,
+          )
+        }
+      }
+      is TradeIntent.MoveRoomLaserPointer ->
+        activeRoom?.moveLaserPointer(intent.timeMs, intent.price)
+      is TradeIntent.SendRoomReaction -> activeRoom?.sendReaction(intent.kind, intent.drawingId)
       TradeIntent.ToggleRoomMic -> activeRoom?.toggleMic()
       TradeIntent.StartRoom -> {
         val quote = mutableUiState.value.quote
@@ -1041,7 +1096,33 @@ class TradeViewModel(
             // A reviewed plan is single-use; a new attempt must review a fresh budget.
             if (attempt == orderAttempt) invalidateFeeReview()
             when (val transaction = terminal) {
-              is ActionState.Committed -> accounts.refresh()
+              is ActionState.Committed -> {
+                accounts.refresh()
+                val committedState = mutableUiState.value
+                val committedMarket = committedState.quote
+                val room = activeRoom?.room?.value
+                if (
+                  committedMarket != null &&
+                    room != null &&
+                    room.marketId == committedMarket.market.id
+                ) {
+                  val calloutAction =
+                    if (committedState.orderType == OrderType.LIMIT) "limit" else "opened"
+                  val calloutPrice =
+                    if (committedState.orderType == OrderType.LIMIT) {
+                      committedState.limitPriceInput.toDoubleOrNull() ?: committedMarket.markPrice
+                    } else {
+                      committedMarket.markPrice
+                    }
+                  activeRoom.broadcastTradeCallout(
+                    action = calloutAction,
+                    isLong = side == OrderSide.BUY,
+                    price = calloutPrice,
+                    leverage = committedState.leverage,
+                    marketSymbol = committedMarket.market.symbol,
+                  )
+                }
+              }
               is ActionState.Failed -> error(transaction.message)
               else -> Unit
             }
@@ -1174,6 +1255,33 @@ class TradeViewModel(
   }
 
   private data class ChartKey(val market: String, val timeframe: ChartTimeframe)
+}
+
+internal fun buildSetupBasisNote(
+  setup: SyncedChartDrawing.PositionSetup,
+  markPrice: Double,
+  authorVenue: String?,
+  localVenueId: String,
+  localVenueName: String,
+): String? {
+  if (markPrice <= 0.0 || !markPrice.isFinite() || setup.entryPrice <= 0.0) return null
+  val basisPct = ((setup.entryPrice - markPrice) / markPrice) * 100.0
+  val basisSign = if (basisPct >= 0.0) "+" else "−"
+  val absText = formatPercent(abs(basisPct))
+  val formattedPct = "$basisSign$absText"
+  val isCrossVenue =
+    !authorVenue.isNullOrBlank() && !authorVenue.equals(localVenueId, ignoreCase = true)
+  val crossesMark =
+    (setup.isLong && setup.entryPrice > markPrice) ||
+      (!setup.isLong && setup.entryPrice < markPrice)
+  return when {
+    isCrossVenue -> {
+      val venueLabel = authorVenue.replaceFirstChar { it.uppercaseChar() }
+      "$venueLabel setup · $formattedPct vs $localVenueName mark"
+    }
+    crossesMark -> "Entry crosses current mark ($formattedPct)"
+    else -> null
+  }
 }
 
 internal fun formatEditablePrice(price: Double, priceDecimals: Int): String {

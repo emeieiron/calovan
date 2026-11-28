@@ -55,6 +55,10 @@ class FlareAppHost(
     adoptedNetworks[container.namespace] = network
   }
 
+  fun toggleActiveRoomMic() {
+    activeContainer?.koinApplication?.koin?.getOrNull<ActiveRoomController>()?.toggleMic()
+  }
+
   fun onBackground() {
     val active = activeContainer
     if (active != null) {

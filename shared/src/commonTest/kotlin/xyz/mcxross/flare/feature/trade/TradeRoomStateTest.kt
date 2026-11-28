@@ -65,8 +65,10 @@ class TradeRoomStateTest {
 
   @Test
   fun syncPositionsReplacesPositionSnapshotAcrossRoomMembers() {
-    val selfPos = SyncedRoomPosition("p1", "self", 10, isLong = true, 67_180.0, 10, null, true)
-    val peerPos = SyncedRoomPosition("p2", "alex", 20, isLong = false, 67_560.0, 5, "0.18", false)
+    val selfPos =
+      SyncedRoomPosition("p1", "self", 10, isLong = true, 67_180.0, 10, null, isSelf = true)
+    val peerPos =
+      SyncedRoomPosition("p2", "alex", 20, isLong = false, 67_560.0, 5, "0.18", isSelf = false)
     val state = TradeRoomState("r1").syncPositions(listOf(selfPos, peerPos))
     assertEquals(2, state.positions.size)
     assertEquals(selfPos, state.positions.first())

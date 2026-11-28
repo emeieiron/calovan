@@ -368,7 +368,13 @@ fun FlarePriceChart(
       val target = syncedViewport ?: return@LaunchedEffect
       val firstOpen = candles.firstOrNull()?.openTimeMs ?: return@LaunchedEffect
       val lastOpen = candles.lastOrNull()?.openTimeMs ?: return@LaunchedEffect
-      if (target.rightTimeMs < firstOpen + intervalMs * 20L) {
+      val desiredVisibleCount =
+        (target.visibleCandles ?: INITIAL_CANDLES.toDouble()).toLong().coerceAtLeast(12L)
+      val desiredLeftMs = target.rightTimeMs - desiredVisibleCount * intervalMs
+      if (
+        target.rightTimeMs < firstOpen + intervalMs * 20L ||
+          desiredLeftMs < firstOpen + intervalMs * 10L
+      ) {
         onReachHistoryStart()
       }
       val now = Clock.System.now().toEpochMilliseconds()

@@ -9,8 +9,10 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.Canvas
@@ -41,8 +43,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -427,6 +431,7 @@ private enum class DrawingToolSpec(
   val icon: ImageVector,
   val contentDescription: String,
 ) {
+  POINTER(ChartDrawTool.POINTER, FlareIcons.LaserPointer, "Laser pointer tool"),
   TREND(ChartDrawTool.TREND_LINE, FlareIcons.DrawTrendLine, "Trendline tool"),
   POSITION_SETUP(
     ChartDrawTool.POSITION_SETUP,
@@ -482,9 +487,12 @@ fun TradeRoomChartVisuals(
   priceDecimals: Int,
   selectedDrawingId: String? = null,
   showTradeActions: Boolean = true,
+  markPrice: Double = 0.0,
   onFollowPresenter: () -> Unit = {},
   onJumpToTime: (Long) -> Unit = {},
   onUsePositionSetup: (SyncedChartDrawing.PositionSetup) -> Unit = {},
+  onSharePositionSetup: (SyncedChartDrawing.PositionSetup) -> Unit = {},
+  onReact: (RoomReactionKind, String?) -> Unit = { _, _ -> },
   onUndoRecentDelete: () -> Unit = {},
   modifier: Modifier = Modifier,
 ) {
@@ -758,6 +766,88 @@ fun TradeRoomChartVisuals(
           )
         }
       }
+
+      // 2b. Live trade execution callout markers.
+      val markerRadius = 5.5.dp.toPx()
+      room.tradeCallouts.forEach { callout ->
+        if (callout.createdAtMs <= 0L) return@forEach
+        val cx = metrics.timeToX(callout.createdAtMs)
+        val cy = metrics.priceToY(callout.price)
+        if (
+          cx in (metrics.left - markerRadius)..(metrics.right + markerRadius) &&
+            cy in (metrics.top - markerRadius)..(metrics.bottom + markerRadius)
+        ) {
+          val tint = if (callout.isLong) FlareColors.Positive else FlareColors.Negative
+          drawCircle(
+            color = tint.copy(alpha = 0.24f),
+            radius = markerRadius * 1.9f,
+            center = Offset(cx, cy),
+          )
+          val diamond =
+            Path().apply {
+              moveTo(cx, cy - markerRadius)
+              lineTo(cx + markerRadius, cy)
+              lineTo(cx, cy + markerRadius)
+              lineTo(cx - markerRadius, cy)
+              close()
+            }
+          drawPath(path = diamond, color = tint)
+        }
+      }
+
+      // 2c. Ephemeral synced laser pointers.
+      room.laserPointers.values.forEach { pointer ->
+        val px = metrics.timeToX(pointer.timeMs)
+        val py = metrics.priceToY(pointer.price)
+        if (
+          px in (metrics.left - 12f)..(metrics.right + 12f) &&
+            py in (metrics.top - 12f)..(metrics.bottom + 12f)
+        ) {
+          val center = Offset(px, py)
+          drawCircle(
+            color = FlareColors.IndicatorCyan.copy(alpha = 0.22f),
+            radius = 14.dp.toPx(),
+            center = center,
+          )
+          drawCircle(
+            color = FlareColors.IndicatorCyan.copy(alpha = 0.65f),
+            radius = 7.dp.toPx(),
+            center = center,
+            style = Stroke(width = thinStrokePx),
+          )
+          drawCircle(color = FlareColors.IndicatorCyan, radius = 3.5.dp.toPx(), center = center)
+        }
+      }
+    }
+
+    // Laser pointer author labels.
+    room.laserPointers.values.forEach { pointer ->
+      if (pointer.participantId == room.participantId) return@forEach
+      val label = pointer.displayName?.takeIf { it.isNotBlank() } ?: return@forEach
+      val px = metrics.timeToX(pointer.timeMs)
+      val py = metrics.priceToY(pointer.price)
+      if (px in metrics.left..metrics.right && py in metrics.top..metrics.bottom) {
+        Box(
+          modifier =
+            Modifier.offset {
+                IntOffset(
+                  (px + with(density) { 10.dp.toPx() }).roundToInt(),
+                  (py - with(density) { 10.dp.toPx() }).coerceAtLeast(0f).roundToInt(),
+                )
+              }
+              .clip(CircleShape)
+              .background(FlareColors.Surface.copy(alpha = 0.92f))
+              .border(1.dp, FlareColors.IndicatorCyan.copy(alpha = 0.5f), CircleShape)
+              .padding(horizontal = 6.dp, vertical = 2.dp),
+        ) {
+          Text(
+            label,
+            color = FlareColors.IndicatorCyan,
+            style = MaterialTheme.typography.labelSmall,
+            maxLines = 1,
+          )
+        }
+      }
     }
 
     // 3. PositionSetup labels (exact domain Target / Entry / Stop prices).
@@ -916,6 +1006,7 @@ fun TradeRoomChartVisuals(
       SyncedPositionChip(
         position = pos,
         priceDecimals = priceDecimals,
+        markPrice = markPrice,
         modifier =
           Modifier.offset {
             IntOffset(x = positionChipOffsetPx.roundToInt(), y = yPx.roundToInt())
@@ -1056,24 +1147,156 @@ fun TradeRoomChartVisuals(
       }
     }
 
-    // 10. Selected PositionSetup -> pre-fill order ticket ("Use setup").
+    // 10. Selected PositionSetup -> share PNG card or pre-fill order ticket ("Use setup").
     val selectedSetup =
       if (showTradeActions && selectedDrawingId != null) {
         room.drawings.firstOrNull { it.id == selectedDrawingId }
           as? SyncedChartDrawing.PositionSetup
       } else null
     if (selectedSetup != null) {
-      ChartPillButton(
-        text = "Use setup",
-        accent = if (selectedSetup.isLong) FlareColors.Positive else FlareColors.Negative,
-        onClick = { onUsePositionSetup(selectedSetup) },
+      Row(
         modifier =
           Modifier.align(Alignment.BottomEnd)
             .padding(
               end = 10.dp,
               bottom = if (offscreenSummary.rightCount > 0) 42.dp else 10.dp,
             ),
-      )
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        ChartPillButton(
+          text = "Share",
+          accent = FlareColors.TextPrimary,
+          onClick = { onSharePositionSetup(selectedSetup) },
+        )
+        ChartPillButton(
+          text = "Use setup",
+          accent = if (selectedSetup.isLong) FlareColors.Positive else FlareColors.Negative,
+          onClick = { onUsePositionSetup(selectedSetup) },
+        )
+      }
+    }
+
+    // 10b. Live trade execution callout banner (no position size exposed).
+    androidx.compose.animation.AnimatedVisibility(
+      visible = room.activeCalloutBanner != null,
+      modifier =
+        Modifier.align(Alignment.TopCenter).padding(top = if (room.notice != null) 34.dp else 6.dp),
+      enter = fadeIn(tween(150)),
+      exit = fadeOut(tween(180)),
+    ) {
+      room.activeCalloutBanner?.let { callout ->
+        val accent = if (callout.isLong) FlareColors.Positive else FlareColors.Negative
+        val actor =
+          callout.displayName?.takeIf { it.isNotBlank() }
+            ?: room.participants.firstOrNull { it.id == callout.participantId }?.displayName
+            ?: "Member"
+        val verb =
+          when (callout.action) {
+            "close" -> "closed"
+            else -> if (callout.isLong) "entered long" else "entered short"
+          }
+        val lev = callout.leverage?.let { " ${it}×" }.orEmpty()
+        Box(
+          Modifier.clip(CircleShape)
+            .background(FlareColors.Surface.copy(alpha = 0.94f))
+            .border(1.dp, accent.copy(alpha = 0.55f), CircleShape)
+            .padding(horizontal = 10.dp, vertical = 4.dp),
+        ) {
+          Text(
+            "$actor $verb$lev · ${formatPrice(callout.price)}",
+            color = accent,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+          )
+        }
+      }
+    }
+
+    // 10c. Quiet listener reaction trigger + transient reaction pills.
+    if (showTradeActions && !room.editingDrawings && room.connected) {
+      var reactionsExpanded by remember(room.roomId) { mutableStateOf(false) }
+      Column(
+        modifier =
+          Modifier.align(Alignment.BottomStart)
+            .padding(
+              start = 10.dp,
+              bottom = if (offscreenSummary.leftCount > 0) 42.dp else 10.dp,
+            ),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalAlignment = Alignment.Start,
+      ) {
+        room.reactions.takeLast(3).forEach { reaction ->
+          val actor =
+            reaction.displayName?.takeIf { it.isNotBlank() }
+              ?: room.participants.firstOrNull { it.id == reaction.participantId }?.displayName
+              ?: "Member"
+          Box(
+            Modifier.clip(CircleShape)
+              .background(FlareColors.Surface.copy(alpha = 0.9f))
+              .border(1.dp, FlareColors.IndicatorCyan.copy(alpha = 0.45f), CircleShape)
+              .padding(horizontal = 8.dp, vertical = 2.dp),
+          ) {
+            Text(
+              "$actor · ${reaction.kind.label}",
+              color = FlareColors.TextPrimary,
+              style = MaterialTheme.typography.labelSmall,
+              maxLines = 1,
+            )
+          }
+        }
+        Row(
+          horizontalArrangement = Arrangement.spacedBy(6.dp),
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          Box(
+            modifier =
+              Modifier.size(28.dp)
+                .clip(CircleShape)
+                .background(FlareColors.Surface.copy(alpha = 0.92f))
+                .border(
+                  1.dp,
+                  if (reactionsExpanded) FlareColors.IndicatorCyan.copy(alpha = 0.5f)
+                  else FlareColors.BorderDefault,
+                  CircleShape,
+                )
+                .clearAndSetSemantics {
+                  contentDescription =
+                    if (reactionsExpanded) "Close reactions" else "Send room reaction"
+                  role = Role.Button
+                }
+                .clickable { reactionsExpanded = !reactionsExpanded },
+            contentAlignment = Alignment.Center,
+          ) {
+            Icon(
+              imageVector = if (reactionsExpanded) FlareIcons.Close else FlareIcons.Reaction,
+              contentDescription = null,
+              modifier = Modifier.size(14.dp),
+              tint =
+                if (reactionsExpanded) FlareColors.IndicatorCyan else FlareColors.TextSecondary,
+            )
+          }
+          AnimatedVisibility(
+            visible = reactionsExpanded,
+            enter = fadeIn(tween(120)) + expandHorizontally(tween(140)),
+            exit = fadeOut(tween(100)) + shrinkHorizontally(tween(120)),
+          ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+              RoomReactionKind.entries.forEach { kind ->
+                ChartPillButton(
+                  text = kind.label,
+                  accent = FlareColors.TextSecondary,
+                  onClick = {
+                    onReact(kind, selectedDrawingId)
+                    reactionsExpanded = false
+                  },
+                )
+              }
+            }
+          }
+        }
+      }
     }
 
     // 11. Fling-delete undo toast pill.
@@ -1247,6 +1470,7 @@ fun Modifier.roomChartGestures(
     },
   onUpsertDrawing: (SyncedChartDrawing) -> Unit,
   onRemoveDrawing: (String) -> Unit = {},
+  onMoveLaserPointer: (Long?, Double?) -> Unit = { _, _ -> },
 ): Modifier {
   val latestRoom by rememberUpdatedState(room)
   val latestMetrics by rememberUpdatedState(window.plotMetrics)
@@ -1258,6 +1482,7 @@ fun Modifier.roomChartGestures(
   val latestEndDrag by rememberUpdatedState(onEndDrag)
   val latestUpsert by rememberUpdatedState(onUpsertDrawing)
   val latestRemoveDrawing by rememberUpdatedState(onRemoveDrawing)
+  val latestMovePointer by rememberUpdatedState(onMoveLaserPointer)
   val haptic = LocalHapticFeedback.current
   val density = LocalDensity.current
   val handleHitRadiusPx = with(density) { 28.dp.toPx() }
@@ -1272,6 +1497,28 @@ fun Modifier.roomChartGestures(
       val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
       val m = latestMetrics ?: return@awaitEachGesture
       val current = latestRoom
+      if (current.editingDrawings && current.activeTool == ChartDrawTool.POINTER) {
+        down.consume()
+        latestMovePointer(
+          m.xToTimeMs(down.position.x),
+          m.yToPrice(down.position.y.coerceIn(m.top, m.bottom)),
+        )
+        while (true) {
+          val event = awaitPointerEvent(PointerEventPass.Initial)
+          val primary = event.changes.firstOrNull { it.id == down.id }
+          val pressed = event.changes.count { it.pressed }
+          if (primary == null || !primary.pressed || pressed > 1) {
+            latestMovePointer(null, null)
+            break
+          }
+          event.changes.forEach { it.consume() }
+          latestMovePointer(
+            m.xToTimeMs(primary.position.x),
+            m.yToPrice(primary.position.y.coerceIn(m.top, m.bottom)),
+          )
+        }
+        return@awaitEachGesture
+      }
       val hit =
         findDrawingTarget(
           drawings = current.drawings,
@@ -1503,11 +1750,16 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawDragHandle(
 private fun SyncedPositionChip(
   position: SyncedRoomPosition,
   priceDecimals: Int,
+  markPrice: Double = 0.0,
   modifier: Modifier = Modifier,
 ) {
   val accent = if (position.isLong) FlareColors.Positive else FlareColors.Negative
   val sideText = if (position.isLong) "L" else "S"
   val sizeSuffix = position.sizeLabel?.takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty()
+  val roeSuffix =
+    (computePositionRoePercent(position, markPrice) ?: position.roePercent)
+      ?.let { " · ${formatSignedPercent(it)}" }
+      .orEmpty()
   Row(
     modifier =
       modifier
@@ -1525,7 +1777,7 @@ private fun SyncedPositionChip(
       ringColor = FlareColors.Surface,
     )
     Text(
-      "$sideText ${position.leverage}× · ${formatPrice(position.entryPrice)}$sizeSuffix",
+      "$sideText ${position.leverage}× · ${formatPrice(position.entryPrice)}$sizeSuffix$roeSuffix",
       color = accent,
       style = MaterialTheme.typography.labelSmall,
       fontWeight = FontWeight.SemiBold,
@@ -1926,6 +2178,7 @@ internal fun createDraftTarget(
   val priceSpan = (metrics.maxY - metrics.minY).takeIf { it > 0.0 } ?: (price * 0.02)
 
   return when (tool) {
+    ChartDrawTool.POINTER -> error("Laser pointer does not create a persistent drawing")
     ChartDrawTool.TREND_LINE ->
       DragTarget.TrendEnd(
         SyncedChartDrawing.TrendLine(

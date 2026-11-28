@@ -3,6 +3,7 @@ package xyz.mcxross.flare
 import androidx.compose.ui.window.ComposeUIViewController
 import xyz.mcxross.flare.core.FlareRuntimeConfig
 import xyz.mcxross.flare.di.FlareAppHost
+import xyz.mcxross.flare.feature.trade.IosRoomInviteBridge
 import xyz.mcxross.flare.security.IosWalletVault
 import xyz.mcxross.flare.store.VenueStorage
 import xyz.mcxross.flare.store.VenueStorageNamespace
@@ -50,5 +51,12 @@ fun MainViewController(infoPlist: Map<String, String>) = run {
         }
     }
   val venue = checkNotNull(hostedVenue)
-  ComposeUIViewController { App(host = host, venue = venue) }
+  ComposeUIViewController {
+    App(
+      host = host,
+      venue = venue,
+      pendingRoomInvite = IosRoomInviteBridge.pendingInvite,
+      onConsumeRoomInvite = IosRoomInviteBridge::consumePendingInvite,
+    )
+  }
 }

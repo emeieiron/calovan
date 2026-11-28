@@ -41,6 +41,8 @@ interface RoomVoiceController {
 
 @Composable expect fun rememberRoomVoiceController(): RoomVoiceController
 
+@Composable expect fun RoomAudioBackgroundEffect(room: TradeRoomState?)
+
 internal class NoopRoomVoiceController : RoomVoiceController {
   override val status = MutableStateFlow(RoomVoiceStatus.IDLE)
   override val micMuted = MutableStateFlow(true)

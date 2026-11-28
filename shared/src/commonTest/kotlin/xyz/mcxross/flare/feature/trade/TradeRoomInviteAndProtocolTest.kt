@@ -11,6 +11,7 @@ import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -332,7 +333,7 @@ class TradeRoomInviteAndProtocolTest {
         intervalMs = 60_000L,
       )
     val start = androidx.compose.ui.geometry.Offset(300f, 200f)
-    for (tool in ChartDrawTool.entries) {
+    for (tool in ChartDrawTool.entries.filter { it != ChartDrawTool.POINTER }) {
       val a = createDraftTarget(tool, metrics, start, authorId = "alice-wallet")
       val b = createDraftTarget(tool, metrics, start, authorId = "bob-wallet")
       assertNotEquals(
@@ -340,5 +341,120 @@ class TradeRoomInviteAndProtocolTest {
         b.drawing.id.substringBeforeLast('-'),
       )
     }
+  }
+
+  @Test
+  fun computePositionRoePercentAccountsForSideAndLeverage() {
+    val longPos =
+      SyncedRoomPosition(
+        id = "p1",
+        participantId = "alice",
+        avatarSeed = 1,
+        isLong = true,
+        entryPrice = 100.0,
+        leverage = 10,
+      )
+    assertEquals(100.0, computePositionRoePercent(longPos, markPrice = 110.0)!!, 1e-6)
+    assertEquals(-50.0, computePositionRoePercent(longPos, markPrice = 95.0)!!, 1e-6)
+
+    val shortPos = longPos.copy(isLong = false)
+    assertEquals(100.0, computePositionRoePercent(shortPos, markPrice = 90.0)!!, 1e-6)
+    assertEquals(-50.0, computePositionRoePercent(shortPos, markPrice = 105.0)!!, 1e-6)
+
+    assertNull(computePositionRoePercent(longPos, markPrice = 0.0))
+    assertNull(computePositionRoePercent(longPos.copy(entryPrice = 0.0), markPrice = 100.0))
+  }
+
+  @Test
+  fun pointerCalloutReactionAndBearerReclaimProtocolRoundTrips() = runTest {
+    assertTrue(
+      encodeRoomSocketCommand(RoomSocketCommand.PointerMove(1_790_000_000_000L, 71.25))
+        .contains(""""type":"pointer_move""""),
+    )
+    assertTrue(
+      encodeRoomSocketCommand(RoomSocketCommand.PointerMove(null, null))
+        .contains(""""type":"pointer_move""""),
+    )
+    assertTrue(
+      encodeRoomSocketCommand(
+          RoomSocketCommand.TradeCallout(
+            action = "open",
+            isLong = true,
+            price = 71.4,
+            leverage = 10,
+            marketSymbol = "SOL",
+          ),
+        )
+        .contains(""""type":"trade_callout""""),
+    )
+    assertTrue(
+      encodeRoomSocketCommand(RoomSocketCommand.React("fire", drawingId = "d1"))
+        .contains(""""type":"react""""),
+    )
+
+    val ptrEv =
+      decodeRoomSocketEvent(
+        """{"type":"pointer_updated","participantId":"bob","avatarSeed":22,"displayName":"Bob","timeMs":1790000000000,"price":71.25,"updatedAtMs":500}""",
+        selfId = "alice",
+      )
+        as RoomSocketEvent.PointerUpdated
+    assertEquals("bob", ptrEv.participantId)
+    assertEquals(71.25, ptrEv.pointer?.price)
+
+    val clearedPtr =
+      decodeRoomSocketEvent(
+        """{"type":"pointer_updated","participantId":"bob","price":null}""",
+        selfId = "alice",
+      )
+        as RoomSocketEvent.PointerUpdated
+    assertNull(clearedPtr.pointer)
+
+    val calloutEv =
+      decodeRoomSocketEvent(
+        """{"type":"trade_callout","callout":{"id":"c1","participantId":"bob","avatarSeed":22,"displayName":"Bob","action":"open","isLong":false,"price":72.0,"leverage":5,"marketSymbol":"SOL","createdAtMs":1790000100000}}""",
+        selfId = "alice",
+      )
+        as RoomSocketEvent.TradeCalloutReceived
+    assertFalse(calloutEv.callout.isLong)
+    assertEquals(5, calloutEv.callout.leverage)
+
+    val reactEv =
+      decodeRoomSocketEvent(
+        """{"type":"reaction_added","reaction":{"id":"r1","participantId":"bob","avatarSeed":22,"displayName":"Bob","kind":"fire","drawingId":"d3","createdAtMs":900}}""",
+        selfId = "alice",
+      )
+        as RoomSocketEvent.ReactionAdded
+    assertEquals(RoomReactionKind.FIRE, reactEv.reaction.kind)
+    assertEquals("d3", reactEv.reaction.drawingId)
+
+    var seenJoinAuth: String? = null
+    val engine = MockEngine { request ->
+      seenJoinAuth = request.headers[HttpHeaders.Authorization]
+      respond(
+        content =
+          """{"roomId":"Y7FFWB","marketId":"SOL-PERP","marketSymbol":"SOL","participantId":"alice","participantToken":"tok-1","role":"owner","endsAt":9999999999999,"snapshot":{"roomId":"Y7FFWB","marketId":"SOL-PERP","ownerId":"alice","presenterId":"alice","participants":[],"drawings":[],"positions":[]}}""",
+        status = HttpStatusCode.OK,
+        headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+      )
+    }
+    val http =
+      HttpClient(engine) {
+        install(ContentNegotiation) {
+          json(
+            Json {
+              ignoreUnknownKeys = true
+              explicitNulls = false
+            },
+          )
+        }
+      }
+    val client = TradeRoomClient(http = http, wsHttp = http, baseUrl = "https://live.mcxross.xyz")
+    client.joinRoom(
+      "Y7FFWB",
+      JoinRoomRequestDto(participantId = "alice", avatarSeed = 1),
+      existingToken = "tok-reclaim",
+    )
+    assertEquals("Bearer tok-reclaim", seenJoinAuth)
+    http.close()
   }
 }

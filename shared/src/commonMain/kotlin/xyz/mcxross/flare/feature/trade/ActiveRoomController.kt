@@ -1,6 +1,7 @@
 package xyz.mcxross.flare.feature.trade
 
 import kotlin.time.Clock
+import kotlin.time.Instant
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -126,11 +127,17 @@ class ActiveRoomController(
   private var roomSocketJob: Job? = null
   private var recentDeleteClearJob: Job? = null
   private var noticeClearJob: Job? = null
+  private var calloutClearJob: Job? = null
   private var voiceJob: Job? = null
+  private var voiceRefreshJob: Job? = null
+  private var voiceReconnectJob: Job? = null
+  private val pointerExpiryJobs = mutableMapOf<String, Job>()
+  private val reactionExpiryJobs = mutableMapOf<String, Job>()
   private val roomOutgoing = MutableSharedFlow<RoomSocketCommand>(extraBufferCapacity = 64)
   private val pendingDrawingSyncJobs = mutableMapOf<String, Job>()
   private val lastDrawingSyncAt = mutableMapOf<String, Long>()
   private var lastViewportSyncAtMs = 0L
+  private var lastPointerSyncAtMs = 0L
   private var pendingViewportJob: Job? = null
   private var lastSyncedSelfPosition: SyncedRoomPosition? = null
   private var localDraggingDrawingId: String? = null
@@ -257,6 +264,10 @@ class ActiveRoomController(
       val participantId = resolveParticipantId()
       val prefs = preferences.values.first()
       val avatarSeed = participantId.hashCode()
+      val existingToken =
+        prefs.recentRoomToken?.takeIf {
+          prefs.recentRoomId.equals(invite.roomId, ignoreCase = true)
+        }
       runSuspendCatching {
         client.joinRoom(
           invite.roomId,
@@ -266,6 +277,7 @@ class ActiveRoomController(
             displayName = prefs.roomDisplayName,
             venue = venue.id,
           ),
+          existingToken = existingToken,
         )
       }
         .onSuccess { joined ->
@@ -379,6 +391,15 @@ class ActiveRoomController(
       )
     mutableBusy.value = false
     mutableError.value = null
+    scope.launch {
+      preferences.setRecentRoom(
+        roomId = joined.roomId,
+        marketId = resolvedMarketId,
+        marketSymbol = resolvedSymbol ?: joined.marketSymbol,
+        participantToken = joined.participantToken,
+        endsAtMs = joined.endsAt,
+      )
+    }
 
     if (!isHost && viewport.rightTimeMs != null) {
       mutableViewportSyncTarget.value =
@@ -408,6 +429,7 @@ class ActiveRoomController(
       while (mutableRoom.value?.roomId == roomId) {
         var closeReason = RoomSessionCloseReason.Transient
         var failed = false
+        var connectedThisAttempt = false
         try {
           closeReason =
             client.connectSession(
@@ -416,6 +438,7 @@ class ActiveRoomController(
               participantToken = participantToken,
               outgoing = roomOutgoing,
               onConnected = {
+                connectedThisAttempt = true
                 backoffMs = ROOM_RECONNECT_BASE_MS
                 mutableRoom.update { state ->
                   val current = state?.takeIf { it.roomId == roomId } ?: return@update state
@@ -452,20 +475,25 @@ class ActiveRoomController(
         if (mutableRoom.value?.roomId != roomId) return@launch
         when (closeReason) {
           RoomSessionCloseReason.RoomEnded -> {
+            scope.launch { preferences.clearRecentRoom() }
             teardownLocally("This live room has ended.")
             return@launch
           }
           RoomSessionCloseReason.Kicked -> {
+            scope.launch { preferences.clearRecentRoom() }
             teardownLocally("You were removed from the room by the host.")
             return@launch
           }
           RoomSessionCloseReason.Unauthorized -> {
+            scope.launch { preferences.clearRecentRoom() }
             teardownLocally("Your room session expired.")
             return@launch
           }
           RoomSessionCloseReason.Transient -> {
-            mutableRoom.update { state ->
-              state?.takeIf { it.roomId == roomId }?.copy(connected = false)
+            if (connectedThisAttempt) {
+              mutableRoom.update { state ->
+                state?.takeIf { it.roomId == roomId }?.copy(connected = false)
+              }
             }
             delay(backoffMs)
             if (failed) {
@@ -702,7 +730,65 @@ class ActiveRoomController(
         showTransientNotice(roomId, "Host muted your microphone.")
       }
 
-      RoomSocketEvent.RoomEnded -> teardownLocally("This live room has ended.")
+      is RoomSocketEvent.PointerUpdated -> {
+        pointerExpiryJobs.remove(event.participantId)?.cancel()
+        mutableRoom.update { state ->
+          val room = state?.takeIf { it.roomId == roomId } ?: return@update state
+          val next = room.laserPointers.toMutableMap()
+          if (event.pointer == null) next.remove(event.participantId)
+          else next[event.participantId] = event.pointer
+          room.copy(laserPointers = next)
+        }
+        if (event.pointer != null) {
+          val targetId = event.participantId
+          pointerExpiryJobs[targetId] = scope.launch {
+            delay(POINTER_EXPIRY_MS)
+            mutableRoom.update { state ->
+              val room = state?.takeIf { it.roomId == roomId } ?: return@update state
+              if (targetId !in room.laserPointers) room
+              else room.copy(laserPointers = room.laserPointers - targetId)
+            }
+          }
+        }
+      }
+
+      is RoomSocketEvent.TradeCalloutReceived -> {
+        mutableRoom.update { state ->
+          val room = state?.takeIf { it.roomId == roomId } ?: return@update state
+          val updatedList = (room.tradeCallouts + event.callout).takeLast(MAX_TRADE_CALLOUTS)
+          room.copy(tradeCallouts = updatedList, activeCalloutBanner = event.callout)
+        }
+        calloutClearJob?.cancel()
+        calloutClearJob = scope.launch {
+          delay(CALLOUT_BANNER_MS)
+          mutableRoom.update { state ->
+            state
+              ?.takeIf { it.roomId == roomId && it.activeCalloutBanner?.id == event.callout.id }
+              ?.copy(activeCalloutBanner = null) ?: state
+          }
+        }
+      }
+
+      is RoomSocketEvent.ReactionAdded -> {
+        val reaction = event.reaction
+        mutableRoom.update { state ->
+          val room = state?.takeIf { it.roomId == roomId } ?: return@update state
+          room.copy(reactions = (room.reactions + reaction).takeLast(MAX_REACTIONS))
+        }
+        reactionExpiryJobs[reaction.id] = scope.launch {
+          delay(REACTION_DURATION_MS)
+          reactionExpiryJobs.remove(reaction.id)
+          mutableRoom.update { state ->
+            val room = state?.takeIf { it.roomId == roomId } ?: return@update state
+            room.copy(reactions = room.reactions.filterNot { it.id == reaction.id })
+          }
+        }
+      }
+
+      RoomSocketEvent.RoomEnded -> {
+        scope.launch { preferences.clearRecentRoom() }
+        teardownLocally("This live room has ended.")
+      }
 
       is RoomSocketEvent.ServerError -> {
         val badId = event.drawingId
@@ -1012,6 +1098,32 @@ class ActiveRoomController(
         selectedAudioDeviceId = selectedAudioDeviceId,
       )
     }
+    when (status) {
+      RoomVoiceStatus.CONNECTED,
+      RoomVoiceStatus.IDLE -> {
+        voiceReconnectJob?.cancel()
+        voiceReconnectJob = null
+      }
+      RoomVoiceStatus.CONNECTING -> Unit
+      RoomVoiceStatus.ERROR -> {
+        val active = mutableRoom.value
+        val token = active?.participantToken
+        if (
+          active != null && active.connected && token != null && voiceReconnectJob?.isActive != true
+        ) {
+          voiceReconnectJob = scope.launch {
+            delay(VOICE_RECONNECT_DELAY_MS)
+            val current =
+              mutableRoom.value?.takeIf {
+                it.roomId == active.roomId &&
+                  it.connected &&
+                  it.voiceStatus == RoomVoiceStatus.ERROR
+              } ?: return@launch
+            connectVoice(current.roomId, token, startMuted = current.micMuted)
+          }
+        }
+      }
+    }
   }
 
   fun onBackgroundChanged(inBackground: Boolean) {
@@ -1024,6 +1136,7 @@ class ActiveRoomController(
   fun leaveRoom() {
     val active = mutableRoom.value
     val client = roomClient
+    scope.launch { preferences.clearRecentRoom() }
     teardownLocally(notice = null)
     if (active?.participantToken != null && client != null) {
       scope.launch {
@@ -1035,6 +1148,7 @@ class ActiveRoomController(
   fun endRoomForEveryone() {
     val active = mutableRoom.value
     val client = roomClient
+    scope.launch { preferences.clearRecentRoom() }
     if (active == null || !active.isHost) {
       leaveRoom()
       return
@@ -1053,6 +1167,61 @@ class ActiveRoomController(
 
   fun clearNotice() {
     mutableRoom.update { it?.copy(notice = null) }
+  }
+
+  fun moveLaserPointer(timeMs: Long?, price: Double?) {
+    val room = mutableRoom.value ?: return
+    if (!room.connected || room.participantToken == null) return
+    val selfId = room.participantId
+    if (timeMs == null || price == null) {
+      lastPointerSyncAtMs = 0L
+      mutableRoom.update { it?.copy(laserPointers = it.laserPointers - selfId) }
+      roomOutgoing.tryEmit(RoomSocketCommand.PointerMove(null, null))
+      return
+    }
+    val now = Clock.System.now().toEpochMilliseconds()
+    val localPointer =
+      RoomLaserPointer(
+        participantId = selfId,
+        avatarSeed = selfId.hashCode(),
+        displayName = room.selfDisplayName,
+        timeMs = timeMs,
+        price = price,
+        updatedAtMs = now,
+      )
+    mutableRoom.update { it?.copy(laserPointers = it.laserPointers + (selfId to localPointer)) }
+    if (now - lastPointerSyncAtMs >= POINTER_SYNC_THROTTLE_MS) {
+      lastPointerSyncAtMs = now
+      roomOutgoing.tryEmit(RoomSocketCommand.PointerMove(timeMs, price))
+    }
+  }
+
+  fun broadcastTradeCallout(
+    action: String,
+    isLong: Boolean,
+    price: Double,
+    leverage: Int? = null,
+    pnlPercent: Double? = null,
+    marketSymbol: String? = null,
+  ) {
+    val room = mutableRoom.value ?: return
+    if (!room.connected || !room.sharePosition || price <= 0.0 || !price.isFinite()) return
+    roomOutgoing.tryEmit(
+      RoomSocketCommand.TradeCallout(
+        action = action,
+        isLong = isLong,
+        price = price,
+        leverage = leverage,
+        pnlPercent = pnlPercent,
+        marketSymbol = marketSymbol ?: room.marketSymbol,
+      ),
+    )
+  }
+
+  fun sendReaction(kind: RoomReactionKind, drawingId: String? = null) {
+    val room = mutableRoom.value ?: return
+    if (!room.connected || room.participantToken == null) return
+    roomOutgoing.tryEmit(RoomSocketCommand.React(kind.wireName, drawingId))
   }
 
   fun showDrawingLockedNotice() {
@@ -1093,10 +1262,12 @@ class ActiveRoomController(
     voiceJob = scope.launch {
       runSuspendCatching { client.requestVoiceToken(roomId, participantToken) }
         .onSuccess { voice ->
-          if (mutableRoom.value?.roomId == roomId) {
+          val active = mutableRoom.value
+          if (active?.roomId == roomId) {
             mutableVoiceCommands.tryEmit(
               RoomVoiceCommand.Connect(voice.token, startMuted = startMuted),
             )
+            scheduleVoiceTokenRefresh(roomId, participantToken, voice.expiresOn)
           }
         }
         .onFailure { err ->
@@ -1110,6 +1281,30 @@ class ActiveRoomController(
               )
           }
         }
+    }
+  }
+
+  private fun scheduleVoiceTokenRefresh(
+    roomId: String,
+    participantToken: String,
+    expiresOnIso: String,
+  ) {
+    voiceRefreshJob?.cancel()
+    val nowMs = Clock.System.now().toEpochMilliseconds()
+    val expiresAtMs = runCatching { Instant.parse(expiresOnIso).toEpochMilliseconds() }.getOrNull()
+    val delayMs =
+      if (expiresAtMs != null) {
+        (expiresAtMs - nowMs - VOICE_TOKEN_REFRESH_MARGIN_MS).coerceIn(
+          MIN_VOICE_REFRESH_DELAY_MS,
+          MAX_VOICE_REFRESH_DELAY_MS,
+        )
+      } else {
+        DEFAULT_VOICE_REFRESH_DELAY_MS
+      }
+    voiceRefreshJob = scope.launch {
+      delay(delayMs)
+      val active = mutableRoom.value?.takeIf { it.roomId == roomId } ?: return@launch
+      connectVoice(roomId, participantToken, startMuted = active.micMuted)
     }
   }
 
@@ -1185,16 +1380,20 @@ class ActiveRoomController(
       accounts.snapshot.value.positions.firstOrNull { it.marketId == marketId } ?: return null
     val signedSize = position.size.toDoubleOrNull()
     if (signedSize == null || signedSize == 0.0) return null
-    return SyncedRoomPosition(
-      id = "self:${position.marketId}",
-      participantId = selfId,
-      avatarSeed = selfId.hashCode(),
-      isLong = signedSize > 0.0,
-      entryPrice = position.entryPrice,
-      leverage = position.leverage,
-      sizeLabel = if (hideSize) null else position.size,
-      isSelf = true,
-    )
+    val draft =
+      SyncedRoomPosition(
+        id = "self:${position.marketId}",
+        participantId = selfId,
+        avatarSeed = selfId.hashCode(),
+        isLong = signedSize > 0.0,
+        entryPrice = position.entryPrice,
+        leverage = position.leverage,
+        sizeLabel = if (hideSize) null else position.size,
+        isSelf = true,
+      )
+    val markPrice =
+      markets.catalog.value.quotes.firstOrNull { it.market.id == marketId }?.markPrice ?: 0.0
+    return draft.copy(roePercent = computePositionRoePercent(draft, markPrice))
   }
 
   private fun teardownLocally(notice: String?) {
@@ -1204,12 +1403,22 @@ class ActiveRoomController(
     roomSocketJob = null
     voiceJob?.cancel()
     voiceJob = null
+    voiceRefreshJob?.cancel()
+    voiceRefreshJob = null
+    voiceReconnectJob?.cancel()
+    voiceReconnectJob = null
     pendingViewportJob?.cancel()
     pendingViewportJob = null
     recentDeleteClearJob?.cancel()
     recentDeleteClearJob = null
     noticeClearJob?.cancel()
     noticeClearJob = null
+    calloutClearJob?.cancel()
+    calloutClearJob = null
+    pointerExpiryJobs.values.forEach { it.cancel() }
+    pointerExpiryJobs.clear()
+    reactionExpiryJobs.values.forEach { it.cancel() }
+    reactionExpiryJobs.clear()
     pendingDrawingSyncJobs.values.forEach { it.cancel() }
     pendingDrawingSyncJobs.clear()
     lastDrawingSyncAt.clear()
@@ -1220,6 +1429,7 @@ class ActiveRoomController(
     dragInitialDrawing = null
     lastSyncedSelfPosition = null
     lastVoiceTokenRoomId = null
+    lastPointerSyncAtMs = 0L
     mutableViewportSyncTarget.value = null
     mutableVoiceCommands.tryEmit(RoomVoiceCommand.Disconnect)
     mutableRoom.value = null
@@ -1233,8 +1443,19 @@ class ActiveRoomController(
     const val ROOM_RECONNECT_MAX_MS = 15_000L
     const val DRAWING_SYNC_THROTTLE_MS = 60L
     const val VIEWPORT_SYNC_THROTTLE_MS = 100L
+    const val POINTER_SYNC_THROTTLE_MS = 50L
+    const val POINTER_EXPIRY_MS = 1_800L
+    const val CALLOUT_BANNER_MS = 6_000L
+    const val REACTION_DURATION_MS = 3_500L
     const val RECENT_DELETE_TOAST_MS = 4_000L
     const val NOTICE_DURATION_MS = 3_500L
     const val MAX_UNDO_ENTRIES = 30
+    const val MAX_TRADE_CALLOUTS = 6
+    const val MAX_REACTIONS = 6
+    const val VOICE_TOKEN_REFRESH_MARGIN_MS = 120_000L
+    const val MIN_VOICE_REFRESH_DELAY_MS = 30_000L
+    const val MAX_VOICE_REFRESH_DELAY_MS = 12 * 60_000L
+    const val DEFAULT_VOICE_REFRESH_DELAY_MS = 12 * 60_000L
+    const val VOICE_RECONNECT_DELAY_MS = 3_000L
   }
 }

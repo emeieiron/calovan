@@ -83,6 +83,7 @@ import xyz.mcxross.flare.design.LocalVenue
 import xyz.mcxross.flare.design.NoticeTone
 import xyz.mcxross.flare.design.SectionLabel
 import xyz.mcxross.flare.design.TradeScreenSkeleton
+import xyz.mcxross.flare.design.rememberPlatformSharer
 import xyz.mcxross.flare.feature.auto.AutoTradingRoute
 import xyz.mcxross.flare.feature.strategies.StrategiesRoute
 import xyz.mcxross.flare.venue.model.ActionKind
@@ -182,6 +183,7 @@ fun TradeScreen(
   currentVenueId: String = "",
 ) {
   val quote = state.quote
+  val sharer = rememberPlatformSharer()
   var showBook by rememberSaveable(quote?.market?.id) { mutableStateOf(false) }
   var trading by rememberSaveable(quote?.market?.id) { mutableStateOf(false) }
   var side by rememberSaveable(quote?.market?.id) { mutableStateOf(OrderSide.BUY) }
@@ -418,6 +420,51 @@ fun TradeScreen(
               side = if (setup.isLong) OrderSide.BUY else OrderSide.SELL
               exitsOpen = quote.market.kind != MarketKind.SPOT
               trading = true
+            },
+            onSharePositionSetup = { setup ->
+              val symbol = quote.market.symbol
+              val entryText = formatPrice(setup.entryPrice)
+              val targetText = formatPrice(setup.targetPrice)
+              val stopText = formatPrice(setup.stopPrice)
+              val rrText =
+                setup.riskRewardRatio?.let { ratio -> "1:${formatQuantity(ratio, 2)}" } ?: "—"
+              val creator =
+                state.room?.participants?.firstOrNull { it.id == setup.authorId }?.displayName
+                  ?: state.room?.selfDisplayName
+              val roomCode = state.room?.roomId
+              val png =
+                renderSetupSnapshotPng(
+                  symbol = symbol,
+                  isLong = setup.isLong,
+                  entryPrice = entryText,
+                  targetPrice = targetText,
+                  stopPrice = stopText,
+                  rrLabel = rrText,
+                  creatorName = creator,
+                  roomCode = roomCode,
+                )
+              val sideLabel = if (setup.isLong) "Long" else "Short"
+              val shareText = buildString {
+                append(
+                  "$symbol $sideLabel setup · Entry $entryText · Target $targetText · Stop $stopText · R:R $rrText",
+                )
+                if (!roomCode.isNullOrBlank()) {
+                  append("\nJoin room: ")
+                  append(formatRoomInviteUrl(roomCode, roomBaseUrl))
+                }
+              }
+              sharer.shareImage(
+                subject = "$symbol setup",
+                text = shareText,
+                pngBytes = png,
+                fileName = "flare-setup-${symbol.lowercase()}.png",
+              )
+            },
+            onMoveRoomLaserPointer = { timeMs, price ->
+              onIntent(TradeIntent.MoveRoomLaserPointer(timeMs, price))
+            },
+            onSendRoomReaction = { kind, drawingId ->
+              onIntent(TradeIntent.SendRoomReaction(kind, drawingId))
             },
           ) {
             onIntent(TradeIntent.SelectChartStyle(state.chartStyle.flipped()))

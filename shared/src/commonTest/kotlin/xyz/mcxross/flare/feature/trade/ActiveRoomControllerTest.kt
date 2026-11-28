@@ -275,4 +275,68 @@ class ActiveRoomControllerTest {
       }
     }
   }
+
+  @Test
+  fun recentRoomSavedOnStartAndClearedOnLeaveAndEventsUpdateRoomState() {
+    runBlocking {
+      val (controller, _, preferences) = createFixture()
+      try {
+        controller.startRoom("SOL-PERP", "SOL", ChartTimeframe.ONE_MINUTE)
+        withTimeout(3_000) { controller.room.first { it != null } }
+
+        val savedPrefs = withTimeout(3_000) { preferences.values.first { it.recentRoomId != null } }
+        assertEquals("TST001", savedPrefs.recentRoomId)
+        assertEquals("tok-1", savedPrefs.recentRoomToken)
+
+        controller.handleRoomSocketEvent(
+          "TST001",
+          RoomSocketEvent.PointerUpdated(
+            participantId = "peer",
+            pointer = RoomLaserPointer("peer", 2, "Peer", 1_790_000_000_000L, 72.1, 10L),
+          ),
+        )
+        assertEquals(72.1, controller.room.value?.laserPointers?.get("peer")?.price)
+
+        controller.handleRoomSocketEvent(
+          "TST001",
+          RoomSocketEvent.PointerUpdated(participantId = "peer", pointer = null),
+        )
+        assertTrue(controller.room.value?.laserPointers?.isEmpty() == true)
+
+        controller.handleRoomSocketEvent(
+          "TST001",
+          RoomSocketEvent.TradeCalloutReceived(
+            RoomTradeCallout(
+              "c1",
+              "peer",
+              2,
+              "Peer",
+              action = "open",
+              isLong = true,
+              price = 71.9,
+              leverage = 5,
+              createdAtMs = 1_790_000_050_000L,
+            ),
+          ),
+        )
+        assertEquals("c1", controller.room.value?.activeCalloutBanner?.id)
+        assertEquals(1, controller.room.value?.tradeCallouts?.size)
+
+        controller.handleRoomSocketEvent(
+          "TST001",
+          RoomSocketEvent.ReactionAdded(
+            RoomReaction("r1", "peer", 2, "Peer", RoomReactionKind.FIRE, createdAtMs = 100L),
+          ),
+        )
+        assertEquals(RoomReactionKind.FIRE, controller.room.value?.reactions?.singleOrNull()?.kind)
+
+        controller.leaveRoom()
+        val clearedPrefs =
+          withTimeout(3_000) { preferences.values.first { it.recentRoomId == null } }
+        assertNull(clearedPrefs.recentRoomToken)
+      } finally {
+        controller.close()
+      }
+    }
+  }
 }

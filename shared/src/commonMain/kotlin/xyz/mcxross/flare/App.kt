@@ -346,7 +346,9 @@ private fun FlareAppFlow(
   val trading: TradingRepository = koinInject()
   val wallets: WalletRepository = koinInject()
   val activeRoom: ActiveRoomController = koinInject()
+  val activeRoomState by activeRoom.room.collectAsStateWithLifecycle()
   val voiceController = rememberRoomVoiceController()
+  xyz.mcxross.flare.feature.trade.RoomAudioBackgroundEffect(activeRoomState)
   LaunchedEffect(activeRoom, voiceController) {
     activeRoom.voiceCommands.collect { command ->
       when (command) {

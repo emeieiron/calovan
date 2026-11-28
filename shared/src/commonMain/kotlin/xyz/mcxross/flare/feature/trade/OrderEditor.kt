@@ -7,6 +7,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -29,6 +31,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.semantics.Role
@@ -156,6 +159,43 @@ internal fun OrderEditor(
           Modifier.fillMaxWidth().padding(top = 12.dp),
           enabled = !state.orderBusy,
         )
+        state.appliedSetupBasisNote?.let { note ->
+          Row(
+            modifier =
+              Modifier.fillMaxWidth()
+                .padding(top = 8.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(FlareColors.Surface)
+                .border(1.dp, FlareColors.BorderDefault, RoundedCornerShape(10.dp))
+                .padding(horizontal = 10.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+          ) {
+            Text(
+              note,
+              modifier = Modifier.weight(1f),
+              style = MaterialTheme.typography.labelSmall,
+              color = FlareColors.TextSecondary,
+              maxLines = 2,
+            )
+            Box(
+              modifier =
+                Modifier.clip(CircleShape)
+                  .background(FlareColors.IndicatorCyan.copy(alpha = 0.14f))
+                  .border(1.dp, FlareColors.IndicatorCyan.copy(alpha = 0.45f), CircleShape)
+                  .clickable(enabled = !state.orderBusy) {
+                    onIntent(TradeIntent.MatchSetupToMark)
+                  }
+                  .padding(horizontal = 9.dp, vertical = 4.dp),
+            ) {
+              Text(
+                "Match mark",
+                color = FlareColors.IndicatorCyan,
+                style = MaterialTheme.typography.labelSmall,
+              )
+            }
+          }
+        }
       }
       if (state.orderType == OrderType.TWAP) {
         Row(

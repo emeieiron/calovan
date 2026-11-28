@@ -128,6 +128,11 @@ data class FlarePreferences(
   val roomDisplayName: String? = null,
   val roomSharePosition: Boolean = true,
   val roomHidePositionSize: Boolean = true,
+  val recentRoomId: String? = null,
+  val recentRoomMarketId: String? = null,
+  val recentRoomMarketSymbol: String? = null,
+  val recentRoomToken: String? = null,
+  val recentRoomEndsAtMs: Long = 0L,
 )
 
 /**
@@ -183,6 +188,11 @@ class AppPreferences(private val dataStore: DataStore<Preferences>) {
           roomDisplayName = preferences[RoomDisplayNameKey],
           roomSharePosition = preferences[RoomSharePositionKey] ?: true,
           roomHidePositionSize = preferences[RoomHidePositionSizeKey] ?: true,
+          recentRoomId = preferences[RecentRoomIdKey],
+          recentRoomMarketId = preferences[RecentRoomMarketIdKey],
+          recentRoomMarketSymbol = preferences[RecentRoomMarketSymbolKey],
+          recentRoomToken = preferences[RecentRoomTokenKey],
+          recentRoomEndsAtMs = preferences[RecentRoomEndsAtKey] ?: 0L,
         )
       }
       .onEach { lastEmitted.value = it }
@@ -349,6 +359,33 @@ class AppPreferences(private val dataStore: DataStore<Preferences>) {
 
   suspend fun setRoomHidePositionSize(hidden: Boolean) {
     dataStore.edit { it[RoomHidePositionSizeKey] = hidden }
+  }
+
+  suspend fun setRecentRoom(
+    roomId: String,
+    marketId: String,
+    marketSymbol: String?,
+    participantToken: String,
+    endsAtMs: Long,
+  ) {
+    dataStore.edit {
+      it[RecentRoomIdKey] = roomId
+      it[RecentRoomMarketIdKey] = marketId
+      if (marketSymbol.isNullOrBlank()) it.remove(RecentRoomMarketSymbolKey)
+      else it[RecentRoomMarketSymbolKey] = marketSymbol
+      it[RecentRoomTokenKey] = participantToken
+      it[RecentRoomEndsAtKey] = endsAtMs
+    }
+  }
+
+  suspend fun clearRecentRoom() {
+    dataStore.edit {
+      it.remove(RecentRoomIdKey)
+      it.remove(RecentRoomMarketIdKey)
+      it.remove(RecentRoomMarketSymbolKey)
+      it.remove(RecentRoomTokenKey)
+      it.remove(RecentRoomEndsAtKey)
+    }
   }
 
   suspend fun installationId(): String {
@@ -628,6 +665,11 @@ class AppPreferences(private val dataStore: DataStore<Preferences>) {
     val RoomDisplayNameKey = stringPreferencesKey("room_display_name")
     val RoomSharePositionKey = booleanPreferencesKey("room_share_position")
     val RoomHidePositionSizeKey = booleanPreferencesKey("room_hide_position_size")
+    val RecentRoomIdKey = stringPreferencesKey("recent_room_id")
+    val RecentRoomMarketIdKey = stringPreferencesKey("recent_room_market_id")
+    val RecentRoomMarketSymbolKey = stringPreferencesKey("recent_room_market_symbol")
+    val RecentRoomTokenKey = stringPreferencesKey("recent_room_token")
+    val RecentRoomEndsAtKey = longPreferencesKey("recent_room_ends_at")
   }
 }
 
