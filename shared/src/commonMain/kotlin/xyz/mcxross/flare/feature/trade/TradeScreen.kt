@@ -61,13 +61,16 @@ import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import org.koin.compose.currentKoinScope
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import xyz.mcxross.flare.core.FlareRuntimeConfig
 import xyz.mcxross.flare.data.AssetCatalogRepository
+import xyz.mcxross.flare.data.PriceAlertMonitor
 import xyz.mcxross.flare.data.formatCompact
 import xyz.mcxross.flare.data.formatPrice
 import xyz.mcxross.flare.data.formatQuantity
+import xyz.mcxross.flare.data.formatSignedBalance
 import xyz.mcxross.flare.design.ActionNotice
 import xyz.mcxross.flare.design.ActionRow
 import xyz.mcxross.flare.design.BackBar
@@ -99,6 +102,7 @@ fun TradeRoute(
   marketAddress: String?,
   modifier: Modifier = Modifier,
   roomId: String? = null,
+  isGuestMode: Boolean = false,
   onBack: () -> Unit = {},
   onOpenSetup: () -> Unit = {},
   onOpenActivity: (() -> Unit)? = null,
@@ -109,8 +113,13 @@ fun TradeRoute(
   var showAuto by rememberSaveable { mutableStateOf(false) }
   val assetCatalog: AssetCatalogRepository = koinInject()
   val runtime: FlareRuntimeConfig = koinInject()
+  val koinScope = currentKoinScope()
+  val alertMonitor = remember(koinScope) { koinScope.getOrNull<PriceAlertMonitor>() }
+  val activeRoomController = remember(koinScope) { koinScope.getOrNull<ActiveRoomController>() }
   val venue = LocalVenue.current
   val assets by assetCatalog.assets.collectAsStateWithLifecycle()
+  val alertBanner = alertMonitor?.latestBanner?.collectAsStateWithLifecycle()?.value
+  val roomRecap = activeRoomController?.lastRoomRecap?.collectAsStateWithLifecycle()?.value
   LaunchedEffect(marketAddress) { viewModel.onIntent(TradeIntent.SelectMarket(marketAddress)) }
   LaunchedEffect(roomId) {
     if (roomId != null) viewModel.onIntent(TradeIntent.JoinRoom(roomId))
@@ -130,9 +139,14 @@ fun TradeRoute(
     onBack,
     onOpenSetup,
     onOpenActivity,
-    onOpenStrategies = { showStrategies = true },
+    onOpenStrategies = if (isGuestMode) null else ({ showStrategies = true }),
     roomBaseUrl = runtime.roomBaseUrl,
     currentVenueId = venue.id,
+    isGuestMode = isGuestMode,
+    activeAlertBanner = alertBanner,
+    onDismissAlertBanner = { alertMonitor?.dismissBanner() },
+    recentRoomRecap = roomRecap,
+    onDismissRoomRecap = { activeRoomController?.dismissLastRoomRecap() },
   )
   val market = state.quote?.market
   if (showStrategies && market != null) {
@@ -181,6 +195,11 @@ fun TradeScreen(
   onOpenStrategies: (() -> Unit)? = null,
   roomBaseUrl: String = FlareRuntimeConfig.DEFAULT_ROOM_BASE_URL,
   currentVenueId: String = "",
+  isGuestMode: Boolean = false,
+  activeAlertBanner: xyz.mcxross.flare.data.TriggeredAlertBanner? = null,
+  onDismissAlertBanner: () -> Unit = {},
+  recentRoomRecap: xyz.mcxross.flare.store.SessionRecapEntity? = null,
+  onDismissRoomRecap: () -> Unit = {},
 ) {
   val quote = state.quote
   val sharer = rememberPlatformSharer()
@@ -193,6 +212,8 @@ fun TradeScreen(
     }
   var showTimeframes by rememberSaveable { mutableStateOf(false) }
   var showRoomSheet by rememberSaveable { mutableStateOf(false) }
+  var showAlertsSheet by rememberSaveable { mutableStateOf(false) }
+  var alertPrefillPrice by remember { mutableStateOf<Double?>(null) }
   var autoDismissOnJoin by remember { mutableStateOf(false) }
   LaunchedEffect(state.room?.roomId) {
     if (autoDismissOnJoin && state.room != null) {
@@ -388,11 +409,27 @@ fun TradeScreen(
               onDragStopped = { velocity -> pullToReturn.dragStopped(velocity) },
             ),
         ) {
+          val draftOverlay =
+            if (stage == TradeStage.EDIT) {
+              val est = state.orderEstimate(side)
+              DraftOrderOverlay(
+                entryPrice = est?.entryPrice ?: state.entryPrice(side)?.toDoubleOrNull(),
+                takeProfitPrice =
+                  if (quote.market.kind == MarketKind.SPOT) null
+                  else state.takeProfitInput.toDoubleOrNull(),
+                stopLossPrice =
+                  if (quote.market.kind == MarketKind.SPOT) null
+                  else state.stopLossInput.toDoubleOrNull(),
+                estLiquidationPrice = est?.estLiquidationPrice,
+                isLong = side == OrderSide.BUY,
+              )
+            } else null
           MarketContext(
-            state,
-            assets,
-            stage,
-            chartWindow,
+            state = state,
+            assets = assets,
+            stage = stage,
+            window = chartWindow,
+            draftOverlay = draftOverlay,
             onReachHistoryStart = { onIntent(TradeIntent.LoadOlderCandles) },
             onViewportChanged = { rightTimeMs, visibleCandles, isUserGesture ->
               onIntent(
@@ -416,10 +453,14 @@ fun TradeScreen(
             onFollowPresenter = { onIntent(TradeIntent.FollowRoomPresenter) },
             onJumpToTime = { onIntent(TradeIntent.JumpRoomChartToTime(it)) },
             onUsePositionSetup = { setup ->
-              onIntent(TradeIntent.ApplyPositionSetup(setup))
-              side = if (setup.isLong) OrderSide.BUY else OrderSide.SELL
-              exitsOpen = quote.market.kind != MarketKind.SPOT
-              trading = true
+              if (isGuestMode) {
+                onOpenSetup()
+              } else {
+                onIntent(TradeIntent.ApplyPositionSetup(setup))
+                side = if (setup.isLong) OrderSide.BUY else OrderSide.SELL
+                exitsOpen = quote.market.kind != MarketKind.SPOT
+                trading = true
+              }
             },
             onSharePositionSetup = { setup ->
               val symbol = quote.market.symbol
@@ -460,6 +501,31 @@ fun TradeScreen(
                 fileName = "flare-setup-${symbol.lowercase()}.png",
               )
             },
+            onCreateAlertAtPrice = { price ->
+              alertPrefillPrice = price
+              showAlertsSheet = true
+            },
+            onConfirmPositionEdit = { edit ->
+              when (val line = edit.line) {
+                is ChartEditableLine.PositionTp ->
+                  onIntent(
+                    TradeIntent.UpdatePositionTpSlFromChart(
+                      takeProfit = edit.newPrice,
+                      stopLoss = null,
+                    ),
+                  )
+                is ChartEditableLine.PositionSl ->
+                  onIntent(
+                    TradeIntent.UpdatePositionTpSlFromChart(
+                      takeProfit = null,
+                      stopLoss = edit.newPrice,
+                    ),
+                  )
+                is ChartEditableLine.LimitOrderLine ->
+                  onIntent(TradeIntent.ReplaceLimitOrderFromChart(line.order, edit.newPrice))
+              }
+            },
+            onDismissPositionNotice = { onIntent(TradeIntent.ClearChartPositionNotice) },
             onMoveRoomLaserPointer = { timeMs, price ->
               onIntent(TradeIntent.MoveRoomLaserPointer(timeMs, price))
             },
@@ -532,6 +598,107 @@ fun TradeScreen(
                         FlareColors.IndicatorOrange,
                         { onIntent(TradeIntent.ToggleMacd) },
                       )
+                      Box(
+                        modifier =
+                          Modifier.size(34.dp)
+                            .clip(CircleShape)
+                            .background(
+                              if (state.marketAlerts.any { it.enabled }) FlareColors.Elevated
+                              else Color.Transparent,
+                            )
+                            .border(
+                              1.dp,
+                              if (state.marketAlerts.any { it.enabled })
+                                FlareColors.IndicatorOrange.copy(alpha = 0.55f)
+                              else FlareColors.BorderDefault,
+                              CircleShape,
+                            )
+                            .clickable {
+                              alertPrefillPrice = null
+                              showAlertsSheet = true
+                            }
+                            .semantics { contentDescription = "Price alerts" },
+                        contentAlignment = Alignment.Center,
+                      ) {
+                        Icon(
+                          FlareIcons.Bell,
+                          contentDescription = null,
+                          modifier = Modifier.size(16.dp),
+                          tint =
+                            if (state.marketAlerts.any { it.enabled }) FlareColors.IndicatorOrange
+                            else FlareColors.TextSecondary,
+                        )
+                      }
+                    }
+                    activeAlertBanner?.let { banner ->
+                      ActionNotice(
+                        "${banner.symbol} crossed ${if (banner.direction.equals("ABOVE", true)) "above" else "below"} ${formatPrice(banner.targetPrice)}",
+                        Modifier.padding(top = 8.dp).clickable { onDismissAlertBanner() },
+                        NoticeTone.INFO,
+                      )
+                    }
+                    recentRoomRecap?.let { recap ->
+                      val dur = recap.durationSeconds ?: 0L
+                      val mins = (dur / 60L).coerceAtLeast(0L)
+                      val secs = dur % 60L
+                      val durText = if (mins > 0) "${mins}m ${secs}s" else "${secs}s"
+                      Row(
+                        Modifier.fillMaxWidth()
+                          .padding(top = 8.dp)
+                          .clip(CircleShape)
+                          .background(FlareColors.Surface)
+                          .border(1.dp, FlareColors.BorderDefault, CircleShape)
+                          .padding(horizontal = 12.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                      ) {
+                        Text(
+                          "Room recap · ${recap.symbol} ($durText)",
+                          Modifier.weight(1f),
+                          style = MaterialTheme.typography.labelSmall,
+                          color = FlareColors.TextPrimary,
+                          maxLines = 1,
+                        )
+                        Text(
+                          "Share",
+                          style = MaterialTheme.typography.labelSmall,
+                          color = FlareColors.Positive,
+                          modifier =
+                            Modifier.clickable {
+                              val png =
+                                renderRecapSnapshotPng(
+                                  eyebrow = "FLARE ROOM RECAP",
+                                  symbol = recap.symbol,
+                                  badge = "ROOM ${recap.roomCode.orEmpty()}",
+                                  isPositive = true,
+                                  headline = durText,
+                                  metrics =
+                                    listOf(
+                                      "Participants" to "${recap.participantCount ?: 1}",
+                                      "Drawings" to "${recap.drawingCount ?: 0}",
+                                      "Market" to recap.symbol,
+                                    ),
+                                  footer =
+                                    recap.roomCode?.let { "live.mcxross.xyz/r/$it" }
+                                      ?: "live.mcxross.xyz",
+                                )
+                              sharer.shareImage(
+                                subject = "${recap.symbol} live room recap",
+                                text =
+                                  "${recap.symbol} room recap · ${recap.participantCount ?: 1} members · ${recap.drawingCount ?: 0} drawings · $durText",
+                                pngBytes = png,
+                                fileName = "flare-room-recap-${recap.symbol.lowercase()}.png",
+                              )
+                              onDismissRoomRecap()
+                            },
+                        )
+                        Icon(
+                          FlareIcons.Close,
+                          contentDescription = "Dismiss recap",
+                          modifier = Modifier.size(14.dp).clickable { onDismissRoomRecap() },
+                          tint = FlareColors.TextSecondary,
+                        )
+                      }
                     }
                     FlareIndicators(
                       state.candles,
@@ -579,6 +746,46 @@ fun TradeScreen(
                       state,
                       side,
                       editorHeight,
+                      onShareRecap =
+                        if (committed != null) {
+                          {
+                            val recap = state.lastCommittedRecap
+                            val est = state.orderEstimate(side)
+                            val entryVal = recap?.entryPrice ?: est?.entryPrice ?: quote.markPrice
+                            val sideBadge = buildString {
+                              append(if (side == OrderSide.BUY) "LONG" else "SHORT")
+                              if (quote.market.kind != MarketKind.SPOT) {
+                                append(" ${state.leverage}×")
+                              }
+                            }
+                            val metrics = buildList {
+                              add("Entry" to formatPrice(entryVal))
+                              if (recap?.sizeLabel?.isNotBlank() == true) {
+                                add("Size" to recap.sizeLabel)
+                              }
+                              est?.profit?.let { add("Target" to formatSignedBalance(it)) }
+                              est?.loss?.let { add("Stop risk" to formatSignedBalance(it)) }
+                            }
+                            val png =
+                              renderRecapSnapshotPng(
+                                eyebrow = "FLARE EXECUTION",
+                                symbol = quote.market.symbol,
+                                badge = sideBadge,
+                                isPositive = side == OrderSide.BUY,
+                                headline = formatPrice(entryVal),
+                                metrics = metrics,
+                                footer =
+                                  state.room?.roomId?.let { "live.mcxross.xyz/r/$it" }
+                                    ?: "flare.mcxross.xyz",
+                              )
+                            sharer.shareImage(
+                              subject = "${quote.market.symbol} trade recap",
+                              text = "${quote.market.symbol} $sideBadge @ ${formatPrice(entryVal)}",
+                              pngBytes = png,
+                              fileName = "flare-trade-${quote.market.symbol.lowercase()}.png",
+                            )
+                          }
+                        } else null,
                       onOpenActivity =
                         onOpenActivity?.let { open ->
                           {
@@ -617,7 +824,8 @@ fun TradeScreen(
           else
             when (stage) {
               TradeStage.MARKET ->
-                !state.orderBusy && (actionsUnavailable == null || setupNeed != null)
+                if (isGuestMode) true
+                else !state.orderBusy && (actionsUnavailable == null || setupNeed != null)
               TradeStage.RESULT -> !state.orderBusy
               else ->
                 state.tradingEnabled &&
@@ -649,7 +857,9 @@ fun TradeScreen(
         }
         Column(Modifier.fillMaxWidth().background(FlareColors.Canvas)) {
           HorizontalDivider(color = FlareColors.BorderSubtle)
-          val notice = if (stage == TradeStage.MARKET) actionsUnavailable else twapUnavailable
+          val notice =
+            if (isGuestMode && stage == TradeStage.MARKET) null
+            else if (stage == TradeStage.MARKET) actionsUnavailable else twapUnavailable
           if (notice != null) {
             Text(
               notice,
@@ -660,7 +870,11 @@ fun TradeScreen(
           }
           val actionLabel =
             when (stage) {
-              TradeStage.MARKET -> setupNeed?.actionLabel ?: "Trade ${quote.market.symbol}"
+              TradeStage.MARKET ->
+                when {
+                  isGuestMode -> "Set up wallet to trade"
+                  else -> setupNeed?.actionLabel ?: "Trade ${quote.market.symbol}"
+                }
               TradeStage.EDIT -> "Review order"
               TradeStage.REVIEW ->
                 when {
@@ -676,6 +890,7 @@ fun TradeScreen(
             when (stage) {
               TradeStage.MARKET ->
                 when {
+                  isGuestMode -> onOpenSetup()
                   setupNeed != null -> finishSetup(setupNeed)
                   state.tradingKeyAddress == null -> onOpenSetup()
                   else -> trading = true
@@ -726,6 +941,24 @@ fun TradeScreen(
         showTimeframes = false
       },
       onDismiss = { showTimeframes = false },
+    )
+  }
+  if (showAlertsSheet && quote != null) {
+    PriceAlertsSheet(
+      symbol = quote.market.symbol,
+      markPrice = quote.markPrice,
+      priceDecimals = quote.market.priceDecimals,
+      initialPrice = alertPrefillPrice,
+      inLiveRoom = state.room != null,
+      alerts = state.marketAlerts,
+      onCreateAlert = { targetPrice, notifyRoom ->
+        onIntent(TradeIntent.CreatePriceAlert(targetPrice, notifyRoom))
+      },
+      onDeleteAlert = { alertId -> onIntent(TradeIntent.DeletePriceAlert(alertId)) },
+      onDismiss = {
+        showAlertsSheet = false
+        alertPrefillPrice = null
+      },
     )
   }
   if (showRoomSheet) {

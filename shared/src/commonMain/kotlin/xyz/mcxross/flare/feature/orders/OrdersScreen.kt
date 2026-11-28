@@ -7,9 +7,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -30,9 +33,11 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.valentinilk.shimmer.shimmer
 import org.koin.compose.viewmodel.koinViewModel
 import xyz.mcxross.flare.data.formatBalance
+import xyz.mcxross.flare.data.formatPercent
 import xyz.mcxross.flare.data.formatPrice
 import xyz.mcxross.flare.data.formatQuantity
 import xyz.mcxross.flare.data.formatRelativeTime
+import xyz.mcxross.flare.data.formatSignedBalance
 import xyz.mcxross.flare.design.ActionNotice
 import xyz.mcxross.flare.design.CompactActionButton
 import xyz.mcxross.flare.design.EmptyState
@@ -40,6 +45,7 @@ import xyz.mcxross.flare.design.FlareButton
 import xyz.mcxross.flare.design.FlareButtonStyle
 import xyz.mcxross.flare.design.FlareColors
 import xyz.mcxross.flare.design.FlareFilterChips
+import xyz.mcxross.flare.design.FlareIcons
 import xyz.mcxross.flare.design.FlareSegmentedControl
 import xyz.mcxross.flare.design.FlareSkeletonBox
 import xyz.mcxross.flare.design.FlareTopBar
@@ -47,7 +53,10 @@ import xyz.mcxross.flare.design.InstrumentBadge
 import xyz.mcxross.flare.design.NoticeTone
 import xyz.mcxross.flare.design.UnavailableNotice
 import xyz.mcxross.flare.design.rememberFlareShimmer
+import xyz.mcxross.flare.design.rememberPlatformSharer
 import xyz.mcxross.flare.design.shortAddress
+import xyz.mcxross.flare.feature.trade.renderRecapSnapshotPng
+import xyz.mcxross.flare.store.SessionRecapEntity
 import xyz.mcxross.flare.venue.model.ActionKind
 import xyz.mcxross.flare.venue.model.FillDirection
 import xyz.mcxross.flare.venue.model.FundMovementKind
@@ -80,6 +89,7 @@ fun OrdersScreen(
   onOpenSetup: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
+  val sharer = rememberPlatformSharer()
   var historySelected by rememberSaveable {
     mutableStateOf(state.section !in listOf(OrdersSection.OPEN, OrdersSection.TWAP))
   }
@@ -105,6 +115,7 @@ fun OrdersScreen(
           listOf(
             OrdersSection.ORDERS,
             OrdersSection.TRADES,
+            OrdersSection.RECAPS,
             OrdersSection.FUNDING,
             OrdersSection.TRANSFERS,
             OrdersSection.TWAP,
@@ -127,6 +138,7 @@ fun OrdersScreen(
         OrdersSection.TWAP -> state.activeTwaps.isNotEmpty() || state.twapHistory.isNotEmpty()
         OrdersSection.ORDERS -> state.history.orders.isNotEmpty()
         OrdersSection.TRADES -> state.history.trades.isNotEmpty()
+        OrdersSection.RECAPS -> state.recaps.isNotEmpty()
         OrdersSection.FUNDING -> state.history.funding.isNotEmpty()
         OrdersSection.TRANSFERS -> state.history.transfers.isNotEmpty()
         OrdersSection.PREDICTIONS -> state.predictionHistory.isNotEmpty()
@@ -415,6 +427,40 @@ fun OrdersScreen(
           }
         }
       }
+      OrdersSection.RECAPS -> {
+        if (state.recaps.isEmpty()) {
+          EmptyState(
+            title = "No recaps yet",
+            message = "Closed trades and live rooms will leave compact, shareable recaps here.",
+          )
+        } else {
+          state.recaps.forEach { recap ->
+            RecapRow(
+              recap = recap,
+              onShare = {
+                val card = buildRecapSharePayload(recap)
+                val png =
+                  renderRecapSnapshotPng(
+                    eyebrow = card.eyebrow,
+                    symbol = recap.symbol,
+                    badge = card.badge,
+                    isPositive = card.isPositive,
+                    headline = card.headline,
+                    metrics = card.metrics,
+                    footer = card.footer,
+                  )
+                sharer.shareImage(
+                  subject = "${recap.symbol} recap",
+                  text = "${recap.symbol} ${card.badge} · ${card.headline}",
+                  pngBytes = png,
+                  fileName = "flare-recap-${recap.symbol.lowercase()}.png",
+                )
+              },
+            )
+            HorizontalDivider(color = FlareColors.BorderSubtle)
+          }
+        }
+      }
       OrdersSection.FUNDING -> {
         if (state.history.funding.isEmpty()) {
           HistoryEmpty(state.history.stale, state.readUnavailable, "No funding history")
@@ -555,6 +601,7 @@ fun OrdersScreen(
       when (state.section) {
         OrdersSection.OPEN,
         OrdersSection.TWAP,
+        OrdersSection.RECAPS,
         OrdersSection.PREDICTIONS -> false
         OrdersSection.ORDERS -> state.history.ordersHasMore
         OrdersSection.TRADES -> state.history.tradesHasMore
@@ -657,3 +704,137 @@ fun openOrderConditions(order: OpenOrder): String = buildList {
   if (order.reduceOnly) add("Reduce only")
 }
   .joinToString(" · ")
+
+private data class RecapSharePayload(
+  val eyebrow: String,
+  val badge: String,
+  val isPositive: Boolean,
+  val headline: String,
+  val metrics: List<Pair<String, String>>,
+  val footer: String,
+)
+
+private fun buildRecapSharePayload(recap: SessionRecapEntity): RecapSharePayload {
+  if (recap.kind == "ROOM") {
+    val dur = recap.durationSeconds ?: 0L
+    val mins = dur / 60L
+    val secs = dur % 60L
+    val durText = if (mins > 0) "${mins}m ${secs}s" else "${secs}s"
+    return RecapSharePayload(
+      eyebrow = "FLARE ROOM RECAP",
+      badge = "ROOM ${recap.roomCode.orEmpty()}".trim(),
+      isPositive = true,
+      headline = durText,
+      metrics =
+        listOf(
+          "Participants" to "${recap.participantCount ?: 1}",
+          "Drawings" to "${recap.drawingCount ?: 0}",
+          "Market" to recap.symbol,
+        ),
+      footer = recap.roomCode?.let { "live.mcxross.xyz/r/$it" } ?: "live.mcxross.xyz",
+    )
+  }
+  val side = recap.side ?: "LONG"
+  val badge = buildString {
+    append(side)
+    recap.leverage?.takeIf { it > 1 }?.let { append(" ${it}×") }
+  }
+  val pnl = recap.pnlUsd
+  val isPos = (pnl ?: 0.0) >= 0.0
+  val headline =
+    when {
+      pnl != null -> formatSignedBalance(pnl)
+      recap.entryPrice != null -> formatPrice(recap.entryPrice)
+      else -> recap.symbol
+    }
+  val metrics = buildList {
+    recap.entryPrice?.let { add("Entry" to formatPrice(it)) }
+    recap.exitPrice?.let { add("Exit" to formatPrice(it)) }
+    recap.roePercent?.let {
+      add("ROE" to "${if (it >= 0.0) "+" else "−"}${formatPercent(it)}")
+    }
+    recap.sizeLabel?.takeIf { it.isNotBlank() }?.let { add("Size" to it) }
+  }
+  return RecapSharePayload(
+    eyebrow = if (pnl != null) "FLARE TRADE RECAP" else "FLARE EXECUTION",
+    badge = badge,
+    isPositive = isPos,
+    headline = headline,
+    metrics = metrics,
+    footer = recap.roomCode?.let { "live.mcxross.xyz/r/$it" } ?: "flare.mcxross.xyz",
+  )
+}
+
+@Composable
+private fun RecapRow(
+  recap: SessionRecapEntity,
+  onShare: () -> Unit,
+) {
+  val isRoom = recap.kind == "ROOM"
+  val pnl = recap.pnlUsd
+  Row(
+    Modifier.fillMaxWidth().padding(vertical = 14.dp),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(10.dp),
+  ) {
+    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+      Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+      ) {
+        Text(recap.symbol, style = MaterialTheme.typography.labelLarge)
+        InstrumentBadge(
+          if (isRoom) "ROOM ${recap.roomCode.orEmpty()}".trim()
+          else
+            buildString {
+              append(recap.side ?: "TRADE")
+              recap.leverage?.takeIf { it > 1 }?.let { append(" ${it}×") }
+            },
+        )
+      }
+      val subtitle =
+        if (isRoom) {
+          val dur = recap.durationSeconds ?: 0L
+          val durText = if (dur >= 60L) "${dur / 60L}m ${dur % 60L}s" else "${dur}s"
+          "${recap.participantCount ?: 1} members · ${recap.drawingCount ?: 0} drawings · $durText"
+        } else {
+          buildList {
+              recap.sizeLabel?.takeIf { it.isNotBlank() }?.let(::add)
+              recap.entryPrice?.let { add("entry ${formatPrice(it)}") }
+              recap.exitPrice?.let { add("exit ${formatPrice(it)}") }
+            }
+            .joinToString(" · ")
+        }
+      if (subtitle.isNotBlank()) {
+        Text(
+          subtitle,
+          style = MaterialTheme.typography.labelSmall,
+          color = FlareColors.TextSecondary,
+          maxLines = 1,
+        )
+      }
+    }
+    Column(horizontalAlignment = Alignment.End) {
+      if (pnl != null) {
+        Text(
+          formatSignedBalance(pnl),
+          color = if (pnl >= 0.0) FlareColors.Positive else FlareColors.Negative,
+          style = MaterialTheme.typography.labelLarge,
+        )
+      }
+      Text(
+        formatRelativeTime(recap.createdAtMs),
+        style = MaterialTheme.typography.labelSmall,
+        color = FlareColors.TextTertiary,
+      )
+    }
+    IconButton(onClick = onShare, modifier = Modifier.size(36.dp)) {
+      Icon(
+        FlareIcons.Share,
+        contentDescription = "Share recap card",
+        modifier = Modifier.size(16.dp),
+        tint = FlareColors.TextSecondary,
+      )
+    }
+  }
+}

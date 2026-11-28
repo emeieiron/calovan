@@ -28,6 +28,8 @@ import xyz.mcxross.flare.data.MarketQuote
 import xyz.mcxross.flare.data.MarketsRepository
 import xyz.mcxross.flare.data.WalletRepository
 import xyz.mcxross.flare.store.AppPreferences
+import xyz.mcxross.flare.store.SessionRecapDao
+import xyz.mcxross.flare.store.SessionRecapEntity
 import xyz.mcxross.flare.venue.VenueDescriptor
 import xyz.mcxross.flare.venue.model.ChartTimeframe
 import xyz.mcxross.flare.venue.model.MarketKind
@@ -98,11 +100,15 @@ class ActiveRoomController(
   private val wallets: WalletRepository,
   private val preferences: AppPreferences,
   private val venue: VenueDescriptor,
+  private val recaps: SessionRecapDao? = null,
 ) {
   private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
   private val mutableRoom = MutableStateFlow<TradeRoomState?>(null)
   val room: StateFlow<TradeRoomState?> = mutableRoom.asStateFlow()
+
+  private val mutableLastRoomRecap = MutableStateFlow<SessionRecapEntity?>(null)
+  val lastRoomRecap: StateFlow<SessionRecapEntity?> = mutableLastRoomRecap.asStateFlow()
 
   private val mutableBusy = MutableStateFlow(false)
   val roomBusy: StateFlow<Boolean> = mutableBusy.asStateFlow()
@@ -128,6 +134,7 @@ class ActiveRoomController(
   private var recentDeleteClearJob: Job? = null
   private var noticeClearJob: Job? = null
   private var calloutClearJob: Job? = null
+  private var alertBannerClearJob: Job? = null
   private var voiceJob: Job? = null
   private var voiceRefreshJob: Job? = null
   private var voiceReconnectJob: Job? = null
@@ -147,6 +154,8 @@ class ActiveRoomController(
   private val undoStack = mutableListOf<RoomUndoEntry>()
   private var syncGeneration = 0L
   private var lastVoiceTokenRoomId: String? = null
+  private var roomJoinedAtMs: Long? = null
+  private var peakParticipantCount: Int = 1
 
   init {
     scope.launch {
@@ -352,6 +361,9 @@ class ActiveRoomController(
         serverPositions
       }
 
+    roomJoinedAtMs = Clock.System.now().toEpochMilliseconds()
+    peakParticipantCount = snapshot.participants.size.coerceAtLeast(1)
+    mutableLastRoomRecap.value = null
     mutableRoom.value =
       TradeRoomState(
         roomId = joined.roomId,
@@ -572,6 +584,7 @@ class ActiveRoomController(
       is RoomSocketEvent.Presence ->
         mutableRoom.update { state ->
           val room = state?.takeIf { it.roomId == roomId } ?: return@update state
+          peakParticipantCount = maxOf(peakParticipantCount, event.participants.size)
           room.copy(participants = event.participants)
         }
 
@@ -785,7 +798,24 @@ class ActiveRoomController(
         }
       }
 
+      is RoomSocketEvent.PriceAlertHitReceived -> {
+        mutableRoom.update { state ->
+          val room = state?.takeIf { it.roomId == roomId } ?: return@update state
+          room.copy(activeAlertBanner = event.alert)
+        }
+        alertBannerClearJob?.cancel()
+        alertBannerClearJob = scope.launch {
+          delay(ALERT_BANNER_MS)
+          mutableRoom.update { state ->
+            state
+              ?.takeIf { it.roomId == roomId && it.activeAlertBanner?.id == event.alert.id }
+              ?.copy(activeAlertBanner = null) ?: state
+          }
+        }
+      }
+
       RoomSocketEvent.RoomEnded -> {
+        mutableRoom.value?.let { recordRoomRecap(it) }
         scope.launch { preferences.clearRecentRoom() }
         teardownLocally("This live room has ended.")
       }
@@ -1136,6 +1166,7 @@ class ActiveRoomController(
   fun leaveRoom() {
     val active = mutableRoom.value
     val client = roomClient
+    if (active != null) recordRoomRecap(active)
     scope.launch { preferences.clearRecentRoom() }
     teardownLocally(notice = null)
     if (active?.participantToken != null && client != null) {
@@ -1148,17 +1179,22 @@ class ActiveRoomController(
   fun endRoomForEveryone() {
     val active = mutableRoom.value
     val client = roomClient
-    scope.launch { preferences.clearRecentRoom() }
     if (active == null || !active.isHost) {
       leaveRoom()
       return
     }
+    recordRoomRecap(active)
+    scope.launch { preferences.clearRecentRoom() }
     teardownLocally(notice = null)
     if (active.participantToken != null && client != null) {
       scope.launch {
         runSuspendCatching { client.endRoom(active.roomId, active.participantToken) }
       }
     }
+  }
+
+  fun dismissLastRoomRecap() {
+    mutableLastRoomRecap.value = null
   }
 
   fun clearError() {
@@ -1222,6 +1258,20 @@ class ActiveRoomController(
     val room = mutableRoom.value ?: return
     if (!room.connected || room.participantToken == null) return
     roomOutgoing.tryEmit(RoomSocketCommand.React(kind.wireName, drawingId))
+  }
+
+  fun sendPriceAlertHit(symbol: String, targetPrice: Double, direction: String) {
+    val room = mutableRoom.value ?: return
+    if (!room.connected || room.participantToken == null) return
+    if (!targetPrice.isFinite() || targetPrice <= 0.0) return
+    val cleanDir = if (direction.equals("below", ignoreCase = true)) "below" else "above"
+    roomOutgoing.tryEmit(
+      RoomSocketCommand.PriceAlertHit(
+        symbol = symbol.ifBlank { room.marketSymbol ?: "Market" },
+        targetPrice = targetPrice,
+        direction = cleanDir,
+      ),
+    )
   }
 
   fun showDrawingLockedNotice() {
@@ -1415,6 +1465,8 @@ class ActiveRoomController(
     noticeClearJob = null
     calloutClearJob?.cancel()
     calloutClearJob = null
+    alertBannerClearJob?.cancel()
+    alertBannerClearJob = null
     pointerExpiryJobs.values.forEach { it.cancel() }
     pointerExpiryJobs.clear()
     reactionExpiryJobs.values.forEach { it.cancel() }
@@ -1429,12 +1481,48 @@ class ActiveRoomController(
     dragInitialDrawing = null
     lastSyncedSelfPosition = null
     lastVoiceTokenRoomId = null
+    roomJoinedAtMs = null
+    peakParticipantCount = 1
     lastPointerSyncAtMs = 0L
     mutableViewportSyncTarget.value = null
     mutableVoiceCommands.tryEmit(RoomVoiceCommand.Disconnect)
     mutableRoom.value = null
     mutableBusy.value = false
     mutableError.value = notice
+  }
+
+  private fun recordRoomRecap(room: TradeRoomState) {
+    val now = Clock.System.now().toEpochMilliseconds()
+    val joinedAt = roomJoinedAtMs ?: now
+    val durationSec = ((now - joinedAt) / 1000L).coerceAtLeast(1L)
+    val participants = maxOf(peakParticipantCount, room.participants.size, 1)
+    if (durationSec < MIN_RECAP_DURATION_SEC && room.drawings.isEmpty() && participants <= 1) {
+      return
+    }
+    val entity =
+      SessionRecapEntity(
+        id = "room_${room.roomId}_$now",
+        kind = "ROOM",
+        symbol = room.marketSymbol ?: room.marketId ?: "Market",
+        marketId = room.marketId.orEmpty(),
+        side = null,
+        leverage = null,
+        entryPrice = null,
+        exitPrice = null,
+        sizeLabel = null,
+        pnlUsd = null,
+        roePercent = null,
+        rMultiple = null,
+        roomCode = room.roomId,
+        participantCount = participants,
+        drawingCount = room.drawings.size,
+        durationSeconds = durationSec,
+        createdAtMs = now,
+      )
+    mutableLastRoomRecap.value = entity
+    recaps?.let { dao ->
+      scope.launch { runSuspendCatching { dao.upsert(entity) } }
+    }
   }
 
   private companion object {
@@ -1446,6 +1534,8 @@ class ActiveRoomController(
     const val POINTER_SYNC_THROTTLE_MS = 50L
     const val POINTER_EXPIRY_MS = 1_800L
     const val CALLOUT_BANNER_MS = 6_000L
+    const val ALERT_BANNER_MS = 6_000L
+    const val MIN_RECAP_DURATION_SEC = 5L
     const val REACTION_DURATION_MS = 3_500L
     const val RECENT_DELETE_TOAST_MS = 4_000L
     const val NOTICE_DURATION_MS = 3_500L

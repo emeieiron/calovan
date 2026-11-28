@@ -45,6 +45,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.valentinilk.shimmer.shimmer
 import xyz.mcxross.flare.data.formatBalance
+import xyz.mcxross.flare.data.formatPrice
+import xyz.mcxross.flare.data.formatSignedBalance
 import xyz.mcxross.flare.design.ActionNotice
 import xyz.mcxross.flare.design.ExitPriceFields
 import xyz.mcxross.flare.design.FlareChip
@@ -150,6 +152,28 @@ internal fun OrderEditor(
           )
         }
       }
+      if (!isSpot) {
+        val entryPriceVal = state.entryPrice(side)?.toDoubleOrNull()
+        val stopPriceVal = state.stopLossInput.toDoubleOrNull()
+        val validRiskStop =
+          entryPriceVal != null &&
+            stopPriceVal != null &&
+            computeRiskBasedSize(
+              entryPrice = entryPriceVal,
+              stopPrice = stopPriceVal,
+              side = side,
+              riskUsd = 10.0,
+              sizeDecimals = quote.market.sizeDecimals,
+            ) != null
+        if (validRiskStop) {
+          RiskSizingRow(
+            hasAccountBalance = (state.quoteBalance ?: 0.0) > 0.0,
+            enabled = !state.orderBusy,
+            onApplyPercent = { pct -> onIntent(TradeIntent.ApplyRiskPercent(side, pct)) },
+            onApplyUsd = { usd -> onIntent(TradeIntent.ApplyRiskUsd(side, usd)) },
+          )
+        }
+      }
       if (state.orderType == OrderType.LIMIT) {
         OrderAmountField(
           "Limit price",
@@ -239,14 +263,29 @@ internal fun OrderEditor(
           enter = expandVertically() + fadeIn(),
           exit = shrinkVertically() + fadeOut(),
         ) {
-          ExitPriceFields(
-            state.takeProfitInput,
-            state.stopLossInput,
-            { onIntent(TradeIntent.SetTakeProfit(it)) },
-            { onIntent(TradeIntent.SetStopLoss(it)) },
-            Modifier.fillMaxWidth().padding(top = 12.dp),
-            enabled = !state.orderBusy,
-          )
+          Column(Modifier.fillMaxWidth().padding(top = 12.dp)) {
+            ExitPriceFields(
+              state.takeProfitInput,
+              state.stopLossInput,
+              { onIntent(TradeIntent.SetTakeProfit(it)) },
+              { onIntent(TradeIntent.SetStopLoss(it)) },
+              Modifier.fillMaxWidth(),
+              enabled = !state.orderBusy,
+            )
+            if (
+              estimate != null &&
+                (estimate.loss != null ||
+                  estimate.profit != null ||
+                  estimate.estLiquidationPrice != null)
+            ) {
+              OrderRiskSummaryLine(
+                loss = estimate.loss,
+                profit = estimate.profit,
+                estLiquidation = estimate.estLiquidationPrice,
+                modifier = Modifier.padding(top = 8.dp),
+              )
+            }
+          }
         }
       }
     }
@@ -395,3 +434,91 @@ private fun marketDataUnavailable(state: TradeUiState): Boolean =
       (state.orderType == OrderType.MARKET &&
         (state.marketDetails.orderBook?.bestBid == null ||
           state.marketDetails.orderBook?.bestAsk == null)))
+
+@Composable
+private fun RiskSizingRow(
+  hasAccountBalance: Boolean,
+  enabled: Boolean,
+  onApplyPercent: (Double) -> Unit,
+  onApplyUsd: (Double) -> Unit,
+) {
+  Row(
+    Modifier.fillMaxWidth().padding(top = 8.dp),
+    horizontalArrangement = Arrangement.spacedBy(6.dp),
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
+    Text(
+      "Risk",
+      style = MaterialTheme.typography.labelSmall,
+      color = FlareColors.TextSecondary,
+      modifier = Modifier.padding(end = 2.dp),
+    )
+    if (hasAccountBalance) {
+      listOf(1.0 to "1%", 2.0 to "2%").forEach { (pct, label) ->
+        RiskPresetPill(label = label, enabled = enabled, onClick = { onApplyPercent(pct) })
+      }
+    }
+    listOf(25.0 to "$25", 50.0 to "$50", 100.0 to "$100").forEach { (usd, label) ->
+      RiskPresetPill(label = label, enabled = enabled, onClick = { onApplyUsd(usd) })
+    }
+  }
+}
+
+@Composable
+private fun RiskPresetPill(
+  label: String,
+  enabled: Boolean,
+  onClick: () -> Unit,
+) {
+  Box(
+    modifier =
+      Modifier.clip(CircleShape)
+        .background(FlareColors.Surface)
+        .border(1.dp, FlareColors.BorderDefault, CircleShape)
+        .clickable(enabled = enabled, onClick = onClick)
+        .padding(horizontal = 9.dp, vertical = 4.dp),
+  ) {
+    Text(
+      text = label,
+      style = MaterialTheme.typography.labelSmall,
+      color = if (enabled) FlareColors.TextPrimary else FlareColors.TextDisabled,
+      maxLines = 1,
+    )
+  }
+}
+
+@Composable
+private fun OrderRiskSummaryLine(
+  loss: Double?,
+  profit: Double?,
+  estLiquidation: Double?,
+  modifier: Modifier = Modifier,
+) {
+  Text(
+    buildAnnotatedString {
+      var needSep = false
+      if (loss != null) {
+        append("Stop ")
+        withStyle(SpanStyle(color = FlareColors.Negative)) { append(formatSignedBalance(loss)) }
+        needSep = true
+      }
+      if (profit != null) {
+        if (needSep) append(" · ")
+        append("Target ")
+        withStyle(SpanStyle(color = FlareColors.Positive)) { append(formatSignedBalance(profit)) }
+        needSep = true
+      }
+      if (estLiquidation != null) {
+        if (needSep) append(" · ")
+        append("Est. liq ")
+        withStyle(SpanStyle(color = FlareColors.TextPrimary)) {
+          append(formatPrice(estLiquidation))
+        }
+      }
+    },
+    modifier = modifier,
+    style = MaterialTheme.typography.labelSmall,
+    color = FlareColors.TextSecondary,
+    maxLines = 1,
+  )
+}

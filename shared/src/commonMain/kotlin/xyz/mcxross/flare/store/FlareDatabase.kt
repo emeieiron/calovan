@@ -11,7 +11,10 @@ import androidx.room3.RoomDatabase
 import androidx.room3.RoomDatabaseConstructor
 import androidx.room3.Transaction
 import androidx.room3.Upsert
+import androidx.room3.migration.Migration
+import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import androidx.sqlite.execSQL
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.flow.Flow
@@ -76,6 +79,49 @@ data class AssetCatalogSyncEntity(
     const val CURRENT_CATALOG_ID = 1
   }
 }
+
+@Entity(
+  tableName = "price_alerts",
+  indices = [Index(value = ["marketId", "enabled"])],
+)
+data class PriceAlertEntity(
+  @PrimaryKey val id: String,
+  val marketId: String,
+  val symbol: String,
+  val targetPrice: Double,
+  /** "ABOVE" or "BELOW". */
+  val direction: String,
+  val notifyRoom: Boolean,
+  val roomId: String?,
+  val enabled: Boolean,
+  val triggeredAtMs: Long?,
+  val createdAtMs: Long,
+)
+
+@Entity(
+  tableName = "session_recaps",
+  indices = [Index(value = ["createdAtMs"])],
+)
+data class SessionRecapEntity(
+  @PrimaryKey val id: String,
+  /** "TRADE" or "ROOM". */
+  val kind: String,
+  val symbol: String,
+  val marketId: String,
+  val side: String?,
+  val leverage: Int?,
+  val entryPrice: Double?,
+  val exitPrice: Double?,
+  val sizeLabel: String?,
+  val pnlUsd: Double?,
+  val roePercent: Double?,
+  val rMultiple: Double?,
+  val roomCode: String?,
+  val participantCount: Int?,
+  val drawingCount: Int?,
+  val durationSeconds: Long?,
+  val createdAtMs: Long,
+)
 
 @Dao
 interface MarketCacheDao {
@@ -191,6 +237,35 @@ interface AssetCatalogDao {
   }
 }
 
+@Dao
+interface PriceAlertDao {
+  @Query("SELECT * FROM price_alerts ORDER BY createdAtMs DESC")
+  fun observeAll(): Flow<List<PriceAlertEntity>>
+
+  @Query("SELECT * FROM price_alerts WHERE marketId = :marketId ORDER BY createdAtMs DESC")
+  fun observeForMarket(marketId: String): Flow<List<PriceAlertEntity>>
+
+  @Query("SELECT * FROM price_alerts WHERE enabled = 1")
+  suspend fun activeAlerts(): List<PriceAlertEntity>
+
+  @Upsert suspend fun upsert(alert: PriceAlertEntity)
+
+  @Query("UPDATE price_alerts SET enabled = 0, triggeredAtMs = :triggeredAtMs WHERE id = :id")
+  suspend fun markTriggered(id: String, triggeredAtMs: Long)
+
+  @Query("DELETE FROM price_alerts WHERE id = :id") suspend fun delete(id: String)
+}
+
+@Dao
+interface SessionRecapDao {
+  @Query("SELECT * FROM session_recaps ORDER BY createdAtMs DESC LIMIT :limit")
+  fun observeRecent(limit: Int = 50): Flow<List<SessionRecapEntity>>
+
+  @Upsert suspend fun upsert(recap: SessionRecapEntity)
+
+  @Query("DELETE FROM session_recaps WHERE id = :id") suspend fun delete(id: String)
+}
+
 @Database(
   entities =
     [
@@ -199,8 +274,10 @@ interface AssetCatalogDao {
       PendingTransactionEntity::class,
       AssetMetadataEntity::class,
       AssetCatalogSyncEntity::class,
+      PriceAlertEntity::class,
+      SessionRecapEntity::class,
     ],
-  version = 1,
+  version = 2,
   exportSchema = true,
 )
 @ConstructedBy(FlareDatabaseConstructor::class)
@@ -210,6 +287,10 @@ abstract class FlareDatabase : RoomDatabase() {
   abstract fun transactionJournalDao(): TransactionJournalDao
 
   abstract fun assetCatalogDao(): AssetCatalogDao
+
+  abstract fun priceAlertDao(): PriceAlertDao
+
+  abstract fun sessionRecapDao(): SessionRecapDao
 }
 
 @Suppress("NO_ACTUAL_FOR_EXPECT")
@@ -217,5 +298,58 @@ expect object FlareDatabaseConstructor : RoomDatabaseConstructor<FlareDatabase> 
   override fun initialize(): FlareDatabase
 }
 
+val FlareDatabaseMigration1To2 =
+  object : Migration(1, 2) {
+    override suspend fun migrate(connection: SQLiteConnection) {
+      connection.execSQL(
+        "CREATE TABLE IF NOT EXISTS `price_alerts` (" +
+          "`id` TEXT NOT NULL, " +
+          "`marketId` TEXT NOT NULL, " +
+          "`symbol` TEXT NOT NULL, " +
+          "`targetPrice` REAL NOT NULL, " +
+          "`direction` TEXT NOT NULL, " +
+          "`notifyRoom` INTEGER NOT NULL, " +
+          "`roomId` TEXT, " +
+          "`enabled` INTEGER NOT NULL, " +
+          "`triggeredAtMs` INTEGER, " +
+          "`createdAtMs` INTEGER NOT NULL, " +
+          "PRIMARY KEY(`id`))",
+      )
+      connection.execSQL(
+        "CREATE INDEX IF NOT EXISTS `index_price_alerts_marketId_enabled` " +
+          "ON `price_alerts` (`marketId`, `enabled`)",
+      )
+      connection.execSQL(
+        "CREATE TABLE IF NOT EXISTS `session_recaps` (" +
+          "`id` TEXT NOT NULL, " +
+          "`kind` TEXT NOT NULL, " +
+          "`symbol` TEXT NOT NULL, " +
+          "`marketId` TEXT NOT NULL, " +
+          "`side` TEXT, " +
+          "`leverage` INTEGER, " +
+          "`entryPrice` REAL, " +
+          "`exitPrice` REAL, " +
+          "`sizeLabel` TEXT, " +
+          "`pnlUsd` REAL, " +
+          "`roePercent` REAL, " +
+          "`rMultiple` REAL, " +
+          "`roomCode` TEXT, " +
+          "`participantCount` INTEGER, " +
+          "`drawingCount` INTEGER, " +
+          "`durationSeconds` INTEGER, " +
+          "`createdAtMs` INTEGER NOT NULL, " +
+          "PRIMARY KEY(`id`))",
+      )
+      connection.execSQL(
+        "CREATE INDEX IF NOT EXISTS `index_session_recaps_createdAtMs` " +
+          "ON `session_recaps` (`createdAtMs`)",
+      )
+    }
+  }
+
 fun buildFlareDatabase(builder: RoomDatabase.Builder<FlareDatabase>): FlareDatabase =
-  builder.setDriver(BundledSQLiteDriver()).setQueryCoroutineContext(Dispatchers.IO).build()
+  builder
+    .addMigrations(FlareDatabaseMigration1To2)
+    .setDriver(BundledSQLiteDriver())
+    .setQueryCoroutineContext(Dispatchers.IO)
+    .build()

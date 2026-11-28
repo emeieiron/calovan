@@ -9,6 +9,7 @@ import coil3.SingletonImageLoader
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import xyz.mcxross.flare.design.AndroidPlatformNotifier
 import xyz.mcxross.flare.di.FlareAppHost
 import xyz.mcxross.flare.feature.trade.RoomAudioForegroundService
 import xyz.mcxross.flare.security.AndroidWalletVault
@@ -40,6 +41,7 @@ class FlareApplication :
 
   override fun onCreate() {
     super.onCreate()
+    AndroidPlatformNotifier.init(applicationContext)
     walletVault = AndroidWalletVault(applicationContext)
     venue = VenueEntry.venue(applicationContext)
     host =

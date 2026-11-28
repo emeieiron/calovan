@@ -1,6 +1,9 @@
 package xyz.mcxross.flare.feature.trade
 
 import kotlin.math.abs
+import kotlin.math.floor
+import kotlin.math.pow
+import kotlin.math.roundToLong
 import xyz.mcxross.flare.core.decimalUnits
 import xyz.mcxross.flare.data.formatBalance
 import xyz.mcxross.flare.data.formatTokenBalance
@@ -199,9 +202,53 @@ internal data class OrderEstimate(
   val profit: Double?,
   val loss: Double?,
   val margin: Double,
+  val estLiquidationPrice: Double? = null,
   val builderFeeAmount: Double? = null,
   val builderFeeBps: Int? = null,
 )
+
+/** Computes token size for a target USD risk given entry and stop prices, clamped to [maxSize]. */
+internal fun computeRiskBasedSize(
+  entryPrice: Double,
+  stopPrice: Double,
+  side: OrderSide,
+  riskUsd: Double,
+  sizeDecimals: Int,
+  maxSize: Double? = null,
+): String? {
+  if (
+    !entryPrice.isFinite() ||
+      entryPrice <= 0.0 ||
+      !stopPrice.isFinite() ||
+      stopPrice <= 0.0 ||
+      !riskUsd.isFinite() ||
+      riskUsd <= 0.0
+  ) {
+    return null
+  }
+  val validSide =
+    when (side) {
+      OrderSide.BUY -> stopPrice < entryPrice
+      OrderSide.SELL -> stopPrice > entryPrice
+    }
+  if (!validSide) return null
+  val distance = abs(entryPrice - stopPrice)
+  if (distance <= 1e-12) return null
+  var raw = riskUsd / distance
+  if (maxSize != null && maxSize.isFinite() && maxSize > 0.0) {
+    raw = minOf(raw, maxSize)
+  }
+  if (!raw.isFinite() || raw <= 0.0) return null
+  val decimals = sizeDecimals.coerceIn(0, 8)
+  val factor = 10.0.pow(decimals)
+  val floored = floor(raw * factor + 1e-9).toLong()
+  if (floored <= 0L) return null
+  if (decimals == 0) return floored.toString()
+  val factorLong = factor.roundToLong().coerceAtLeast(1L)
+  val whole = floored / factorLong
+  val frac = (floored % factorLong).toString().padStart(decimals, '0').trimEnd('0')
+  return if (frac.isEmpty()) whole.toString() else "$whole.$frac"
+}
 
 /** Gross P&L for the entered base-asset size; leverage must not multiply this value again. */
 internal fun TradeUiState.orderEstimate(side: OrderSide): OrderEstimate? {
@@ -220,6 +267,14 @@ internal fun TradeUiState.orderEstimate(side: OrderSide): OrderEstimate? {
         ?.takeIf { it.isFinite() && it > 0 }
         ?.let { (it - entry) * size * direction }
         ?.takeIf(Double::isFinite)
+  val estLiq =
+    if (isSpot) null
+    else {
+      val liq =
+        if (side == OrderSide.BUY) entry * (1.0 - (1.0 / effLeverage.toDouble()) + 0.005)
+        else entry * (1.0 + (1.0 / effLeverage.toDouble()) - 0.005)
+      liq.takeIf { it.isFinite() && it > 0.0 }
+    }
   val activeFeeBps = builderFeeFor(isSpot)
   val builderFeeAmount = activeFeeBps?.let { bps -> value * (bps.toDouble() / 10_000.0) }
   return OrderEstimate(
@@ -228,6 +283,7 @@ internal fun TradeUiState.orderEstimate(side: OrderSide): OrderEstimate? {
     profit = pnl(takeProfitInput),
     loss = pnl(stopLossInput),
     margin = value / effLeverage,
+    estLiquidationPrice = estLiq,
     builderFeeAmount = builderFeeAmount,
     builderFeeBps = activeFeeBps,
   )

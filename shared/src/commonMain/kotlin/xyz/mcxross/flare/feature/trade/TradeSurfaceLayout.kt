@@ -43,6 +43,8 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
+import kotlin.time.Clock
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filterNotNull
 import xyz.mcxross.flare.data.AssetMetadata
@@ -148,6 +150,7 @@ internal fun MarketContext(
   assets: Map<String, AssetMetadata>,
   stage: TradeStage,
   window: ChartWindow,
+  draftOverlay: DraftOrderOverlay? = null,
   onReachHistoryStart: () -> Unit = {},
   onViewportChanged:
     ((rightTimeMs: Long, visibleCandles: Double, isUserGesture: Boolean) -> Unit)? =
@@ -166,6 +169,9 @@ internal fun MarketContext(
   onJumpToTime: (Long) -> Unit = {},
   onUsePositionSetup: (SyncedChartDrawing.PositionSetup) -> Unit = {},
   onSharePositionSetup: (SyncedChartDrawing.PositionSetup) -> Unit = {},
+  onCreateAlertAtPrice: (Double) -> Unit = {},
+  onConfirmPositionEdit: (PendingChartLineEdit) -> Unit = {},
+  onDismissPositionNotice: () -> Unit = {},
   onMoveRoomLaserPointer: (Long?, Double?) -> Unit = { _, _ -> },
   onSendRoomReaction: (RoomReactionKind, String?) -> Unit = { _, _ -> },
   onToggleStyle: () -> Unit = {},
@@ -213,7 +219,42 @@ internal fun MarketContext(
           fontSize = (24 + 16 * expansion).sp,
           maxLines = 1,
         )
-        DeltaLabel(formatPercent(quote.changePercent24h), positive = quote.changePercent24h >= 0)
+        var nowMs by remember { mutableStateOf(Clock.System.now().toEpochMilliseconds()) }
+        LaunchedEffect(state.stale, state.quoteUpdatedAtMs) {
+          while (true) {
+            nowMs = Clock.System.now().toEpochMilliseconds()
+            delay(5_000L)
+          }
+        }
+        val quoteAgeMs = state.quoteUpdatedAtMs?.let { (nowMs - it).coerceAtLeast(0L) }
+        val showStale = state.stale || (quoteAgeMs != null && quoteAgeMs >= 15_000L)
+        Row(
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+          if (showStale) {
+            val staleLabel =
+              when {
+                quoteAgeMs == null -> "Reconnecting"
+                quoteAgeMs < 60_000L -> "Stale · ${quoteAgeMs / 1_000L}s"
+                else -> "Stale · ${quoteAgeMs / 60_000L}m"
+              }
+            Box(
+              Modifier.clip(CircleShape)
+                .background(FlareColors.Elevated)
+                .border(1.dp, FlareColors.BorderDefault, CircleShape)
+                .padding(horizontal = 8.dp, vertical = 3.dp),
+            ) {
+              Text(
+                staleLabel,
+                style = MaterialTheme.typography.labelSmall,
+                color = FlareColors.IndicatorOrange,
+                maxLines = 1,
+              )
+            }
+          }
+          DeltaLabel(formatPercent(quote.changePercent24h), positive = quote.changePercent24h >= 0)
+        }
       }
       var selectedDrawingId by remember { mutableStateOf<String?>(null) }
       val density = LocalDensity.current
@@ -241,6 +282,11 @@ internal fun MarketContext(
                 minSetupWidthPx = minSetupWidthPx,
               ) == null
           }
+          var draggingLine by remember(quote.market.id) { mutableStateOf<ChartEditableLine?>(null) }
+          var draggingPrice by remember(quote.market.id) { mutableStateOf<Double?>(null) }
+          var snapIndicator by remember(quote.market.id) { mutableStateOf<ChartSnapResult?>(null) }
+          var pendingEdit by
+            remember(quote.market.id) { mutableStateOf<PendingChartLineEdit?>(null) }
           val chartContainerModifier =
             Modifier.fillMaxSize()
               .then(
@@ -248,11 +294,42 @@ internal fun MarketContext(
                   Modifier.onDoubleTapIf(canDoubleTapToggle, onToggleStyle)
                 else Modifier,
               )
+              .tradePositionChartGestures(
+                stage = stage,
+                room = room,
+                activePosition = state.activePosition,
+                marketOpenOrders = state.marketOpenOrders,
+                candles = state.candles,
+                window = window,
+                chartBusy = state.chartPositionBusy,
+                activeDrag = draggingLine,
+                onStartDrag = { line, startPrice ->
+                  draggingLine = line
+                  draggingPrice = startPrice
+                  pendingEdit = null
+                },
+                onUpdateDrag = { nextPrice, snap ->
+                  draggingPrice = nextPrice
+                  snapIndicator = if (snap.snapped) snap else null
+                },
+                onFinishDrag = { line, finalPrice ->
+                  draggingLine = null
+                  draggingPrice = null
+                  snapIndicator = null
+                  pendingEdit = PendingChartLineEdit(line, finalPrice)
+                },
+                onCancelDrag = {
+                  draggingLine = null
+                  draggingPrice = null
+                  snapIndicator = null
+                },
+              )
               .then(
                 if (room != null) {
                   Modifier.roomChartGestures(
                     room = room,
                     window = window,
+                    candles = state.candles,
                     localAuthorId =
                       room.participantId.ifBlank {
                         state.tradingAccountAddress ?: state.tradingKeyAddress ?: "self"
@@ -282,6 +359,30 @@ internal fun MarketContext(
               onViewportChanged = onViewportChanged,
               onReachHistoryStart = onReachHistoryStart,
             )
+            TradePositionChartVisuals(
+              stage = stage,
+              window = window,
+              markPrice = quote.markPrice,
+              priceDecimals = quote.market.priceDecimals,
+              activePosition = state.activePosition,
+              marketOpenOrders = state.marketOpenOrders,
+              marketAlerts = state.marketAlerts,
+              room = room,
+              draftOverlay = draftOverlay,
+              draggingLine = draggingLine,
+              draggingPrice = draggingPrice,
+              snapIndicator = snapIndicator,
+              pendingEdit = pendingEdit,
+              chartBusy = state.chartPositionBusy,
+              chartNotice = state.chartPositionNotice,
+              onConfirmEdit = { edit ->
+                onConfirmPositionEdit(edit)
+                pendingEdit = null
+              },
+              onCancelEdit = { pendingEdit = null },
+              onDismissNotice = onDismissPositionNotice,
+              modifier = Modifier.fillMaxSize(),
+            )
             if (room != null) {
               TradeRoomChartVisuals(
                 room = room,
@@ -294,6 +395,7 @@ internal fun MarketContext(
                 onJumpToTime = onJumpToTime,
                 onUsePositionSetup = onUsePositionSetup,
                 onSharePositionSetup = onSharePositionSetup,
+                onCreateAlertAtPrice = onCreateAlertAtPrice,
                 onReact = onSendRoomReaction,
                 onUndoRecentDelete = onUndoRecentDelete,
                 modifier = Modifier.fillMaxSize(),

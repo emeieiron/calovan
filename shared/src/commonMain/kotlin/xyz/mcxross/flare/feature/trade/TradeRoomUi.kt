@@ -104,6 +104,7 @@ import xyz.mcxross.flare.design.FlareColors
 import xyz.mcxross.flare.design.FlareIcons
 import xyz.mcxross.flare.design.rememberFlareShimmer
 import xyz.mcxross.flare.design.rememberReducedMotion
+import xyz.mcxross.flare.venue.model.Candle
 
 /**
  * Calm pulsing dot in the market title row. Reads animation state purely in the graphics layer so
@@ -492,6 +493,7 @@ fun TradeRoomChartVisuals(
   onJumpToTime: (Long) -> Unit = {},
   onUsePositionSetup: (SyncedChartDrawing.PositionSetup) -> Unit = {},
   onSharePositionSetup: (SyncedChartDrawing.PositionSetup) -> Unit = {},
+  onCreateAlertAtPrice: (Double) -> Unit = {},
   onReact: (RoomReactionKind, String?) -> Unit = { _, _ -> },
   onUndoRecentDelete: () -> Unit = {},
   modifier: Modifier = Modifier,
@@ -1147,11 +1149,16 @@ fun TradeRoomChartVisuals(
       }
     }
 
-    // 10. Selected PositionSetup -> share PNG card or pre-fill order ticket ("Use setup").
+    // 10. Selected PositionSetup or HorizontalLevel -> alert / share PNG card / "Use setup".
     val selectedSetup =
       if (showTradeActions && selectedDrawingId != null) {
         room.drawings.firstOrNull { it.id == selectedDrawingId }
           as? SyncedChartDrawing.PositionSetup
+      } else null
+    val selectedLevel =
+      if (showTradeActions && selectedDrawingId != null) {
+        room.drawings.firstOrNull { it.id == selectedDrawingId }
+          as? SyncedChartDrawing.HorizontalLevel
       } else null
     if (selectedSetup != null) {
       Row(
@@ -1165,6 +1172,11 @@ fun TradeRoomChartVisuals(
         verticalAlignment = Alignment.CenterVertically,
       ) {
         ChartPillButton(
+          text = "Alert",
+          accent = FlareColors.IndicatorOrange,
+          onClick = { onCreateAlertAtPrice(selectedSetup.entryPrice) },
+        )
+        ChartPillButton(
           text = "Share",
           accent = FlareColors.TextPrimary,
           onClick = { onSharePositionSetup(selectedSetup) },
@@ -1174,6 +1186,50 @@ fun TradeRoomChartVisuals(
           accent = if (selectedSetup.isLong) FlareColors.Positive else FlareColors.Negative,
           onClick = { onUsePositionSetup(selectedSetup) },
         )
+      }
+    } else if (selectedLevel != null) {
+      ChartPillButton(
+        text = "Alert ${formatPrice(selectedLevel.price)}",
+        accent = FlareColors.IndicatorOrange,
+        onClick = { onCreateAlertAtPrice(selectedLevel.price) },
+        modifier =
+          Modifier.align(Alignment.BottomEnd)
+            .padding(
+              end = 10.dp,
+              bottom = if (offscreenSummary.rightCount > 0) 42.dp else 10.dp,
+            ),
+      )
+    }
+
+    // 10a-bis. Live room price alert banner broadcast by any member.
+    androidx.compose.animation.AnimatedVisibility(
+      visible = room.activeAlertBanner != null && room.activeCalloutBanner == null,
+      modifier =
+        Modifier.align(Alignment.TopCenter).padding(top = if (room.notice != null) 34.dp else 6.dp),
+      enter = fadeIn(tween(150)),
+      exit = fadeOut(tween(180)),
+    ) {
+      room.activeAlertBanner?.let { alertHit ->
+        val actor =
+          alertHit.displayName?.takeIf { it.isNotBlank() }
+            ?: room.participants.firstOrNull { it.id == alertHit.participantId }?.displayName
+            ?: "Member"
+        val dirWord =
+          if (alertHit.direction.equals("below", ignoreCase = true)) "below" else "above"
+        Box(
+          Modifier.clip(CircleShape)
+            .background(FlareColors.Surface.copy(alpha = 0.94f))
+            .border(1.dp, FlareColors.IndicatorOrange.copy(alpha = 0.55f), CircleShape)
+            .padding(horizontal = 10.dp, vertical = 4.dp),
+        ) {
+          Text(
+            "$actor · ${alertHit.symbol} crossed $dirWord ${formatPrice(alertHit.targetPrice)}",
+            color = FlareColors.IndicatorOrange,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+          )
+        }
       }
     }
 
@@ -1459,6 +1515,7 @@ private fun drawingBadgeAnchor(
 fun Modifier.roomChartGestures(
   room: TradeRoomState,
   window: ChartWindow,
+  candles: List<Candle> = emptyList(),
   localAuthorId: String = "self",
   selectedDrawingId: String? = null,
   onEnterEditMode: () -> Unit,
@@ -1474,6 +1531,7 @@ fun Modifier.roomChartGestures(
 ): Modifier {
   val latestRoom by rememberUpdatedState(room)
   val latestMetrics by rememberUpdatedState(window.plotMetrics)
+  val latestCandles by rememberUpdatedState(candles)
   val latestSelectedDrawingId by rememberUpdatedState(selectedDrawingId)
   val latestEnterEdit by rememberUpdatedState(onEnterEditMode)
   val latestLockedHint by rememberUpdatedState(onDrawingLockedHint)
@@ -1487,6 +1545,7 @@ fun Modifier.roomChartGestures(
   val density = LocalDensity.current
   val handleHitRadiusPx = with(density) { 28.dp.toPx() }
   val bodyHitRadiusPx = with(density) { 18.dp.toPx() }
+  val snapThresholdPx = with(density) { 10.dp.toPx() }
   val minSetupWidthPx = with(density) { 36.dp.toPx() }
   val createDragThresholdPx = with(density) { 8.dp.toPx() }
   val flingDeleteMinVelocityPx = with(density) { FLING_DELETE_MIN_VELOCITY_DP.toPx() }
@@ -1546,6 +1605,7 @@ fun Modifier.roomChartGestures(
         var upTimeMs = down.uptimeMillis
         var lifted = false
         var deleted = false
+        var lastDragSnapPrice: Double? = null
         while (true) {
           val event = awaitPointerEvent(PointerEventPass.Initial)
           event.changes.forEach { it.consume() }
@@ -1566,12 +1626,31 @@ fun Modifier.roomChartGestures(
           }
           if (moved) {
             val clampedY = primary.position.y.coerceIn(m.top, m.bottom)
+            val pointerTimeMs = m.xToTimeMs(primary.position.x)
+            val levelPrices =
+              latestRoom.drawings
+                .filterIsInstance<SyncedChartDrawing.HorizontalLevel>()
+                .filter { it.id != target.drawing.id }
+                .map { it.price }
+            val snap =
+              snapPriceToChartTarget(
+                rawPrice = m.yToPrice(clampedY),
+                metrics = m,
+                candles = latestCandles,
+                levelPrices = levelPrices,
+                thresholdPx = snapThresholdPx,
+                nearTimeMs = pointerTimeMs,
+              )
+            if (snap.snapped && snap.price != lastDragSnapPrice) {
+              haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            }
+            lastDragSnapPrice = if (snap.snapped) snap.price else null
             val updated =
               applyDragTarget(
                 currentDrawings = latestRoom.drawings,
                 target = target,
-                timeMs = m.xToTimeMs(primary.position.x),
-                price = m.yToPrice(clampedY),
+                timeMs = pointerTimeMs,
+                price = snap.price,
                 intervalMs = m.intervalMs,
               )
             if (updated != null) {
@@ -1652,6 +1731,7 @@ fun Modifier.roomChartGestures(
       // Drawing rail open & empty space touched: require a deliberate drag (> 8.dp) before
       // spawning shapes (except LEVEL which intentionally places a horizontal level on tap).
       var draft: DragTarget? = null
+      var lastDraftSnapPrice: Double? = null
       while (true) {
         val event = awaitPointerEvent(PointerEventPass.Initial)
         val pressed = event.changes.count { it.pressed }
@@ -1661,11 +1741,24 @@ fun Modifier.roomChartGestures(
           val activeDraft = draft
           if (activeDraft == null) {
             if (current.activeTool == ChartDrawTool.LEVEL) {
+              val rawLevelPrice = m.yToPrice(down.position.y.coerceIn(m.top, m.bottom))
+              val levelSnap =
+                snapPriceToChartTarget(
+                  rawPrice = rawLevelPrice,
+                  metrics = m,
+                  candles = latestCandles,
+                  levelPrices = emptyList(),
+                  thresholdPx = snapThresholdPx,
+                  nearTimeMs = m.xToTimeMs(down.position.x),
+                )
+              if (levelSnap.snapped) {
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+              }
               val created =
                 createDraftTarget(
                   tool = ChartDrawTool.LEVEL,
                   metrics = m,
-                  start = down.position,
+                  start = Offset(down.position.x, m.priceToY(levelSnap.price)),
                   authorId = localAuthorId,
                 )
               latestBeginDrag(created.drawing.id, null)
@@ -1698,12 +1791,30 @@ fun Modifier.roomChartGestures(
         val activeDraft = draft
         if (activeDraft != null) {
           val clampedY = primary.position.y.coerceIn(m.top, m.bottom)
+          val pointerTimeMs = m.xToTimeMs(primary.position.x)
+          val snap =
+            snapPriceToChartTarget(
+              rawPrice = m.yToPrice(clampedY),
+              metrics = m,
+              candles = latestCandles,
+              levelPrices =
+                latestRoom.drawings
+                  .filterIsInstance<SyncedChartDrawing.HorizontalLevel>()
+                  .filter { it.id != activeDraft.drawing.id }
+                  .map { it.price },
+              thresholdPx = snapThresholdPx,
+              nearTimeMs = pointerTimeMs,
+            )
+          if (snap.snapped && snap.price != lastDraftSnapPrice) {
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+          }
+          lastDraftSnapPrice = if (snap.snapped) snap.price else null
           val updated =
             applyDragTarget(
               currentDrawings = latestRoom.drawings,
               target = activeDraft,
-              timeMs = m.xToTimeMs(primary.position.x),
-              price = m.yToPrice(clampedY),
+              timeMs = pointerTimeMs,
+              price = snap.price,
               intervalMs = m.intervalMs,
             )
           if (updated != null) {

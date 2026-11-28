@@ -15,6 +15,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -25,6 +26,8 @@ import xyz.mcxross.flare.data.MarketCatalog
 import xyz.mcxross.flare.data.MarketQuote
 import xyz.mcxross.flare.data.MarketsRepository
 import xyz.mcxross.flare.store.AppPreferences
+import xyz.mcxross.flare.store.SessionRecapDao
+import xyz.mcxross.flare.store.SessionRecapEntity
 import xyz.mcxross.flare.testVenue
 import xyz.mcxross.flare.testing.AcceptingOrderRules
 import xyz.mcxross.flare.testing.MemoryPreferences
@@ -36,8 +39,23 @@ import xyz.mcxross.flare.venue.model.MarketKind
 import xyz.mcxross.flare.venue.model.Position
 
 class ActiveRoomControllerTest {
-  private fun createFixture():
-    Triple<ActiveRoomController, MutableStateFlow<AccountSnapshot>, AppPreferences> {
+  private class FakeRecapDao : SessionRecapDao {
+    val rows = MutableStateFlow<List<SessionRecapEntity>>(emptyList())
+
+    override fun observeRecent(limit: Int): Flow<List<SessionRecapEntity>> = rows
+
+    override suspend fun upsert(recap: SessionRecapEntity) {
+      rows.value = listOf(recap) + rows.value.filterNot { it.id == recap.id }
+    }
+
+    override suspend fun delete(id: String) {
+      rows.value = rows.value.filterNot { it.id == id }
+    }
+  }
+
+  private fun createFixture(
+    recapDao: SessionRecapDao? = null,
+  ): Triple<ActiveRoomController, MutableStateFlow<AccountSnapshot>, AppPreferences> {
     val engine = MockEngine { request ->
       when (request.url.encodedPath) {
         "/rooms/v1" ->
@@ -112,6 +130,7 @@ class ActiveRoomControllerTest {
         wallets = wallets,
         preferences = preferences,
         venue = testVenue(),
+        recaps = recapDao,
       )
     return Triple(controller, snapshot, preferences)
   }
@@ -334,6 +353,51 @@ class ActiveRoomControllerTest {
         val clearedPrefs =
           withTimeout(3_000) { preferences.values.first { it.recentRoomId == null } }
         assertNull(clearedPrefs.recentRoomToken)
+      } finally {
+        controller.close()
+      }
+    }
+  }
+
+  @Test
+  fun priceAlertHitBannerUpdatesAndRoomLeaveRecordsRecap() {
+    runBlocking {
+      val recapDao = FakeRecapDao()
+      val (controller, _, _) = createFixture(recapDao = recapDao)
+      try {
+        controller.startRoom("SOL-PERP", "SOL", ChartTimeframe.ONE_MINUTE)
+        withTimeout(3_000) { controller.room.first { it != null } }
+
+        controller.handleRoomSocketEvent(
+          "TST001",
+          RoomSocketEvent.DrawingUpserted(
+            SyncedChartDrawing.HorizontalLevel("lvl-1", 72.0, "self:1111", 10L, 1L),
+          ),
+        )
+        controller.handleRoomSocketEvent(
+          "TST001",
+          RoomSocketEvent.PriceAlertHitReceived(
+            RoomPriceAlertHit(
+              id = "a1",
+              participantId = "peer",
+              avatarSeed = 2,
+              displayName = "Peer",
+              symbol = "SOL",
+              targetPrice = 72.0,
+              direction = "above",
+              createdAtMs = 20L,
+            ),
+          ),
+        )
+        assertEquals("a1", controller.room.value?.activeAlertBanner?.id)
+
+        controller.leaveRoom()
+        val recap = withTimeout(3_000) { controller.lastRoomRecap.first { it != null } }!!
+        assertEquals("ROOM", recap.kind)
+        assertEquals("TST001", recap.roomCode)
+        assertEquals(1, recap.drawingCount)
+        val saved = withTimeout(3_000) { recapDao.rows.first { it.isNotEmpty() } }
+        assertEquals(recap.id, saved.single().id)
       } finally {
         controller.close()
       }

@@ -244,6 +244,14 @@ private data class ReactEnvelope(
 )
 
 @Serializable
+private data class PriceAlertHitEnvelope(
+  val type: String = "price_alert_hit",
+  val symbol: String,
+  val targetPrice: Double,
+  val direction: String,
+)
+
+@Serializable
 private data class PresencePayloadDto(
   val participants: List<RoomParticipantDto> = emptyList(),
 )
@@ -341,6 +349,23 @@ private data class ReactionAddedPayloadDto(
   val reaction: RoomReactionDto,
 )
 
+@Serializable
+private data class RoomPriceAlertHitDto(
+  val id: String,
+  val participantId: String,
+  val avatarSeed: Int,
+  val displayName: String? = null,
+  val symbol: String,
+  val targetPrice: Double,
+  val direction: String,
+  val createdAtMs: Long = 0L,
+)
+
+@Serializable
+private data class PriceAlertHitPayloadDto(
+  val alert: RoomPriceAlertHitDto,
+)
+
 sealed interface RoomSocketCommand {
   data class UpsertDrawing(val drawing: SyncedChartDrawing) : RoomSocketCommand
 
@@ -383,6 +408,12 @@ sealed interface RoomSocketCommand {
   ) : RoomSocketCommand
 
   data class React(val kind: String, val drawingId: String? = null) : RoomSocketCommand
+
+  data class PriceAlertHit(
+    val symbol: String,
+    val targetPrice: Double,
+    val direction: String,
+  ) : RoomSocketCommand
 }
 
 sealed interface RoomSocketEvent {
@@ -427,6 +458,8 @@ sealed interface RoomSocketEvent {
   data class TradeCalloutReceived(val callout: RoomTradeCallout) : RoomSocketEvent
 
   data class ReactionAdded(val reaction: RoomReaction) : RoomSocketEvent
+
+  data class PriceAlertHitReceived(val alert: RoomPriceAlertHit) : RoomSocketEvent
 
   data object RoomEnded : RoomSocketEvent
 
@@ -715,6 +748,14 @@ internal fun encodeRoomSocketCommand(command: RoomSocketCommand): String =
       )
     is RoomSocketCommand.React ->
       RoomJson.encodeToString(ReactEnvelope(kind = command.kind, drawingId = command.drawingId))
+    is RoomSocketCommand.PriceAlertHit ->
+      RoomJson.encodeToString(
+        PriceAlertHitEnvelope(
+          symbol = command.symbol,
+          targetPrice = command.targetPrice,
+          direction = command.direction,
+        ),
+      )
   }
 
 internal fun decodeRoomSocketEvent(rawText: String, selfId: String): RoomSocketEvent? {
@@ -810,6 +851,21 @@ internal fun decodeRoomSocketEvent(rawText: String, selfId: String): RoomSocketE
           displayName = dto.displayName,
           kind = kind,
           drawingId = dto.drawingId,
+          createdAtMs = dto.createdAtMs,
+        ),
+      )
+    }
+    "price_alert_hit" -> {
+      val dto = RoomJson.decodeFromJsonElement<PriceAlertHitPayloadDto>(element).alert
+      RoomSocketEvent.PriceAlertHitReceived(
+        RoomPriceAlertHit(
+          id = dto.id,
+          participantId = dto.participantId,
+          avatarSeed = dto.avatarSeed,
+          displayName = dto.displayName,
+          symbol = dto.symbol,
+          targetPrice = dto.targetPrice,
+          direction = dto.direction,
           createdAtMs = dto.createdAtMs,
         ),
       )

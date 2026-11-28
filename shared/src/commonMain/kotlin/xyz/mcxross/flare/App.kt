@@ -85,6 +85,7 @@ import xyz.mcxross.flare.data.AccountRepository
 import xyz.mcxross.flare.data.AccountSetupGate
 import xyz.mcxross.flare.data.CredentialParser
 import xyz.mcxross.flare.data.MarketsRepository
+import xyz.mcxross.flare.data.PriceAlertMonitor
 import xyz.mcxross.flare.data.SetupNeed
 import xyz.mcxross.flare.data.TradingRepository
 import xyz.mcxross.flare.data.WalletProfile
@@ -299,6 +300,8 @@ private fun FlareAppFlow(
   val autoTrading: AutoTradingRuntime = koinInject()
   val runtime: FlareRuntimeConfig = koinInject()
   val database: FlareDatabase = koinInject()
+  val flowKoinScope = currentKoinScope()
+  val priceAlertMonitor = remember(flowKoinScope) { flowKoinScope.getOrNull<PriceAlertMonitor>() }
   // Nothing may authenticate until state from another network is gone, or the venue rejects the
   // subaccount it is sent and setup never runs again.
   var networkAdopted by
@@ -342,6 +345,11 @@ private fun FlareAppFlow(
   // Quotes also serve Portfolio and Trade, so their feed belongs to the foreground visit.
   LaunchedEffect(markets, foreground, networkAdopted) {
     if (foreground && networkAdopted) markets.connectLive()
+  }
+  LaunchedEffect(priceAlertMonitor, foreground, networkAdopted) {
+    if (foreground && networkAdopted && priceAlertMonitor != null) {
+      priceAlertMonitor.observe()
+    }
   }
   val trading: TradingRepository = koinInject()
   val wallets: WalletRepository = koinInject()
@@ -523,16 +531,76 @@ private fun FlareAppFlow(
       .collectLatest { setupGate.refresh(whenDue = true) }
   }
   Box(Modifier.fillMaxSize()) {
+    var guestRoomInvite by remember { mutableStateOf<RoomInvite?>(null) }
+    val onboardingInvite by
+      (pendingRoomInvite?.collectAsStateWithLifecycle() ?: remember { mutableStateOf(null) })
+    LaunchedEffect(stage, onboardingInvite) {
+      if (stage == LaunchStage.ONBOARDING && onboardingInvite != null) {
+        guestRoomInvite = onboardingInvite
+        onConsumeRoomInvite()
+      } else if (stage == LaunchStage.READY && guestRoomInvite != null) {
+        guestRoomInvite = null
+      }
+    }
     when (stage) {
       LaunchStage.ONBOARDING -> {
-        // A setup that was interrupted picks up where it stopped instead of starting a second
-        // account.
-        val unfinished = remember { resumedSetup(persisted) }
-        OnboardingRoute(
-          onCompleted = {},
-          initialMode = unfinished?.let { RESUME },
-          profileId = unfinished,
-        )
+        val activeGuestInvite = guestRoomInvite
+        if (activeGuestInvite != null) {
+          val koinScope = currentKoinScope()
+          val roomClient = remember(koinScope) { koinScope.getOrNull<TradeRoomClient>() }
+          var guestMarketAddress by
+            remember(activeGuestInvite.roomId) { mutableStateOf(activeGuestInvite.marketId) }
+          LaunchedEffect(activeGuestInvite.roomId, networkAdopted) {
+            if (networkAdopted) {
+              runCatching { markets.refresh() }
+              val meta =
+                if (activeGuestInvite.marketId == null) {
+                  runCatching { roomClient?.peekRoom(activeGuestInvite.roomId) }.getOrNull()
+                } else null
+              val rawMarketId = meta?.marketId ?: activeGuestInvite.marketId
+              val resolved =
+                resolveRoomMarketQuote(
+                    markets.catalog.value.quotes,
+                    rawMarketId,
+                    meta?.marketSymbol,
+                  )
+                  ?.market
+                  ?.id ?: rawMarketId ?: markets.catalog.value.quotes.firstOrNull()?.market?.id
+              if (resolved != null) guestMarketAddress = resolved
+            }
+          }
+          LaunchedEffect(activeRoom) {
+            activeRoom.marketNavigationEvents.collect { (marketId, _) ->
+              guestMarketAddress = marketId
+            }
+          }
+          Scaffold(contentWindowInsets = WindowInsets.safeDrawing) { padding ->
+            Box(Modifier.fillMaxSize().padding(padding)) {
+              TradeRoute(
+                marketAddress = guestMarketAddress,
+                roomId = activeGuestInvite.roomId,
+                isGuestMode = true,
+                onBack = {
+                  activeRoom.leaveRoom()
+                  guestRoomInvite = null
+                },
+                onOpenSetup = {
+                  activeRoom.leaveRoom()
+                  guestRoomInvite = null
+                },
+              )
+            }
+          }
+        } else {
+          // A setup that was interrupted picks up where it stopped instead of starting a second
+          // account.
+          val unfinished = remember { resumedSetup(persisted) }
+          OnboardingRoute(
+            onCompleted = {},
+            initialMode = unfinished?.let { RESUME },
+            profileId = unfinished,
+          )
+        }
       }
       LaunchStage.READY -> {
         // The shell starts over only when a finished wallet or its account changes. A wallet still

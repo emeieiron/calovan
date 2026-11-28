@@ -32,6 +32,7 @@ internal fun OrderResult(
   state: TradeUiState,
   side: OrderSide,
   minHeight: Dp,
+  onShareRecap: (() -> Unit)? = null,
   onOpenActivity: (() -> Unit)?,
   onViewTransaction: (() -> Unit)?,
 ) {
@@ -50,6 +51,7 @@ internal fun OrderResult(
         else -> "Follow its status and fills in Activity."
       },
   ) {
+    onShareRecap?.let { ActionRow("Share outcome card", onClick = it) }
     onOpenActivity?.let { ActionRow("View Activity", onClick = it) }
     onViewTransaction?.let { ActionRow("View transaction", onClick = it) }
   }

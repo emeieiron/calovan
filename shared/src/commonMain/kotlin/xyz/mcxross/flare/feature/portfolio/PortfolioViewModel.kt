@@ -35,6 +35,7 @@ import xyz.mcxross.flare.design.shortAddress
 import xyz.mcxross.flare.security.VaultPrompt
 import xyz.mcxross.flare.security.isAuthorizationCancelled
 import xyz.mcxross.flare.store.AppPreferences
+import xyz.mcxross.flare.store.SessionRecapDao
 import xyz.mcxross.flare.venue.VenueDescriptor
 import xyz.mcxross.flare.venue.model.MarketKind
 import xyz.mcxross.flare.venue.model.PortfolioChartRange
@@ -54,6 +55,7 @@ class PortfolioViewModel(
   setupGate: AccountSetupGate? = null,
   swaps: SwapRepository? = null,
   private val predictionsRepository: PredictionsRepository? = null,
+  sessionRecapDao: SessionRecapDao? = null,
 ) : ViewModel() {
   private val capabilities = venue.capabilities
   private val feePolicy = venue.feePolicy
@@ -90,6 +92,7 @@ class PortfolioViewModel(
       local = local,
       uiStateProvider = { uiState },
       launchAction = ::launchAction,
+      sessionRecapDao = sessionRecapDao,
     )
 
   private val funding =

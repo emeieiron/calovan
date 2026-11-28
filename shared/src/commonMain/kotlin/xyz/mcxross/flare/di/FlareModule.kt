@@ -22,6 +22,9 @@ import xyz.mcxross.flare.core.FlareRuntimeConfig
 import xyz.mcxross.flare.data.AccountSetupGate
 import xyz.mcxross.flare.data.AssetCatalogRepository
 import xyz.mcxross.flare.data.DefaultAssetCatalogRepository
+import xyz.mcxross.flare.data.PriceAlertMonitor
+import xyz.mcxross.flare.design.PlatformNotifier
+import xyz.mcxross.flare.design.createPlatformNotifier
 import xyz.mcxross.flare.feature.auto.AutoTradingRuntime
 import xyz.mcxross.flare.feature.auto.AutoTradingViewModel
 import xyz.mcxross.flare.feature.markets.MarketsViewModel
@@ -161,6 +164,19 @@ private fun venueStorageAndFeatureModule(
   single { get<FlareDatabase>().marketCacheDao() }
   single { get<FlareDatabase>().assetCatalogDao() }
   single { get<FlareDatabase>().transactionJournalDao() }
+  single { get<FlareDatabase>().priceAlertDao() }
+  single { get<FlareDatabase>().sessionRecapDao() }
+  single<PlatformNotifier> { createPlatformNotifier() }
+  single {
+    PriceAlertMonitor(
+      alerts = get(),
+      markets = get(),
+      notifier = get(),
+      onRoomAlertHit = { symbol, targetPrice, direction ->
+        getOrNull<ActiveRoomController>()?.sendPriceAlertHit(symbol, targetPrice, direction)
+      },
+    )
+  }
   single { preferences }
   singleOf(::AppPreferences)
   single<SwapOperationStore> { PreferencesSwapOperationStore(get()) }
@@ -182,6 +198,7 @@ private fun venueStorageAndFeatureModule(
       wallets = get(),
       preferences = get(),
       venue = get(),
+      recaps = get(),
     )
   } onClose { it?.close() }
   viewModelOf(::AutoTradingViewModel)
@@ -209,9 +226,10 @@ private fun venueStorageAndFeatureModule(
       setupGate = getOrNull(),
       swaps = getOrNull(),
       predictionsRepository = getOrNull(),
+      sessionRecapDao = get(),
     )
   }
-  viewModel { OrdersViewModel(get(), get(), get(), get(), get(), getOrNull(), getOrNull()) }
+  viewModel { OrdersViewModel(get(), get(), get(), get(), get(), getOrNull(), getOrNull(), get()) }
   viewModel { (eventId: String, marketId: String?) ->
     PredictionDetailViewModel(
       eventId = eventId,
@@ -234,6 +252,9 @@ private fun venueStorageAndFeatureModule(
       venue = get(),
       activeRoom = get(),
       setupGate = getOrNull(),
+      priceAlertMonitor = get(),
+      priceAlertDao = get(),
+      sessionRecapDao = get(),
     )
   }
   // Only venues with a backend session or reward programs bind those ports.

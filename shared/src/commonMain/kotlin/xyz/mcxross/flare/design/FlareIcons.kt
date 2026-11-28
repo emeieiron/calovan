@@ -417,6 +417,14 @@ object FlareIcons {
       )
     }
   }
+
+  /** Price alert bell. */
+  val Bell: ImageVector by lazy {
+    icon("Bell") {
+      stroke("M6.25 14.5 V10 A5.75 5.75 0 0 1 17.75 10 V14.5 L19.5 17 H4.5 Z")
+      stroke("M10 19.25 A2 2 0 0 0 14 19.25")
+    }
+  }
 }
 
 private const val STROKE_WIDTH = 1.75f

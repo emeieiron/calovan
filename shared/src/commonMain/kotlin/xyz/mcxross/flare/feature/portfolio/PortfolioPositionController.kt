@@ -26,6 +26,8 @@ import xyz.mcxross.flare.design.lateActionFailure
 import xyz.mcxross.flare.feature.trade.paymentError
 import xyz.mcxross.flare.security.VaultPrompt
 import xyz.mcxross.flare.store.AppPreferences
+import xyz.mcxross.flare.store.SessionRecapDao
+import xyz.mcxross.flare.store.SessionRecapEntity
 import xyz.mcxross.flare.venue.model.ActionState
 import xyz.mcxross.flare.venue.model.OrderCheck
 import xyz.mcxross.flare.venue.model.OrderRequest
@@ -45,6 +47,7 @@ internal class PortfolioPositionController(
   private val local: MutableStateFlow<PortfolioUiState>,
   private val uiStateProvider: () -> StateFlow<PortfolioUiState>,
   private val launchAction: (String, suspend () -> Unit) -> Unit,
+  private val sessionRecapDao: SessionRecapDao? = null,
 ) {
   private var closeReviewJob: Job? = null
   private var closeReviewMarket: String? = null
@@ -302,6 +305,12 @@ internal class PortfolioPositionController(
   ) {
     accountRead.await().getOrThrow()
     val closing = local.value.closingMarket.takeIf { action is TradeAction.PlaceOrder }
+    val closedSnapshot = closing?.let { mkt ->
+      uiStateProvider().value.account.positions.firstOrNull { it.marketId == mkt }
+    }
+    val closedQuote = closing?.let { mkt ->
+      markets.catalog.value.quotes.firstOrNull { it.market.id == mkt }
+    }
     val exits = action is TradeAction.SetPositionTpSl
     var sent = false
     var terminal: ActionState? = null
@@ -342,6 +351,45 @@ internal class PortfolioPositionController(
       is ActionState.Committed -> {
         if (closing != null && !sent)
           local.update { it.copy(closingMarket = null, closedMarket = closing) }
+        if (closing != null && closedSnapshot != null && sessionRecapDao != null) {
+          val now = Clock.System.now().toEpochMilliseconds()
+          val exitPrice = closedQuote?.markPrice
+          val signedSize = closedSnapshot.size.toDoubleOrNull()
+          val entry = closedSnapshot.entryPrice
+          val pnlUsd =
+            if (exitPrice != null && signedSize != null && entry > 0.0) {
+              (exitPrice - entry) * signedSize
+            } else null
+          val roePercent =
+            if (exitPrice != null && entry > 0.0) {
+              ((exitPrice - entry) / entry) *
+                (if (closedSnapshot.isLong) 1.0 else -1.0) *
+                closedSnapshot.leverage.coerceAtLeast(1) *
+                100.0
+            } else null
+          val symbol = closedQuote?.market?.symbol ?: closing
+          val recap =
+            SessionRecapEntity(
+              id = "close_${closing}_$now",
+              kind = "TRADE",
+              symbol = symbol,
+              marketId = closing,
+              side = if (closedSnapshot.isLong) "LONG" else "SHORT",
+              leverage = closedSnapshot.leverage,
+              entryPrice = entry.takeIf { it > 0.0 },
+              exitPrice = exitPrice?.takeIf { it > 0.0 },
+              sizeLabel = "${closedSnapshot.absoluteSize} $symbol",
+              pnlUsd = pnlUsd,
+              roePercent = roePercent,
+              rMultiple = null,
+              roomCode = null,
+              participantCount = null,
+              drawingCount = null,
+              durationSeconds = null,
+              createdAtMs = now,
+            )
+          scope.launch { runSuspendCatching { sessionRecapDao.upsert(recap) } }
+        }
         // Landed: "Closing…" and settling exits clear once the account shows it, or in time.
         scope.launch {
           delay(SETTLE_TIMEOUT_MS)

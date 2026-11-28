@@ -197,6 +197,18 @@ data class RoomReaction(
 )
 
 @Immutable
+data class RoomPriceAlertHit(
+  val id: String,
+  val participantId: String,
+  val avatarSeed: Int,
+  val displayName: String? = null,
+  val symbol: String,
+  val targetPrice: Double,
+  val direction: String,
+  val createdAtMs: Long = 0L,
+)
+
+@Immutable
 data class RoomViewportState(
   val timeframe: ChartTimeframe,
   val rightTimeMs: Long? = null,
@@ -253,6 +265,7 @@ data class TradeRoomState(
   val laserPointers: Map<String, RoomLaserPointer> = emptyMap(),
   val tradeCallouts: List<RoomTradeCallout> = emptyList(),
   val activeCalloutBanner: RoomTradeCallout? = null,
+  val activeAlertBanner: RoomPriceAlertHit? = null,
   val reactions: List<RoomReaction> = emptyList(),
   val canUndo: Boolean = false,
   val recentDeletedDrawing: SyncedChartDrawing? = null,

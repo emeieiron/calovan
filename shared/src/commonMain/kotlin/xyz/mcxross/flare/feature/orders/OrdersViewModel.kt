@@ -44,6 +44,8 @@ import xyz.mcxross.flare.data.gatedBy
 import xyz.mcxross.flare.design.actionFailure
 import xyz.mcxross.flare.security.VaultPrompt
 import xyz.mcxross.flare.security.isAuthorizationCancelled
+import xyz.mcxross.flare.store.SessionRecapDao
+import xyz.mcxross.flare.store.SessionRecapEntity
 import xyz.mcxross.flare.venue.VenueCapabilities
 import xyz.mcxross.flare.venue.VenueDescriptor
 import xyz.mcxross.flare.venue.model.ActionState
@@ -57,6 +59,7 @@ enum class OrdersSection(val label: String) {
   TWAP("TWAP"),
   ORDERS("Orders"),
   TRADES("Trades"),
+  RECAPS("Recaps"),
   FUNDING("Funding"),
   TRANSFERS("Transfers"),
   PREDICTIONS("Predictions"),
@@ -75,6 +78,7 @@ data class OrdersUiState(
   val activeTwaps: List<TwapOrder> = emptyList(),
   val twapHistory: List<TwapOrder> = emptyList(),
   val predictionHistory: List<PredictionActivityItem> = emptyList(),
+  val recaps: List<SessionRecapEntity> = emptyList(),
   val section: OrdersSection = OrdersSection.OPEN,
   val transaction: ActionState? = null,
   val busy: Boolean = false,
@@ -112,6 +116,7 @@ class OrdersViewModel(
   venue: VenueDescriptor,
   private val setupGate: AccountSetupGate? = null,
   private val predictionsRepository: PredictionsRepository? = null,
+  private val sessionRecapDao: SessionRecapDao? = null,
 ) : ViewModel() {
   private val capabilities = venue.capabilities
   private val feeToken = venue.chain.feeToken
@@ -179,6 +184,12 @@ class OrdersViewModel(
         if (repo == null) flow
         else
           flow.combine(repo.account) { state, pred -> state.copy(predictionHistory = pred.history) }
+      }
+      .let { flow ->
+        val dao = sessionRecapDao
+        if (dao == null) flow
+        else
+          flow.combine(dao.observeRecent()) { state, recapList -> state.copy(recaps = recapList) }
       }
       .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), OrdersUiState())
 
@@ -297,6 +308,7 @@ class OrdersViewModel(
         when (local.value.section) {
           OrdersSection.OPEN,
           OrdersSection.TWAP,
+          OrdersSection.RECAPS,
           OrdersSection.PREDICTIONS -> return@launchAction
           OrdersSection.ORDERS -> AccountHistoryKind.ORDERS
           OrdersSection.TRADES -> AccountHistoryKind.TRADES
