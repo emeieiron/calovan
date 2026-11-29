@@ -1,5 +1,5 @@
 {
-  "originHash" : "d7f9c4bcae9c849da97acdcb67a95c41c284ad7f8991c1d7613be92d6e52a68a",
+  "originHash" : "fbd6924e61ac5bde4c89bbb803086202c7ad7f7ad7b186487c2fc5a8f8a64de9",
   "pins" : [
     {
       "identity" : "abseil-cpp-binary",
@@ -101,6 +101,15 @@
       }
     },
     {
+      "identity" : "lottie-ios",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/airbnb/lottie-ios.git",
+      "state" : {
+        "revision" : "f4db77d7feacba0c2360b84a40c38a6ce8ff399d",
+        "version" : "4.6.1"
+      }
+    },
+    {
       "identity" : "nanopb",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/firebase/nanopb.git",
@@ -125,6 +134,15 @@
       "state" : {
         "revision" : "04940fe5499d457c0b54830053eac2b418a69d0c",
         "version" : "3.3.0"
+      }
+    },
+    {
+      "identity" : "swiftdraw",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/swhitty/SwiftDraw.git",
+      "state" : {
+        "revision" : "184372f0b9ca3f2b416e51e869ca93cfaed5c8a9",
+        "version" : "0.30.0"
       }
     }
   ],

@@ -167,6 +167,10 @@ private class UnopenedDatabase : FlareDatabase() {
 
   override fun assetCatalogDao(): AssetCatalogDao = generated.assetCatalogDao()
 
+  override fun priceAlertDao() = generated.priceAlertDao()
+
+  override fun sessionRecapDao() = generated.sessionRecapDao()
+
   override suspend fun clearAllTables() = Unit
 }
 

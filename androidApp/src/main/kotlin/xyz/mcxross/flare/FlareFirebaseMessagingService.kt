@@ -16,6 +16,7 @@ class FlareFirebaseMessagingService : FirebaseMessagingService() {
 
   override fun onMessageReceived(message: RemoteMessage) {
     super.onMessageReceived(message)
+    AndroidPlatformNotifier.assetBitmapProvider = xyz.mcxross.flare.design.CoilAssetBitmapProvider
     AndroidPlatformNotifier.init(applicationContext)
     val title = message.notification?.title ?: message.data["title"] ?: "Flare price alert"
     val body = message.notification?.body ?: message.data["body"] ?: return

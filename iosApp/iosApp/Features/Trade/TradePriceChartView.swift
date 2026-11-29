@@ -1,0 +1,556 @@
+import SharedLogic
+import SwiftUI
+
+struct TradePriceChartView: View {
+  let candles: [Candle]
+  let style: ChartStyle
+  let rising: Bool
+  let window: TradeChartWindow
+  var syncedViewport: RoomViewportSyncTarget? = nil
+  var panDisabled: Bool = false
+  var onViewportChanged: ((Int64, Double, Bool) -> Void)? = nil
+  var onReachHistoryStart: (() -> Void)? = nil
+  var onDoubleTapToggle: ((CGPoint) -> Bool)? = nil
+  var onToggleStyle: (() -> Void)? = nil
+  var onLongPressAction: (() -> Void)? = nil
+
+  @State private var panStartRightSlot: Double? = nil
+  @State private var zoomStartCount: Double? = nil
+  @State private var crosshairLocation: CGPoint? = nil
+  @State private var lastEmittedRightMs: Int64 = Int64.min
+  @State private var lastEmittedCount: Double = -1
+  @State private var lastEmissionTimeMs: Int64 = 0
+
+  private let plotInsets = EdgeInsets(top: 14, leading: 8, bottom: 10, trailing: 14)
+
+  var body: some View {
+    if candles.isEmpty {
+      VStack(spacing: FlareSpacing.sm) {
+        Text("Price history unavailable")
+          .font(FlareTypography.bodySmall)
+          .foregroundStyle(FlareColors.textSecondary)
+      }
+      .frame(maxWidth: .infinity, maxHeight: .infinity)
+    } else {
+      GeometryReader { geo in
+        let size = geo.size
+        let snapshot = computeViewportSnapshot(size: size)
+        let glowAccent = rising ? FlareColors.positive : FlareColors.negative
+        let liveYFraction = liveGlowYFraction(bounds: snapshot.bounds)
+
+        ZStack(alignment: .topLeading) {
+          Canvas { context, canvasSize in
+            drawAmbientGlow(
+              context: &context,
+              size: canvasSize,
+              accent: glowAccent,
+              liveYFraction: liveYFraction
+            )
+
+            guard canvasSize.width > 20, canvasSize.height > 20 else { return }
+
+            if style == .line {
+              drawLineSeries(context: &context, snapshot: snapshot, accent: glowAccent)
+            } else {
+              drawCandlestickSeries(context: &context, snapshot: snapshot)
+            }
+
+            if let crosshairLocation {
+              drawCrosshair(
+                context: &context,
+                location: crosshairLocation,
+                snapshot: snapshot
+              )
+            }
+          }
+
+          if let crosshairLocation,
+            let info = crosshairReadout(at: crosshairLocation, snapshot: snapshot)
+          {
+            HStack(spacing: FlareSpacing.sm) {
+              Text(MarketsRepositoryKt.formatPrice(value: info.price))
+                .font(FlareTypography.labelSmall)
+                .monospacedDigit()
+                .foregroundStyle(FlareColors.textPrimary)
+              Text(info.timeLabel)
+                .font(FlareTypography.labelSmall)
+                .monospacedDigit()
+                .foregroundStyle(FlareColors.textSecondary)
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 4)
+            .background(FlareColors.surface.opacity(0.92))
+            .clipShape(Capsule())
+            .overlay(Capsule().stroke(FlareColors.borderDefault, lineWidth: 1))
+            .padding(.top, 4)
+            .padding(.leading, 16)
+          }
+        }
+        .contentShape(Rectangle())
+        .gesture(panGesture(snapshot: snapshot), including: panDisabled ? .none : .all)
+        .simultaneousGesture(pinchGesture())
+        .simultaneousGesture(
+          LongPressGesture(minimumDuration: 0.45)
+            .onEnded { _ in
+              guard onLongPressAction != nil else { return }
+              FlareHaptics.impact(.medium)
+              onLongPressAction?()
+            },
+          including: (onLongPressAction != nil && !panDisabled) ? .all : .none
+        )
+        .simultaneousGesture(
+          crosshairGesture(),
+          including: (onLongPressAction == nil && !panDisabled) ? .all : .none
+        )
+        .onTapGesture(count: 2) { point in
+          if onDoubleTapToggle?(point) ?? true {
+            FlareHaptics.selection()
+            onToggleStyle?()
+          }
+        }
+        .onAppear {
+          publishViewport(snapshot: snapshot)
+        }
+        .onChange(of: candles.count) { _, _ in
+          publishViewport(snapshot: computeViewportSnapshot(size: size))
+        }
+        .onChange(of: candles.last?.closeTimeMs) { _, _ in
+          publishViewport(snapshot: computeViewportSnapshot(size: size))
+        }
+        .onChange(of: window.rightSlot) { _, _ in
+          publishViewport(snapshot: computeViewportSnapshot(size: size))
+        }
+        .onChange(of: window.visibleCandleCount) { _, _ in
+          publishViewport(snapshot: computeViewportSnapshot(size: size))
+        }
+        .onChange(of: style) { _, _ in
+          publishViewport(snapshot: computeViewportSnapshot(size: size))
+        }
+        .onChange(of: size) { _, newSize in
+          publishViewport(snapshot: computeViewportSnapshot(size: newSize))
+        }
+        .onChange(of: syncedViewport?.generation) { _, _ in
+          if let target = syncedViewport {
+            window.applySyncedViewport(
+              target,
+              candles: candles,
+              intervalMs: snapshot.intervalMs
+            )
+            publishViewport(snapshot: computeViewportSnapshot(size: size))
+          }
+        }
+      }
+      .animation(.easeInOut(duration: 0.45), value: rising)
+    }
+  }
+
+  private struct ViewportSnapshot {
+    let size: CGSize
+    let plotLeft: CGFloat
+    let plotTop: CGFloat
+    let plotRight: CGFloat
+    let plotBottom: CGFloat
+    let intervalMs: Int64
+    let minSlotAvailable: Double
+    let maxSlotAvailable: Double
+    let leftSlot: Double
+    let rightSlot: Double
+    let visibleRange: ClosedRange<Int>
+    let bounds: TradePriceBounds
+
+    var plotWidth: CGFloat { max(1, plotRight - plotLeft) }
+    var plotHeight: CGFloat { max(1, plotBottom - plotTop) }
+
+    func slotToX(_ slot: Double) -> CGFloat {
+      let span = max(1.0, rightSlot - leftSlot)
+      return plotLeft + CGFloat((slot - leftSlot) / span) * plotWidth
+    }
+
+    func priceToY(_ price: Double) -> CGFloat {
+      let span = max(bounds.max - bounds.min, 1e-12)
+      let norm = (price - bounds.min) / span
+      return plotBottom - CGFloat(norm) * plotHeight
+    }
+
+    func yToPrice(_ y: CGFloat) -> Double {
+      let span = max(bounds.max - bounds.min, 1e-12)
+      let norm = Double((plotBottom - y) / plotHeight)
+      return bounds.min + norm * span
+    }
+
+    var metrics: ChartPlotMetrics {
+      let span = max(1.0, rightSlot - leftSlot)
+      let xSpacing = Float(plotWidth / CGFloat(span))
+      return ChartPlotMetrics(
+        left: Float(plotLeft),
+        top: Float(plotTop),
+        right: Float(plotRight),
+        bottom: Float(plotBottom),
+        minX: leftSlot,
+        maxX: max(leftSlot + 1.0, maxSlotAvailable),
+        xStep: 1.0,
+        xSpacing: xSpacing,
+        startPadding: 0,
+        scrollOffset: 0,
+        minY: bounds.min,
+        maxY: bounds.max,
+        intervalMs: intervalMs
+      )
+    }
+  }
+
+  private func computeViewportSnapshot(size: CGSize) -> ViewportSnapshot {
+    let intervalMs = max(1, candles.first?.timeframe?.durationMs ?? 60_000)
+    let firstSlot = Double(candles.first!.openTimeMs) / Double(intervalMs)
+    let lastSlot = Double(candles.last!.openTimeMs) / Double(intervalMs)
+    let span = max(TradeChartWindow.minVisibleCandles, window.visibleCandleCount) - 1.0
+
+    let effectiveRight: Double = {
+      if window.followLatest || window.rightSlot == nil {
+        return lastSlot
+      }
+      return min(max(window.rightSlot!, firstSlot + min(span, lastSlot - firstSlot)), lastSlot)
+    }()
+
+    let effectiveLeft = effectiveRight - span
+    let firstVisibleSlot = Int64(floor(effectiveLeft))
+    let lastVisibleSlot = Int64(ceil(effectiveRight))
+
+    let firstIdx =
+      candles.firstIndex(where: { $0.openTimeMs / intervalMs >= firstVisibleSlot }) ?? 0
+    let lastIdx =
+      candles.lastIndex(where: { $0.openTimeMs / intervalMs <= lastVisibleSlot })
+      ?? (candles.count - 1)
+    let safeStart = max(0, min(firstIdx, candles.count - 1))
+    let safeEnd = max(safeStart, min(lastIdx, candles.count - 1))
+
+    let bounds = TradePresentationKt.computeVisiblePriceBounds(
+      candles: candles,
+      firstIndex: Int32(safeStart),
+      lastIndex: Int32(safeEnd),
+      includeWicks: style == .candlestick
+    )
+
+    return ViewportSnapshot(
+      size: size,
+      plotLeft: plotInsets.leading,
+      plotTop: plotInsets.top,
+      plotRight: max(plotInsets.leading + 1, size.width - plotInsets.trailing),
+      plotBottom: max(plotInsets.top + 1, size.height - plotInsets.bottom),
+      intervalMs: intervalMs,
+      minSlotAvailable: firstSlot,
+      maxSlotAvailable: lastSlot,
+      leftSlot: effectiveLeft,
+      rightSlot: effectiveRight,
+      visibleRange: safeStart...safeEnd,
+      bounds: bounds
+    )
+  }
+
+  private func liveGlowYFraction(bounds: TradePriceBounds) -> CGFloat {
+    guard let close = candles.last?.close else { return 0.5 }
+    let span = max(bounds.max - bounds.min, 1e-12)
+    let raw = CGFloat(1.0 - (close - bounds.min) / span)
+    return min(0.68, max(0.32, raw))
+  }
+
+  private func drawAmbientGlow(
+    context: inout GraphicsContext,
+    size: CGSize,
+    accent: Color,
+    liveYFraction: CGFloat
+  ) {
+    guard size.width > 0, size.height > 0 else { return }
+
+    let primaryCenter = CGPoint(x: size.width * 0.54, y: size.height * 0.48)
+    let primaryRadius = size.height * 0.49
+    let primaryStops: [Gradient.Stop] =
+      style == .candlestick
+      ? [
+        .init(color: accent.opacity(0.14), location: 0.00),
+        .init(color: accent.opacity(0.075), location: 0.38),
+        .init(color: accent.opacity(0.025), location: 0.72),
+        .init(color: .clear, location: 1.00),
+      ]
+      : [
+        .init(color: accent.opacity(0.085), location: 0.00),
+        .init(color: accent.opacity(0.04), location: 0.42),
+        .init(color: accent.opacity(0.012), location: 0.75),
+        .init(color: .clear, location: 1.00),
+      ]
+
+    context.drawLayer { ctx in
+      ctx.translateBy(x: primaryCenter.x, y: primaryCenter.y)
+      ctx.scaleBy(x: 1.65, y: 1.0)
+      ctx.translateBy(x: -primaryCenter.x, y: -primaryCenter.y)
+      let rect = CGRect(
+        x: primaryCenter.x - primaryRadius,
+        y: primaryCenter.y - primaryRadius,
+        width: primaryRadius * 2,
+        height: primaryRadius * 2
+      )
+      ctx.fill(
+        Path(ellipseIn: rect),
+        with: .radialGradient(
+          Gradient(stops: primaryStops),
+          center: primaryCenter,
+          startRadius: 0,
+          endRadius: primaryRadius
+        )
+      )
+    }
+
+    let liveCenter = CGPoint(x: size.width * 0.86, y: size.height * liveYFraction)
+    let liveRadius = size.height * 0.30
+    let liveStops: [Gradient.Stop] = [
+      .init(color: accent.opacity(0.11), location: 0.00),
+      .init(color: accent.opacity(0.035), location: 0.50),
+      .init(color: .clear, location: 1.00),
+    ]
+
+    context.drawLayer { ctx in
+      ctx.translateBy(x: liveCenter.x, y: liveCenter.y)
+      ctx.scaleBy(x: 1.15, y: 1.0)
+      ctx.translateBy(x: -liveCenter.x, y: -liveCenter.y)
+      let rect = CGRect(
+        x: liveCenter.x - liveRadius,
+        y: liveCenter.y - liveRadius,
+        width: liveRadius * 2,
+        height: liveRadius * 2
+      )
+      ctx.fill(
+        Path(ellipseIn: rect),
+        with: .radialGradient(
+          Gradient(stops: liveStops),
+          center: liveCenter,
+          startRadius: 0,
+          endRadius: liveRadius
+        )
+      )
+    }
+  }
+
+  private func drawLineSeries(
+    context: inout GraphicsContext,
+    snapshot: ViewportSnapshot,
+    accent: Color
+  ) {
+    let range = snapshot.visibleRange
+    guard !range.isEmpty else { return }
+
+    var strokePath = Path()
+    var areaPath = Path()
+    var firstPoint: CGPoint?
+    var lastPoint: CGPoint?
+
+    for index in range {
+      let candle = candles[index]
+      guard candle.close.isFinite else { continue }
+      let slot = Double(candle.openTimeMs) / Double(snapshot.intervalMs)
+      let pt = CGPoint(x: snapshot.slotToX(slot), y: snapshot.priceToY(candle.close))
+      if firstPoint == nil {
+        firstPoint = pt
+        strokePath.move(to: pt)
+        areaPath.move(to: CGPoint(x: pt.x, y: snapshot.plotBottom))
+        areaPath.addLine(to: pt)
+      } else {
+        strokePath.addLine(to: pt)
+        areaPath.addLine(to: pt)
+      }
+      lastPoint = pt
+    }
+
+    if let lastPoint {
+      areaPath.addLine(to: CGPoint(x: lastPoint.x, y: snapshot.plotBottom))
+      areaPath.closeSubpath()
+      context.fill(
+        areaPath,
+        with: .linearGradient(
+          Gradient(stops: [
+            .init(color: accent.opacity(0.18), location: 0),
+            .init(color: accent.opacity(0.0), location: 1),
+          ]),
+          startPoint: CGPoint(x: 0, y: snapshot.plotTop),
+          endPoint: CGPoint(x: 0, y: snapshot.plotBottom)
+        )
+      )
+    }
+
+    context.stroke(
+      strokePath, with: .color(accent),
+      style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+  }
+
+  private func drawCandlestickSeries(
+    context: inout GraphicsContext,
+    snapshot: ViewportSnapshot
+  ) {
+    let range = snapshot.visibleRange
+    let count = max(1.0, snapshot.rightSlot - snapshot.leftSlot)
+    let stepPx = snapshot.plotWidth / CGFloat(count)
+    let bodyWidth = min(9, max(2, stepPx * 0.62))
+
+    for index in range {
+      let candle = candles[index]
+      guard candle.open.isFinite, candle.high.isFinite, candle.low.isFinite, candle.close.isFinite
+      else { continue }
+      let slot = Double(candle.openTimeMs) / Double(snapshot.intervalMs)
+      let cx = snapshot.slotToX(slot)
+      if cx < snapshot.plotLeft - 16 || cx > snapshot.plotRight + 16 { continue }
+
+      let color: Color = {
+        if candle.close > candle.open { return FlareColors.positive }
+        if candle.close < candle.open { return FlareColors.negative }
+        return FlareColors.textSecondary
+      }()
+
+      let highY = snapshot.priceToY(candle.high)
+      let lowY = snapshot.priceToY(candle.low)
+      let openY = snapshot.priceToY(candle.open)
+      let closeY = snapshot.priceToY(candle.close)
+
+      var wick = Path()
+      wick.move(to: CGPoint(x: cx, y: highY))
+      wick.addLine(to: CGPoint(x: cx, y: lowY))
+      context.stroke(wick, with: .color(color.opacity(0.9)), lineWidth: 1.2)
+
+      let topY = min(openY, closeY)
+      let bodyH = max(1.5, abs(closeY - openY))
+      let rect = CGRect(x: cx - bodyWidth / 2, y: topY, width: bodyWidth, height: bodyH)
+      context.fill(Path(roundedRect: rect, cornerRadius: 1), with: .color(color))
+    }
+  }
+
+  private func drawCrosshair(
+    context: inout GraphicsContext,
+    location: CGPoint,
+    snapshot: ViewportSnapshot
+  ) {
+    let x = min(snapshot.plotRight, max(snapshot.plotLeft, location.x))
+    var vLine = Path()
+    vLine.move(to: CGPoint(x: x, y: snapshot.plotTop))
+    vLine.addLine(to: CGPoint(x: x, y: snapshot.plotBottom))
+    context.stroke(
+      vLine,
+      with: .color(FlareColors.borderStrong),
+      style: StrokeStyle(lineWidth: 1, dash: [4, 4])
+    )
+  }
+
+  private func crosshairReadout(at location: CGPoint, snapshot: ViewportSnapshot) -> (
+    price: Double, timeLabel: String
+  )? {
+    let slot =
+      snapshot.leftSlot + Double((location.x - snapshot.plotLeft) / snapshot.plotWidth)
+      * (snapshot.rightSlot - snapshot.leftSlot)
+    let targetMs = Int64(slot * Double(snapshot.intervalMs))
+    guard
+      let nearest = candles[snapshot.visibleRange].min(by: {
+        abs($0.openTimeMs - targetMs) < abs($1.openTimeMs - targetMs)
+      })
+    else {
+      return nil
+    }
+    return (nearest.close, TimeFormattingKt.formatCalendarDateTime(unixMs: nearest.openTimeMs))
+  }
+
+  private func panGesture(snapshot: ViewportSnapshot) -> some Gesture {
+    DragGesture(minimumDistance: 6)
+      .onChanged { value in
+        let nowMs = Int64(Date().timeIntervalSince1970 * 1000)
+        window.lastUserGestureMs = nowMs
+
+        if panStartRightSlot == nil {
+          panStartRightSlot = snapshot.rightSlot
+        }
+        guard let startRight = panStartRightSlot else { return }
+
+        let span = max(1.0, snapshot.rightSlot - snapshot.leftSlot)
+        let deltaSlots = Double(value.translation.width / snapshot.plotWidth) * span
+        let minAllowedRight =
+          snapshot.minSlotAvailable
+          + min(span, snapshot.maxSlotAvailable - snapshot.minSlotAvailable)
+        let nextRight = min(
+          snapshot.maxSlotAvailable, max(minAllowedRight, startRight - deltaSlots))
+
+        window.rightSlot = nextRight
+        window.followLatest = (snapshot.maxSlotAvailable - nextRight) < 0.6
+        if window.followLatest {
+          window.rightSlot = nil
+        }
+
+        if snapshot.visibleRange.lowerBound < TradeChartWindow.historyPrefetchCandles {
+          onReachHistoryStart?()
+        }
+      }
+      .onEnded { _ in
+        panStartRightSlot = nil
+      }
+  }
+
+  private func pinchGesture() -> some Gesture {
+    MagnifyGesture()
+      .onChanged { value in
+        let nowMs = Int64(Date().timeIntervalSince1970 * 1000)
+        window.lastUserGestureMs = nowMs
+        if zoomStartCount == nil {
+          zoomStartCount = window.visibleCandleCount
+        }
+        guard let base = zoomStartCount else { return }
+        let next = base / Double(max(0.25, value.magnification))
+        window.visibleCandleCount = min(
+          TradeChartWindow.maxVisibleCandles, max(TradeChartWindow.minVisibleCandles, next))
+      }
+      .onEnded { _ in
+        zoomStartCount = nil
+      }
+  }
+
+  private func crosshairGesture() -> some Gesture {
+    LongPressGesture(minimumDuration: 0.3)
+      .sequenced(before: DragGesture(minimumDistance: 0))
+      .onChanged { value in
+        switch value {
+        case .second(true, let drag):
+          if let loc = drag?.location {
+            if crosshairLocation == nil { FlareHaptics.selection() }
+            crosshairLocation = loc
+          }
+        default:
+          break
+        }
+      }
+      .onEnded { _ in
+        crosshairLocation = nil
+      }
+  }
+
+  private func publishViewport(snapshot: ViewportSnapshot) {
+    let firstSlot = Int64(floor(snapshot.leftSlot))
+    let lastSlot = Int64(ceil(snapshot.rightSlot))
+    window.visibleSlotRange = firstSlot...lastSlot
+    window.visibleIndexRange = snapshot.visibleRange
+    window.plotMetrics = snapshot.metrics
+
+    if snapshot.visibleRange.lowerBound < TradeChartWindow.historyPrefetchCandles {
+      onReachHistoryStart?()
+    }
+
+    let rightTimeMs = Int64(snapshot.rightSlot) * snapshot.intervalMs
+    let visibleCount = max(1.0, snapshot.rightSlot - snapshot.leftSlot + 1.0)
+    let nowMs = Int64(Date().timeIntervalSince1970 * 1000)
+    let isUserGesture =
+      nowMs > window.programmaticSyncUntilMs && (nowMs - window.lastUserGestureMs < 750)
+    let throttled = (nowMs - lastEmissionTimeMs) >= 32
+
+    if throttled
+      && (rightTimeMs != lastEmittedRightMs || abs(visibleCount - lastEmittedCount) > 0.5
+        || isUserGesture)
+    {
+      lastEmissionTimeMs = nowMs
+      lastEmittedRightMs = rightTimeMs
+      lastEmittedCount = visibleCount
+      onViewportChanged?(rightTimeMs, visibleCount, isUserGesture)
+    }
+  }
+}

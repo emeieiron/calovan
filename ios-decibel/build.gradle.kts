@@ -1,10 +1,10 @@
-// The iOS app's Kotlin framework for the Decibel build. It links :shared with :venue-decibel and
-// exports both, so Swift sees the same `Shared` framework whichever exchange the scheme builds.
+// The iOS app's Kotlin framework for the Decibel build. It links :sharedLogic and
+// :venue-decibel and exports them, so Swift sees the pure KMP `SharedLogic` framework whichever
+// exchange builds.
 // Xcode runs :ios-${FLARE_VENUE}:embedAndSignAppleFrameworkForXcode; see iosApp/Configuration.
 plugins {
   alias(libs.plugins.kotlinMultiplatform)
-  alias(libs.plugins.composeMultiplatform)
-  alias(libs.plugins.composeCompiler)
+  alias(libs.plugins.skie)
 }
 
 kotlin {
@@ -14,20 +14,18 @@ kotlin {
     )
     .forEach { iosTarget ->
       iosTarget.binaries.framework {
-        baseName = "Shared"
+        baseName = "SharedLogic"
         isStatic = true
-        binaryOption("bundleId", "xyz.mcxross.flare.shared")
-        export(project(":shared"))
+        binaryOption("bundleId", "xyz.mcxross.flare.sharedLogic")
+        export(project(":sharedLogic"))
         export(project(":venue-decibel"))
       }
     }
 
   sourceSets {
     commonMain.dependencies {
-      api(project(":shared"))
+      api(project(":sharedLogic"))
       api(project(":venue-decibel"))
-      implementation(libs.compose.runtime)
-      implementation(libs.compose.ui)
     }
   }
 }

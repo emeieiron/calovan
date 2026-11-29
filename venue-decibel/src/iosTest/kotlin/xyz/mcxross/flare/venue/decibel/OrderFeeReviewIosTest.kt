@@ -914,5 +914,9 @@ private class OrderFeeDatabase(private val journal: TransactionJournalDao) : Fla
 
   override fun assetCatalogDao() = generated.assetCatalogDao()
 
+  override fun priceAlertDao() = generated.priceAlertDao()
+
+  override fun sessionRecapDao() = generated.sessionRecapDao()
+
   override suspend fun clearAllTables() = Unit
 }

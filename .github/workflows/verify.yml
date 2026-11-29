@@ -33,7 +33,8 @@ jobs:
           :decibel:jvmTest
           :hyperliquid:jvmTest
           :hyperliquid:testAndroidHostTest
-          :shared:testAndroidHostTest
+          :sharedLogic:testAndroidHostTest
+          :sharedUI:testAndroidHostTest
           :venue-decibel:testAndroidHostTest
           :venue-hyperliquid:testAndroidHostTest
           :androidApp:lintDecibelDebug
@@ -61,7 +62,7 @@ jobs:
           :jev:compileKotlinIosSimulatorArm64
           :decibel:iosSimulatorArm64Test
           :hyperliquid:iosSimulatorArm64Test
-          :shared:iosSimulatorArm64Test
+          :sharedLogic:iosSimulatorArm64Test
           :venue-decibel:iosSimulatorArm64Test
           :venue-hyperliquid:iosSimulatorArm64Test
           :ios-decibel:compileKotlinIosSimulatorArm64

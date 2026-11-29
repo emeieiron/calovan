@@ -27,7 +27,7 @@ kotlin {
   sourceSets {
     commonTest.get().kotlin.srcDir("../aptos-swap/src/commonTestFixtures/kotlin")
     commonMain.dependencies {
-      api(project(":shared"))
+      api(project(":sharedLogic"))
       implementation(project(":strategies"))
       implementation(project(":decibel"))
       implementation(project(":aptos-transaction"))

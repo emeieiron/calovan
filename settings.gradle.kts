@@ -49,7 +49,9 @@ include(":ios-decibel")
 
 include(":ios-hyperliquid")
 
-include(":shared")
+include(":sharedLogic")
+
+include(":sharedUI")
 
 include(":venue-decibel")
 

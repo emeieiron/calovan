@@ -115,7 +115,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          tasks=(:strategies:jvmTest :jev:jvmTest :shared:testAndroidHostTest \
+          tasks=(:strategies:jvmTest :jev:jvmTest :sharedLogic:testAndroidHostTest :sharedUI:testAndroidHostTest \
             ":$VENUE:jvmTest" ":venue-$VENUE:testAndroidHostTest" ":androidApp:lint${VARIANT}Release")
           # Decibel's Android SDK tests load Android JNI crypto, which cannot run
           # on this Linux JVM. Its JVM SDK tests cover the same common tests.

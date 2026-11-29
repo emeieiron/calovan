@@ -24,11 +24,9 @@ val flareHyperliquidBuilderAddress =
 // RPC/referral overrides for local development.
 val flareJupiterWorkerUrl =
   providers.gradleProperty("flareJupiterWorkerUrl").orElse("https://jupiter.mcxross.xyz")
-val flareRoomsUrl =
-  providers.gradleProperty("flareRoomsUrl").orElse("https://live.mcxross.xyz")
+val flareRoomsUrl = providers.gradleProperty("flareRoomsUrl").orElse("https://live.mcxross.xyz")
 val flareJupiterRpcUrl = providers.gradleProperty("flareJupiterRpcUrl").orElse("")
-val flareJupiterReferralAccount =
-  providers.gradleProperty("flareJupiterReferralAccount").orElse("")
+val flareJupiterReferralAccount = providers.gradleProperty("flareJupiterReferralAccount").orElse("")
 
 // A distributable release build is signed with the key CI passes in; without it, release builds
 // stay unsigned for local use. See .github/workflows/release-android.yml.
@@ -80,7 +78,7 @@ kotlin {
 
 dependencies {
   coreLibraryDesugaring(libs.desugar.jdk.libs)
-  implementation(project(":shared"))
+  implementation(project(":sharedUI"))
 
   implementation(libs.androidx.activity.compose)
   implementation(libs.androidx.core.splashscreen)

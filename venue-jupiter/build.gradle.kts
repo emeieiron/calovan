@@ -26,7 +26,7 @@ kotlin {
 
   sourceSets {
     commonMain.dependencies {
-      api(project(":shared"))
+      api(project(":sharedLogic"))
       implementation(project(":strategies"))
       implementation(project(":decimals"))
       implementation(project(":jupiter"))
