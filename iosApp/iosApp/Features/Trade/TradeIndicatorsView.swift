@@ -15,7 +15,7 @@ struct ChartStyleToggleView: View {
         .background(FlareColors.surface)
         .clipShape(Circle())
     }
-    .buttonStyle(.plain)
+    .buttonStyle(.flarePress)
     .accessibilityLabel(nextIsLine ? "Show line chart" : "Show candles")
   }
 }
@@ -40,7 +40,7 @@ struct ChartTimeframeButtonView: View {
       .background(FlareColors.surface)
       .clipShape(Capsule())
     }
-    .buttonStyle(.plain)
+    .buttonStyle(.flarePress)
     .accessibilityLabel("Timeframe, \(timeframe.title)")
   }
 }
@@ -80,7 +80,7 @@ struct ChartTimeframeSheetView: View {
                 )
               )
           }
-          .buttonStyle(.plain)
+          .buttonStyle(.flarePress)
           .accessibilityLabel(timeframe.title)
         }
       }

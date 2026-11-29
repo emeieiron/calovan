@@ -43,6 +43,7 @@ struct MarketsView: View {
   )
   @State private var prefs: FlarePreferences? = nil
   @State private var selectedPageIndex: Int = 0
+  @State private var pager = PagerProgress()
   @State private var showJoinRoomSheet = false
   @State private var joiningRoom = false
   @State private var joinRoomError: String? = nil
@@ -95,6 +96,15 @@ struct MarketsView: View {
     return sequence[safeIndex]
   }
 
+  /// The page the pager rests on. Reading it as optional lets a swipe report nil mid-flight
+  /// without moving the selection.
+  private var pagePosition: Binding<Int?> {
+    Binding(
+      get: { selectedPageIndex },
+      set: { if let index = $0 { selectedPageIndex = index } }
+    )
+  }
+
   private var currentInstrument: MarketInstrumentFilter {
     currentKey?.instrument ?? state.selectedInstrument
   }
@@ -119,13 +129,26 @@ struct MarketsView: View {
           recentRoomBanner(banner)
         }
         if !sequence.isEmpty {
-          TabView(selection: $selectedPageIndex) {
-            ForEach(Array(sequence.enumerated()), id: \.offset) { index, pageKey in
-              pageView(for: pageKey)
-                .tag(index)
+          // A SwiftUI paging scroll view rather than a page-style TabView: that one is a UIKit page
+          // controller, which freezes halfway when its pages update during a programmatic move.
+          ScrollView(.horizontal) {
+            LazyHStack(spacing: 0) {
+              ForEach(Array(sequence.enumerated()), id: \.offset) { index, pageKey in
+                pageView(for: pageKey)
+                  .containerRelativeFrame(.horizontal)
+                  .id(index)
+              }
             }
+            .scrollTargetLayout()
           }
-          .tabViewStyle(.page(indexDisplayMode: .never))
+          .scrollTargetBehavior(.paging)
+          .scrollIndicators(.never)
+          .scrollPosition(id: pagePosition)
+          .onScrollGeometryChange(for: CGFloat.self) { geometry in
+            geometry.contentOffset.x / max(1, geometry.containerSize.width)
+          } action: { _, position in
+            pager.position = position
+          }
           .onChange(of: selectedPageIndex) { _, idx in
             guard idx >= 0, idx < sequence.count else { return }
             holder.viewModel.onIntent(intent: MarketsIntentShowPage(key: sequence[idx]))
@@ -213,7 +236,7 @@ struct MarketsView: View {
               .foregroundStyle(FlareColors.textPrimary)
               .frame(width: 48, height: 48)
           }
-          .buttonStyle(.plain)
+          .buttonStyle(.flarePress)
           .accessibilityLabel("Join live room")
 
           Button {
@@ -224,7 +247,7 @@ struct MarketsView: View {
               .foregroundStyle(FlareColors.textPrimary)
               .frame(width: 48, height: 48)
           }
-          .buttonStyle(.plain)
+          .buttonStyle(.flarePress)
           .accessibilityLabel("Search markets")
         }
       }
@@ -236,51 +259,26 @@ struct MarketsView: View {
   }
 
   private var filterControls: some View {
-    VStack(spacing: 4) {
-      FlareSegmentedControl(
-        options: state.availableInstruments,
-        selected: currentInstrument,
-        label: { instrument in
-          switch instrument {
-          case .perpetuals: "Perpetuals"
-          case .spot: "Spot"
-          case .predictions: "Predictions"
-          }
-        },
-        onSelect: { instrument in
-          let target = state.currentKey(instrument: instrument)
-          if let idx = sequence.firstIndex(of: target) {
-            withAnimation(.easeInOut(duration: 0.22)) {
-              selectedPageIndex = idx
-            }
+    MarketsFilterBar(
+      sequence: sequence,
+      instruments: state.availableInstruments,
+      currentInstrument: currentInstrument,
+      currentKey: currentKey,
+      pager: pager,
+      onSelectPage: { index in
+        withAnimation(FlareMotion.move) {
+          selectedPageIndex = index
+        }
+      },
+      onSelectInstrument: { instrument in
+        let target = state.currentKey(instrument: instrument)
+        if let index = sequence.firstIndex(of: target) {
+          withAnimation(FlareMotion.move) {
+            selectedPageIndex = index
           }
         }
-      )
-      .padding(.horizontal, 24)
-
-      let chips = sequence.filter { $0.instrument == currentInstrument }
-      let labels = chips.map { key -> String in
-        if key.favoritesOnly { return "Watchlist" }
-        if let category = key.category {
-          return MarketsViewModelKt.marketCategoryLabel(category: category)
-        }
-        return "All"
       }
-      let selectedChip = currentKey.flatMap { chips.firstIndex(of: $0) } ?? 0
-      FlareFilterChipsView(
-        labels: labels,
-        selectedIndex: selectedChip,
-        onSelect: { chipIndex in
-          guard chipIndex >= 0, chipIndex < chips.count else { return }
-          let targetKey = chips[chipIndex]
-          if let seqIndex = sequence.firstIndex(of: targetKey) {
-            withAnimation(.easeInOut(duration: 0.22)) {
-              selectedPageIndex = seqIndex
-            }
-          }
-        }
-      )
-    }
+    )
   }
 
   private func recentRoomBanner(_ banner: RecentRoomBannerModel) -> some View {
@@ -311,7 +309,7 @@ struct MarketsView: View {
           Spacer()
         }
       }
-      .buttonStyle(.plain)
+      .buttonStyle(.flarePress)
 
       Button {
         Task { try? await runtime.clearRecentRoom() }
@@ -321,7 +319,7 @@ struct MarketsView: View {
           .foregroundStyle(FlareColors.textSecondary)
           .frame(width: 32, height: 32)
       }
-      .buttonStyle(.plain)
+      .buttonStyle(.flarePress)
       .accessibilityLabel("Dismiss rejoin room")
     }
     .padding(.leading, 14)
@@ -577,5 +575,81 @@ private struct MarketSearchResultsView: View {
       }
       .scrollDismissesKeyboard(.interactively)
     }
+  }
+}
+
+/// The pager's live scroll position in pages, such as 1.4 while swiping from the second page to
+/// the third. Only the filter bar reads it, so the pages don't re-render on every frame.
+@MainActor
+@Observable
+final class PagerProgress {
+  var position: CGFloat = 0
+}
+
+/// The instrument segments and category chips. Their thumbs follow the pager as it scrolls, so a
+/// swipe drags the selection along with the finger instead of jumping when the page settles.
+private struct MarketsFilterBar: View {
+  let sequence: [MarketPageKey]
+  let instruments: [MarketInstrumentFilter]
+  let currentInstrument: MarketInstrumentFilter
+  let currentKey: MarketPageKey?
+  let pager: PagerProgress
+  let onSelectPage: (Int) -> Void
+  let onSelectInstrument: (MarketInstrumentFilter) -> Void
+
+  var body: some View {
+    let chips = sequence.filter { $0.instrument == currentInstrument }
+    let firstChipPage = sequence.firstIndex { $0.instrument == currentInstrument } ?? 0
+
+    VStack(spacing: 4) {
+      FlareSegmentedControl(
+        options: instruments,
+        selected: currentInstrument,
+        label: { instrument in
+          switch instrument {
+          case .perpetuals: "Perpetuals"
+          case .spot: "Spot"
+          case .predictions: "Predictions"
+          }
+        },
+        onSelect: onSelectInstrument,
+        position: segmentPosition
+      )
+      .padding(.horizontal, 24)
+
+      FlareFilterChipsView(
+        labels: chips.map(Self.chipLabel),
+        selectedIndex: currentKey.flatMap { chips.firstIndex(of: $0) } ?? 0,
+        onSelect: { chipIndex in
+          guard chipIndex >= 0, chipIndex < chips.count,
+            let index = sequence.firstIndex(of: chips[chipIndex])
+          else { return }
+          onSelectPage(index)
+        },
+        position: min(max(pager.position - CGFloat(firstChipPage), 0), CGFloat(max(0, chips.count - 1)))
+      )
+    }
+  }
+
+  /// Between two pages of different instruments, the segment thumb sits between their segments.
+  private var segmentPosition: CGFloat? {
+    guard !sequence.isEmpty else { return nil }
+    let last = sequence.count - 1
+    let position = min(max(pager.position, 0), CGFloat(last))
+    let lower = Int(position.rounded(.down))
+    let upper = min(lower + 1, last)
+    guard let from = instruments.firstIndex(of: sequence[lower].instrument),
+      let to = instruments.firstIndex(of: sequence[upper].instrument)
+    else { return nil }
+    let progress = position - CGFloat(lower)
+    return CGFloat(from) + CGFloat(to - from) * progress
+  }
+
+  private static func chipLabel(_ key: MarketPageKey) -> String {
+    if key.favoritesOnly { return "Watchlist" }
+    if let category = key.category {
+      return MarketsViewModelKt.marketCategoryLabel(category: category)
+    }
+    return "All"
   }
 }

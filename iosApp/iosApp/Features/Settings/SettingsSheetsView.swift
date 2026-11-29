@@ -55,7 +55,7 @@ struct TradingAccessSheetView: View {
                     .background(FlareColors.negativeMuted)
                     .clipShape(RoundedRectangle(cornerRadius: FlareRadius.sm, style: .continuous))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.flarePress)
                 .disabled(state.busy)
               }
               .padding(FlareSpacing.md)

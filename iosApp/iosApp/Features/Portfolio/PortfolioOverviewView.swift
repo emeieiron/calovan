@@ -71,7 +71,7 @@ struct PortfolioOverviewView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(Rectangle())
       }
-      .buttonStyle(.plain)
+      .buttonStyle(.flarePress)
       .accessibilityLabel(expanded ? "Collapse balance breakdown" : "Expand balance breakdown")
 
       if overview == nil && state.account.error != nil {
@@ -383,7 +383,7 @@ struct PortfolioDestinationCard<Content: View>: View {
         .padding(.vertical, 20)
         .contentShape(Rectangle())
       }
-      .buttonStyle(.plain)
+      .buttonStyle(.flarePress)
       .accessibilityLabel("View \(title)")
 
       Divider().overlay(FlareColors.borderSubtle)

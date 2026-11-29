@@ -167,7 +167,7 @@ struct OnboardingRouteView: View {
               .foregroundStyle(canGoBack ? FlareColors.textPrimary : FlareColors.textDisabled)
               .frame(width: 44, height: 44)
           }
-          .buttonStyle(.plain)
+          .buttonStyle(.flarePress)
           .disabled(!canGoBack)
           .padding(.leading, 4)
           .accessibilityLabel("Back")
@@ -227,7 +227,7 @@ struct OnboardingRouteView: View {
         }
       }
       .frame(maxWidth: .infinity, maxHeight: .infinity)
-      .animation(.easeInOut(duration: FlareMotion.panelTransition), value: state.step)
+      .animation(FlareMotion.move, value: state.step)
     }
     .background(FlareColors.canvas)
   }

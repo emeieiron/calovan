@@ -84,7 +84,7 @@ struct PredictionTradeSheetView: View {
                 .background(FlareColors.elevated)
                 .clipShape(Capsule())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.flarePress)
             .disabled(state.submitting)
           }
         }

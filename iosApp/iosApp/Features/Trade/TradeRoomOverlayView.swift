@@ -39,7 +39,7 @@ struct RoomDrawingToolRailView: View {
                 }
               }
           }
-          .buttonStyle(.plain)
+          .buttonStyle(.flarePress)
           .accessibilityLabel(item.label)
         }
 
@@ -55,7 +55,7 @@ struct RoomDrawingToolRailView: View {
             .frame(width: 26, height: 26)
             .clipShape(Circle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.flarePress)
         .disabled(!canUndo)
         .accessibilityLabel("Undo drawing")
 
@@ -67,7 +67,7 @@ struct RoomDrawingToolRailView: View {
             .background(FlareColors.positive)
             .clipShape(Circle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.flarePress)
         .accessibilityLabel("Done drawing")
       }
       .padding(.vertical, 5)
@@ -80,6 +80,7 @@ struct RoomDrawingToolRailView: View {
 }
 
 struct TradeRoomOverlayView: View {
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
   let room: TradeRoomState
   let window: TradeChartWindow
   let candles: [Candle]
@@ -143,7 +144,7 @@ struct TradeRoomOverlayView: View {
             .padding(.leading, 10)
             Spacer()
           }
-          .transition(.opacity.combined(with: .move(edge: .leading)))
+          .transition(.flareSlide(.leading, reduceMotion: reduceMotion))
         }
       }
       .animation(.easeOut(duration: 0.16), value: room.editingDrawings)
@@ -678,7 +679,7 @@ struct TradeRoomOverlayView: View {
             .padding(.vertical, 4)
             .flareGlass(in: Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.flarePress)
       }
 
       if let callout = room.activeCalloutBanner {
@@ -752,7 +753,7 @@ struct TradeRoomOverlayView: View {
         )
       )
     }
-    .buttonStyle(.plain)
+    .buttonStyle(.flarePress)
     .disabled(following)
   }
 
@@ -777,7 +778,7 @@ struct TradeRoomOverlayView: View {
 
       HStack(spacing: 6) {
         Button {
-          withAnimation(.easeOut(duration: 0.14)) {
+          withAnimation(FlareMotion.enter(0.16)) {
             reactionsExpanded.toggle()
           }
         } label: {
@@ -794,7 +795,7 @@ struct TradeRoomOverlayView: View {
                 ? FlareColors.indicatorCyan.opacity(0.5) : FlareColors.borderDefault
             )
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.flarePress)
         .accessibilityLabel(reactionsExpanded ? "Close reactions" : "Send room reaction")
 
         if reactionsExpanded {
@@ -806,7 +807,7 @@ struct TradeRoomOverlayView: View {
               }
             }
           }
-          .transition(.opacity.combined(with: .scale(scale: 0.92, anchor: .leading)))
+          .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.95, anchor: .leading)))
         }
       }
     }
@@ -826,7 +827,7 @@ struct TradeRoomOverlayView: View {
         .padding(.vertical, 5)
         .flareGlass(in: Capsule())
     }
-    .buttonStyle(.plain)
+    .buttonStyle(.flarePress)
   }
 
   private func currentUnixMs() -> Int64 {

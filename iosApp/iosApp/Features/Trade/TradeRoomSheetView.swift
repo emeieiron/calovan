@@ -261,7 +261,7 @@ struct TradeRoomSheetView: View {
               .font(FlareTypography.labelMedium)
               .foregroundStyle(FlareColors.positive)
           }
-          .buttonStyle(.plain)
+          .buttonStyle(.flarePress)
 
           Button {
             let text = "Trade \(marketSymbol) with me on Flare (room \(room.roomId)): \(inviteUrl)"
@@ -271,7 +271,7 @@ struct TradeRoomSheetView: View {
               .font(FlareTypography.labelMedium)
               .foregroundStyle(FlareColors.positive)
           }
-          .buttonStyle(.plain)
+          .buttonStyle(.flarePress)
         }
       }
 
@@ -427,7 +427,7 @@ struct TradeRoomSheetView: View {
                   )
                 )
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.flarePress)
           }
         }
       }
@@ -506,7 +506,7 @@ struct TradeRoomSheetView: View {
               .foregroundStyle(FlareColors.textSecondary)
               .frame(width: 32, height: 32)
           }
-          .buttonStyle(.plain)
+          .buttonStyle(.flarePress)
           .accessibilityLabel("Mute participant")
         }
         Button {
@@ -517,7 +517,7 @@ struct TradeRoomSheetView: View {
             .foregroundStyle(FlareColors.negative)
             .frame(width: 32, height: 32)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.flarePress)
         .accessibilityLabel("Remove participant")
       }
     }

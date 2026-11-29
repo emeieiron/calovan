@@ -97,7 +97,7 @@ private struct OutcomeRevealModifier: ViewModifier {
         guard !reduceMotion, !revealed else { return }
         try? await Task.sleep(for: .milliseconds(450))
         guard !Task.isCancelled else { return }
-        withAnimation(.easeOut(duration: 0.32)) {
+        withAnimation(FlareMotion.enter(0.28)) {
           revealed = true
         }
       }

@@ -35,7 +35,7 @@ struct FlareButton: View {
         }
         .flareShimmer(active: working)
     }
-    .buttonStyle(.plain)
+    .buttonStyle(.flarePress)
     .disabled(!interactive)
   }
 
@@ -91,7 +91,7 @@ struct CompactActionButton: View {
         .clipShape(Capsule())
         .flareShimmer(active: working)
     }
-    .buttonStyle(.plain)
+    .buttonStyle(.flarePress)
     .disabled(!enabled || working)
   }
 }
@@ -121,7 +121,7 @@ struct QuantitySelector: View {
           .stroke(FlareColors.borderSubtle, lineWidth: 1)
       )
     }
-    .buttonStyle(.plain)
+    .buttonStyle(.flarePress)
     .disabled(!enabled)
   }
 }
@@ -148,4 +148,35 @@ struct BottomTradeDock: View {
         .frame(height: 1)
     }
   }
+}
+
+/// Presses shrink slightly and dim so a tap confirms itself immediately, then spring back.
+/// Rows shrink less, since a full-width row moves a long way at the same scale.
+struct FlarePressStyle: ButtonStyle {
+  var pressedScale: CGFloat = 0.97
+
+  func makeBody(configuration: Configuration) -> some View {
+    FlarePressBody(configuration: configuration, pressedScale: pressedScale)
+  }
+}
+
+private struct FlarePressBody: View {
+  let configuration: ButtonStyleConfiguration
+  let pressedScale: CGFloat
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+  var body: some View {
+    configuration.label
+      .scaleEffect(configuration.isPressed && !reduceMotion ? pressedScale : 1)
+      .opacity(configuration.isPressed ? 0.82 : 1)
+      .animation(
+        configuration.isPressed ? .easeOut(duration: 0.1) : FlareMotion.settle,
+        value: configuration.isPressed
+      )
+  }
+}
+
+extension ButtonStyle where Self == FlarePressStyle {
+  static var flarePress: FlarePressStyle { FlarePressStyle() }
+  static var flareRowPress: FlarePressStyle { FlarePressStyle(pressedScale: 0.985) }
 }

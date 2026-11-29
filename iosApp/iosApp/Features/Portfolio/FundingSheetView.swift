@@ -344,7 +344,7 @@ struct FundingSheetView: View {
               .clipShape(Circle())
               .overlay(Circle().stroke(FlareColors.borderDefault, lineWidth: 1))
           }
-          .buttonStyle(.plain)
+          .buttonStyle(.flarePress)
           .disabled(state.busy)
           .accessibilityLabel("Switch transfer direction")
         }

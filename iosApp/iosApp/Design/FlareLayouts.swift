@@ -43,7 +43,7 @@ struct BackBar: View {
           .foregroundStyle(FlareColors.textPrimary)
           .frame(width: 40, height: 40)
       }
-      .buttonStyle(.plain)
+      .buttonStyle(.flarePress)
       .accessibilityLabel("Back")
 
       Text(title)
@@ -142,7 +142,7 @@ struct ActionRow: View {
       .padding(.vertical, FlareSpacing.lg)
       .contentShape(Rectangle())
     }
-    .buttonStyle(.plain)
+    .buttonStyle(.flareRowPress)
     .disabled(!enabled)
   }
 }
@@ -279,7 +279,7 @@ struct MarketListRowView: View {
         }
         .contentShape(Rectangle())
       }
-      .buttonStyle(.plain)
+      .buttonStyle(.flareRowPress)
 
       Button(action: onFavorite) {
         Image(systemName: favorite ? "star.fill" : "star")
@@ -287,7 +287,7 @@ struct MarketListRowView: View {
           .foregroundStyle(favorite ? FlareColors.positive : FlareColors.textTertiary)
           .frame(width: 36, height: 44)
       }
-      .buttonStyle(.plain)
+      .buttonStyle(.flarePress)
       .accessibilityLabel(
         favorite ? "Remove \(asset.symbol) from watchlist" : "Add \(asset.symbol) to watchlist"
       )
@@ -354,7 +354,7 @@ private struct FlareShimmerModifier: ViewModifier {
           .allowsHitTesting(false)
         }
         .onAppear {
-          withAnimation(.linear(duration: 1.15).repeatForever(autoreverses: false)) {
+          withAnimation(.linear(duration: 0.9).repeatForever(autoreverses: false)) {
             phase = 1.1
           }
         }

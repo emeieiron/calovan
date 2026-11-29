@@ -106,7 +106,7 @@ struct PredictionEventRowView: View {
       .padding(.vertical, 14)
       .contentShape(Rectangle())
     }
-    .buttonStyle(.plain)
+    .buttonStyle(.flareRowPress)
   }
 }
 

@@ -273,7 +273,7 @@ struct RecapRowView: View {
           .foregroundStyle(FlareColors.textSecondary)
           .frame(width: 36, height: 36)
       }
-      .buttonStyle(.plain)
+      .buttonStyle(.flareRowPress)
       .accessibilityLabel("Share recap card")
     }
     .padding(.vertical, 14)

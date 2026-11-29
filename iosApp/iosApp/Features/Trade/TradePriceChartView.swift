@@ -478,36 +478,42 @@ struct TradePriceChartView: View {
       }
       .onEnded { value in
         panStartRightSlot = nil
-        // Carry the release velocity on, easing out like a native scroll view.
-        let carry = value.predictedEndTranslation.width - value.translation.width
-        let carrySlots = Double(carry / snapshot.plotWidth) * snapshot.span
-        guard abs(carrySlots) > 0.5 else { return }
-        fling(by: -carrySlots, snapshot: snapshot)
+        let slotsPerSecond = Double(value.velocity.width / snapshot.plotWidth) * snapshot.span
+        guard abs(slotsPerSecond) > 4 else { return }
+        fling(velocity: -slotsPerSecond, snapshot: snapshot)
       }
   }
 
-  private func scroll(toRightSlot target: Double, snapshot: ViewportSnapshot) {
+  /// Moves the view and returns whether it reached either end of the data.
+  @discardableResult
+  private func scroll(toRightSlot target: Double, snapshot: ViewportSnapshot) -> Bool {
     let minAllowedRight =
       snapshot.minSlotAvailable
       + min(snapshot.span, snapshot.maxSlotAvailable - snapshot.minSlotAvailable)
     let nextRight = min(snapshot.maxSlotAvailable, max(minAllowedRight, target))
     window.followLatest = (snapshot.maxSlotAvailable - nextRight) < 0.6
     window.rightSlot = window.followLatest ? nil : nextRight
+    return nextRight != target || window.followLatest
   }
 
-  private func fling(by deltaSlots: Double, snapshot: ViewportSnapshot) {
-    let start = window.rightSlot ?? snapshot.rightSlot
-    let duration = 0.55
+  /// Carries the release velocity on and decays it at UIScrollView's normal rate, so a hard flick
+  /// travels far and a gentle one barely drifts. Any new touch stops it.
+  private func fling(velocity: Double, snapshot: ViewportSnapshot) {
+    let decayPerSecond = pow(UIScrollView.DecelerationRate.normal.rawValue, 1000)
     flingTask?.cancel()
     flingTask = Task { @MainActor in
-      let began = Date()
-      while !Task.isCancelled {
-        let progress = min(1, Date().timeIntervalSince(began) / duration)
-        let eased = 1 - pow(1 - progress, 3)
-        window.lastUserGestureMs = Int64(Date().timeIntervalSince1970 * 1000)
-        scroll(toRightSlot: start + deltaSlots * eased, snapshot: snapshot)
-        if progress >= 1 { break }
-        try? await Task.sleep(for: .milliseconds(16))
+      var speed = velocity
+      var position = window.rightSlot ?? snapshot.rightSlot
+      var last = Date()
+      while !Task.isCancelled, abs(speed) > 1 {
+        try? await Task.sleep(for: .milliseconds(8))
+        let now = Date()
+        let elapsed = now.timeIntervalSince(last)
+        last = now
+        position += speed * elapsed
+        speed *= pow(decayPerSecond, elapsed)
+        window.lastUserGestureMs = Int64(now.timeIntervalSince1970 * 1000)
+        if scroll(toRightSlot: position, snapshot: snapshot) { break }
       }
     }
   }

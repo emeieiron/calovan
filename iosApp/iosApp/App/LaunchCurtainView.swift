@@ -12,6 +12,8 @@ struct LaunchCurtainView: View {
   @State private var covering = true
   @State private var celebrated = false
   @State private var opacity: Double = 1.0
+  /// The ignition plays once per launch; unlocking again just lifts the curtain.
+  @State private var ignited = false
 
   private var celebrating: Bool {
     finishedSetup && !celebrated
@@ -27,7 +29,7 @@ struct LaunchCurtainView: View {
             .font(FlareTypography.titleMedium)
             .foregroundStyle(FlareColors.textPrimary)
             .padding(.top, FlareMarkMetrics.splashMarkSize + 88)
-            .transition(.opacity.combined(with: .move(edge: .bottom)))
+            .transition(.flareSlide(.bottom, reduceMotion: reduceMotion))
         }
 
         if stage == .locked && locked {
@@ -47,7 +49,7 @@ struct LaunchCurtainView: View {
             .padding(.horizontal, 24)
             .padding(.vertical, 16)
           }
-          .transition(.opacity.combined(with: .move(edge: .bottom)))
+          .transition(.flareSlide(.bottom, reduceMotion: reduceMotion))
         }
       }
       .opacity(opacity)
@@ -78,7 +80,7 @@ struct LaunchCurtainView: View {
           group.addTask { @MainActor in
             try? await Task.sleep(for: .milliseconds(reduceMotion ? 700 : 1_500))
             guard !Task.isCancelled else { return }
-            withAnimation(.linear(duration: reduceMotion ? 0.12 : 0.32)) {
+            withAnimation(FlareMotion.enter(reduceMotion ? 0.12 : 0.28)) {
               opacity = 0
             }
           }
@@ -88,6 +90,13 @@ struct LaunchCurtainView: View {
         return
       }
       guard covering else { return }
+      if ignited {
+        withAnimation(FlareMotion.enter(0.16)) { opacity = 0 }
+        try? await Task.sleep(for: .milliseconds(160))
+        covering = false
+        return
+      }
+      ignited = true
       async let igniteTask: Void = ignition.ignite(
         reduceMotion: reduceMotion,
         rest: 1.0,
@@ -98,7 +107,7 @@ struct LaunchCurtainView: View {
       if !reduceMotion {
         try? await Task.sleep(for: .milliseconds(200))
       }
-      withAnimation(.linear(duration: reduceMotion ? 0.12 : 0.24)) {
+      withAnimation(FlareMotion.enter(reduceMotion ? 0.12 : 0.24)) {
         opacity = 0
       }
       await igniteTask

@@ -311,7 +311,7 @@ struct TradeView: View {
                 )
                 .frame(minWidth: 38, minHeight: 44)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.flarePress)
             .accessibilityLabel(room.editingDrawings ? "Exit drawing mode" : "Draw on chart")
           }
 
@@ -344,7 +344,7 @@ struct TradeView: View {
             .padding(.horizontal, state.activeRoomElsewhere != nil && state.room == nil ? 8 : 4)
             .padding(.trailing, 8)
           }
-          .buttonStyle(.plain)
+          .buttonStyle(.flarePress)
           .accessibilityLabel(state.room != nil ? "Manage live room" : "Start or join live room")
         }
       } else if let room = state.room {
@@ -471,7 +471,7 @@ struct TradeView: View {
               )
             )
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.flarePress)
         .accessibilityLabel("Price alerts")
       }
       .frame(minHeight: 44)
@@ -488,7 +488,7 @@ struct TradeView: View {
             tone: .info
           )
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.flarePress)
         .padding(.top, 8)
       }
 
@@ -556,7 +556,7 @@ struct TradeView: View {
           .font(.system(size: 12, weight: .semibold))
           .foregroundStyle(FlareColors.textSecondary)
       }
-      .buttonStyle(.plain)
+      .buttonStyle(.flarePress)
       .accessibilityLabel("Dismiss recap")
     }
     .padding(.horizontal, 12)
@@ -846,7 +846,7 @@ private struct MarketInformationView: View {
           .frame(maxWidth: .infinity)
           .padding(.vertical, 12)
       }
-      .buttonStyle(.plain)
+      .buttonStyle(.flarePress)
 
       if showBook {
         let book = state.marketDetails.orderBook

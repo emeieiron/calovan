@@ -31,7 +31,7 @@ struct VaultSummaryRowView: View {
         .padding(.vertical, 16)
         .contentShape(Rectangle())
       }
-      .buttonStyle(.plain)
+      .buttonStyle(.flarePress)
 
       Divider().overlay(FlareColors.borderSubtle)
     }
@@ -88,7 +88,7 @@ struct ProtocolVaultCardView: View {
           .stroke(FlareColors.borderSubtle, lineWidth: 1)
       )
     }
-    .buttonStyle(.plain)
+    .buttonStyle(.flarePress)
     .padding(.top, 20)
     .accessibilityLabel("View \(vault.name)")
   }

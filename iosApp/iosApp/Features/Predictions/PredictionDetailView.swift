@@ -311,7 +311,7 @@ struct PredictionDetailView: View {
               .stroke(isSelected ? FlareColors.positive : FlareColors.borderSubtle, lineWidth: 1)
           )
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.flarePress)
       }
 
       if event.markets.count > collapsedLimit {
@@ -334,7 +334,7 @@ struct PredictionDetailView: View {
           .background(FlareColors.surface)
           .clipShape(RoundedRectangle(cornerRadius: FlareRadius.md, style: .continuous))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.flarePress)
       }
     }
   }
@@ -406,7 +406,7 @@ struct PredictionDetailView: View {
       .background(FlareColors.surface)
       .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
-    .buttonStyle(.plain)
+    .buttonStyle(.flarePress)
   }
 }
 
@@ -435,7 +435,7 @@ private struct OutcomePriceButtonView: View {
             .stroke(selected ? accent : accent.opacity(0.45), lineWidth: 1)
         )
     }
-    .buttonStyle(.plain)
+    .buttonStyle(.flarePress)
     .disabled(!enabled)
   }
 }

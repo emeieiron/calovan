@@ -146,7 +146,7 @@ struct FundingAddressView: View {
               .stroke(FlareColors.borderDefault, lineWidth: 1)
           )
       }
-      .buttonStyle(.plain)
+      .buttonStyle(.flarePress)
       .accessibilityLabel("Copy wallet address")
     }
     .padding(.horizontal, 16)
@@ -338,7 +338,7 @@ private struct AccountOptionRow: View {
           .stroke(selected ? FlareColors.positive : FlareColors.borderSubtle, lineWidth: 1)
       )
     }
-    .buttonStyle(.plain)
+    .buttonStyle(.flarePress)
     .disabled(!enabled)
   }
 }

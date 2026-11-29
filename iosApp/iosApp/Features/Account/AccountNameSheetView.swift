@@ -33,7 +33,7 @@ struct AccountNameSheetView: View {
           }
           .padding(.vertical, 4)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.flarePress)
         .accessibilityLabel("Copy address")
 
         FlareTextField(
@@ -70,7 +70,7 @@ struct AccountNameSheetView: View {
               )
               .padding(.top, FlareSpacing.sm)
           }
-          .buttonStyle(.plain)
+          .buttonStyle(.flarePress)
           .disabled(editor.saving || editor.useDefault)
         }
 

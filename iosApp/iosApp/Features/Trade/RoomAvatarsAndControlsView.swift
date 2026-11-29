@@ -173,7 +173,7 @@ struct CompactMicButtonView: View {
         }
         .animation(.easeOut(duration: 0.16), value: muted)
     }
-    .buttonStyle(.plain)
+    .buttonStyle(.flarePress)
     .frame(minWidth: 44, minHeight: 44)
     .accessibilityLabel(muted ? "Unmute microphone" : "Mute microphone")
   }
@@ -270,7 +270,7 @@ struct RoomTradeCompoundButtonView: View {
           }
           .animation(.easeOut(duration: 0.16), value: micMuted)
       }
-      .buttonStyle(.plain)
+      .buttonStyle(.flarePress)
       .accessibilityLabel(micMuted ? "Unmute microphone" : "Mute microphone")
 
       Button(action: onTradeClick) {
@@ -286,7 +286,7 @@ struct RoomTradeCompoundButtonView: View {
           .contentShape(cutoutShape)
           .flareShimmer(active: working)
       }
-      .buttonStyle(.plain)
+      .buttonStyle(.flarePress)
       .disabled(!enabled || working)
       .padding(.leading, originX)
     }

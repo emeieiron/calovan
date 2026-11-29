@@ -118,7 +118,7 @@ struct OnboardingBackupStepView: View {
           .frame(maxWidth: .infinity, maxHeight: .infinity)
           .background(FlareColors.surface.opacity(0.88))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.flarePress)
         .disabled(state.busy)
         .accessibilityLabel("Reveal recovery phrase")
       }
@@ -318,7 +318,7 @@ private struct WordChoiceChip: View {
       .opacity(faded ? 0.4 : 1.0)
       .offset(x: shakeOffset)
     }
-    .buttonStyle(.plain)
+    .buttonStyle(.flarePress)
     .disabled(!enabled)
     .task(id: missed) {
       guard missed, !reduceMotion else {

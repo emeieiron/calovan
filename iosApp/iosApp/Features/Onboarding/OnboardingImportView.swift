@@ -163,7 +163,7 @@ struct OnboardingImportStepView: View {
                   .stroke(FlareColors.borderDefault, lineWidth: 1)
               )
           }
-          .buttonStyle(.plain)
+          .buttonStyle(.flarePress)
           .disabled(state.busy)
         } else {
           HStack(spacing: 6) {
@@ -176,7 +176,7 @@ struct OnboardingImportStepView: View {
                 .frame(width: 32, height: 32)
                 .background(Circle().fill(Color.clear))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.flarePress)
             .disabled(state.busy)
             .accessibilityLabel(secretVisible ? "Hide" : "Show")
 
@@ -188,7 +188,7 @@ struct OnboardingImportStepView: View {
                 .foregroundStyle(FlareColors.textSecondary)
                 .frame(width: 32, height: 32)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.flarePress)
             .disabled(state.busy)
             .accessibilityLabel("Clear")
           }

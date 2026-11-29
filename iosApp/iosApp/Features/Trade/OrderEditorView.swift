@@ -139,7 +139,7 @@ struct OrderEditorView: View {
                     .overlay(
                       Capsule().stroke(FlareColors.indicatorCyan.opacity(0.45), lineWidth: 1))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.flarePress)
                 .disabled(state.orderBusy)
               }
               .padding(.horizontal, 10)
@@ -199,7 +199,7 @@ struct OrderEditorView: View {
         if !isSpot && state.orderType != .twap {
           VStack(alignment: .leading, spacing: 10) {
             Button {
-              withAnimation(.easeInOut(duration: 0.2)) {
+              withAnimation(FlareMotion.move) {
                 exitsOpen.toggle()
               }
             } label: {
@@ -216,7 +216,7 @@ struct OrderEditorView: View {
               .frame(minHeight: 40)
               .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.flarePress)
             .disabled(state.orderBusy)
 
             if exitsOpen {

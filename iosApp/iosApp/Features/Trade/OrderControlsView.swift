@@ -31,7 +31,7 @@ struct LeverageControlView: View {
             }
 
             Button {
-              withAnimation(.easeInOut(duration: 0.2)) {
+              withAnimation(FlareMotion.move) {
                 scaleOpen.toggle()
               }
             } label: {
@@ -41,7 +41,7 @@ struct LeverageControlView: View {
                 .foregroundStyle(enabled ? FlareColors.positive : FlareColors.textDisabled)
                 .frame(minWidth: 40, minHeight: 32)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.flarePress)
             .disabled(!enabled)
             .accessibilityLabel("\(state.leverage)x leverage, toggle slider")
 
@@ -110,7 +110,7 @@ struct LeverageControlView: View {
         .frame(width: 34, height: 34)
         .contentShape(Rectangle())
     }
-    .buttonStyle(.plain)
+    .buttonStyle(.flarePress)
     .disabled(!enabled)
     .accessibilityLabel(label)
   }
@@ -156,7 +156,7 @@ private struct LeverageScaleView: View {
               .monospacedDigit()
               .foregroundStyle(stop == value ? FlareColors.positive : FlareColors.textTertiary)
           }
-          .buttonStyle(.plain)
+          .buttonStyle(.flarePress)
           .disabled(!enabled)
         }
       }
@@ -211,7 +211,7 @@ struct RiskSizingRowView: View {
         .clipShape(Capsule())
         .overlay(Capsule().stroke(FlareColors.borderSubtle, lineWidth: 1))
     }
-    .buttonStyle(.plain)
+    .buttonStyle(.flarePress)
     .disabled(!enabled)
   }
 }

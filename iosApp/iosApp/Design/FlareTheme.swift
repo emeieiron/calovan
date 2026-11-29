@@ -42,11 +42,20 @@ enum FlareRadius {
   static let xl: CGFloat = 24
 }
 
+/// Motion rules: UI stays under 300 ms, nothing eases in, and anything a gesture can interrupt
+/// is a spring so it keeps its velocity.
 enum FlareMotion {
-  static let microInteraction: Double = 0.12
-  static let panelTransition: Double = 0.20
-  static let chartTransition: Double = 0.24
-  static let numericFlash: Double = 0.14
+  /// Strong ease-out for things appearing or leaving: it starts fast, so the change reads as instant.
+  static func enter(_ duration: Double = 0.2) -> Animation {
+    .timingCurve(0.23, 1, 0.32, 1, duration: duration)
+  }
+
+  /// For things already on screen that move or resize. A spring, so a second tap mid-flight
+  /// retargets smoothly instead of restarting.
+  static let move = Animation.spring(duration: 0.28, bounce: 0)
+
+  /// Release after a press or a drag.
+  static let settle = Animation.spring(duration: 0.24, bounce: 0)
 }
 
 enum FlareTypography {

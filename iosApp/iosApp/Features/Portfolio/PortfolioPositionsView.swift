@@ -73,7 +73,7 @@ struct PositionRowView: View {
       .padding(.vertical, 16)
       .contentShape(Rectangle())
     }
-    .buttonStyle(.plain)
+    .buttonStyle(.flareRowPress)
     .disabled(!enabled)
     .accessibilityLabel("Manage \(symbol) position")
   }
@@ -139,7 +139,7 @@ struct HoldingRowView: View {
       .padding(.vertical, 16)
       .contentShape(Rectangle())
     }
-    .buttonStyle(.plain)
+    .buttonStyle(.flareRowPress)
     .disabled(!enabled)
   }
 }
@@ -176,7 +176,7 @@ struct PredictionPositionPortfolioRowView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(Rectangle())
       }
-      .buttonStyle(.plain)
+      .buttonStyle(.flareRowPress)
 
       VStack(alignment: .trailing, spacing: 6) {
         if position.claimable && !position.claimed {

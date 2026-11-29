@@ -48,7 +48,7 @@ struct TradeSurfaceLayoutView<Context: View, Body: View, ActionBar: View>: View 
               .onChanged { value in
                 guard pullEnabled, value.translation.height > 0 else { return }
                 if abs(value.translation.height) > abs(value.translation.width) {
-                  pullOffset = min(140, value.translation.height * 0.55)
+                  pullOffset = rubberBand(value.translation.height, limit: 220, coefficient: 0.8)
                 }
               }
               .onEnded { value in
@@ -60,7 +60,7 @@ struct TradeSurfaceLayoutView<Context: View, Body: View, ActionBar: View>: View 
                   pullOffset = 0
                   onPullReturn()
                 } else {
-                  withAnimation(.spring(response: 0.28, dampingFraction: 0.85)) {
+                  withAnimation(FlareMotion.settle) {
                     pullOffset = 0
                   }
                 }
@@ -82,12 +82,13 @@ struct TradeSurfaceLayoutView<Context: View, Body: View, ActionBar: View>: View 
             }
           )
       }
-      .animation(.easeInOut(duration: 0.28), value: stage)
+      .animation(FlareMotion.move, value: stage)
     }
   }
 }
 
 struct TradeMarketContextView<RoomOverlay: View>: View {
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
   let state: TradeUiState
   let assets: [String: AssetMetadata]
   let stage: TradeStage
@@ -139,7 +140,7 @@ struct TradeMarketContextView<RoomOverlay: View>: View {
             }
             .padding(.horizontal, 24)
             .frame(height: 62)
-            .transition(.opacity.combined(with: .move(edge: .top)))
+            .transition(.flareSlide(.top, reduceMotion: reduceMotion))
           }
 
           HStack(alignment: .center, spacing: 8) {
@@ -220,7 +221,7 @@ struct TradeMarketContextView<RoomOverlay: View>: View {
           .frame(maxWidth: .infinity, maxHeight: .infinity)
           .clipped()
         }
-        .animation(.easeOut(duration: 0.22), value: expanded)
+        .animation(FlareMotion.move, value: expanded)
       }
       .task(id: state.quoteUpdatedAtMs?.int64Value) {
         while !Task.isCancelled {

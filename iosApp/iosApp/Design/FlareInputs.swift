@@ -69,7 +69,7 @@ struct FlareTextField: View {
                   .stroke(FlareColors.borderDefault, lineWidth: 1)
               )
           }
-          .buttonStyle(.plain)
+          .buttonStyle(.flarePress)
           .disabled(!enabled)
         } else if let trailingSystemImage {
           Button {
@@ -79,7 +79,7 @@ struct FlareTextField: View {
               .font(.system(size: 16))
               .foregroundStyle(FlareColors.textSecondary)
           }
-          .buttonStyle(.plain)
+          .buttonStyle(.flarePress)
         }
       }
       .padding(.horizontal, 14)
@@ -190,7 +190,7 @@ struct FlareAmountField: View {
               .background(FlareColors.positiveMuted)
               .clipShape(Capsule())
           }
-          .buttonStyle(.plain)
+          .buttonStyle(.flarePress)
           .disabled(!enabled)
         }
       }

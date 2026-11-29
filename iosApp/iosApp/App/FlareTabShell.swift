@@ -175,7 +175,7 @@ struct ActiveRoomPill: View {
         .frame(maxHeight: .infinity)
         .contentShape(Rectangle())
       }
-      .buttonStyle(.plain)
+      .buttonStyle(.flarePress)
 
       Button(action: onToggleMic) {
         Image(systemName: room.micMuted ? "mic.slash.fill" : "mic.fill")
@@ -185,7 +185,7 @@ struct ActiveRoomPill: View {
           .background(room.micMuted ? FlareColors.elevated : FlareColors.positive, in: Circle())
           .contentTransition(.symbolEffect(.replace))
       }
-      .buttonStyle(.plain)
+      .buttonStyle(.flarePress)
       .sensoryFeedback(.impact(weight: .light), trigger: room.micMuted)
       .accessibilityLabel(room.micMuted ? "Unmute microphone" : "Mute microphone")
     }

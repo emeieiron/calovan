@@ -46,7 +46,7 @@ struct SwipeActionRowView<Content: View>: View {
             }
             .onEnded { value in
               let triggered = enabled && (-offsetX >= threshold || value.velocity.width < -1500)
-              withAnimation(.spring(response: 0.28, dampingFraction: 0.8)) {
+              withAnimation(FlareMotion.settle) {
                 offsetX = 0
                 armed = false
               }

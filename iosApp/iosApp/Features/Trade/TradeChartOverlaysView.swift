@@ -354,7 +354,7 @@ struct TradeChartOverlaysView: View {
         .clipShape(Capsule())
         .overlay(Capsule().stroke(FlareColors.borderDefault, lineWidth: 1))
     }
-    .buttonStyle(.plain)
+    .buttonStyle(.flarePress)
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     .padding(.top, 6)
   }

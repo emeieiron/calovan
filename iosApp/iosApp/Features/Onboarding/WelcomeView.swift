@@ -56,7 +56,7 @@ struct WelcomeView: View {
                   .foregroundStyle(FlareColors.textPrimary)
                   .frame(width: 40, height: 40)
               }
-              .buttonStyle(.plain)
+              .buttonStyle(.flarePress)
               .accessibilityLabel("Back")
             }
             Text("flare")

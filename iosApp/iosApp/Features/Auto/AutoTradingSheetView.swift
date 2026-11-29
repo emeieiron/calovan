@@ -381,7 +381,7 @@ struct AutoTradingSheetView: View {
       .background(FlareColors.elevated)
       .clipShape(RoundedRectangle(cornerRadius: FlareRadius.md, style: .continuous))
     }
-    .buttonStyle(.plain)
+    .buttonStyle(.flarePress)
   }
 
   private func activityRow(_ event: AutoActivity) -> some View {

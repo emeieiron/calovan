@@ -149,7 +149,7 @@ struct AccountView: View {
               .frame(width: 44, height: 44)
               .contentShape(Rectangle())
           }
-          .buttonStyle(.plain)
+          .buttonStyle(.flarePress)
           .accessibilityLabel("Settings")
         }
 
@@ -265,7 +265,7 @@ struct AccountView: View {
         }
         .contentShape(Rectangle())
       }
-      .buttonStyle(.plain)
+      .buttonStyle(.flarePress)
       .disabled(!canSwitch)
 
       if let onRenameWallet {
@@ -277,7 +277,7 @@ struct AccountView: View {
             .background(FlareColors.elevated)
             .clipShape(Circle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.flarePress)
         .accessibilityLabel("Rename wallet")
       }
     }
@@ -304,7 +304,7 @@ struct AccountView: View {
             .font(.system(size: 13, weight: .medium))
             .foregroundStyle(FlareColors.textSecondary)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.flarePress)
         .accessibilityLabel("Refresh wallet balances")
       }
 
@@ -364,7 +364,7 @@ struct AccountView: View {
             }
             .foregroundStyle(FlareColors.positive)
           }
-          .buttonStyle(.plain)
+          .buttonStyle(.flarePress)
           .disabled(state.creatingSubaccount)
         }
       }
@@ -421,7 +421,7 @@ struct AccountView: View {
                 }
                 .contentShape(Rectangle())
               }
-              .buttonStyle(.plain)
+              .buttonStyle(.flareRowPress)
 
               if let profileId = activeProfile?.id {
                 Button {
@@ -434,7 +434,7 @@ struct AccountView: View {
                     .foregroundStyle(FlareColors.textSecondary)
                     .frame(width: 32, height: 32)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.flarePress)
                 .accessibilityLabel("Rename \(displayName)")
               }
             }
@@ -490,7 +490,7 @@ private struct WalletSwitcherSheetView: View {
             .background(FlareColors.elevated)
             .clipShape(RoundedRectangle(cornerRadius: FlareRadius.md, style: .continuous))
           }
-          .buttonStyle(.plain)
+          .buttonStyle(.flarePress)
         }
 
         FlareButton(

@@ -49,3 +49,16 @@ extension View {
     }
   }
 }
+
+/// Drag distance with friction that grows toward `limit`, like a scroll view pulled past its end.
+func rubberBand(_ offset: CGFloat, limit: CGFloat, coefficient: CGFloat = 0.55) -> CGFloat {
+  guard offset > 0 else { return 0 }
+  return limit * (1 - 1 / (offset * coefficient / limit + 1))
+}
+
+extension AnyTransition {
+  /// Slides in from an edge while fading; with Reduce Motion on, it only fades.
+  static func flareSlide(_ edge: Edge, reduceMotion: Bool) -> AnyTransition {
+    reduceMotion ? .opacity : .opacity.combined(with: .move(edge: edge))
+  }
+}
