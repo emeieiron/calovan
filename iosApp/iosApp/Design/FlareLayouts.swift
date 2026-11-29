@@ -241,6 +241,8 @@ struct MarketListRowView: View {
   let positive: Bool
   let favorite: Bool
   var badgeText: String? = nil
+  /// Off when the list is filtered to one kind, where "· Equity" on every row says nothing.
+  var showsKind = true
   let onClick: () -> Void
   let onFavorite: () -> Void
 
@@ -263,7 +265,7 @@ struct MarketListRowView: View {
                 InstrumentBadge(text: badgeText)
               }
             }
-            Text(asset.detailLabel())
+            Text(showsKind ? asset.detailLabel() : asset.name)
               .font(FlareTypography.labelSmall)
               .foregroundStyle(FlareColors.textSecondary)
               .lineLimit(1)

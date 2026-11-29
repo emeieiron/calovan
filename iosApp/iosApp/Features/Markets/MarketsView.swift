@@ -43,6 +43,8 @@ struct MarketsView: View {
   )
   @State private var prefs: FlarePreferences? = nil
   @State private var selectedPageIndex: Int = 0
+  /// The category each mode is narrowed to; a missing entry means All.
+  @State private var categories: [MarketInstrumentFilter: String] = [:]
   @State private var pager = PagerProgress()
   @State private var showJoinRoomSheet = false
   @State private var joiningRoom = false
@@ -86,14 +88,13 @@ struct MarketsView: View {
     )
   }
 
-  private var sequence: [MarketPageKey] {
-    state.pageSequence
+  private var instruments: [MarketInstrumentFilter] {
+    state.availableInstruments
   }
 
-  private var currentKey: MarketPageKey? {
-    guard !sequence.isEmpty else { return nil }
-    let safeIndex = max(0, min(sequence.count - 1, selectedPageIndex))
-    return sequence[safeIndex]
+  private var currentInstrument: MarketInstrumentFilter {
+    guard !instruments.isEmpty else { return state.selectedInstrument }
+    return instruments[max(0, min(instruments.count - 1, selectedPageIndex))]
   }
 
   /// The page the pager rests on. Reading it as optional lets a swipe report nil mid-flight
@@ -105,18 +106,33 @@ struct MarketsView: View {
     )
   }
 
-  private var currentInstrument: MarketInstrumentFilter {
-    currentKey?.instrument ?? state.selectedInstrument
+  /// The categories a mode can narrow to, in the order the view model pages them.
+  private func categoryOptions(_ instrument: MarketInstrumentFilter) -> [String] {
+    state.pageSequence.compactMap { key in
+      key.instrument == instrument && !key.favoritesOnly ? key.category : nil
+    }
+  }
+
+  /// Watchlisted markets are pinned inside every list, so no page is watchlist-only.
+  private func pageKey(_ instrument: MarketInstrumentFilter) -> MarketPageKey {
+    MarketPageKey(instrument: instrument, favoritesOnly: false, category: categories[instrument])
+  }
+
+  private func showCurrentPage() {
+    holder.viewModel.onIntent(intent: MarketsIntentShowPage(key: pageKey(currentInstrument)))
+  }
+
+  private func selectCategory(_ category: String?, for instrument: MarketInstrumentFilter) {
+    withAnimation(FlareMotion.enter()) {
+      categories[instrument] = category
+    }
+    holder.viewModel.onIntent(intent: MarketsIntentShowPage(key: pageKey(instrument)))
   }
 
   var body: some View {
     VStack(spacing: 0) {
-      topHeader
-      if !state.searching {
-        filterControls
-      }
-
       if state.searching {
+        searchHeader
         MarketSearchResultsView(
           state: state,
           onIntent: holder.viewModel.onIntent,
@@ -125,16 +141,30 @@ struct MarketsView: View {
         )
         .padding(.horizontal, 24)
       } else {
+        MarketsModeHeader(
+          instruments: instruments,
+          pager: pager,
+          onSelect: { index in
+            withAnimation(FlareMotion.move) {
+              selectedPageIndex = index
+            }
+          },
+          onJoinRoom: {
+            joinRoomError = nil
+            showJoinRoomSheet = true
+          },
+          onSearch: { holder.viewModel.onIntent(intent: MarketsIntentOpenSearch.shared) }
+        )
         if let banner = recentRoom {
           recentRoomBanner(banner)
         }
-        if !sequence.isEmpty {
+        if !state.pageSequence.isEmpty {
           // A SwiftUI paging scroll view rather than a page-style TabView: that one is a UIKit page
           // controller, which freezes halfway when its pages update during a programmatic move.
           ScrollView(.horizontal) {
             LazyHStack(spacing: 0) {
-              ForEach(Array(sequence.enumerated()), id: \.offset) { index, pageKey in
-                pageView(for: pageKey)
+              ForEach(Array(instruments.enumerated()), id: \.offset) { index, instrument in
+                pageView(for: instrument)
                   .containerRelativeFrame(.horizontal)
                   .id(index)
               }
@@ -149,13 +179,13 @@ struct MarketsView: View {
           } action: { _, position in
             pager.position = position
           }
-          .onChange(of: selectedPageIndex) { _, idx in
-            guard idx >= 0, idx < sequence.count else { return }
-            holder.viewModel.onIntent(intent: MarketsIntentShowPage(key: sequence[idx]))
+          .onChange(of: selectedPageIndex) { _, _ in
+            showCurrentPage()
           }
         }
       }
     }
+    .sensoryFeedback(.selection, trigger: selectedPageIndex)
     .background(FlareColors.canvas)
     .sheet(isPresented: $showJoinRoomSheet) {
       JoinRoomSheetView(
@@ -178,10 +208,13 @@ struct MarketsView: View {
             let wasEmpty = state.pageSequence.isEmpty
             state = newState
             if wasEmpty && !newState.pageSequence.isEmpty {
-              let target = newState.currentKey(instrument: newState.selectedInstrument)
-              if let idx = newState.pageSequence.firstIndex(of: target) {
-                selectedPageIndex = idx
+              if let index = newState.availableInstruments.firstIndex(of: newState.selectedInstrument) {
+                selectedPageIndex = index
               }
+              if !newState.favoritesOnly, let category = newState.selectedCategory {
+                categories[newState.selectedInstrument] = category
+              }
+              showCurrentPage()
             }
           }
         }
@@ -198,87 +231,26 @@ struct MarketsView: View {
     }
   }
 
-  @ViewBuilder
-  private var topHeader: some View {
-    if state.searching {
-      HStack(spacing: 8) {
-        FlareSearchField(
-          query: Binding(
-            get: { state.query },
-            set: { holder.viewModel.onIntent(intent: MarketsIntentSearch(value: $0)) }
-          ),
-          placeholder: "Search all markets",
-          autoFocus: true
-        )
-        Button("Cancel") {
-          dismissKeyboard()
-          holder.viewModel.onIntent(intent: MarketsIntentCloseSearch.shared)
-        }
-        .font(FlareTypography.labelLarge)
-        .foregroundStyle(FlareColors.positive)
+  private var searchHeader: some View {
+    HStack(spacing: 8) {
+      FlareSearchField(
+        query: Binding(
+          get: { state.query },
+          set: { holder.viewModel.onIntent(intent: MarketsIntentSearch(value: $0)) }
+        ),
+        placeholder: "Search all markets",
+        autoFocus: true
+      )
+      Button("Cancel") {
+        dismissKeyboard()
+        holder.viewModel.onIntent(intent: MarketsIntentCloseSearch.shared)
       }
-      .padding(.horizontal, 24)
-      .padding(.top, 12)
-      .padding(.bottom, 16)
-    } else {
-      HStack(alignment: .center) {
-        Text("Markets")
-          .font(FlareTypography.headlineMedium)
-          .foregroundStyle(FlareColors.textPrimary)
-        Spacer()
-        HStack(spacing: 4) {
-          Button {
-            joinRoomError = nil
-            showJoinRoomSheet = true
-          } label: {
-            Image(systemName: "person.2.wave.2")
-              .font(.system(size: 18))
-              .foregroundStyle(FlareColors.textPrimary)
-              .frame(width: 48, height: 48)
-          }
-          .buttonStyle(.flarePress)
-          .accessibilityLabel("Join live room")
-
-          Button {
-            holder.viewModel.onIntent(intent: MarketsIntentOpenSearch.shared)
-          } label: {
-            Image(systemName: "magnifyingglass")
-              .font(.system(size: 18))
-              .foregroundStyle(FlareColors.textPrimary)
-              .frame(width: 48, height: 48)
-          }
-          .buttonStyle(.flarePress)
-          .accessibilityLabel("Search markets")
-        }
-      }
-      .padding(.leading, 24)
-      .padding(.trailing, 12)
-      .padding(.top, 16)
-      .padding(.bottom, 12)
+      .font(FlareTypography.labelLarge)
+      .foregroundStyle(FlareColors.positive)
     }
-  }
-
-  private var filterControls: some View {
-    MarketsFilterBar(
-      sequence: sequence,
-      instruments: state.availableInstruments,
-      currentInstrument: currentInstrument,
-      currentKey: currentKey,
-      pager: pager,
-      onSelectPage: { index in
-        withAnimation(FlareMotion.move) {
-          selectedPageIndex = index
-        }
-      },
-      onSelectInstrument: { instrument in
-        let target = state.currentKey(instrument: instrument)
-        if let index = sequence.firstIndex(of: target) {
-          withAnimation(FlareMotion.move) {
-            selectedPageIndex = index
-          }
-        }
-      }
-    )
+    .padding(.horizontal, 24)
+    .padding(.top, 12)
+    .padding(.bottom, 16)
   }
 
   private func recentRoomBanner(_ banner: RecentRoomBannerModel) -> some View {
@@ -332,29 +304,39 @@ struct MarketsView: View {
   }
 
   @ViewBuilder
-  private func pageView(for key: MarketPageKey) -> some View {
-    if key.instrument == .predictions {
-      let category = PredictionCategory.companion.fromTag(raw: key.category)
-      let events =
-        key.category == nil
-        ? state.predictions.events
-        : state.predictions.events.filter { $0.category == category }
-      let title = key.category == nil ? "All predictions" : category.label
+  private func pageView(for instrument: MarketInstrumentFilter) -> some View {
+    let options = categoryOptions(instrument)
+    let category = categories[instrument]
+    // One category is no choice at all, so the filter appears only where it narrows something.
+    let menu =
+      options.count >= 2
+      ? MarketCategoryMenu(
+        options: options,
+        selected: category,
+        onSelect: { selectCategory($0, for: instrument) }
+      ) : nil
+
+    if instrument == .predictions {
+      let tag = PredictionCategory.companion.fromTag(raw: category)
       PredictionEventsPageView(
-        events: events,
+        events: category == nil
+          ? state.predictions.events
+          : state.predictions.events.filter { $0.category == tag },
         loading: state.predictions.loading,
         offline: state.predictions.error != nil,
-        title: title,
+        showsCategory: category == nil,
+        categoryMenu: menu,
         onPredictionClick: onPredictionClick
       )
     } else {
-      let quotes = state.pageQuotes[key] ?? []
-      MarketPageContentView(
-        quotes: quotes,
+      MarketQuotesPageView(
+        quotes: state.pageQuotes[pageKey(instrument)] ?? [],
         loading: state.loading,
         offline: state.error != nil,
         assets: state.assets,
-        key: key,
+        // A mode with a single category would repeat it on every row.
+        showsKind: category == nil && options.count >= 2,
+        categoryMenu: menu,
         onToggleFavorite: { address in
           holder.viewModel.onIntent(intent: MarketsIntentToggleFavorite(marketAddress: address))
         },
@@ -404,54 +386,69 @@ struct MarketsView: View {
   }
 }
 
-private struct MarketPageContentView: View {
+/// One mode's markets. Watchlisted ones are pinned above a hairline; the rest follow.
+private struct MarketQuotesPageView: View {
   let quotes: [MarketQuote]
   let loading: Bool
   let offline: Bool
   let assets: [String: AssetMetadata]
-  let key: MarketPageKey
+  /// Off once a category is chosen, where every row would repeat it.
+  let showsKind: Bool
+  let categoryMenu: MarketCategoryMenu?
   let onToggleFavorite: (String) -> Void
   let onMarketClick: (String) -> Void
 
-  private var title: String {
-    MarketsViewModelKt.marketSectionTitle(favoritesOnly: key.favoritesOnly, category: key.category)
-  }
+  @Environment(\.displayScale) private var displayScale
 
   var body: some View {
+    let pinned = quotes.filter(\.favorite)
+    let rest = quotes.filter { !$0.favorite }
+
     if loading && quotes.isEmpty {
       VStack(alignment: .leading, spacing: 0) {
-        MarketSectionHeaderView(title: title, showPriceLabel: true)
+        categoryMenu
         MarketListSkeletonView()
         Spacer()
       }
       .padding(.horizontal, 24)
     } else if quotes.isEmpty {
-      EmptyStateView(
-        title: offline
-          ? "Market data unavailable"
-          : (key.favoritesOnly ? "Your watchlist starts here" : "No markets here yet"),
-        message: offline
-          ? ""
-          : (key.favoritesOnly
-            ? "Tap the star beside a market to follow it here." : "Swipe to see other markets.")
-      )
+      VStack(alignment: .leading, spacing: 0) {
+        categoryMenu.padding(.horizontal, 24)
+        EmptyStateView(
+          title: offline ? "Market data unavailable" : "No markets here yet",
+          message: offline ? "" : "Swipe to see other markets."
+        )
+      }
     } else {
       ScrollView(showsIndicators: false) {
-        LazyVStack(spacing: 0) {
-          MarketSectionHeaderView(title: title, showPriceLabel: true)
-          ForEach(quotes, id: \.market.id) { quote in
-            let metadata = assets[AssetCatalogRepositoryKt.assetKey(symbol: quote.market.symbol)]
-            MarketQuoteRowView(
-              quote: quote,
-              asset: metadata,
-              onToggleFavorite: onToggleFavorite,
-              onMarketClick: onMarketClick
-            )
+        LazyVStack(alignment: .leading, spacing: 0) {
+          categoryMenu
+          ForEach(pinned, id: \.market.id, content: row)
+          if !pinned.isEmpty && !rest.isEmpty {
+            Rectangle()
+              .fill(FlareColors.borderSubtle)
+              .frame(height: 1 / displayScale)
+              .padding(.vertical, 6)
           }
+          ForEach(rest, id: \.market.id, content: row)
         }
         .padding(.horizontal, 24)
+        .padding(.top, categoryMenu == nil ? 4 : 0)
+        // A starred market slides up into the pinned group instead of jumping there.
+        .animation(FlareMotion.move, value: pinned.map(\.market.id))
       }
     }
+  }
+
+  private func row(_ quote: MarketQuote) -> some View {
+    MarketQuoteRowView(
+      quote: quote,
+      asset: assets[AssetCatalogRepositoryKt.assetKey(symbol: quote.market.symbol)],
+      showsKindBadge: false,
+      showsKind: showsKind,
+      onToggleFavorite: onToggleFavorite,
+      onMarketClick: onMarketClick
+    )
   }
 }
 
@@ -459,33 +456,41 @@ private struct PredictionEventsPageView: View {
   let events: [PredictionEvent]
   let loading: Bool
   let offline: Bool
-  let title: String
+  /// Off once a category is chosen, where every row would repeat it.
+  let showsCategory: Bool
+  let categoryMenu: MarketCategoryMenu?
   let onPredictionClick: (_ eventId: String, _ marketId: String?) -> Void
 
   var body: some View {
     if loading && events.isEmpty {
       VStack(alignment: .leading, spacing: 0) {
-        MarketSectionHeaderView(title: title, showPriceLabel: false)
+        categoryMenu
         MarketListSkeletonView()
         Spacer()
       }
       .padding(.horizontal, 24)
     } else if events.isEmpty {
-      EmptyStateView(
-        title: offline ? "Predictions unavailable" : "No active events yet",
-        message: offline ? "" : "Try another category or search."
-      )
+      VStack(alignment: .leading, spacing: 0) {
+        categoryMenu.padding(.horizontal, 24)
+        EmptyStateView(
+          title: offline ? "Predictions unavailable" : "No active events yet",
+          message: offline ? "" : "Try another category or search."
+        )
+      }
     } else {
       ScrollView(showsIndicators: false) {
-        LazyVStack(spacing: 0) {
-          MarketSectionHeaderView(title: title, showPriceLabel: false)
+        LazyVStack(alignment: .leading, spacing: 0) {
+          categoryMenu
           ForEach(events, id: \.eventId) { event in
-            PredictionEventRowView(event: event, onPredictionClick: onPredictionClick)
-            Divider().overlay(FlareColors.borderSubtle)
+            PredictionEventRowView(
+              event: event,
+              showsCategory: showsCategory,
+              onPredictionClick: onPredictionClick
+            )
           }
         }
         .padding(.horizontal, 24)
-        .padding(.vertical, 4)
+        .padding(.top, categoryMenu == nil ? 4 : 0)
       }
     }
   }
@@ -579,77 +584,120 @@ private struct MarketSearchResultsView: View {
 }
 
 /// The pager's live scroll position in pages, such as 1.4 while swiping from the second page to
-/// the third. Only the filter bar reads it, so the pages don't re-render on every frame.
+/// the third. Only the header reads it, so the pages don't re-render on every frame.
 @MainActor
 @Observable
 final class PagerProgress {
   var position: CGFloat = 0
 }
 
-/// The instrument segments and category chips. Their thumbs follow the pager as it scrolls, so a
-/// swipe drags the selection along with the finger instead of jumping when the page settles.
-private struct MarketsFilterBar: View {
-  let sequence: [MarketPageKey]
+/// The modes as plain type: the active one at full white, the others at 35%. Brightness follows
+/// the pager, so a swipe hands it from one word to the next.
+private struct MarketsModeHeader: View {
   let instruments: [MarketInstrumentFilter]
-  let currentInstrument: MarketInstrumentFilter
-  let currentKey: MarketPageKey?
   let pager: PagerProgress
-  let onSelectPage: (Int) -> Void
-  let onSelectInstrument: (MarketInstrumentFilter) -> Void
+  let onSelect: (Int) -> Void
+  let onJoinRoom: () -> Void
+  let onSearch: () -> Void
 
   var body: some View {
-    let chips = sequence.filter { $0.instrument == currentInstrument }
-    let firstChipPage = sequence.firstIndex { $0.instrument == currentInstrument } ?? 0
+    HStack(alignment: .center, spacing: 0) {
+      // The largest size that fits the row, so narrow phones keep all modes on one line.
+      ViewThatFits(in: .horizontal) {
+        tabs(size: 28)
+        tabs(size: 26)
+        tabs(size: 24)
+        tabs(size: 22)
+      }
+      Spacer(minLength: 8)
+      iconButton("person.2.wave.2", label: "Join live room", action: onJoinRoom)
+      iconButton("magnifyingglass", label: "Search markets", action: onSearch)
+    }
+    .padding(.leading, 24)
+    .padding(.trailing, 10)
+    .padding(.top, 16)
+    .padding(.bottom, 8)
+  }
 
-    VStack(spacing: 4) {
-      FlareSegmentedControl(
-        options: instruments,
-        selected: currentInstrument,
-        label: { instrument in
-          switch instrument {
-          case .perpetuals: "Perpetuals"
-          case .spot: "Spot"
-          case .predictions: "Predictions"
-          }
-        },
-        onSelect: onSelectInstrument,
-        position: segmentPosition
-      )
-      .padding(.horizontal, 24)
-
-      FlareFilterChipsView(
-        labels: chips.map(Self.chipLabel),
-        selectedIndex: currentKey.flatMap { chips.firstIndex(of: $0) } ?? 0,
-        onSelect: { chipIndex in
-          guard chipIndex >= 0, chipIndex < chips.count,
-            let index = sequence.firstIndex(of: chips[chipIndex])
-          else { return }
-          onSelectPage(index)
-        },
-        position: min(max(pager.position - CGFloat(firstChipPage), 0), CGFloat(max(0, chips.count - 1)))
-      )
+  private func tabs(size: CGFloat) -> some View {
+    HStack(alignment: .firstTextBaseline, spacing: size * 0.6) {
+      ForEach(Array(instruments.enumerated()), id: \.offset) { index, instrument in
+        let emphasis = max(0, 1 - abs(pager.position - CGFloat(index)))
+        Button {
+          onSelect(index)
+        } label: {
+          Text(Self.title(instrument))
+            .font(FlareTypography.interFont(size: size, weight: .medium))
+            .foregroundStyle(FlareColors.textPrimary)
+            .opacity(0.35 + 0.65 * emphasis)
+            .fixedSize()
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.flarePress)
+        .accessibilityAddTraits(emphasis > 0.5 ? .isSelected : [])
+      }
     }
   }
 
-  /// Between two pages of different instruments, the segment thumb sits between their segments.
-  private var segmentPosition: CGFloat? {
-    guard !sequence.isEmpty else { return nil }
-    let last = sequence.count - 1
-    let position = min(max(pager.position, 0), CGFloat(last))
-    let lower = Int(position.rounded(.down))
-    let upper = min(lower + 1, last)
-    guard let from = instruments.firstIndex(of: sequence[lower].instrument),
-      let to = instruments.firstIndex(of: sequence[upper].instrument)
-    else { return nil }
-    let progress = position - CGFloat(lower)
-    return CGFloat(from) + CGFloat(to - from) * progress
+  private func iconButton(_ symbol: String, label: String, action: @escaping () -> Void)
+    -> some View
+  {
+    Button(action: action) {
+      Image(systemName: symbol)
+        .font(.system(size: 18))
+        .foregroundStyle(FlareColors.textPrimary)
+        .frame(width: 40, height: 44)
+        .contentShape(Rectangle())
+    }
+    .buttonStyle(.flarePress)
+    .accessibilityLabel(label)
   }
 
-  private static func chipLabel(_ key: MarketPageKey) -> String {
-    if key.favoritesOnly { return "Watchlist" }
-    if let category = key.category {
-      return MarketsViewModelKt.marketCategoryLabel(category: category)
+  private static func title(_ instrument: MarketInstrumentFilter) -> String {
+    switch instrument {
+    case .perpetuals: "Perps"
+    case .spot: "Spot"
+    case .predictions: "Predictions"
     }
-    return "All"
+  }
+}
+
+/// The category filter as quiet text, "All ⌄", opening the system menu.
+private struct MarketCategoryMenu: View {
+  let options: [String]
+  let selected: String?
+  let onSelect: (String?) -> Void
+
+  var body: some View {
+    Menu {
+      Picker(
+        "Category",
+        selection: Binding(
+          get: { selected ?? "" },
+          set: { onSelect($0.isEmpty ? nil : $0) }
+        )
+      ) {
+        Text("All").tag("")
+        ForEach(options, id: \.self) { option in
+          Text(Self.label(option)).tag(option)
+        }
+      }
+    } label: {
+      HStack(spacing: 4) {
+        Text(selected.map(Self.label) ?? "All")
+          .font(FlareTypography.labelLarge)
+        Image(systemName: "chevron.down")
+          .font(.system(size: 11, weight: .semibold))
+      }
+      .foregroundStyle(FlareColors.textSecondary)
+      .padding(.vertical, 10)
+      .contentShape(Rectangle())
+    }
+    .menuIndicator(.hidden)
+    .sensoryFeedback(.selection, trigger: selected)
+  }
+
+  private static func label(_ category: String) -> String {
+    MarketsViewModelKt.marketCategoryLabel(category: category)
   }
 }

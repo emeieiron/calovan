@@ -26,6 +26,9 @@ struct MarketSectionHeaderView: View {
 struct MarketQuoteRowView: View {
   let quote: MarketQuote
   let asset: AssetMetadata?
+  /// Off on a page that is all one kind, where a SPOT badge on every row says nothing.
+  var showsKindBadge = true
+  var showsKind = true
   let onToggleFavorite: (String) -> Void
   let onMarketClick: (String) -> Void
 
@@ -37,7 +40,8 @@ struct MarketQuoteRowView: View {
       delta: MarketsRepositoryKt.formatPercent(value: quote.changePercent24h),
       positive: quote.changePercent24h >= 0,
       favorite: quote.favorite,
-      badgeText: quote.market.kind == .spot ? "SPOT" : nil,
+      badgeText: showsKindBadge && quote.market.kind == .spot ? "SPOT" : nil,
+      showsKind: showsKind,
       onClick: { onMarketClick(address) },
       onFavorite: { onToggleFavorite(address) }
     )
@@ -46,6 +50,8 @@ struct MarketQuoteRowView: View {
 
 struct PredictionEventRowView: View {
   let event: PredictionEvent
+  /// Off once the list is filtered to one category, where every row would repeat it.
+  var showsCategory = true
   let onPredictionClick: (_ eventId: String, _ marketId: String?) -> Void
 
   var body: some View {
@@ -61,13 +67,17 @@ struct PredictionEventRowView: View {
                 .fill(FlareColors.positive)
                 .frame(width: 6, height: 6)
             }
-            Text(event.category.label)
-              .font(FlareTypography.labelSmall)
-              .foregroundStyle(FlareColors.textSecondary)
-            if event.volumeUsd > 0 {
-              Text("· Vol \(PredictionModelsKt.formatCompactUsd(amount: event.volumeUsd))")
+            if showsCategory {
+              Text(event.category.label)
                 .font(FlareTypography.labelSmall)
-                .foregroundStyle(FlareColors.textTertiary)
+                .foregroundStyle(FlareColors.textSecondary)
+            }
+            if event.volumeUsd > 0 {
+              Text(
+                "\(showsCategory ? "· " : "")Vol \(PredictionModelsKt.formatCompactUsd(amount: event.volumeUsd))"
+              )
+              .font(FlareTypography.labelSmall)
+              .foregroundStyle(FlareColors.textTertiary)
             }
           }
 
@@ -91,10 +101,6 @@ struct PredictionEventRowView: View {
               .font(FlareTypography.labelLarge)
               .monospacedDigit()
               .foregroundStyle(FlareColors.positive)
-              .padding(.horizontal, 8)
-              .padding(.vertical, 4)
-              .background(FlareColors.elevated)
-              .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
 
             Text("NO \(PredictionModelsKt.formatPredictionCents(priceUsd: primary.noPriceUsd))")
               .font(FlareTypography.labelSmall)

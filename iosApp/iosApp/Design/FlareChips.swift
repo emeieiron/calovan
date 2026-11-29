@@ -65,9 +65,6 @@ struct FlareSegmentedControl<Option: Hashable>: View {
   let selected: Option
   let label: (Option) -> String
   let onSelect: (Option) -> Void
-  /// A fractional index that the thumb follows, such as a pager's live scroll position. Without
-  /// one, the thumb springs to `selected`.
-  var position: CGFloat? = nil
 
   @State private var frames: [Int: CGRect] = [:]
   @State private var pressed: Int? = nil
@@ -81,12 +78,7 @@ struct FlareSegmentedControl<Option: Hashable>: View {
         Button {
           onSelect(option)
         } label: {
-          ThumbLabel(
-            text: label(option),
-            emphasis: position.map { ThumbLabel.emphasis(index: index, position: $0) }
-              ?? (isSelected ? 1 : 0),
-            animated: position == nil
-          )
+          ThumbLabel(text: label(option), emphasis: isSelected ? 1 : 0)
             .frame(maxWidth: .infinity)
             .frame(height: 36)
             .contentShape(Capsule())
@@ -100,29 +92,29 @@ struct FlareSegmentedControl<Option: Hashable>: View {
     .background(alignment: .topLeading) {
       SlidingThumb(
         frames: frames,
-        position: position ?? CGFloat(selectedIndex),
+        position: CGFloat(selectedIndex),
         pressed: pressed,
-        animatesPosition: position == nil
+        onGlass: true
       )
     }
     .coordinateSpace(.named(SlidingThumb.space))
     .padding(4)
-    .background(FlareColors.surface, in: Capsule())
-    .overlay(Capsule().stroke(FlareColors.borderSubtle, lineWidth: 1))
+    .flareGlass(in: Capsule(), interactive: true, stroke: FlareColors.borderSubtle)
     .sensoryFeedback(.selection, trigger: selectedIndex)
   }
 }
 
-/// The selection pill shared by segments and chips. It sits at a fractional index, so it slides
-/// continuously with whatever drives it, and leans toward a pressed item before the tap lands.
-/// On iOS 26 it is Liquid Glass.
+/// The selection pill shared by segments and chips. It springs between items and leans toward a
+/// pressed item before the tap lands. On iOS 26 it is Liquid Glass.
 struct SlidingThumb: View {
   static let space = "slidingThumb"
 
   let frames: [Int: CGRect]
   let position: CGFloat
   let pressed: Int?
-  var animatesPosition = false
+  /// Set when the thumb sits inside a glass track. Glass inside glass flattens out, so there it
+  /// is a lighter translucent fill with a rim, as the tab bar's selection is.
+  var onGlass = false
 
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -133,13 +125,26 @@ struct SlidingThumb: View {
       .offset(x: rect.minX, y: rect.minY)
       .opacity(frames.isEmpty ? 0 : 1)
       .animation(FlareMotion.settle, value: pressed)
-      .animation(animatesPosition ? FlareMotion.move : nil, value: position)
+      .animation(FlareMotion.move, value: position)
       .allowsHitTesting(false)
   }
 
   @ViewBuilder
   private var thumb: some View {
-    if #available(iOS 26.0, *) {
+    if #available(iOS 26.0, *), onGlass {
+      Capsule()
+        .fill(Color.white.opacity(0.1))
+        .overlay(
+          Capsule().strokeBorder(
+            LinearGradient(
+              colors: [Color.white.opacity(0.22), Color.white.opacity(0.04)],
+              startPoint: .top,
+              endPoint: .bottom
+            ),
+            lineWidth: 1
+          )
+        )
+    } else if #available(iOS 26.0, *) {
       Capsule()
         .fill(FlareColors.elevated.opacity(0.55))
         .glassEffect(.regular, in: Capsule())
@@ -262,8 +267,6 @@ struct FlareFilterChipsView: View {
   let labels: [String]
   let selectedIndex: Int
   let onSelect: (Int) -> Void
-  /// A fractional index the thumb follows; see `FlareSegmentedControl.position`.
-  var position: CGFloat? = nil
 
   @State private var frames: [Int: CGRect] = [:]
   @State private var pressed: Int? = nil
@@ -277,12 +280,7 @@ struct FlareFilterChipsView: View {
             Button {
               onSelect(index)
             } label: {
-              ThumbLabel(
-                text: title,
-                emphasis: position.map { ThumbLabel.emphasis(index: index, position: $0) }
-                  ?? (isSelected ? 1 : 0),
-                animated: position == nil
-              )
+              ThumbLabel(text: title, emphasis: isSelected ? 1 : 0)
                 .padding(.horizontal, 14)
                 .padding(.vertical, 8)
                 .contentShape(Capsule())
@@ -297,9 +295,8 @@ struct FlareFilterChipsView: View {
         .background(alignment: .topLeading) {
           SlidingThumb(
             frames: frames,
-            position: position ?? CGFloat(selectedIndex),
-            pressed: pressed,
-            animatesPosition: position == nil
+            position: CGFloat(selectedIndex),
+            pressed: pressed
           )
         }
         .coordinateSpace(.named(SlidingThumb.space))
@@ -319,13 +316,10 @@ struct FlareFilterChipsView: View {
   }
 }
 
-/// A label whose brightness follows how close the thumb is, so it lights up as the thumb arrives
-/// instead of switching when the selection changes.
+/// A label that brightens as the thumb arrives instead of switching at once.
 private struct ThumbLabel: View {
   let text: String
   let emphasis: CGFloat
-  /// Off while a pager drives the thumb, so brightness tracks the finger without lag.
-  let animated: Bool
 
   var body: some View {
     Text(text)
@@ -337,10 +331,6 @@ private struct ThumbLabel: View {
           .foregroundStyle(FlareColors.textPrimary)
           .opacity(emphasis)
       }
-      .animation(animated ? .easeOut(duration: 0.16) : nil, value: emphasis)
-  }
-
-  static func emphasis(index: Int, position: CGFloat) -> CGFloat {
-    max(0, 1 - abs(position - CGFloat(index)))
+      .animation(.easeOut(duration: 0.16), value: emphasis)
   }
 }
