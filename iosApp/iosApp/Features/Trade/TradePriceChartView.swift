@@ -17,6 +17,7 @@ struct TradePriceChartView: View {
   @State private var panStartRightSlot: Double? = nil
   @State private var zoomStartCount: Double? = nil
   @State private var crosshairLocation: CGPoint? = nil
+  @State private var flingTask: Task<Void, Never>? = nil
   @State private var lastEmittedRightMs: Int64 = Int64.min
   @State private var lastEmittedCount: Double = -1
   @State private var lastEmissionTimeMs: Int64 = 0
@@ -79,11 +80,10 @@ struct TradePriceChartView: View {
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 4)
-            .background(FlareColors.surface.opacity(0.92))
-            .clipShape(Capsule())
-            .overlay(Capsule().stroke(FlareColors.borderDefault, lineWidth: 1))
+            .flareGlass(in: Capsule())
             .padding(.top, 4)
             .padding(.leading, 16)
+            .sensoryFeedback(.selection, trigger: info.timeLabel)
           }
         }
         .contentShape(Rectangle())
@@ -110,6 +110,9 @@ struct TradePriceChartView: View {
         }
         .onAppear {
           publishViewport(snapshot: snapshot)
+        }
+        .onDisappear {
+          flingTask?.cancel()
         }
         .onChange(of: candles.count) { _, _ in
           publishViewport(snapshot: computeViewportSnapshot(size: size))
@@ -160,6 +163,7 @@ struct TradePriceChartView: View {
 
     var plotWidth: CGFloat { max(1, plotRight - plotLeft) }
     var plotHeight: CGFloat { max(1, plotBottom - plotTop) }
+    var span: Double { max(1.0, rightSlot - leftSlot) }
 
     func slotToX(_ slot: Double) -> CGFloat {
       let span = max(1.0, rightSlot - leftSlot)
@@ -457,35 +461,55 @@ struct TradePriceChartView: View {
   private func panGesture(snapshot: ViewportSnapshot) -> some Gesture {
     DragGesture(minimumDistance: 6)
       .onChanged { value in
-        let nowMs = Int64(Date().timeIntervalSince1970 * 1000)
-        window.lastUserGestureMs = nowMs
+        window.lastUserGestureMs = Int64(Date().timeIntervalSince1970 * 1000)
 
         if panStartRightSlot == nil {
+          flingTask?.cancel()
           panStartRightSlot = snapshot.rightSlot
         }
         guard let startRight = panStartRightSlot else { return }
 
-        let span = max(1.0, snapshot.rightSlot - snapshot.leftSlot)
-        let deltaSlots = Double(value.translation.width / snapshot.plotWidth) * span
-        let minAllowedRight =
-          snapshot.minSlotAvailable
-          + min(span, snapshot.maxSlotAvailable - snapshot.minSlotAvailable)
-        let nextRight = min(
-          snapshot.maxSlotAvailable, max(minAllowedRight, startRight - deltaSlots))
-
-        window.rightSlot = nextRight
-        window.followLatest = (snapshot.maxSlotAvailable - nextRight) < 0.6
-        if window.followLatest {
-          window.rightSlot = nil
-        }
+        let deltaSlots = Double(value.translation.width / snapshot.plotWidth) * snapshot.span
+        scroll(toRightSlot: startRight - deltaSlots, snapshot: snapshot)
 
         if snapshot.visibleRange.lowerBound < TradeChartWindow.historyPrefetchCandles {
           onReachHistoryStart?()
         }
       }
-      .onEnded { _ in
+      .onEnded { value in
         panStartRightSlot = nil
+        // Carry the release velocity on, easing out like a native scroll view.
+        let carry = value.predictedEndTranslation.width - value.translation.width
+        let carrySlots = Double(carry / snapshot.plotWidth) * snapshot.span
+        guard abs(carrySlots) > 0.5 else { return }
+        fling(by: -carrySlots, snapshot: snapshot)
       }
+  }
+
+  private func scroll(toRightSlot target: Double, snapshot: ViewportSnapshot) {
+    let minAllowedRight =
+      snapshot.minSlotAvailable
+      + min(snapshot.span, snapshot.maxSlotAvailable - snapshot.minSlotAvailable)
+    let nextRight = min(snapshot.maxSlotAvailable, max(minAllowedRight, target))
+    window.followLatest = (snapshot.maxSlotAvailable - nextRight) < 0.6
+    window.rightSlot = window.followLatest ? nil : nextRight
+  }
+
+  private func fling(by deltaSlots: Double, snapshot: ViewportSnapshot) {
+    let start = window.rightSlot ?? snapshot.rightSlot
+    let duration = 0.55
+    flingTask?.cancel()
+    flingTask = Task { @MainActor in
+      let began = Date()
+      while !Task.isCancelled {
+        let progress = min(1, Date().timeIntervalSince(began) / duration)
+        let eased = 1 - pow(1 - progress, 3)
+        window.lastUserGestureMs = Int64(Date().timeIntervalSince1970 * 1000)
+        scroll(toRightSlot: start + deltaSlots * eased, snapshot: snapshot)
+        if progress >= 1 { break }
+        try? await Task.sleep(for: .milliseconds(16))
+      }
+    }
   }
 
   private func pinchGesture() -> some Gesture {
@@ -494,12 +518,18 @@ struct TradePriceChartView: View {
         let nowMs = Int64(Date().timeIntervalSince1970 * 1000)
         window.lastUserGestureMs = nowMs
         if zoomStartCount == nil {
+          flingTask?.cancel()
           zoomStartCount = window.visibleCandleCount
         }
         guard let base = zoomStartCount else { return }
         let next = base / Double(max(0.25, value.magnification))
-        window.visibleCandleCount = min(
+        let clamped = min(
           TradeChartWindow.maxVisibleCandles, max(TradeChartWindow.minVisibleCandles, next))
+        // A light tap when the zoom reaches either end, as a native scroll view does.
+        if clamped != next, window.visibleCandleCount != clamped {
+          FlareHaptics.impact(.light)
+        }
+        window.visibleCandleCount = clamped
       }
       .onEnded { _ in
         zoomStartCount = nil

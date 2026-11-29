@@ -75,12 +75,7 @@ struct RoomDrawingToolRailView: View {
     .frame(width: 36)
     .frame(maxHeight: 290)
     .fixedSize(horizontal: false, vertical: true)
-    .background(FlareColors.surface.opacity(0.94))
-    .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-    .overlay(
-      RoundedRectangle(cornerRadius: 18, style: .continuous)
-        .stroke(FlareColors.borderDefault, lineWidth: 1)
-    )
+    .flareGlass(in: RoundedRectangle(cornerRadius: 18, style: .continuous))
   }
 }
 
@@ -602,7 +597,7 @@ struct TradeRoomOverlayView: View {
         HStack(alignment: .bottom) {
           VStack(alignment: .leading, spacing: 6) {
             if showTradeActions && !room.editingDrawings && room.connected {
-              reactionControlsCluster()
+              reactionControlsCluster().flareGlassGroup(spacing: 6)
             }
             if offscreenSummary.leftCount > 0,
               let leftMs = offscreenSummary.nearestLeftTimeMs?.int64Value
@@ -681,9 +676,7 @@ struct TradeRoomOverlayView: View {
             .lineLimit(1)
             .padding(.horizontal, 10)
             .padding(.vertical, 4)
-            .background(FlareColors.surface.opacity(0.94))
-            .clipShape(Capsule())
-            .overlay(Capsule().stroke(FlareColors.borderDefault, lineWidth: 1))
+            .flareGlass(in: Capsule())
         }
         .buttonStyle(.plain)
       }
@@ -706,9 +699,7 @@ struct TradeRoomOverlayView: View {
           .lineLimit(1)
           .padding(.horizontal, 10)
           .padding(.vertical, 4)
-          .background(FlareColors.surface.opacity(0.94))
-          .clipShape(Capsule())
-          .overlay(Capsule().stroke(accent.opacity(0.55), lineWidth: 1))
+          .flareGlass(in: Capsule(), stroke: accent.opacity(0.55))
       } else if let alertHit = room.activeAlertBanner {
         let actor =
           alertHit.displayName.flatMap { $0.isEmpty ? nil : $0 }
@@ -725,9 +716,7 @@ struct TradeRoomOverlayView: View {
         .lineLimit(1)
         .padding(.horizontal, 10)
         .padding(.vertical, 4)
-        .background(FlareColors.surface.opacity(0.94))
-        .clipShape(Capsule())
-        .overlay(Capsule().stroke(FlareColors.indicatorOrange.opacity(0.55), lineWidth: 1))
+        .flareGlass(in: Capsule(), stroke: FlareColors.indicatorOrange.opacity(0.55))
       }
     }
     .padding(.top, 6)
@@ -783,9 +772,7 @@ struct TradeRoomOverlayView: View {
           .lineLimit(1)
           .padding(.horizontal, 8)
           .padding(.vertical, 2)
-          .background(FlareColors.surface.opacity(0.9))
-          .clipShape(Capsule())
-          .overlay(Capsule().stroke(FlareColors.indicatorCyan.opacity(0.45), lineWidth: 1))
+          .flareGlass(in: Capsule(), stroke: FlareColors.indicatorCyan.opacity(0.45))
       }
 
       HStack(spacing: 6) {
@@ -800,14 +787,11 @@ struct TradeRoomOverlayView: View {
               reactionsExpanded ? FlareColors.indicatorCyan : FlareColors.textSecondary
             )
             .frame(width: 28, height: 28)
-            .background(FlareColors.surface.opacity(0.92))
-            .clipShape(Circle())
-            .overlay(
-              Circle().stroke(
-                reactionsExpanded
-                  ? FlareColors.indicatorCyan.opacity(0.5) : FlareColors.borderDefault,
-                lineWidth: 1
-              )
+            .flareGlass(
+              in: Circle(),
+              interactive: true,
+              stroke: reactionsExpanded
+                ? FlareColors.indicatorCyan.opacity(0.5) : FlareColors.borderDefault
             )
         }
         .buttonStyle(.plain)
@@ -840,9 +824,7 @@ struct TradeRoomOverlayView: View {
         .lineLimit(1)
         .padding(.horizontal, 10)
         .padding(.vertical, 5)
-        .background(FlareColors.surface.opacity(0.94))
-        .clipShape(Capsule())
-        .overlay(Capsule().stroke(FlareColors.borderDefault, lineWidth: 1))
+        .flareGlass(in: Capsule())
     }
     .buttonStyle(.plain)
   }

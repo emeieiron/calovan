@@ -561,9 +561,7 @@ struct TradeView: View {
     }
     .padding(.horizontal, 12)
     .padding(.vertical, 8)
-    .background(FlareColors.surface)
-    .clipShape(Capsule())
-    .overlay(Capsule().stroke(FlareColors.borderDefault, lineWidth: 1))
+    .flareGlass(in: Capsule())
     .padding(.top, 8)
   }
 

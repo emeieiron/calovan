@@ -144,9 +144,10 @@ struct OnboardingRouteView: View {
       }
     }
     .onChange(of: scenePhase) { _, phase in
+      // Face ID and passcode sheets only make the scene inactive; clearing then cancels the setup.
       if phase == .active {
         holder.viewModel.onIntent(intent: OnboardingIntentResumeReads.shared)
-      } else {
+      } else if phase == .background {
         holder.viewModel.onIntent(intent: OnboardingIntentClearSensitiveState.shared)
       }
     }

@@ -9,7 +9,7 @@ final class FlareAppStore {
   let runtime: IosFlareRuntime
   var shellState: IosShellState
   var selectedTab: FlareTab = .markets
-  var navigationPath: [FlareRoute] = []
+  var paths: [FlareTab: [FlareRoute]] = [:]
   var pendingInvite: RoomInvite? = nil
   var guestRoomInvite: RoomInvite? = nil
   var guestMarketAddress: String? = nil
@@ -65,10 +65,18 @@ final class FlareAppStore {
     runtime.toggleActiveRoomMic()
   }
 
+  /// Each tab keeps its own stack, as in any iOS app; the selected tab's stack is the one pushed to.
+  var navigationPath: [FlareRoute] {
+    get { paths[selectedTab] ?? [] }
+    set { paths[selectedTab] = newValue }
+  }
+
+  /// Tapping the selected tab returns it to its root, and tapping it again scrolls to the top.
   func selectTab(_ tab: FlareTab) {
-    if tab != selectedTab || !navigationPath.isEmpty {
-      navigationPath.removeAll()
+    if tab != selectedTab {
       selectedTab = tab
+    } else if !(paths[tab] ?? []).isEmpty {
+      paths[tab] = []
     } else {
       reselectionSubject[tab, default: 0] += 1
     }
@@ -110,11 +118,6 @@ final class FlareAppStore {
         selectTab(.account)
       }
     }
-  }
-
-  var currentTradeDestination: (marketAddress: String?, roomId: String?)? {
-    guard case .trade(let marketAddress, let roomId) = navigationPath.last else { return nil }
-    return (marketAddress, roomId)
   }
 
   private func handleIncomingInvite(_ invite: RoomInvite) async {

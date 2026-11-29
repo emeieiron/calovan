@@ -24,14 +24,6 @@ enum FlareTab: Int, CaseIterable, Hashable {
     }
   }
 
-  var selectedSystemImage: String {
-    switch self {
-    case .markets: "chart.line.uptrend.xyaxis"
-    case .portfolio: "briefcase.fill"
-    case .activity: "clock.arrow.circlepath"
-    case .account: "person.crop.circle.fill"
-    }
-  }
 }
 
 enum FlareRoute: Hashable {

@@ -389,9 +389,7 @@ struct TradeRoomDrawingCanvasView: View {
           .lineLimit(1)
           .padding(.horizontal, 6)
           .padding(.vertical, 2)
-          .background(FlareColors.surface.opacity(0.92))
-          .clipShape(Capsule())
-          .overlay(Capsule().stroke(FlareColors.indicatorCyan.opacity(0.5), lineWidth: 1))
+          .flareGlass(in: Capsule(), stroke: FlareColors.indicatorCyan.opacity(0.5))
           .offset(x: px + 10, y: max(0, py - 10))
       }
     }
@@ -702,9 +700,7 @@ private struct SyncedPositionChipView: View {
     .frame(height: 22)
     .padding(.leading, 3)
     .padding(.trailing, 8)
-    .background(FlareColors.surface.opacity(0.92))
-    .clipShape(Capsule())
-    .overlay(Capsule().stroke(accent.opacity(0.55), lineWidth: 1))
+    .flareGlass(in: Capsule(), stroke: accent.opacity(0.55))
   }
 }
 
