@@ -45,6 +45,16 @@ struct MarketsView: View {
   @State private var selectedPageIndex: Int = 0
   /// The category each mode is narrowed to; a missing entry means All.
   @State private var categories: [MarketInstrumentFilter: String] = [:]
+  /// The last list loaded for each prediction category. The catalog holds one category at a time,
+  /// so without these, returning to a category briefly shows the previous one's events.
+  @State private var predictionLists: [PredictionCategory: [PredictionRowItem]] = [:]
+  /// Stars as tapped, until the shared state catches up. Saving a favorite waits on the catalog's
+  /// refresh and a disk write, so the row would otherwise lag the tap.
+  @State private var pendingFavorites: [String: Bool] = [:]
+  /// Each mode's rows for its chosen category, built once per update.
+  @State private var rows: [MarketInstrumentFilter: [MarketRowItem]] = [:]
+  /// The last starred or unstarred market, drawn above its neighbours while its row slides.
+  @State private var movingMarket: String? = nil
   @State private var pager = PagerProgress()
   @State private var showJoinRoomSheet = false
   @State private var joiningRoom = false
@@ -122,11 +132,56 @@ struct MarketsView: View {
     holder.viewModel.onIntent(intent: MarketsIntentShowPage(key: pageKey(currentInstrument)))
   }
 
+  /// A filter is used often, so its result appears at once rather than animating in.
   private func selectCategory(_ category: String?, for instrument: MarketInstrumentFilter) {
-    withAnimation(FlareMotion.enter()) {
-      categories[instrument] = category
-    }
+    categories[instrument] = category
+    rebuildRows()
     holder.viewModel.onIntent(intent: MarketsIntentShowPage(key: pageKey(instrument)))
+  }
+
+  /// Builds each mode's rows once per update, with quotes and assets looked up on the Kotlin side
+  /// instead of converting whole maps into Swift.
+  private func rebuildRows() {
+    var built: [MarketInstrumentFilter: [MarketRowItem]] = [:]
+    for instrument in state.availableInstruments where instrument != .predictions {
+      built[instrument] = state.quotesFor(key: pageKey(instrument)).map { quote in
+        MarketRowItem(quote: quote, asset: state.assetFor(symbol: quote.market.symbol))
+      }
+    }
+    rows = built
+  }
+
+  private func apply(_ newState: MarketsUiState) {
+    let firstLoad = state.pageSequence.isEmpty && !newState.pageSequence.isEmpty
+    state = newState
+    if firstLoad {
+      if let index = newState.availableInstruments.firstIndex(of: newState.selectedInstrument) {
+        selectedPageIndex = index
+      }
+      if !newState.favoritesOnly, let category = newState.selectedCategory {
+        categories[newState.selectedInstrument] = category
+      }
+    }
+    rebuildRows()
+    if !pendingFavorites.isEmpty {
+      var saved: [String: Bool] = [:]
+      for row in rows.values.joined() { saved[row.id] = row.quote.favorite }
+      pendingFavorites = pendingFavorites.filter { saved[$0.key] != $0.value }
+    }
+    let catalog = newState.predictions
+    if !catalog.loading, !catalog.stale, catalog.query.isEmpty {
+      predictionLists[catalog.category] = catalog.events.map(PredictionRowItem.init)
+    }
+    if firstLoad {
+      showCurrentPage()
+    }
+  }
+
+  private func predictionRows(_ category: String?) -> [PredictionRowItem] {
+    let tag = PredictionCategory.companion.fromTag(raw: category)
+    if let list = predictionLists[tag] { return list }
+    let all = predictionLists[.all] ?? state.predictions.events.map(PredictionRowItem.init)
+    return category == nil ? all : all.filter { $0.event.category == tag }
   }
 
   var body: some View {
@@ -201,21 +256,16 @@ struct MarketsView: View {
       )
       .presentationDetents([.medium])
     }
+    // The view model already knows every mode; reading it before the first frame keeps
+    // Predictions from popping into the header a moment later.
+    .onAppear {
+      apply(holder.viewModel.uiState.value)
+    }
     .task {
       await withTaskGroup(of: Void.self) { group in
         group.addTask { @MainActor in
           await collectStateFlow(holder.viewModel.uiState) { newState in
-            let wasEmpty = state.pageSequence.isEmpty
-            state = newState
-            if wasEmpty && !newState.pageSequence.isEmpty {
-              if let index = newState.availableInstruments.firstIndex(of: newState.selectedInstrument) {
-                selectedPageIndex = index
-              }
-              if !newState.favoritesOnly, let category = newState.selectedCategory {
-                categories[newState.selectedInstrument] = category
-              }
-              showCurrentPage()
-            }
+            apply(newState)
           }
         }
         group.addTask { @MainActor in
@@ -317,31 +367,35 @@ struct MarketsView: View {
       ) : nil
 
     if instrument == .predictions {
-      let tag = PredictionCategory.companion.fromTag(raw: category)
       PredictionEventsPageView(
-        events: category == nil
-          ? state.predictions.events
-          : state.predictions.events.filter { $0.category == tag },
+        rows: predictionRows(category),
         loading: state.predictions.loading,
         offline: state.predictions.error != nil,
         showsCategory: category == nil,
         categoryMenu: menu,
         onPredictionClick: onPredictionClick
       )
+      // A new category is a new list: it starts at the top instead of animating out of the last.
+      .id(category ?? "all")
     } else {
       MarketQuotesPageView(
-        quotes: state.pageQuotes[pageKey(instrument)] ?? [],
+        rows: rows[instrument] ?? [],
         loading: state.loading,
         offline: state.error != nil,
-        assets: state.assets,
         // A mode with a single category would repeat it on every row.
         showsKind: category == nil && options.count >= 2,
         categoryMenu: menu,
-        onToggleFavorite: { address in
-          holder.viewModel.onIntent(intent: MarketsIntentToggleFavorite(marketAddress: address))
+        favoriteOverrides: pendingFavorites,
+        movingMarket: movingMarket,
+        onToggleFavorite: { row in
+          pendingFavorites[row.id] = !(pendingFavorites[row.id] ?? row.quote.favorite)
+          movingMarket = row.id
+          holder.viewModel.onIntent(
+            intent: MarketsIntentToggleFavorite(marketAddress: row.quote.market.id))
         },
         onMarketClick: onMarketClick
       )
+      .id(category ?? "all")
     }
   }
 
@@ -386,32 +440,86 @@ struct MarketsView: View {
   }
 }
 
+extension String {
+  /// A native Swift copy of a string that came from Kotlin. Swift treats Kotlin strings as foreign:
+  /// hashing or comparing one, as SwiftUI does with every row id on every update, reads it one
+  /// character at a time through Objective-C.
+  init(nativeCopyOf string: String) {
+    self = String(decoding: Array(string.utf8), as: UTF8.self)
+  }
+}
+
+/// A market row with a native id and its asset already resolved.
+struct MarketRowItem: Identifiable {
+  let id: String
+  let quote: MarketQuote
+  let asset: AssetMetadata?
+
+  init(quote: MarketQuote, asset: AssetMetadata?) {
+    self.id = String(nativeCopyOf: quote.market.id)
+    self.quote = quote
+    self.asset = asset
+  }
+}
+
+/// A prediction event row with a native id.
+struct PredictionRowItem: Identifiable {
+  let id: String
+  let event: PredictionEvent
+
+  init(_ event: PredictionEvent) {
+    self.id = String(nativeCopyOf: event.eventId)
+    self.event = event
+  }
+}
+
+private enum MarketListItem: Identifiable {
+  case quote(MarketRowItem)
+  case divider
+
+  var id: String {
+    switch self {
+    case .quote(let row): row.id
+    case .divider: "pinned-divider"
+    }
+  }
+}
+
 /// One mode's markets. Watchlisted ones are pinned above a hairline; the rest follow.
 private struct MarketQuotesPageView: View {
-  let quotes: [MarketQuote]
+  let rows: [MarketRowItem]
   let loading: Bool
   let offline: Bool
-  let assets: [String: AssetMetadata]
   /// Off once a category is chosen, where every row would repeat it.
   let showsKind: Bool
   let categoryMenu: MarketCategoryMenu?
-  let onToggleFavorite: (String) -> Void
+  let favoriteOverrides: [String: Bool]
+  let movingMarket: String?
+  let onToggleFavorite: (MarketRowItem) -> Void
   let onMarketClick: (String) -> Void
 
   @Environment(\.displayScale) private var displayScale
 
-  var body: some View {
-    let pinned = quotes.filter(\.favorite)
-    let rest = quotes.filter { !$0.favorite }
+  private func isFavorite(_ row: MarketRowItem) -> Bool {
+    favoriteOverrides[row.id] ?? row.quote.favorite
+  }
 
-    if loading && quotes.isEmpty {
+  var body: some View {
+    let pinned = rows.filter(isFavorite)
+    let rest = rows.filter { !isFavorite($0) }
+    let items: [MarketListItem] =
+      pinned.map(MarketListItem.quote)
+      + (pinned.isEmpty || rest.isEmpty ? [] : [.divider])
+      + rest.map(MarketListItem.quote)
+
+    if loading && rows.isEmpty {
       VStack(alignment: .leading, spacing: 0) {
         categoryMenu
         MarketListSkeletonView()
         Spacer()
       }
       .padding(.horizontal, 24)
-    } else if quotes.isEmpty {
+    } else if rows.isEmpty {
       VStack(alignment: .leading, spacing: 0) {
         categoryMenu.padding(.horizontal, 24)
         EmptyStateView(
@@ -420,40 +528,66 @@ private struct MarketQuotesPageView: View {
         )
       }
     } else {
-      ScrollView(showsIndicators: false) {
-        LazyVStack(alignment: .leading, spacing: 0) {
+      // A List, not a stack: it builds only the rows on screen and recycles them, and it moves a
+      // row to its new place when the order changes. A lazy stack replaces a moved row instead,
+      // and a plain stack lays out every market at once whenever a page appears.
+      List {
+        if let categoryMenu {
           categoryMenu
-          ForEach(pinned, id: \.market.id, content: row)
-          if !pinned.isEmpty && !rest.isEmpty {
-            Rectangle()
-              .fill(FlareColors.borderSubtle)
-              .frame(height: 1 / displayScale)
-              .padding(.vertical, 6)
-          }
-          ForEach(rest, id: \.market.id, content: row)
+            .listRowInsets(rowInsets)
+            .listRowSeparator(.hidden)
+            .listRowBackground(Color.clear)
         }
-        .padding(.horizontal, 24)
-        .padding(.top, categoryMenu == nil ? 4 : 0)
-        // A starred market slides up into the pinned group instead of jumping there.
-        .animation(FlareMotion.move, value: pinned.map(\.market.id))
+        // One list, so starring a market moves its row rather than removing and re-adding it.
+        ForEach(items) { item in
+          Group {
+            switch item {
+            case .quote(let item):
+              row(item)
+            case .divider:
+              Rectangle()
+                .fill(FlareColors.borderSubtle)
+                .frame(height: 1 / displayScale)
+                .padding(.vertical, 6)
+            }
+          }
+          .listRowInsets(rowInsets)
+          .listRowSeparator(.hidden)
+          .listRowBackground(Color.clear)
+        }
       }
+      .listStyle(.plain)
+      .scrollContentBackground(.hidden)
+      .scrollIndicators(.hidden)
+      .environment(\.defaultMinListRowHeight, 0)
+      .contentMargins(.top, categoryMenu == nil ? 4 : 0, for: .scrollContent)
+      // A starred market slides up into the pinned group instead of jumping there.
+      .animation(FlareMotion.move, value: pinned.map(\.id))
     }
   }
 
-  private func row(_ quote: MarketQuote) -> some View {
+  private func row(_ item: MarketRowItem) -> some View {
     MarketQuoteRowView(
-      quote: quote,
-      asset: assets[AssetCatalogRepositoryKt.assetKey(symbol: quote.market.symbol)],
+      quote: item.quote,
+      asset: item.asset,
       showsKindBadge: false,
       showsKind: showsKind,
-      onToggleFavorite: onToggleFavorite,
+      favorite: isFavorite(item),
+      onToggleFavorite: { _ in onToggleFavorite(item) },
       onMarketClick: onMarketClick
     )
+    // Opaque, and the moving row on top, so a row sliding past others glides over them cleanly.
+    .background(FlareColors.canvas)
+    .zIndex(item.id == movingMarket ? 1 : 0)
+  }
+
+  private var rowInsets: EdgeInsets {
+    EdgeInsets(top: 0, leading: 24, bottom: 0, trailing: 24)
   }
 }
 
 private struct PredictionEventsPageView: View {
-  let events: [PredictionEvent]
+  let rows: [PredictionRowItem]
   let loading: Bool
   let offline: Bool
   /// Off once a category is chosen, where every row would repeat it.
@@ -462,14 +596,14 @@ private struct PredictionEventsPageView: View {
   let onPredictionClick: (_ eventId: String, _ marketId: String?) -> Void
 
   var body: some View {
-    if loading && events.isEmpty {
+    if loading && rows.isEmpty {
       VStack(alignment: .leading, spacing: 0) {
         categoryMenu
         MarketListSkeletonView()
         Spacer()
       }
       .padding(.horizontal, 24)
-    } else if events.isEmpty {
+    } else if rows.isEmpty {
       VStack(alignment: .leading, spacing: 0) {
         categoryMenu.padding(.horizontal, 24)
         EmptyStateView(
@@ -481,9 +615,9 @@ private struct PredictionEventsPageView: View {
       ScrollView(showsIndicators: false) {
         LazyVStack(alignment: .leading, spacing: 0) {
           categoryMenu
-          ForEach(events, id: \.eventId) { event in
+          ForEach(rows) { row in
             PredictionEventRowView(
-              event: event,
+              event: row.event,
               showsCategory: showsCategory,
               onPredictionClick: onPredictionClick
             )
@@ -542,7 +676,7 @@ private struct MarketSearchResultsView: View {
             ForEach(results.perpetuals, id: \.market.id) { quote in
               MarketQuoteRowView(
                 quote: quote,
-                asset: state.assets[AssetCatalogRepositoryKt.assetKey(symbol: quote.market.symbol)],
+                asset: state.assetFor(symbol: quote.market.symbol),
                 onToggleFavorite: { onIntent(MarketsIntentToggleFavorite(marketAddress: $0)) },
                 onMarketClick: onMarketClick
               )
@@ -558,7 +692,7 @@ private struct MarketSearchResultsView: View {
             ForEach(results.spot, id: \.market.id) { quote in
               MarketQuoteRowView(
                 quote: quote,
-                asset: state.assets[AssetCatalogRepositoryKt.assetKey(symbol: quote.market.symbol)],
+                asset: state.assetFor(symbol: quote.market.symbol),
                 onToggleFavorite: { onIntent(MarketsIntentToggleFavorite(marketAddress: $0)) },
                 onMarketClick: onMarketClick
               )
@@ -686,10 +820,14 @@ private struct MarketCategoryMenu: View {
       HStack(spacing: 4) {
         Text(selected.map(Self.label) ?? "All")
           .font(FlareTypography.labelLarge)
+          .contentTransition(.identity)
         Image(systemName: "chevron.down")
           .font(.system(size: 11, weight: .semibold))
       }
       .foregroundStyle(FlareColors.textSecondary)
+      // Sized to its text, and changed without animation, so a new word never shows clipped.
+      .fixedSize()
+      .transaction { $0.animation = nil }
       .padding(.vertical, 10)
       .contentShape(Rectangle())
     }

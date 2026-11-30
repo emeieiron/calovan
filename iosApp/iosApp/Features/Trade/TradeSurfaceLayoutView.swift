@@ -90,7 +90,9 @@ struct TradeSurfaceLayoutView<Context: View, Body: View, ActionBar: View>: View 
 struct TradeMarketContextView<RoomOverlay: View>: View {
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   let state: TradeUiState
-  let assets: [String: AssetMetadata]
+  /// The market's asset details, resolved once by the caller. A whole asset map here would be
+  /// compared on every live tick to decide whether this view changed.
+  let asset: AssetMetadata?
   let stage: TradeStage
   let window: TradeChartWindow
   let draftOverlay: DraftOrderOverlay?
@@ -112,7 +114,7 @@ struct TradeMarketContextView<RoomOverlay: View>: View {
         let identity = AssetIdentityKt.resolveAssetIdentity(
           symbol: quote.market.symbol,
           fallbackName: quote.market.displayName,
-          metadata: assets[AssetCatalogRepositoryKt.assetKey(symbol: quote.market.symbol)]
+          metadata: asset
         )
         let quoteAgeMs = state.quoteUpdatedAtMs.map { max(0, nowMs - $0.int64Value) }
         let showStale = state.stale || (quoteAgeMs ?? 0) >= 15_000

@@ -14,8 +14,9 @@ struct TradeView: View {
   @Environment(\.openURL) private var openURL
 
   @State private var holder: ScopedViewModelHolder<TradeViewModel>? = nil
+  @State private var preparedKey: String? = nil
   @State private var state: TradeUiState? = nil
-  @State private var assets: [String: AssetMetadata] = [:]
+  @State private var asset: AssetMetadata? = nil
   @State private var alertBanner: TriggeredAlertBanner? = nil
   @State private var recentRoomRecap: SessionRecapEntity? = nil
 
@@ -42,6 +43,29 @@ struct TradeView: View {
     if reviewing { return .review }
     if trading { return .edit }
     return .market
+  }
+
+  private var sessionKey: String { "\(marketAddress ?? "")|\(roomId ?? "")" }
+
+  /// Runs before the first frame: selecting a known market fills the state at once, so the page
+  /// slides in already showing it instead of a placeholder that swaps out mid-transition.
+  private func prepareSession() {
+    guard preparedKey != sessionKey else { return }
+    let scoped = holder ?? ScopedViewModelHolder(runtime: runtime) { $0.tradeViewModel() }
+    holder = scoped
+    preparedKey = sessionKey
+    let vm = scoped.viewModel
+    vm.onIntent(intent: TradeIntentSelectMarket(marketAddress: marketAddress))
+    if let roomId {
+      vm.onIntent(intent: TradeIntentJoinRoom(codeOrLink: roomId))
+    }
+    state = vm.uiState.value
+    resolveAsset()
+  }
+
+  /// Looks up only this market's asset, on the Kotlin side.
+  private func resolveAsset() {
+    asset = state?.quote.flatMap { runtime.assetMetadata(symbol: $0.market.symbol) }
   }
 
   var body: some View {
@@ -79,7 +103,7 @@ struct TradeView: View {
 
               TradeMarketContextView(
                 state: state,
-                assets: assets,
+                asset: asset,
                 stage: stage,
                 window: chartWindow,
                 draftOverlay: draftOverlay,
@@ -210,14 +234,10 @@ struct TradeView: View {
       }
     }
     .background(FlareColors.canvas.ignoresSafeArea())
-    .task(id: "\(marketAddress ?? "")|\(roomId ?? "")") {
-      let scoped = holder ?? ScopedViewModelHolder(runtime: runtime) { $0.tradeViewModel() }
-      holder = scoped
-      let vm = scoped.viewModel
-      vm.onIntent(intent: TradeIntentSelectMarket(marketAddress: marketAddress))
-      if let roomId {
-        vm.onIntent(intent: TradeIntentJoinRoom(codeOrLink: roomId))
-      }
+    .onAppear(perform: prepareSession)
+    .task(id: sessionKey) {
+      prepareSession()
+      guard let vm = holder?.viewModel else { return }
 
       await withTaskGroup(of: Void.self) { group in
         group.addTask {
@@ -225,6 +245,9 @@ struct TradeView: View {
             let prevMarketId = state?.quote?.market.id
             let prevTimeframe = state?.timeframe
             state = newState
+            if newState.quote?.market.id != prevMarketId {
+              resolveAsset()
+            }
             if newState.quote?.market.id != prevMarketId || newState.timeframe != prevTimeframe {
               chartWindow.reset()
             }
@@ -237,8 +260,9 @@ struct TradeView: View {
           try? await vm.followMarketDetails()
         }
         group.addTask {
-          await collectStateFlow(runtime.assetCatalog.assets) { newAssets in
-            assets = newAssets
+          // The catalog arrives once after launch; re-resolve when it does.
+          await collectStateFlow(runtime.assetCatalog.assets) { _ in
+            resolveAsset()
           }
         }
         if let monitor = runtime.priceAlertMonitor {
@@ -257,6 +281,7 @@ struct TradeView: View {
     }
     .onDisappear {
       holder = nil
+      preparedKey = nil
     }
   }
 

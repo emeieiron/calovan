@@ -288,6 +288,9 @@ struct MarketListRowView: View {
           .font(.system(size: 18))
           .foregroundStyle(favorite ? FlareColors.positive : FlareColors.textTertiary)
           .frame(width: 36, height: 44)
+          // The whole target, not just the glyph's painted pixels, so a near miss can't open the market.
+          .contentShape(Rectangle())
+          .contentTransition(.symbolEffect(.replace))
       }
       .buttonStyle(.flarePress)
       .accessibilityLabel(

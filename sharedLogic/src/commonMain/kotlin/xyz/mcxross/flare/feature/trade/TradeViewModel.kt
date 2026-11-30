@@ -1182,8 +1182,11 @@ class TradeViewModel(
       .distinctUntilChanged()
       .collectLatest { market ->
         if (market != null) {
-          marketDetails.refresh(market)
-          marketDetails.connectLive(market)
+          // Network and JSON decoding stay off the main thread; results arrive through state.
+          withContext(Dispatchers.Default) {
+            marketDetails.refresh(market)
+            marketDetails.connectLive(market)
+          }
         }
       }
   }

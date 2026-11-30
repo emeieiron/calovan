@@ -29,6 +29,8 @@ struct MarketQuoteRowView: View {
   /// Off on a page that is all one kind, where a SPOT badge on every row says nothing.
   var showsKindBadge = true
   var showsKind = true
+  /// The star as the person last set it, when that is ahead of the saved state.
+  var favorite: Bool? = nil
   let onToggleFavorite: (String) -> Void
   let onMarketClick: (String) -> Void
 
@@ -39,7 +41,7 @@ struct MarketQuoteRowView: View {
       price: MarketsRepositoryKt.formatPrice(value: quote.markPrice),
       delta: MarketsRepositoryKt.formatPercent(value: quote.changePercent24h),
       positive: quote.changePercent24h >= 0,
-      favorite: quote.favorite,
+      favorite: favorite ?? quote.favorite,
       badgeText: showsKindBadge && quote.market.kind == .spot ? "SPOT" : nil,
       showsKind: showsKind,
       onClick: { onMarketClick(address) },

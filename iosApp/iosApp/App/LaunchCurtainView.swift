@@ -104,8 +104,10 @@ struct LaunchCurtainView: View {
         flareSeconds: 0.15,
         settleSeconds: 0.30
       )
+      // The mark starts igniting and the curtain lifts almost at once: the app is ready, so the
+      // brand moment plays over it rather than holding it back.
       if !reduceMotion {
-        try? await Task.sleep(for: .milliseconds(200))
+        try? await Task.sleep(for: .milliseconds(60))
       }
       withAnimation(FlareMotion.enter(reduceMotion ? 0.12 : 0.24)) {
         opacity = 0

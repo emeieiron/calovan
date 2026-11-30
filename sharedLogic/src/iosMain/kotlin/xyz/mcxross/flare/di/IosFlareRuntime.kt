@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.koin.core.Koin
 import org.koin.core.parameter.parametersOf
 import xyz.mcxross.flare.LaunchStage
@@ -26,12 +27,14 @@ import xyz.mcxross.flare.core.FlareRuntimeConfig
 import xyz.mcxross.flare.data.AccountRepository
 import xyz.mcxross.flare.data.AccountSetupGate
 import xyz.mcxross.flare.data.AssetCatalogRepository
+import xyz.mcxross.flare.data.AssetMetadata
 import xyz.mcxross.flare.data.CredentialParser
 import xyz.mcxross.flare.data.MarketsRepository
 import xyz.mcxross.flare.data.PriceAlertMonitor
 import xyz.mcxross.flare.data.TradingRepository
 import xyz.mcxross.flare.data.WalletProfile
 import xyz.mcxross.flare.data.WalletRepository
+import xyz.mcxross.flare.data.assetKey
 import xyz.mcxross.flare.design.TransactionExplorer
 import xyz.mcxross.flare.feature.auto.AutoTradingRuntime
 import xyz.mcxross.flare.feature.auto.AutoTradingViewModel
@@ -246,6 +249,9 @@ class IosFlareRuntime(
 
   fun createViewModelOwner(): IosViewModelOwner = IosViewModelOwner(koin)
 
+  /** One asset's details, so Swift never converts the whole catalog map to find it. */
+  fun assetMetadata(symbol: String): AssetMetadata? = assetCatalog.assets.value[assetKey(symbol)]
+
   suspend fun peekRoom(roomId: String): RoomMetaDto? = roomClient?.peekRoom(roomId)
 
   suspend fun clearRecentRoom() {
@@ -285,7 +291,10 @@ class IosFlareRuntime(
     scope.launch {
       combine(mutableForeground, mutableNetworkAdopted) { fg, adopted -> fg && adopted }
         .distinctUntilChanged()
-        .collectLatest { active -> if (active) markets.connectLive() }
+        // Polling decodes every market's JSON; doing that on the main thread drops frames.
+        .collectLatest { active ->
+          if (active) withContext(Dispatchers.Default) { markets.connectLive() }
+        }
     }
 
     if (priceAlertMonitor != null) {

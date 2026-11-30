@@ -9,6 +9,7 @@ import io.ktor.client.plugins.HttpTimeoutConfig
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.plugins.websocket.WebSockets
 import io.ktor.serialization.kotlinx.json.json
+import kotlinx.coroutines.Dispatchers
 import kotlinx.serialization.json.Json
 import org.koin.core.module.Module
 import org.koin.core.module.dsl.bind
@@ -236,7 +237,9 @@ private fun venueStorageAndFeatureModule(
     {
       it?.close()
     }
-  viewModel { MarketsViewModel(get(), get(), get(), getOrNull()) }
+  viewModel {
+    MarketsViewModel(get(), get(), get(), getOrNull(), computeDispatcher = Dispatchers.Default)
+  }
   viewModel { OnboardingViewModel(get(), get(), get(), get(), get(), get(), getOrNull()) }
   // Only venues with vaults bind a VaultsRepository.
   viewModel {

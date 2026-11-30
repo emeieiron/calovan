@@ -2,11 +2,14 @@ package xyz.mcxross.flare.feature.markets
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -111,6 +114,15 @@ data class MarketsUiState(
 ) {
   fun page(instrument: MarketInstrumentFilter): MarketPage = pages[instrument] ?: MarketPage()
 
+  /**
+   * One page's markets. Looked up here because reading [pageQuotes] from Swift converts the whole
+   * map, hashing every key, on each read.
+   */
+  fun quotesFor(key: MarketPageKey): List<MarketQuote> = pageQuotes[key].orEmpty()
+
+  /** One market's asset details, for the same reason as [quotesFor]. */
+  fun assetFor(symbol: String): AssetMetadata? = assets[assetKey(symbol)]
+
   /** The chip currently chosen for [instrument], as a stop in the sequence. */
   fun currentKey(instrument: MarketInstrumentFilter): MarketPageKey =
     page(instrument).let { MarketPageKey(instrument, it.favoritesOnly, it.category) }
@@ -147,6 +159,8 @@ class MarketsViewModel(
   private val assetCatalog: AssetCatalogRepository,
   venue: VenueDescriptor,
   private val predictions: PredictionsRepository? = null,
+  /** Where page projection runs; off the main thread in the app, so a refresh can't drop frames. */
+  computeDispatcher: CoroutineDispatcher = Dispatchers.Main.immediate,
 ) : ViewModel() {
   private val filter = MutableStateFlow(MarketFilter())
   private val predictionsEnabled = venue.capabilities.predictions && predictions != null
@@ -191,6 +205,7 @@ class MarketsViewModel(
           }
         }
       }
+      .flowOn(computeDispatcher)
       .stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),

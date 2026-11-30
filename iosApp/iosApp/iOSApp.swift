@@ -32,11 +32,15 @@ final class FlareAppDelegate:
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
   ) -> Bool {
-    Self.configureFirebaseIfNeeded()
-    IosPushBridge.shared.registerTokenFetcher(fetcher: self)
+    // Set now, so a notification that launched the app still reaches it.
     UNUserNotificationCenter.current().delegate = self
-    Messaging.messaging().delegate = self
-    application.registerForRemoteNotifications()
+    // Push needs nothing before the first frame, and Firebase takes tens of milliseconds to set up.
+    DispatchQueue.main.async {
+      Self.configureFirebaseIfNeeded()
+      IosPushBridge.shared.registerTokenFetcher(fetcher: self)
+      Messaging.messaging().delegate = self
+      application.registerForRemoteNotifications()
+    }
     return true
   }
 
@@ -75,7 +79,6 @@ struct iOSApp: App {
   @State private var screenCaptured = UIScreen.main.isCaptured
 
   init() {
-    FlareAppDelegate.configureFirebaseIfNeeded()
     RoomVoiceBridge.shared.install()
   }
 
