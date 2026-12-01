@@ -41,7 +41,7 @@ struct PredictionBetSheet: View {
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     .contentShape(Rectangle())
     .onTapGesture { stakeFocused = false }
-    .interactiveDismissDisabled(state?.submitting == true)
+    .flareSheetDismissDisabled(state?.submitting == true)
     .onAppear(perform: prepare)
     .task {
       prepare()

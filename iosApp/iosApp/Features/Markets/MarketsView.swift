@@ -271,7 +271,7 @@ struct MarketsView: View {
     }
     .sensoryFeedback(.selection, trigger: selectedPageIndex)
     .background(FlareColors.canvas)
-    .sheet(isPresented: $showJoinRoomSheet) {
+    .flareBottomSheet(isPresented: $showJoinRoomSheet, height: 440) {
       JoinRoomSheetView(
         joining: joiningRoom,
         error: joinRoomError,
@@ -283,9 +283,12 @@ struct MarketsView: View {
           showJoinRoomSheet = false
         }
       )
-      .presentationDetents([.medium])
     }
-    .sheet(item: $betTarget, onDismiss: runAfterIntent) { target in
+    .flareBottomSheet(
+      item: $betTarget,
+      height: { $0.event.markets.count > 1 ? 440 : 420 },
+      onDismiss: runAfterIntent
+    ) { target in
       PredictionBetSheet(
         runtime: runtime,
         target: target,
@@ -296,11 +299,13 @@ struct MarketsView: View {
         onClose: { betTarget = nil },
         onPlaced: { placedAmount = $0 }
       )
-      .presentationDetents([.height(target.event.markets.count > 1 ? 440 : 420)])
-      .presentationDragIndicator(.visible)
-      .presentationCornerRadius(32)
     }
-    .sheet(item: $intentTarget, onDismiss: runAfterIntent) { target in
+    // A spot order is one line; a perp order wraps to three.
+    .flareBottomSheet(
+      item: $intentTarget,
+      height: { $0.spot ? 300 : 372 },
+      onDismiss: runAfterIntent
+    ) { target in
       IntentTradeSheet(
         runtime: runtime,
         marketAddress: target.id,
@@ -310,10 +315,6 @@ struct MarketsView: View {
         onClose: { intentTarget = nil },
         onPlaced: { placedAmount = $0 }
       )
-      // A spot order is one line; a perp order wraps to three.
-      .presentationDetents([.height(target.spot ? 300 : 372)])
-      .presentationDragIndicator(.visible)
-      .presentationCornerRadius(32)
     }
     // The view model already knows every mode; reading it before the first frame keeps
     // Predictions from popping into the header a moment later.

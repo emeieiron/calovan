@@ -22,8 +22,7 @@ struct JoinRoomSheetView: View {
   }
 
   var body: some View {
-    FlareSheetContainer {
-      VStack(alignment: .leading, spacing: 0) {
+    VStack(alignment: .leading, spacing: 0) {
         RoomVoicesView(mood: mood)
           .frame(height: 112)
           .frame(maxWidth: .infinity)
@@ -69,8 +68,10 @@ struct JoinRoomSheetView: View {
           working: joining
         )
         .padding(.top, 16)
-      }
     }
-    .interactiveDismissDisabled(joining)
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .padding(.horizontal, FlareSpacing.xxl)
+    .padding(.top, FlareSpacing.lg)
+    .flareSheetDismissDisabled(joining)
   }
 }
