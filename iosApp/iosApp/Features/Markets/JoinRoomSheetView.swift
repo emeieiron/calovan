@@ -14,9 +14,26 @@ struct JoinRoomSheetView: View {
     TradeRoomInviteKt.parseRoomInvite(raw: inviteInput)
   }
 
+  private var mood: RoomVoicesMood {
+    if error != nil { return .failed }
+    if joining { return .joining }
+    if parsedInvite != nil { return .ready }
+    return inviteInput.isEmpty ? .idle : .typing
+  }
+
   var body: some View {
-    FlareSheetContainer(title: "Join live room") {
+    FlareSheetContainer {
       VStack(alignment: .leading, spacing: 0) {
+        RoomVoicesView(mood: mood)
+          .frame(height: 112)
+          .frame(maxWidth: .infinity)
+          .padding(.bottom, 16)
+
+        Text("Join live room")
+          .font(FlareTypography.titleLarge)
+          .foregroundStyle(FlareColors.textPrimary)
+          .padding(.bottom, 8)
+
         Text("Enter a room code or paste an invite link.")
           .font(FlareTypography.bodyMedium)
           .foregroundStyle(FlareColors.textSecondary)

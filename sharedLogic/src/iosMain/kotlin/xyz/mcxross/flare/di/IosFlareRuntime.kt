@@ -252,6 +252,8 @@ class IosFlareRuntime(
   /** One asset's details, so Swift never converts the whole catalog map to find it. */
   fun assetMetadata(symbol: String): AssetMetadata? = assetCatalog.assets.value[assetKey(symbol)]
 
+  /** Throws when the room can't be found, so Swift can catch it instead of the app aborting. */
+  @Throws(Exception::class)
   suspend fun peekRoom(roomId: String): RoomMetaDto? = roomClient?.peekRoom(roomId)
 
   suspend fun clearRecentRoom() {
