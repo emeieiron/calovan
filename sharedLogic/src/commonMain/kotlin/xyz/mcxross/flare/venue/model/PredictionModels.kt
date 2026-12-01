@@ -61,6 +61,8 @@ data class PredictionMarketOption(
   val closeTimeMs: Long? = null,
   val rulesPrimary: String? = null,
   val rulesSecondary: String? = null,
+  /** The outcome's own picture, such as a candidate's photo, when the venue has one. */
+  val imageUrl: String? = null,
 ) {
   val yesPercent: Int
     get() = (yesPriceUsd.coerceIn(0.0, 1.0) * 100.0).roundToInt()

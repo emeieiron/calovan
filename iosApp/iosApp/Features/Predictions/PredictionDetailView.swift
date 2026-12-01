@@ -43,6 +43,7 @@ struct PredictionDetailView: View {
         capabilities: VenueCapabilities.companion.All,
         setupNeed: nil,
         availableUsd: 0,
+        balanceKnown: false,
         sheetOpen: false,
         isBuy: true,
         stakeInput: "",

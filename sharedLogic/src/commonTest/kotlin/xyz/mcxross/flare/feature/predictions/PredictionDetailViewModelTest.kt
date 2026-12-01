@@ -107,6 +107,25 @@ class PredictionDetailViewModelTest {
   }
 
   @Test
+  fun emptyWalletCannotSubmitBuy() = runTest {
+    val vm =
+      PredictionDetailViewModel(
+        eventId = "evt-1",
+        initialMarketId = "mkt-1",
+        predictions = FakeDetailPredictionsRepository(),
+        accounts = FakeAccountsRepository(withdrawableUsd = 0.0),
+        venue = testVenue(capabilities = VenueCapabilities.All.copy(predictions = true)),
+      )
+
+    vm.onIntent(PredictionDetailIntent.OpenTradeSheet(PredictionOutcomeSide.YES, isBuy = true))
+    vm.onIntent(PredictionDetailIntent.PresetStake(10.0))
+
+    assertTrue(vm.uiState.value.balanceKnown)
+    assertTrue(vm.uiState.value.exceedsBalance)
+    assertFalse(vm.uiState.value.canSubmit)
+  }
+
+  @Test
   fun authorizationCancellationClosesBusyWithoutErrorBanner() = runTest {
     val repo = FakeDetailPredictionsRepository(cancelAuth = true)
     val accounts = FakeAccountsRepository(withdrawableUsd = 100.0)

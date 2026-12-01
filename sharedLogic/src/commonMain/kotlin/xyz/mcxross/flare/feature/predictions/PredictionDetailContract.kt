@@ -23,6 +23,8 @@ data class PredictionDetailUiState(
   val capabilities: VenueCapabilities = VenueCapabilities.All,
   val setupNeed: SetupNeed? = null,
   val availableUsd: Double = 0.0,
+  /** Whether [availableUsd] has been read from the account yet, rather than defaulting to zero. */
+  val balanceKnown: Boolean = false,
   val sheetOpen: Boolean = false,
   val isBuy: Boolean = true,
   val stakeInput: String = "",
@@ -73,7 +75,7 @@ data class PredictionDetailUiState(
     get() = isBuy && parsedStakeUsd > 0.0 && parsedStakeUsd < MIN_BUY_STAKE_USD
 
   val exceedsBalance: Boolean
-    get() = isBuy && availableUsd > 0.0 && parsedStakeUsd > availableUsd
+    get() = isBuy && balanceKnown && parsedStakeUsd > availableUsd
 
   val canSubmit: Boolean
     get() =
@@ -81,7 +83,7 @@ data class PredictionDetailUiState(
         canTradeSelectedMarket &&
         actionsUnavailable == null &&
         parsedStakeUsd >= (if (isBuy) MIN_BUY_STAKE_USD else 0.01) &&
-        (!isBuy || availableUsd <= 0.0 || parsedStakeUsd <= availableUsd)
+        (!isBuy || (balanceKnown && parsedStakeUsd <= availableUsd))
 
   companion object {
     const val MIN_BUY_STAKE_USD: Double = 5.0

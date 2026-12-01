@@ -57,7 +57,9 @@ class PredictionDetailViewModel(
     viewModelScope.launch {
       accounts.snapshot.collect { snapshot ->
         val withdrawable = snapshot.overview?.withdrawable ?: 0.0
-        _uiState.update { it.copy(availableUsd = withdrawable) }
+        _uiState.update {
+          it.copy(availableUsd = withdrawable, balanceKnown = snapshot.overview != null)
+        }
       }
     }
     loadEvent()

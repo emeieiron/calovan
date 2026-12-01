@@ -60,6 +60,7 @@ struct MarketsView: View {
   @State private var pager = PagerProgress()
   @State private var showJoinRoomSheet = false
   @State private var intentTarget: IntentTradeTarget? = nil
+  @State private var betTarget: PredictionBetTarget? = nil
   /// Where to go once the intent sheet is gone, so the next screen doesn't push under it.
   @State private var afterIntent: (() -> Void)? = nil
   @State private var joiningRoom = false
@@ -167,7 +168,10 @@ struct MarketsView: View {
       if let index = newState.availableInstruments.firstIndex(of: newState.selectedInstrument) {
         selectedPageIndex = index
       }
-      if !newState.favoritesOnly, let category = newState.selectedCategory {
+      // Predictions is one feed of every category, so only the other modes restore a filter.
+      if !newState.favoritesOnly, newState.selectedInstrument != .predictions,
+        let category = newState.selectedCategory
+      {
         categories[newState.selectedInstrument] = category
       }
     }
@@ -264,6 +268,20 @@ struct MarketsView: View {
         }
       )
       .presentationDetents([.medium])
+    }
+    .sheet(item: $betTarget, onDismiss: runAfterIntent) { target in
+      PredictionBetSheet(
+        runtime: runtime,
+        target: target,
+        onFinishSetup: { need in
+          afterIntent = { onFinishSetup(need) }
+          betTarget = nil
+        },
+        onClose: { betTarget = nil }
+      )
+      .presentationDetents([.height(target.event.markets.count > 1 ? 440 : 420)])
+      .presentationDragIndicator(.visible)
+      .presentationCornerRadius(32)
     }
     .sheet(item: $intentTarget, onDismiss: runAfterIntent) { target in
       IntentTradeSheet(
@@ -390,16 +408,13 @@ struct MarketsView: View {
       ) : nil
 
     if instrument == .predictions {
-      PredictionEventsPageView(
-        rows: predictionRows(category),
+      PredictionFeedView(
+        rows: predictionRows(nil),
         loading: state.predictions.loading,
         offline: state.predictions.error != nil,
-        showsCategory: category == nil,
-        categoryMenu: menu,
-        onPredictionClick: onPredictionClick
+        onOpen: onPredictionClick,
+        onBet: { betTarget = $0 }
       )
-      // A new category is a new list: it starts at the top instead of animating out of the last.
-      .id(category ?? "all")
     } else {
       MarketQuotesPageView(
         rows: rows[instrument] ?? [],
@@ -623,50 +638,6 @@ private struct MarketQuotesPageView: View {
 
   private var rowInsets: EdgeInsets {
     EdgeInsets(top: 0, leading: 24, bottom: 0, trailing: 24)
-  }
-}
-
-private struct PredictionEventsPageView: View {
-  let rows: [PredictionRowItem]
-  let loading: Bool
-  let offline: Bool
-  /// Off once a category is chosen, where every row would repeat it.
-  let showsCategory: Bool
-  let categoryMenu: MarketCategoryMenu?
-  let onPredictionClick: (_ eventId: String, _ marketId: String?) -> Void
-
-  var body: some View {
-    if loading && rows.isEmpty {
-      VStack(alignment: .leading, spacing: 0) {
-        categoryMenu
-        MarketListSkeletonView()
-        Spacer()
-      }
-      .padding(.horizontal, 24)
-    } else if rows.isEmpty {
-      VStack(alignment: .leading, spacing: 0) {
-        categoryMenu.padding(.horizontal, 24)
-        EmptyStateView(
-          title: offline ? "Predictions unavailable" : "No active events yet",
-          message: offline ? "" : "Try another category or search."
-        )
-      }
-    } else {
-      ScrollView(showsIndicators: false) {
-        LazyVStack(alignment: .leading, spacing: 0) {
-          categoryMenu
-          ForEach(rows) { row in
-            PredictionEventRowView(
-              event: row.event,
-              showsCategory: showsCategory,
-              onPredictionClick: onPredictionClick
-            )
-          }
-        }
-        .padding(.horizontal, 24)
-        .padding(.top, categoryMenu == nil ? 4 : 0)
-      }
-    }
   }
 }
 

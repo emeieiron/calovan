@@ -315,6 +315,7 @@ internal class JupiterPredictionsRepository(
       closeTimeMs = (closeTime ?: metadata?.closeTime)?.let { it * 1_000L },
       rulesPrimary = rulesPrimary?.takeIf { it.isNotBlank() } ?: metadata?.rulesPrimary,
       rulesSecondary = rulesSecondary?.takeIf { it.isNotBlank() } ?: metadata?.rulesSecondary,
+      imageUrl = imageUrl?.takeIf { it.isNotBlank() },
     )
   }
 
