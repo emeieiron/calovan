@@ -80,6 +80,7 @@ fun OnboardingRoute(
   onBack: (() -> Unit)? = null,
   initialMode: String? = null,
   profileId: String? = null,
+  onExplore: (() -> Unit)? = null,
   modifier: Modifier = Modifier,
   viewModel: OnboardingViewModel = koinViewModel(),
 ) {
@@ -108,6 +109,7 @@ fun OnboardingRoute(
     onIntent = viewModel::onIntent,
     onBack = onBack,
     initialMode = initialMode,
+    onExplore = onExplore,
     modifier = modifier,
   )
 }
@@ -118,6 +120,7 @@ fun OnboardingScreen(
   onIntent: (OnboardingIntent) -> Unit,
   onBack: (() -> Unit)? = null,
   initialMode: String? = null,
+  onExplore: (() -> Unit)? = null,
   modifier: Modifier = Modifier,
 ) {
   // The welcome intro plays once per launch, not again when someone steps back to it.
@@ -152,6 +155,10 @@ fun OnboardingScreen(
         onCreate = { onIntent(OnboardingIntent.CreateOwner) },
         onImport = { onIntent(OnboardingIntent.ShowImport) },
         onBack = onBack,
+        reusablePhraseSources = state.reusablePhraseSources,
+        onReusePhrase = { onIntent(OnboardingIntent.ReuseExistingPhrase(it)) },
+        onExplore = onExplore,
+        error = state.error,
       )
     } else {
       SetupFlow(state, onIntent, goBack)

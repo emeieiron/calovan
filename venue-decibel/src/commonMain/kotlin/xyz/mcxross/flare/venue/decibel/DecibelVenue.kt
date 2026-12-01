@@ -29,6 +29,7 @@ import xyz.mcxross.flare.venue.BuilderFeeConfig
 import xyz.mcxross.flare.venue.FeePolicy
 import xyz.mcxross.flare.venue.Network
 import xyz.mcxross.flare.venue.ProtocolVaultTerms
+import xyz.mcxross.flare.venue.ReceiveInstructions
 import xyz.mcxross.flare.venue.StakeUnit
 import xyz.mcxross.flare.venue.VaultMinimums
 import xyz.mcxross.flare.venue.VaultPolicy
@@ -70,6 +71,7 @@ class DecibelVenue(private val config: DecibelRuntimeConfig = DecibelRuntimeConf
         ),
       feePolicy = FeePolicy.SponsoredWithFallback,
       proxyUrl = config.workerBaseUrl,
+      receive = Receive,
       builderFee =
         config.defaultBuilderAddress.takeIf(String::isNotBlank)?.let {
           BuilderFeeConfig(
@@ -112,6 +114,17 @@ class DecibelVenue(private val config: DecibelRuntimeConfig = DecibelRuntimeConf
         subaccounts = true,
         inAppDeposit = true,
         perpSpotTransfer = false,
+      )
+
+    val Receive =
+      ReceiveInstructions(
+        summary =
+          "Send USDC or APT on the Aptos network to your main wallet, then transfer USDC into " +
+            "your Decibel trading account to trade.",
+        warning =
+          "Only send Aptos-native USDC or APT to this main wallet address. Do not send funds " +
+            "directly to a trading subaccount address — assets sent from other networks can be " +
+            "lost for good.",
       )
   }
 }

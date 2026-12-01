@@ -37,12 +37,16 @@ class TradeRoomInviteAndProtocolTest {
       parseRoomInvite("flare://room/y7ffwb?market=SOL-PERP"),
     )
     assertEquals(
-      RoomInvite("Y7FFWB", null),
+      RoomInvite("Y7FFWB", null, venueId = "jupiter"),
       parseRoomInvite("flare-jupiter://room/y7ffwb"),
     )
     assertEquals(
-      RoomInvite("Y7FFWB", null),
+      RoomInvite("Y7FFWB", null, venueId = "hyperliquid"),
       parseRoomInvite("flare-hyperliquid://room/y7ffwb"),
+    )
+    assertEquals(
+      RoomInvite("Y7FFWB", "BTC-PERP", venueId = "decibel"),
+      parseRoomInvite("https://live.mcxross.xyz/r/y7ffwb?venue=decibel&market=BTC-PERP"),
     )
     assertEquals(
       RoomInvite("Y7FFWB", null),

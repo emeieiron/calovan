@@ -249,6 +249,7 @@ fun TradeScreen(
     }
   val focus = LocalFocusManager.current
   val keyboard = LocalSoftwareKeyboardController.current
+  val currentVenueId = LocalVenue.current.id
   val clearFocus = {
     focus.clearFocus()
     keyboard?.hide()
@@ -491,7 +492,7 @@ fun TradeScreen(
                 )
                 if (!roomCode.isNullOrBlank()) {
                   append("\nJoin room: ")
-                  append(formatRoomInviteUrl(roomCode, roomBaseUrl))
+                  append(formatRoomInviteUrl(roomCode, roomBaseUrl, venueId = currentVenueId))
                 }
               }
               sharer.shareImage(

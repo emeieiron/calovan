@@ -91,4 +91,96 @@ class LaunchStageTest {
     )
     assertNull(shownWallet(saved(unfinished), null))
   }
+
+  @Test
+  fun appLaunchStageRespectsGlobalLockExploreAndUnconfiguredVenueSwitching() {
+    // 1. Cold start with no wallets anywhere: onboarding unless user tapped Explore markets.
+    assertEquals(
+      LaunchStage.ONBOARDING,
+      appLaunchStage(
+        anyVenueHasProfiles = false,
+        anyVenueOpensApp = false,
+        activePersisted = saved(),
+        walletLoaded = true,
+        unlocked = false,
+        browsingAllowed = false,
+      ),
+    )
+    assertEquals(
+      LaunchStage.READY,
+      appLaunchStage(
+        anyVenueHasProfiles = false,
+        anyVenueOpensApp = false,
+        activePersisted = saved(),
+        walletLoaded = true,
+        unlocked = false,
+        browsingAllowed = true,
+      ),
+    )
+
+    // 2. Security invariant: even when active venue has NO wallet, any wallet on another venue
+    // forces LOCKED until authenticated (browsingAllowed cannot bypass the lock).
+    assertEquals(
+      LaunchStage.LOCKED,
+      appLaunchStage(
+        anyVenueHasProfiles = true,
+        anyVenueOpensApp = true,
+        activePersisted = saved(),
+        walletLoaded = true,
+        unlocked = false,
+        browsingAllowed = true,
+      ),
+    )
+
+    // 3. Once unlocked, switching to a venue with NO wallet stays READY so the user can browse
+    // markets or set up that venue's wallet from inside the shell.
+    assertEquals(
+      LaunchStage.READY,
+      appLaunchStage(
+        anyVenueHasProfiles = true,
+        anyVenueOpensApp = true,
+        activePersisted = saved(),
+        walletLoaded = true,
+        unlocked = true,
+        browsingAllowed = false,
+      ),
+    )
+
+    // 4. Interrupted very first setup (no venue opens the app yet) resumes onboarding after unlock.
+    assertEquals(
+      LaunchStage.ONBOARDING,
+      appLaunchStage(
+        anyVenueHasProfiles = true,
+        anyVenueOpensApp = false,
+        activePersisted = saved(unfinished),
+        walletLoaded = true,
+        unlocked = true,
+        browsingAllowed = false,
+      ),
+    )
+
+    // 5. Waits while preferences or wallet repository are not yet loaded.
+    assertEquals(
+      LaunchStage.LOADING,
+      appLaunchStage(
+        anyVenueHasProfiles = true,
+        anyVenueOpensApp = true,
+        activePersisted = null,
+        walletLoaded = true,
+        unlocked = true,
+        browsingAllowed = true,
+      ),
+    )
+    assertEquals(
+      LaunchStage.LOADING,
+      appLaunchStage(
+        anyVenueHasProfiles = true,
+        anyVenueOpensApp = true,
+        activePersisted = saved(finished),
+        walletLoaded = false,
+        unlocked = true,
+        browsingAllowed = true,
+      ),
+    )
+  }
 }

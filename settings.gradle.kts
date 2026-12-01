@@ -45,9 +45,7 @@ include(":decimals")
 
 include(":hyperliquid")
 
-include(":ios-decibel")
-
-include(":ios-hyperliquid")
+include(":ios-shared")
 
 include(":sharedLogic")
 
@@ -68,5 +66,3 @@ include(":aptos-swap")
 include(":jupiter")
 
 include(":venue-jupiter")
-
-include(":ios-jupiter")

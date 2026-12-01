@@ -20,42 +20,51 @@ struct LaunchCurtainView: View {
   }
 
   var body: some View {
-    if covering || celebrating {
-      ZStack {
-        FlareSplashView { bar in ignition.levels[bar] }
+    Group {
+      if covering || celebrating {
+        ZStack {
+          FlareSplashView { bar in ignition.levels[bar] }
 
-        if celebrating {
-          Text("You’re ready to trade.")
-            .font(FlareTypography.titleMedium)
-            .foregroundStyle(FlareColors.textPrimary)
-            .padding(.top, FlareMarkMetrics.splashMarkSize + 88)
-            .transition(.flareSlide(.bottom, reduceMotion: reduceMotion))
-        }
-
-        if stage == .locked && locked {
-          VStack {
-            Spacer()
-            VStack(spacing: 0) {
-              Text("Flare is locked")
-                .font(FlareTypography.titleLarge)
-                .foregroundStyle(FlareColors.textPrimary)
-              Text("Confirm it’s you to open your account.")
-                .font(FlareTypography.bodyMedium)
-                .foregroundStyle(FlareColors.textSecondary)
-                .padding(.top, 8)
-              FlareButton(text: "Unlock", action: onUnlock)
-                .padding(.top, 28)
-            }
-            .padding(.horizontal, 24)
-            .padding(.vertical, 16)
+          if celebrating {
+            Text("You’re ready to trade.")
+              .font(FlareTypography.titleMedium)
+              .foregroundStyle(FlareColors.textPrimary)
+              .padding(.top, FlareMarkMetrics.splashMarkSize + 88)
+              .transition(.flareSlide(.bottom, reduceMotion: reduceMotion))
           }
-          .transition(.flareSlide(.bottom, reduceMotion: reduceMotion))
+
+          if stage == .locked && locked {
+            VStack {
+              Spacer()
+              VStack(spacing: 0) {
+                Text("Flare is locked")
+                  .font(FlareTypography.titleLarge)
+                  .foregroundStyle(FlareColors.textPrimary)
+                Text("Confirm it’s you to open your account.")
+                  .font(FlareTypography.bodyMedium)
+                  .foregroundStyle(FlareColors.textSecondary)
+                  .padding(.top, 8)
+                FlareButton(text: "Unlock", action: onUnlock)
+                  .padding(.top, 28)
+              }
+              .padding(.horizontal, 24)
+              .padding(.vertical, 16)
+            }
+            .transition(.flareSlide(.bottom, reduceMotion: reduceMotion))
+          }
+        }
+        .opacity(opacity)
+        .ignoresSafeArea()
+        .task(id: "\(stage)-\(celebrating)") {
+          await handleStageChange()
         }
       }
-      .opacity(opacity)
-      .ignoresSafeArea()
-      .task(id: "\(stage)-\(celebrating)") {
-        await handleStageChange()
+    }
+    .onChange(of: stage) { _, next in
+      if next == .locked || next == .loading {
+        ignition.snapTo(0)
+        opacity = 1
+        covering = true
       }
     }
   }

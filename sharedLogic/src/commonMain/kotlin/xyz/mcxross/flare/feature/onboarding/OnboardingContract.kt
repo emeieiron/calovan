@@ -1,6 +1,7 @@
 package xyz.mcxross.flare.feature.onboarding
 
 import xyz.mcxross.flare.data.WalletProfile
+import xyz.mcxross.flare.di.ReusablePhraseSource
 import xyz.mcxross.flare.feature.referrals.ReferralUiState
 import xyz.mcxross.flare.security.VaultPrompt
 import xyz.mcxross.flare.store.AccountProfile
@@ -104,6 +105,8 @@ data class OnboardingUiState(
   val inApp: Boolean = false,
   /** A resumed first setup went back to its start, so its first step is the welcome page again. */
   val startedOver: Boolean = false,
+  /** Other venues on this device holding a BIP-39 recovery phrase that can derive this venue's key. */
+  val reusablePhraseSources: List<ReusablePhraseSource> = emptyList(),
   val busy: Boolean = false,
   val error: String? = null,
 )
@@ -123,6 +126,8 @@ sealed interface OnboardingIntent {
   data object RetrySetup : OnboardingIntent
 
   data object CreateOwner : OnboardingIntent
+
+  data class ReuseExistingPhrase(val source: ReusablePhraseSource) : OnboardingIntent
 
   data object ShowImport : OnboardingIntent
 
@@ -176,6 +181,9 @@ internal const val TRADING_ACCOUNT_CHECK_DELAY_MS = 400L
 
 /** A first setup picked up where it stopped, as opposed to one opened from inside the app. */
 const val RESUME = "RESUME"
+
+/** Setting up a venue wallet from inside the app starting on the welcome choice step. */
+const val SETUP = "SETUP"
 
 /** Finishing, from inside the app, a setup that was left for later. */
 internal const val CONTINUE = "CONTINUE"

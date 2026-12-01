@@ -11,7 +11,8 @@ private const val SHOWN_FEE_DECIMALS = 4
  * finds where to begin, until a resumed first setup steps back to its start.
  */
 fun OnboardingUiState.showsWelcome(initialMode: String?): Boolean =
-  step == OnboardingStep.WELCOME && (initialMode == null || startedOver)
+  step == OnboardingStep.WELCOME &&
+    (initialMode == null || initialMode.equals(SETUP, ignoreCase = true) || startedOver)
 
 /** A fee to four decimals, rounded up so it's never understated. */
 fun VenueChain.roundedFee(units: ULong): String {

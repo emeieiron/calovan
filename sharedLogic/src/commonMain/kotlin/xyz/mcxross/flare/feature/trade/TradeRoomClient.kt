@@ -135,6 +135,7 @@ data class RoomMetaDto(
   val roomId: String,
   val marketId: String,
   val marketSymbol: String? = null,
+  val venue: String? = null,
   val participantCount: Int = 0,
   val endsAt: Long,
 )

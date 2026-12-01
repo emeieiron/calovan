@@ -3,6 +3,7 @@ package xyz.mcxross.flare.data
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import xyz.mcxross.flare.di.isLikelyRecoveryPhrase
 import xyz.mcxross.flare.security.ForegroundWalletVault
 import xyz.mcxross.flare.security.VaultPrompt
 import xyz.mcxross.flare.security.VenueWalletVault
@@ -126,6 +127,7 @@ abstract class VaultWalletRepository(
         ownerPublicKey = ownerPublicKey,
         ownerBackupConfirmed = false,
         createdInApp = true,
+        ownerIsRecoveryPhrase = true,
       ),
     )
     return OwnerBackup(address, phrase.split(' '))
@@ -145,6 +147,7 @@ abstract class VaultWalletRepository(
         ownerAddress = address,
         ownerPublicKey = ownerPublicKey ?: saved?.ownerPublicKey,
         ownerBackupConfirmed = true,
+        ownerIsRecoveryPhrase = isLikelyRecoveryPhrase(credential),
       ),
     )
     return address

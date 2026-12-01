@@ -15,6 +15,7 @@ import kotlinx.coroutines.job
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import xyz.mcxross.flare.store.AppPreferences
+import xyz.mcxross.flare.store.AppStatePreferences
 
 data class JevCredentialMetadata(
   val configured: Boolean = false,
@@ -25,15 +26,32 @@ data class JevCredentialMetadata(
 class JevCredentials(
   private val vault: ForegroundWalletVault,
   private val preferences: AppPreferences,
+  private val appState: AppStatePreferences? = null,
 ) {
   private val revision = MutableStateFlow(0L)
   val metadata: Flow<JevCredentialMetadata> =
-    combine(preferences.values, revision) { config, version ->
-      JevCredentialMetadata(config.jevKeyConfigured, config.useJevConfluence, version)
+    if (appState != null) {
+      combine(appState.values, revision) { state, version ->
+        JevCredentialMetadata(state.jevKeyConfigured, state.useJevConfluence, version)
+      }
+    } else {
+      combine(preferences.values, revision) { config, version ->
+        JevCredentialMetadata(config.jevKeyConfigured, config.useJevConfluence, version)
+      }
     }
   private val mutex = Mutex()
   private val requests = MutableStateFlow<Set<Job>>(emptySet())
   private val prompt = VaultPrompt("Jev API key", "Confirm your identity")
+
+  private suspend fun setConfiguredFlag(configured: Boolean) {
+    if (appState != null) appState.setJevKeyConfigured(configured)
+    else preferences.setJevKeyConfigured(configured)
+  }
+
+  private suspend fun setEnabledFlag(enabled: Boolean) {
+    if (appState != null) appState.setUseJevConfluence(enabled)
+    else preferences.setUseJevConfluence(enabled)
+  }
 
   suspend fun store(key: String) {
     require(validInput(key)) {
@@ -42,11 +60,11 @@ class JevCredentials(
     mutex.withLock {
       cancelRequests()
       revision.update { it + 1 }
-      preferences.setUseJevConfluence(false)
+      setEnabledFlag(false)
       val bytes = key.encodeToByteArray()
       try {
         vault.store(WalletSecretSlot.JEV_API_KEY, bytes, prompt)
-        preferences.setJevKeyConfigured(true)
+        setConfiguredFlag(true)
       } finally {
         bytes.fill(0)
       }
@@ -57,13 +75,13 @@ class JevCredentials(
     cancelRequests()
     revision.update { it + 1 }
     vault.remove(WalletSecretSlot.JEV_API_KEY, prompt)
-    preferences.setJevKeyConfigured(false)
+    setConfiguredFlag(false)
   }
 
   suspend fun setEnabled(enabled: Boolean) = mutex.withLock {
     if (!enabled) cancelRequests()
     revision.update { it + 1 }
-    preferences.setUseJevConfluence(enabled)
+    setEnabledFlag(enabled)
   }
 
   suspend fun preload() = mutex.withLock {
@@ -77,12 +95,12 @@ class JevCredentials(
       return@withLock
     } catch (_: WalletVaultException.Corrupted) {
       if (vault.unlocked.value && vault.generation == generation) {
-        preferences.setJevKeyConfigured(false)
+        setConfiguredFlag(false)
       }
     } catch (_: Exception) {
       // Recovery belongs to this visit; a revoked visit must not change saved enablement.
       if (vault.unlocked.value && vault.generation == generation) {
-        preferences.setUseJevConfluence(false)
+        setEnabledFlag(false)
       }
     }
   }
@@ -102,7 +120,7 @@ class JevCredentials(
           vault.read(WalletSecretSlot.JEV_API_KEY, prompt) to generation
         } catch (_: WalletVaultException.Corrupted) {
           requests.update { it - job }
-          if (vault.generation == generation) preferences.setJevKeyConfigured(false)
+          if (vault.generation == generation) setConfiguredFlag(false)
           throw WalletVaultException.Unavailable("Save a Jev API key in Settings to continue.")
         } catch (error: Throwable) {
           requests.update { it - job }

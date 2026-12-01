@@ -25,6 +25,7 @@ import kotlinx.coroutines.withContext
 import org.koin.core.Koin
 import org.koin.core.parameter.parametersOf
 import xyz.mcxross.flare.LaunchStage
+import xyz.mcxross.flare.appLaunchStage
 import xyz.mcxross.flare.core.FlareRuntimeConfig
 import xyz.mcxross.flare.data.AccountRepository
 import xyz.mcxross.flare.data.AccountSetupGate
@@ -70,6 +71,7 @@ import xyz.mcxross.flare.store.AppPreferences
 import xyz.mcxross.flare.store.FlareDatabase
 import xyz.mcxross.flare.store.FlarePreferences
 import xyz.mcxross.flare.store.adoptNetwork
+import xyz.mcxross.flare.store.opensApp
 import xyz.mcxross.flare.store.setupPending
 import xyz.mcxross.flare.venue.Venue
 import xyz.mcxross.flare.venue.VenueDescriptor
@@ -202,6 +204,12 @@ class IosFlareRuntime(
   private var lastLaunchStage: LaunchStage = LaunchStage.LOADING
   private var previousActiveProfileId: String? = null
   private var previousUnlocked: Boolean = false
+  private val multiVenueStatus =
+    MutableStateFlow<MultiVenueProfileStatus?>(
+      if (host.venues.isNotEmpty()) host.latestMultiVenueStatus else MultiVenueProfileStatus(),
+    )
+  private val browsingAllowed =
+    MutableStateFlow(host.appStatePreferences?.latestValues?.browsingAllowed == true)
 
   private val mutableShellState =
     MutableStateFlow(
@@ -215,6 +223,8 @@ class IosFlareRuntime(
         unlockError = null,
         activeRoom = activeRoomController.room.value,
         networkAdopted = mutableNetworkAdopted.value,
+        multiVenue = multiVenueStatus.value,
+        browsing = browsingAllowed.value,
       ),
     )
 
@@ -236,10 +246,13 @@ class IosFlareRuntime(
     mutableForeground.value = active
     activeRoomController.onBackgroundChanged(!active)
     if (!active) {
-      autoTrading.pause("Paused in background")
-      accounts.setForeground(false)
-      vault.lock()
+      host.onBackground()
     }
+  }
+
+  fun allowBrowsing() {
+    browsingAllowed.value = true
+    scope.launch { host.appStatePreferences?.setBrowsingAllowed(true) }
   }
 
   fun retryUnlock() {
@@ -283,14 +296,32 @@ class IosFlareRuntime(
       ?.id ?: rawMarketId ?: markets.catalog.value.quotes.firstOrNull()?.market?.id
   }
 
-  fun close() {
+  /** Detaches this venue runtime without closing the shared [FlareAppHost] or other venues. */
+  fun detach() {
     voiceController.disconnect()
     walletViewModelOwner.clear()
     scope.cancel()
+  }
+
+  fun close() {
+    detach()
     host.close()
   }
 
   private fun startLifecycleLoops() {
+    if (host.venues.isNotEmpty()) {
+      scope.launch {
+        host.observeMultiVenueProfileStatus().collect { status -> multiVenueStatus.value = status }
+      }
+    }
+    host.appStatePreferences?.let { appState ->
+      scope.launch {
+        appState.values.map { it.browsingAllowed }.distinctUntilChanged().collect { allowed ->
+          browsingAllowed.value = allowed
+        }
+      }
+    }
+
     scope.launch {
       if (!mutableNetworkAdopted.value) {
         adoptNetwork(runtimeConfig.network, appPreferences, database)
@@ -366,8 +397,9 @@ class IosFlareRuntime(
           mutableNetworkAdopted,
           vault.unlocked,
           appPreferences.values.map { it.profiles.isNotEmpty() }.distinctUntilChanged(),
-        ) { fg, adopted, isUnlocked, hasCredentials ->
-          fg && adopted && (isUnlocked || !hasCredentials)
+          multiVenueStatus.map { it?.anyVenueHasProfiles == true }.distinctUntilChanged(),
+        ) { fg, adopted, isUnlocked, localHasCredentials, anyHasCredentials ->
+          fg && adopted && (isUnlocked || !(localHasCredentials || anyHasCredentials))
         }
         .distinctUntilChanged()
         .collect { allowForeground -> accounts.setForeground(allowForeground) }
@@ -377,27 +409,19 @@ class IosFlareRuntime(
       combine(
           mutableForeground,
           appPreferences.values.map { it.profiles.isNotEmpty() }.distinctUntilChanged(),
+          multiVenueStatus.map { it?.anyVenueHasProfiles == true }.distinctUntilChanged(),
           mutableUnlockAttempt,
-        ) { fg, hasCredentials, attempt ->
-          Triple(fg, hasCredentials, attempt)
+        ) { fg, localHasCredentials, anyHasCredentials, attempt ->
+          listOf(fg, localHasCredentials || anyHasCredentials, attempt)
         }
         .distinctUntilChanged()
-        .collectLatest { (fg, hasCredentials, _) ->
+        .collectLatest { values ->
+          val fg = values[0] as Boolean
+          val hasCredentials = values[1] as Boolean
           if (!fg || !hasCredentials || vault.unlocked.value) return@collectLatest
           mutableUnlockError.value = null
           try {
-            val currentPreferences = appPreferences.latestValues ?: return@collectLatest
-            val activeProfile =
-              currentPreferences.profiles.firstOrNull {
-                it.id == currentPreferences.activeProfileId
-              } ?: currentPreferences.profiles.firstOrNull()
-            val slots =
-              listOfNotNull(
-                activeProfile
-                  ?.takeIf { it.apiWalletAddress != null }
-                  ?.let { WalletSecretSlot.API_PRIVATE_KEY to it.id },
-              )
-            vault.unlock(slots, VaultPrompt("Open Flare", "Confirm your identity"))
+            host.unlockForActiveVenue(venue, VaultPrompt("Open Flare", "Confirm your identity"))
           } catch (cancelled: CancellationException) {
             throw cancelled
           } catch (_: Exception) {
@@ -512,6 +536,8 @@ class IosFlareRuntime(
           mutableUnlockError,
           activeRoomController.room,
           mutableNetworkAdopted,
+          multiVenueStatus,
+          browsingAllowed,
         ) { values ->
           val persisted = values[0] as FlarePreferences?
           val walletProfile = values[1] as WalletProfile?
@@ -519,6 +545,8 @@ class IosFlareRuntime(
           val unlockError = values[3] as String?
           val activeRoom = values[4] as TradeRoomState?
           val adopted = values[5] as Boolean
+          val multiVenue = values[6] as MultiVenueProfileStatus?
+          val browsing = values[7] as Boolean
           computeShellState(
             persisted = persisted,
             walletProfile = walletProfile,
@@ -526,6 +554,8 @@ class IosFlareRuntime(
             unlockError = unlockError,
             activeRoom = activeRoom,
             networkAdopted = adopted,
+            multiVenue = multiVenue,
+            browsing = browsing,
           )
         }
         .collect { state -> mutableShellState.value = state }
@@ -539,9 +569,29 @@ class IosFlareRuntime(
     unlockError: String?,
     activeRoom: TradeRoomState?,
     networkAdopted: Boolean,
+    multiVenue: MultiVenueProfileStatus?,
+    browsing: Boolean,
   ): IosShellState {
     val lastCompletedProfileId = shownWallet(persisted, shownWalletId).also { shownWalletId = it }
-    val stage = launchStage(persisted, walletLoaded = walletProfile != null, unlocked = unlocked)
+    val stage =
+      if (host.venues.isNotEmpty()) {
+        if (multiVenue == null) {
+          LaunchStage.LOADING
+        } else {
+          appLaunchStage(
+            anyVenueHasProfiles =
+              multiVenue.anyVenueHasProfiles || persisted?.profiles?.isNotEmpty() == true,
+            anyVenueOpensApp =
+              multiVenue.anyVenueOpensApp || persisted?.profiles?.any { it.opensApp } == true,
+            activePersisted = persisted,
+            walletLoaded = walletProfile != null,
+            unlocked = unlocked,
+            browsingAllowed = browsing,
+          )
+        }
+      } else {
+        launchStage(persisted, walletLoaded = walletProfile != null, unlocked = unlocked)
+      }
     val finishedSetup =
       lastLaunchStage == LaunchStage.ONBOARDING &&
         stage == LaunchStage.READY &&
@@ -558,7 +608,8 @@ class IosFlareRuntime(
       lastCompletedProfileId = lastCompletedProfileId,
       selectedSubaccount = selectedSubaccount,
       resumedSetupProfileId = resumed,
-      activeProfileId = persisted?.activeProfileId,
+      activeProfileId =
+        persisted?.profiles?.firstOrNull { it.id == persisted.activeProfileId }?.id,
       activeRoom = activeRoom,
       venue = venue.descriptor,
       explorer = explorer,

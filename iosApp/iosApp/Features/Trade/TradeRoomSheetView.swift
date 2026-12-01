@@ -157,7 +157,8 @@ struct TradeRoomSheetView: View {
 
   @ViewBuilder
   private func connectedRoomContent(room: TradeRoomState) -> some View {
-    let inviteUrl = TradeRoomInviteKt.formatRoomInviteUrl(roomId: room.roomId, baseUrl: roomBaseUrl)
+    let inviteUrl = TradeRoomInviteKt.formatRoomInviteUrl(
+      roomId: room.roomId, baseUrl: roomBaseUrl, venueId: currentVenueId)
     let count = max(1, room.participants.count)
     let peopleLabel = count == 1 ? "1 trader" : "\(count) traders"
     let lockTag = room.locked ? " · Locked" : ""

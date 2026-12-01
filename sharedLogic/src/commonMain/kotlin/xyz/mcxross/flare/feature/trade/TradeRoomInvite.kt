@@ -5,19 +5,24 @@ import xyz.mcxross.flare.core.FlareRuntimeConfig
 data class RoomInvite(
   val roomId: String,
   val marketId: String? = null,
+  val venueId: String? = null,
 )
 
 private val ROOM_CODE_REGEX = Regex("^[A-Za-z0-9_-]{4,64}$")
 private val SHORT_CODE_REGEX = Regex("^[A-Za-z0-9]{6}$")
 private val FLARE_SCHEME_REGEX = Regex("^flare(-[a-z0-9]+)?$")
+private val VENUE_ID_REGEX = Regex("^[a-z0-9-]{2,32}$")
 
 fun formatRoomInviteUrl(
   roomId: String,
   baseUrl: String = FlareRuntimeConfig.DEFAULT_ROOM_BASE_URL,
+  venueId: String? = null,
 ): String {
   val normalizedId = normalizeRoomCode(roomId) ?: roomId.trim()
   val cleanBase = baseUrl.trimEnd('/')
-  return "$cleanBase/r/$normalizedId"
+  val cleanVenue = venueId?.trim()?.lowercase()?.takeIf { VENUE_ID_REGEX.matches(it) }
+  return if (cleanVenue != null) "$cleanBase/r/$normalizedId?venue=$cleanVenue"
+  else "$cleanBase/r/$normalizedId"
 }
 
 fun parseRoomInvite(raw: String): RoomInvite? {
@@ -64,16 +69,26 @@ fun parseRoomInvite(raw: String): RoomInvite? {
     }
 
   val roomId = normalizeRoomCode(rawRoomId) ?: return null
-  val marketId =
-    query.split('&').firstNotNullOfOrNull { param ->
-      val eq = param.indexOf('=')
-      if (eq <= 0) return@firstNotNullOfOrNull null
-      val key = param.substring(0, eq)
-      if (!key.equals("market", ignoreCase = true)) return@firstNotNullOfOrNull null
-      percentDecode(param.substring(eq + 1)).trim().takeIf { it.isNotEmpty() && it.length <= 128 }
+  var marketId: String? = null
+  var queryVenue: String? = null
+  for (param in query.split('&')) {
+    val eq = param.indexOf('=')
+    if (eq <= 0) continue
+    val key = param.substring(0, eq)
+    val value = percentDecode(param.substring(eq + 1)).trim()
+    when {
+      key.equals("market", ignoreCase = true) && value.isNotEmpty() && value.length <= 128 ->
+        if (marketId == null) marketId = value
+      key.equals("venue", ignoreCase = true) && VENUE_ID_REGEX.matches(value.lowercase()) ->
+        if (queryVenue == null) queryVenue = value.lowercase()
     }
+  }
+  val schemeVenue =
+    if (isFlareScheme && scheme.startsWith("flare-")) {
+      scheme.removePrefix("flare-").takeIf { VENUE_ID_REGEX.matches(it) }
+    } else null
 
-  return RoomInvite(roomId = roomId, marketId = marketId)
+  return RoomInvite(roomId = roomId, marketId = marketId, venueId = queryVenue ?: schemeVenue)
 }
 
 internal fun normalizeRoomCode(raw: String): String? {

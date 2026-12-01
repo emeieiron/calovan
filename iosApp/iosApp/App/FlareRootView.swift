@@ -13,8 +13,10 @@ struct FlareRootView: View {
       switch store.shellState.stage {
       case .onboarding:
         onboardingOrGuestView
+          .id(store.activeVenueId)
       case .ready:
         mainShellView
+          .id(store.activeVenueId)
       case .loading, .locked:
         EmptyView()
       }
@@ -27,8 +29,26 @@ struct FlareRootView: View {
       )
     }
     .preferredColorScheme(.dark)
+    .sheet(isPresented: $store.showVenueSwitcher) {
+      VenueSwitcherSheet(
+        activeVenueId: store.activeVenueId,
+        summaries: store.resolvedVenueSummaries,
+        onSelectVenue: { venueId in
+          store.switchVenue(to: venueId)
+        },
+        onDismiss: { store.showVenueSwitcher = false }
+      )
+      .presentationDetents([.medium, .large])
+      .presentationBackground(FlareColors.surface)
+    }
     .task {
+      await store.observeSession()
+    }
+    .task(id: store.activeVenueId) {
       await store.observeRuntime()
+    }
+    .onChange(of: store.activeVenueId) { _, _ in
+      portfolioOpened = false
     }
     .onChange(of: scenePhase) { _, phase in
       // Face ID, passcode and paste prompts make the scene inactive; locking then would cancel them.
@@ -65,6 +85,10 @@ struct FlareRootView: View {
         initialMode: store.shellState.resumedSetupProfileId != nil
           ? OnboardingContractKt.RESUME : nil,
         profileId: store.shellState.resumedSetupProfileId,
+        venueStatus: store.activeVenueStatus,
+        hasMultipleVenues: store.hasMultipleVenues,
+        onOpenVenueSwitcher: { store.showVenueSwitcher = true },
+        onExplore: { store.allowBrowsing() },
         onCompleted: {},
         onBack: nil
       )

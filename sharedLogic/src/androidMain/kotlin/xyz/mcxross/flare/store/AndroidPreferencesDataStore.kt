@@ -16,3 +16,10 @@ fun androidPreferencesDataStore(
     dataStores.getOrPut(path) { createPreferencesDataStore { path } }
   }
 }
+
+fun androidAppPreferencesDataStore(context: Context): DataStore<Preferences> {
+  val path = context.applicationContext.filesDir.resolve(AppStatePreferencesFileName).absolutePath
+  return synchronized(dataStoresLock) {
+    dataStores.getOrPut(path) { createPreferencesDataStore { path } }
+  }
+}

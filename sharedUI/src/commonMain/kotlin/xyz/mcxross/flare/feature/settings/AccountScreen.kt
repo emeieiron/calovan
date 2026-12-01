@@ -104,6 +104,7 @@ import xyz.mcxross.flare.design.NoticeTone
 import xyz.mcxross.flare.design.Outcome
 import xyz.mcxross.flare.design.OutcomeIcon
 import xyz.mcxross.flare.design.UnavailableNotice
+import xyz.mcxross.flare.design.VenueSwitcherPill
 import xyz.mcxross.flare.design.actionFailure
 import xyz.mcxross.flare.design.emphasizedAddress
 import xyz.mcxross.flare.design.fullBleed
@@ -157,6 +158,8 @@ fun AccountRoute(
   onImportAccount: () -> Unit,
   onContinueSetup: (String) -> Unit,
   modifier: Modifier = Modifier,
+  onSetupWallet: (() -> Unit)? = null,
+  onDepositToTradingAccount: (() -> Unit)? = null,
   openReceive: Boolean = false,
   onReceiveOpened: () -> Unit = {},
   viewModel: SettingsViewModel =
@@ -185,6 +188,8 @@ fun AccountRoute(
     onImportAccount = onImportAccount,
     onContinueSetup = onContinueSetup,
     modifier = modifier,
+    onSetupWallet = onSetupWallet,
+    onDepositToTradingAccount = onDepositToTradingAccount,
     openReceive = openReceive,
     onReceiveOpened = onReceiveOpened,
     assetMetadata = assetMetadata,
@@ -200,6 +205,8 @@ fun AccountScreen(
   onImportAccount: () -> Unit,
   onContinueSetup: (String) -> Unit,
   modifier: Modifier = Modifier,
+  onSetupWallet: (() -> Unit)? = null,
+  onDepositToTradingAccount: (() -> Unit)? = null,
   openReceive: Boolean = false,
   onReceiveOpened: () -> Unit = {},
   assetMetadata: Map<String, AssetMetadata> = emptyMap(),
@@ -257,20 +264,37 @@ fun AccountScreen(
     FlareTopBar(
       "Account",
       action = {
-        IconButton(
-          onClick = onOpenSettings,
-          modifier = Modifier.size(48.dp).semantics { contentDescription = "Settings" },
+        Row(
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-          Icon(FlareIcons.Settings, null, tint = FlareColors.TextPrimary)
+          VenueSwitcherPill()
+          IconButton(
+            onClick = onOpenSettings,
+            modifier = Modifier.size(48.dp).semantics { contentDescription = "Settings" },
+          ) {
+            Icon(FlareIcons.Settings, null, tint = FlareColors.TextPrimary)
+          }
         }
       },
     )
     state.error?.let { ActionNotice(it, Modifier.padding(bottom = 16.dp), NoticeTone.ALERT) }
     if (active == null) {
-      Text("Your wallet", style = MaterialTheme.typography.headlineLarge)
+      val venue = LocalVenue.current
+      Text("Your ${venue.displayName} wallet", style = MaterialTheme.typography.headlineLarge)
+      Text(
+        if (venue.setup.openTradingAccount) {
+          "Set up an ${venue.chain.name} wallet and smart trading account to trade on ${venue.displayName}."
+        } else {
+          "Set up a ${venue.chain.name} wallet to trade on ${venue.displayName}."
+        },
+        Modifier.padding(top = 12.dp),
+        style = MaterialTheme.typography.bodyMedium,
+        color = FlareColors.TextSecondary,
+      )
       FlareButton(
-        "Add wallet",
-        { showAddWallet = true },
+        "Set up wallet",
+        { onSetupWallet?.invoke() ?: run { showAddWallet = true } },
         Modifier.fillMaxWidth().padding(top = 24.dp),
       )
     } else {
@@ -331,6 +355,27 @@ fun AccountScreen(
                 active.selectedSubaccount != null &&
                   !state.busy &&
                   state.capabilities.unavailableReason(ActionKind.FUNDS) == null,
+            )
+          }
+          if (
+            onDepositToTradingAccount != null &&
+              state.capabilities.inAppDeposit &&
+              active.selectedSubaccount != null &&
+              state.setupNeed == null &&
+              state.capabilities.unavailableReason(ActionKind.FUNDS) == null
+          ) {
+            FlareButton(
+              "Top up trading account",
+              onDepositToTradingAccount,
+              Modifier.fillMaxWidth().padding(top = 12.dp),
+              style = FlareButtonStyle.OUTLINE,
+              enabled = !state.busy,
+            )
+            Text(
+              "Move USDC or swap ${LocalVenue.current.chain.feeToken} from your main wallet into your trading account.",
+              Modifier.padding(top = 8.dp),
+              style = MaterialTheme.typography.bodySmall,
+              color = FlareColors.TextSecondary,
             )
           }
           state.capabilities

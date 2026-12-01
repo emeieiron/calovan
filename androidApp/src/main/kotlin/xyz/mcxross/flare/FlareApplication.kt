@@ -8,36 +8,49 @@ import coil3.PlatformContext
 import coil3.SingletonImageLoader
 import dev.gitlive.firebase.Firebase
 import dev.gitlive.firebase.initialize
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.launch
+import xyz.mcxross.flare.data.PushTokenRegistry
 import xyz.mcxross.flare.design.AndroidPlatformNotifier
 import xyz.mcxross.flare.design.newImageLoader
 import xyz.mcxross.flare.di.FlareAppHost
 import xyz.mcxross.flare.feature.trade.RoomAudioForegroundService
 import xyz.mcxross.flare.security.AndroidWalletVault
+import xyz.mcxross.flare.store.AppStatePreferences
 import xyz.mcxross.flare.store.VenueStorage
 import xyz.mcxross.flare.store.VenueStorageNamespace
 import xyz.mcxross.flare.store.VenueStorageProvider
+import xyz.mcxross.flare.store.androidAppPreferencesDataStore
 import xyz.mcxross.flare.store.androidDatabaseBuilder
 import xyz.mcxross.flare.store.androidPreferencesDataStore
 import xyz.mcxross.flare.venue.Venue
 
 /**
- * Process-wide host for the Android app so configuration changes reuse Room, DataStore, HTTP
- * clients, Koin containers, and the unlocked vault while true backgrounding locks synchronously.
+ * Process-wide host for the unified Flare Android app so configuration changes and venue switches
+ * reuse Room, DataStore, HTTP clients, Koin containers, and the unlocked vault while true
+ * backgrounding locks synchronously.
  */
 class FlareApplication :
   Application(), Application.ActivityLifecycleCallbacks, SingletonImageLoader.Factory {
   lateinit var walletVault: AndroidWalletVault
     private set
 
-  lateinit var venue: Venue
+  lateinit var venues: List<Venue>
+    private set
+
+  lateinit var appStatePreferences: AppStatePreferences
     private set
 
   lateinit var host: FlareAppHost
     private set
 
+  private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
   private val startedMainActivities = mutableSetOf<Activity>()
   private val mutableForeground = MutableStateFlow(false)
   val isForeground: StateFlow<Boolean> = mutableForeground.asStateFlow()
@@ -48,7 +61,8 @@ class FlareApplication :
     AndroidPlatformNotifier.init(applicationContext)
     runCatching { Firebase.initialize(this) }
     walletVault = AndroidWalletVault(applicationContext)
-    venue = VenueEntry.venue(applicationContext)
+    venues = VenueRegistry.venues(applicationContext)
+    appStatePreferences = AppStatePreferences(androidAppPreferencesDataStore(applicationContext))
     host =
       FlareAppHost(
         walletVault = walletVault,
@@ -60,9 +74,19 @@ class FlareApplication :
               namespace = namespace,
             )
           },
-        namespaceForVenue = { VenueStorageNamespace.LegacySingleVenue },
+        namespaceForVenue = { VenueStorageNamespace.Namespaced(it.descriptor.id) },
         roomBaseUrl = getString(R.string.flare_rooms_url),
+        venues = venues,
+        appStatePreferences = appStatePreferences,
+        preferencesProvider = { _, namespace ->
+          androidPreferencesDataStore(applicationContext, namespace)
+        },
       )
+    appScope.launch {
+      PushTokenRegistry.token.filterNotNull().collect { token ->
+        host.syncAllVenueAlerts(token)
+      }
+    }
     RoomAudioForegroundService.onToggleMic = { host.toggleActiveRoomMic() }
     registerActivityLifecycleCallbacks(this)
   }

@@ -12,20 +12,15 @@ final class FlareAppDelegate:
   MessagingDelegate,
   IosPushTokenFetcher
 {
-  static func configureFirebaseIfNeeded() {
-    guard FirebaseApp.app() == nil else { return }
-    let venue =
-      (Bundle.main.object(forInfoDictionaryKey: "FlareVenue") as? String)?
-      .trimmingCharacters(in: .whitespacesAndNewlines)
-      .lowercased() ?? "jupiter"
-    let plistName = "GoogleService-Info-\(venue.isEmpty ? "jupiter" : venue)"
-    if let path = Bundle.main.path(forResource: plistName, ofType: "plist"),
+  static func configureFirebaseIfNeeded() -> Bool {
+    if FirebaseApp.app() != nil { return true }
+    if let path = Bundle.main.path(forResource: "GoogleService-Info", ofType: "plist"),
       let options = FirebaseOptions(contentsOfFile: path)
     {
       FirebaseApp.configure(options: options)
-    } else {
-      FirebaseApp.configure()
+      return true
     }
+    return false
   }
 
   func application(
@@ -36,7 +31,7 @@ final class FlareAppDelegate:
     UNUserNotificationCenter.current().delegate = self
     // Push needs nothing before the first frame, and Firebase takes tens of milliseconds to set up.
     DispatchQueue.main.async {
-      Self.configureFirebaseIfNeeded()
+      guard Self.configureFirebaseIfNeeded() else { return }
       IosPushBridge.shared.registerTokenFetcher(fetcher: self)
       Messaging.messaging().delegate = self
       application.registerForRemoteNotifications()
@@ -48,10 +43,15 @@ final class FlareAppDelegate:
     _ application: UIApplication,
     didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data
   ) {
+    guard FirebaseApp.app() != nil else { return }
     Messaging.messaging().apnsToken = deviceToken
   }
 
   func fetchToken(completion: @escaping (String?) -> Void) {
+    guard FirebaseApp.app() != nil else {
+      completion(nil)
+      return
+    }
     Messaging.messaging().token { token, _ in
       completion(token)
     }

@@ -1,13 +1,26 @@
-// Settings every Flare build shares. Each exchange's xcconfig (Decibel.xcconfig, …) includes this
-// file and names its own app.
+// Unified Flare iOS build configuration: target Flare, scheme "Flare".
 TEAM_ID=
+
+PRODUCT_NAME=flare
+INFOPLIST_KEY_CFBundleDisplayName=Flare
+PRODUCT_BUNDLE_IDENTIFIER=xyz.mcxross.flare$(TEAM_ID)
+
+// Shared version and build number with Android.
+#include "../../version.properties"
+MARKETING_VERSION=$(FLARE_VERSION)
+CURRENT_PROJECT_VERSION=$(FLARE_BUILD)
+
+// Venue runtime defaults (all venues live in one unified app).
 FLARE_ROOMS_URL=https:/$()/live.mcxross.xyz
+FLARE_WORKER_URL=https:/$()/api.mcxross.xyz
+FLARE_BUILDER_ADDRESS=0xe05e75a9f25b254fcc354d5a68d7d15f7b97ac6ee56922fac3c1c27009d0c25b
+FLARE_HYPERLIQUID_BUILDER_ADDRESS=
+FLARE_JUPITER_WORKER_URL=https:/$()/jupiter.mcxross.xyz
+FLARE_JUPITER_RPC_URL=
+FLARE_JUPITER_REFERRAL_ACCOUNT=
 
 INFOPLIST_KEY_NSFaceIDUsageDescription=Flare uses Face ID to unlock wallet signing keys.
 CODE_SIGN_ENTITLEMENTS=Configuration/Flare.entitlements
 OTHER_LDFLAGS=$(inherited) -ObjC
 KOTLIN_FRAMEWORK_BUILD_TYPE[config=Debug]=debug
 KOTLIN_FRAMEWORK_BUILD_TYPE[config=Release]=release
-
-// Exchange versions and build numbers, shared with Android. Each exchange selects its own values.
-#include "../../version.properties"

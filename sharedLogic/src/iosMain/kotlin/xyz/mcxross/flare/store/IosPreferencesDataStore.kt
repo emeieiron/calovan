@@ -37,3 +37,28 @@ fun iosPreferencesDataStore(
     dataStoresLock.unlock()
   }
 }
+
+@OptIn(ExperimentalForeignApi::class)
+fun iosAppPreferencesDataStore(): DataStore<Preferences> {
+  val directory =
+    requireNotNull(
+      NSFileManager.defaultManager
+        .URLForDirectory(
+          directory = NSApplicationSupportDirectory,
+          inDomain = NSUserDomainMask,
+          appropriateForURL = null,
+          create = true,
+          error = null,
+        )
+        ?.path,
+    ) {
+      "Application Support directory is unavailable"
+    }
+  val path = "$directory/$AppStatePreferencesFileName"
+  dataStoresLock.lock()
+  return try {
+    dataStores.getOrPut(path) { createPreferencesDataStore { path } }
+  } finally {
+    dataStoresLock.unlock()
+  }
+}

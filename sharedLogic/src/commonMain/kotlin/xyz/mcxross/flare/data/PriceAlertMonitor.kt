@@ -198,6 +198,16 @@ class PriceAlertMonitor(
     scope.launch { runSuspendCatching { remoteSync?.deleteAlert(id) } }
   }
 
+  /** Pushes all currently enabled local alerts for this venue against a refreshed FCM token. */
+  suspend fun syncRemoteAlerts(fcmToken: String) {
+    val active = runSuspendCatching { alerts.activeAlerts() }.getOrNull().orEmpty()
+    if (active.isEmpty()) return
+    val updatedLimits = runSuspendCatching { remoteSync?.syncAll(active, fcmToken) }.getOrNull()
+    if (updatedLimits != null) {
+      mutableLimits.value = updatedLimits
+    }
+  }
+
   suspend fun observe() {
     coroutineScope {
       launch { refreshLimits() }

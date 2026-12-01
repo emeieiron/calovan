@@ -5,6 +5,10 @@ struct OnboardingRouteView: View {
   let runtime: IosFlareRuntime
   var initialMode: String? = nil
   var profileId: String? = nil
+  var venueStatus: VenueSetupStatus = .notConfigured
+  var hasMultipleVenues: Bool = false
+  var onOpenVenueSwitcher: (() -> Void)? = nil
+  var onExplore: (() -> Void)? = nil
   let onCompleted: () -> Void
   var onBack: (() -> Void)? = nil
 
@@ -50,6 +54,7 @@ struct OnboardingRouteView: View {
     builderNotice: nil,
     inApp: false,
     startedOver: false,
+    reusablePhraseSources: [],
     busy: false,
     error: nil
   )
@@ -60,12 +65,20 @@ struct OnboardingRouteView: View {
     runtime: IosFlareRuntime,
     initialMode: String? = nil,
     profileId: String? = nil,
+    venueStatus: VenueSetupStatus = .notConfigured,
+    hasMultipleVenues: Bool = false,
+    onOpenVenueSwitcher: (() -> Void)? = nil,
+    onExplore: (() -> Void)? = nil,
     onCompleted: @escaping () -> Void,
     onBack: (() -> Void)? = nil
   ) {
     self.runtime = runtime
     self.initialMode = initialMode
     self.profileId = profileId
+    self.venueStatus = venueStatus
+    self.hasMultipleVenues = hasMultipleVenues
+    self.onOpenVenueSwitcher = onOpenVenueSwitcher
+    self.onExplore = onExplore
     self.onCompleted = onCompleted
     self.onBack = onBack
     _holder = StateObject(
@@ -102,12 +115,21 @@ struct OnboardingRouteView: View {
     Group {
       if state.showsWelcome(initialMode: initialMode) {
         WelcomeView(
-          venueDisplayName: venue.displayName,
+          venue: venue,
+          venueStatus: venueStatus,
+          hasMultipleVenues: hasMultipleVenues,
           intro: introPending,
           onIntroShown: { introPending = false },
           busy: state.busy,
+          reusablePhraseSources: state.reusablePhraseSources,
+          error: state.error,
+          onReusePhrase: { source in
+            holder.viewModel.onIntent(intent: OnboardingIntentReuseExistingPhrase(source: source))
+          },
           onCreate: { holder.viewModel.onIntent(intent: OnboardingIntentCreateOwner.shared) },
           onImport: { holder.viewModel.onIntent(intent: OnboardingIntentShowImport.shared) },
+          onOpenVenueSwitcher: onOpenVenueSwitcher,
+          onExplore: onExplore,
           onBack: onBack
         )
       } else {

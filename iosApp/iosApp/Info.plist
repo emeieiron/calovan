@@ -17,7 +17,9 @@
 			<key>CFBundleURLSchemes</key>
 			<array>
 				<string>flare</string>
-				<string>flare-$(FLARE_VENUE)</string>
+				<string>flare-decibel</string>
+				<string>flare-hyperliquid</string>
+				<string>flare-jupiter</string>
 			</array>
 		</dict>
 	</array>
@@ -33,8 +35,6 @@
 	<string>$(FLARE_JUPITER_WORKER_URL)</string>
 	<key>FlareRoomsURL</key>
 	<string>$(FLARE_ROOMS_URL)</string>
-	<key>FlareVenue</key>
-	<string>$(FLARE_VENUE)</string>
 	<key>FlareWorkerURL</key>
 	<string>$(FLARE_WORKER_URL)</string>
 	<key>UIAppFonts</key>

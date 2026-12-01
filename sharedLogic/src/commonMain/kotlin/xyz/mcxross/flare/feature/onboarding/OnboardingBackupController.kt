@@ -5,6 +5,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import xyz.mcxross.flare.data.OwnerBackup
 import xyz.mcxross.flare.data.WalletRepository
+import xyz.mcxross.flare.di.ReusablePhraseProvider
+import xyz.mcxross.flare.di.ReusablePhraseSource
 import xyz.mcxross.flare.security.VaultPrompt
 import xyz.mcxross.flare.store.AccountProfile
 import xyz.mcxross.flare.venue.VenueSetup
@@ -17,6 +19,8 @@ internal class OnboardingBackupController(
   private val activeProfile: suspend () -> AccountProfile?,
   private val onCreatedProfile: (String) -> Unit,
   private val launchAction: (String, suspend () -> Unit) -> Unit,
+  private val reusablePhrases: ReusablePhraseProvider? = null,
+  private val venueDisplayName: String = "",
 ) {
   fun createOwner() =
     launchAction("Your account wasn’t created.") {
@@ -34,6 +38,38 @@ internal class OnboardingBackupController(
         wallets.importOwner(
           phrase = local.value.input.trim(),
           prompt = VaultPrompt(title = "Import account", subtitle = "Confirm your identity"),
+        )
+      onCreatedProfile("owner_$address")
+      local.value = local.value.copy(input = "")
+      chooseTradingAccount(true)
+    }
+
+  /**
+   * Derives this venue's native chain account from a BIP-39 recovery phrase already backed up on
+   * another venue, then runs this venue's full trading-account / delegation / deposit setup.
+   */
+  fun reuseExistingPhrase(source: ReusablePhraseSource) =
+    launchAction("Your recovery phrase couldn’t be reused here.") {
+      val provider =
+        checkNotNull(reusablePhrases) { "Recovery phrase reuse is unavailable on this build." }
+      val phrase =
+        provider.readPhrase(
+          source = source,
+          prompt =
+            VaultPrompt(
+              title = "Reuse recovery phrase",
+              subtitle = "Use your ${source.venueDisplayName} phrase for $venueDisplayName",
+            ),
+        )
+      val address =
+        wallets.importOwner(
+          phrase = phrase,
+          prompt =
+            VaultPrompt(
+              title = "Set up $venueDisplayName",
+              subtitle = "Confirm your identity",
+              requireFreshAuthorization = false,
+            ),
         )
       onCreatedProfile("owner_$address")
       local.value = local.value.copy(input = "")

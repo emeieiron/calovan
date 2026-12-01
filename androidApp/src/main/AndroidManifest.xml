@@ -70,7 +70,13 @@
                     android:scheme="flare" />
                 <data
                     android:host="room"
-                    android:scheme="${flareVenueScheme}" />
+                    android:scheme="flare-decibel" />
+                <data
+                    android:host="room"
+                    android:scheme="flare-hyperliquid" />
+                <data
+                    android:host="room"
+                    android:scheme="flare-jupiter" />
             </intent-filter>
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />

@@ -25,6 +25,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -49,18 +50,25 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import xyz.mcxross.flare.design.ActionNotice
+import xyz.mcxross.flare.design.ActionRow
 import xyz.mcxross.flare.design.FlareButton
 import xyz.mcxross.flare.design.FlareButtonStyle
 import xyz.mcxross.flare.design.FlareColors
 import xyz.mcxross.flare.design.FlareIcons
+import xyz.mcxross.flare.design.FlareSheet
 import xyz.mcxross.flare.design.IGNITION_REST
 import xyz.mcxross.flare.design.LocalVenue
+import xyz.mcxross.flare.design.NoticeTone
 import xyz.mcxross.flare.design.SplashMarkSize
+import xyz.mcxross.flare.design.VenueSwitcherPill
 import xyz.mcxross.flare.design.drawFlareAfterglow
 import xyz.mcxross.flare.design.drawLitFlareMark
 import xyz.mcxross.flare.design.rememberAfterglowBreath
 import xyz.mcxross.flare.design.rememberFlareIgnition
 import xyz.mcxross.flare.design.rememberReducedMotion
+import xyz.mcxross.flare.design.shortAddress
+import xyz.mcxross.flare.di.ReusablePhraseSource
 
 private val HeroMarkSize = 96.dp
 
@@ -82,7 +90,13 @@ internal fun WelcomeScreen(
   onImport: () -> Unit,
   onBack: (() -> Unit)?,
   modifier: Modifier = Modifier,
+  reusablePhraseSources: List<ReusablePhraseSource> = emptyList(),
+  onReusePhrase: ((ReusablePhraseSource) -> Unit)? = null,
+  onExplore: (() -> Unit)? = null,
+  error: String? = null,
 ) {
+  val venue = LocalVenue.current
+  var showPhrasePicker by remember { mutableStateOf(false) }
   val reduceMotion = rememberReducedMotion()
   val play = intro && !reduceMotion
   val glide = remember { Animatable(if (play) 0f else 1f) }
@@ -153,6 +167,10 @@ internal fun WelcomeScreen(
           }
         }
         Text("flare", style = MaterialTheme.typography.headlineSmall)
+        Spacer(Modifier.weight(1f))
+        if (onBack == null) {
+          VenueSwitcherPill()
+        }
       }
       Box(
         Modifier.fillMaxWidth().weight(1f).heightIn(min = HeroMarkSize * 2.4f),
@@ -165,18 +183,51 @@ internal fun WelcomeScreen(
         Modifier.revealed(reveal::value, 1),
         style = MaterialTheme.typography.displaySmall,
       )
+      val subtitle =
+        when {
+          venue.setup.openTradingAccount ->
+            "Trade ${venue.displayName} perps and spot with a\nsmart trading account only you control."
+          venue.capabilities.predictions ->
+            "Trade ${venue.displayName} perps, spot, and predictions\nfrom a wallet only you control."
+          else ->
+            "Trade ${venue.displayName} perps and spot\nfrom a wallet only you control."
+        }
       Text(
-        "Trade ${LocalVenue.current.displayName} perps and spot\nfrom a wallet only you control.",
+        subtitle,
         Modifier.padding(top = 16.dp).revealed(reveal::value, 2),
         style = MaterialTheme.typography.bodyLarge,
         color = FlareColors.TextSecondary,
       )
-      Spacer(Modifier.height(40.dp))
+      if (!error.isNullOrBlank()) {
+        ActionNotice(error, Modifier.padding(top = 16.dp), NoticeTone.ALERT)
+      }
+      Spacer(Modifier.height(32.dp))
+      if (reusablePhraseSources.isNotEmpty() && onReusePhrase != null) {
+        val reuseLabel =
+          if (reusablePhraseSources.size == 1) {
+            "Use ${reusablePhraseSources.first().venueDisplayName} recovery phrase"
+          } else {
+            "Use existing Flare phrase"
+          }
+        FlareButton(
+          reuseLabel,
+          {
+            if (reusablePhraseSources.size == 1) onReusePhrase(reusablePhraseSources.first())
+            else showPhrasePicker = true
+          },
+          Modifier.fillMaxWidth().revealed(reveal::value, 3),
+          enabled = !busy,
+        )
+        Spacer(Modifier.height(12.dp))
+      }
       FlareButton(
         "Create account",
         onCreate,
         Modifier.fillMaxWidth().revealed(reveal::value, 3),
         enabled = !busy,
+        style =
+          if (reusablePhraseSources.isNotEmpty() && onReusePhrase != null) FlareButtonStyle.OUTLINE
+          else FlareButtonStyle.PRIMARY,
       )
       Spacer(Modifier.height(12.dp))
       FlareButton(
@@ -186,6 +237,42 @@ internal fun WelcomeScreen(
         enabled = !busy,
         style = FlareButtonStyle.OUTLINE,
       )
+      if (onExplore != null) {
+        Box(
+          Modifier.fillMaxWidth().padding(top = 8.dp).revealed(reveal::value, 4),
+          contentAlignment = Alignment.Center,
+        ) {
+          TextButton(onClick = onExplore, enabled = !busy) {
+            Text(
+              "Explore markets",
+              style = MaterialTheme.typography.labelLarge,
+              color = FlareColors.TextSecondary,
+            )
+          }
+        }
+      }
+    }
+    if (showPhrasePicker && onReusePhrase != null) {
+      FlareSheet("Choose recovery phrase", { showPhrasePicker = false }) {
+        Text(
+          "Derive your ${venue.chain.name} wallet from a recovery phrase already secured on this device.",
+          style = MaterialTheme.typography.bodyMedium,
+          color = FlareColors.TextSecondary,
+          modifier = Modifier.padding(bottom = 16.dp),
+        )
+        reusablePhraseSources.forEach { source ->
+          ActionRow(
+            title = "${source.venueDisplayName} wallet",
+            subtitle = shortAddress(source.ownerAddress),
+            icon = FlareIcons.Key,
+            enabled = !busy,
+            onClick = {
+              showPhrasePicker = false
+              onReusePhrase(source)
+            },
+          )
+        }
+      }
     }
   }
 }

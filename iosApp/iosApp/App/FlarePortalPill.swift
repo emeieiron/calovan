@@ -27,13 +27,62 @@ struct FlarePortalDock: View {
         .flareGlass(in: Capsule(), interactive: true)
         .transition(.opacity.combined(with: .scale(scale: 0.92, anchor: .bottomLeading)))
       }
-      FlarePortalPill(store: store)
+      HStack(spacing: 8) {
+        FlarePortalPill(store: store)
+        if store.hasMultipleVenues {
+          FlareVenueGlassPill(store: store)
+        }
+      }
+      .flareGlassGroup(spacing: 8)
     }
     .padding(.leading, 16)
     .padding(.bottom, Self.bottomInset)
     .animation(FlareMotion.move, value: store.shellState.activeRoom != nil)
     // The keyboard covers the dock rather than lifting it into the middle of the screen.
     .ignoresSafeArea(.keyboard)
+  }
+}
+
+/// Companion Liquid Glass capsule in the portal dock for 1-tap venue switching.
+private struct FlareVenueGlassPill: View {
+  @Bindable var store: FlareAppStore
+
+  private var dotColor: Color {
+    switch store.activeVenueStatus {
+    case .ready: FlareColors.positive
+    case .awaitingFunds, .needsSetup: FlareColors.warning
+    case .notConfigured: FlareColors.textTertiary
+    }
+  }
+
+  var body: some View {
+    Button {
+      FlareHaptics.impact(.light)
+      store.showVenueSwitcher = true
+    } label: {
+      HStack(spacing: 6) {
+        Circle()
+          .fill(dotColor)
+          .frame(width: 6, height: 6)
+        Text(store.activeVenueName)
+          .font(FlareTypography.labelLarge)
+          .foregroundStyle(FlareColors.textPrimary)
+          .lineLimit(1)
+          .id(store.activeVenueId)
+          .transition(.blurReplace)
+        Image(systemName: "chevron.up.chevron.down")
+          .font(.system(size: 10, weight: .semibold))
+          .foregroundStyle(FlareColors.textSecondary)
+      }
+      .padding(.horizontal, 14)
+      .frame(height: FlarePortalDock.pillHeight)
+      .contentShape(Capsule())
+    }
+    .buttonStyle(.flarePress)
+    .flareGlass(in: Capsule(), interactive: true)
+    .animation(FlareMotion.move, value: store.activeVenueId)
+    .accessibilityLabel("Venue \(store.activeVenueName)")
+    .accessibilityHint("Opens the venue switcher")
   }
 }
 
@@ -75,6 +124,11 @@ struct FlarePortalPill: View {
     .buttonStyle(.flarePress)
     .flareGlass(in: Capsule(), interactive: true)
     .contextMenu {
+      if store.hasMultipleVenues {
+        Button { store.showVenueSwitcher = true } label: {
+          Label("Switch venue", systemImage: "arrow.left.arrow.right.circle")
+        }
+      }
       Button { store.openAccount(deposit: true) } label: {
         Label("Deposit", systemImage: "arrow.down.circle")
       }
@@ -88,8 +142,11 @@ struct FlarePortalPill: View {
     .animation(FlareMotion.move, value: face)
     .task(id: "\(store.tradeFlash?.id.uuidString ?? "")|\(onPortfolio)") { await showTradeFlash() }
     .accessibilityLabel(accessibilityLabel)
-    .accessibilityHint("Touch and hold for Deposit, Activity and Account.")
+    .accessibilityHint("Touch and hold for Switch venue, Deposit, Activity and Account.")
     .accessibilityActions {
+      if store.hasMultipleVenues {
+        Button("Switch venue") { store.showVenueSwitcher = true }
+      }
       Button("Deposit") { store.openAccount(deposit: true) }
       Button("Activity") { store.openActivity() }
       Button("Account") { store.openAccount() }

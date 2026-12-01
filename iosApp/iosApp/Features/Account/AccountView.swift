@@ -6,6 +6,8 @@ struct AccountView: View {
   @Binding var receiveRequested: Bool
   let onOpenSettings: () -> Void
   let onAddWallet: () -> Void
+  let onContinueSetup: (String) -> Void
+  let onTopUpTradingAccount: () -> Void
   let onFinishSetup: (SetupNeed) -> Void
 
   @State private var settingsViewModel: SettingsViewModel?
@@ -13,6 +15,24 @@ struct AccountView: View {
   @State private var showReceiveSheet = false
   @State private var showWithdrawSheet = false
   @State private var showWalletSwitcher = false
+
+  init(
+    runtime: IosFlareRuntime,
+    receiveRequested: Binding<Bool>,
+    onOpenSettings: @escaping () -> Void,
+    onAddWallet: @escaping () -> Void,
+    onContinueSetup: @escaping (String) -> Void = { _ in },
+    onTopUpTradingAccount: @escaping () -> Void = {},
+    onFinishSetup: @escaping (SetupNeed) -> Void
+  ) {
+    self.runtime = runtime
+    self._receiveRequested = receiveRequested
+    self.onOpenSettings = onOpenSettings
+    self.onAddWallet = onAddWallet
+    self.onContinueSetup = onContinueSetup
+    self.onTopUpTradingAccount = onTopUpTradingAccount
+    self.onFinishSetup = onFinishSetup
+  }
 
   var body: some View {
     Group {
@@ -68,12 +88,12 @@ struct AccountView: View {
     let activeSubaccount =
       subaccounts.first(where: { $0.address == selectedAddress }) ?? subaccounts.first
     let supportsSubaccounts = state.capabilities.subaccounts
-    let receiveAddress =
-      state.venueAcceptsSubaccountDeposit
-      ? (selectedAddress ?? ownerAddress) : (ownerAddress ?? selectedAddress)
+    // Receive ALWAYS targets the main/owner wallet address. On venues with smart trading accounts
+    // (Decibel), funds arrive in the main wallet first and then transfer into the trading account.
+    let receiveAddress = ownerAddress ?? selectedAddress
     let setupNeed = state.setupNeed
     let withdrawalEnabled =
-      setupNeed == nil && !state.profile.apiOnly
+      setupNeed == nil && !state.profile.apiOnly && selectedAddress != nil
       && state.capabilities.unavailableReason(kind: .funds) == nil
 
     accountScrollBody(
@@ -95,6 +115,7 @@ struct AccountView: View {
         state: state,
         venue: runtime.venue.descriptor,
         explorer: runtime.explorer,
+        walletName: walletName,
         profiles: profiles,
         activeProfileId: activeProfile?.id,
         receiveAddress: receiveAddress,
@@ -134,6 +155,7 @@ struct AccountView: View {
     onIntent: @escaping (SettingsIntent) -> Void
   ) -> some View {
     let setupNeed = state.setupNeed
+    let venue = runtime.venue.descriptor
 
     return ScrollView(showsIndicators: false) {
       VStack(alignment: .leading, spacing: FlareSpacing.lg) {
@@ -153,65 +175,114 @@ struct AccountView: View {
           .accessibilityLabel("Settings")
         }
 
-        if let setupNeed {
-          UnavailableNoticeView(
-            reason: setupNeed.reason,
-            need: setupNeed,
-            onFinishSetup: onFinishSetup
-          )
-        }
-
-        walletHeaderCard(
-          walletName: walletName,
-          ownerAddress: ownerAddress,
-          multipleWallets: profiles.count > 1,
-          canSwitch: true,
-          onTapWallet: { showWalletSwitcher = true },
-          onRenameWallet: activeProfile.map { prof in
-            { onIntent(SettingsIntentRenameWallet(profileId: prof.id)) }
-          }
-        )
-
-        HStack(spacing: FlareSpacing.sm) {
-          FlareButton(
-            text: state.capabilities.inAppDeposit ? "Deposit" : "Receive",
-            action: { showReceiveSheet = true },
-            enabled: receiveAddress != nil && !state.profile.apiOnly
-          )
-
-          if runtime.venue.descriptor.withdrawal != nil || state.capabilities.subaccounts {
-            FlareButton(
-              text: "Withdraw",
-              action: {
-                onIntent(SettingsIntentOpenWithdraw.shared)
-                showWithdrawSheet = true
-              },
-              style: .outline,
-              enabled: withdrawalEnabled
-            )
-          }
-        }
-
-        if !state.walletBalances.isEmpty || state.walletBalanceAddress != nil {
-          walletBalancesCard(
-            state: state,
-            onRefresh: {
-              onIntent(SettingsIntentRefreshWalletBalances.shared)
-            })
-        }
-
-        if supportsSubaccounts || !subaccounts.isEmpty {
-          tradingAccountsSection(
-            state: state,
-            activeProfile: activeProfile,
-            subaccounts: subaccounts,
-            activeAddress: activeAddress,
-            onIntent: onIntent
-          )
-        }
-
         if let error = state.error {
           ActionNoticeView(message: error, tone: .alert)
+        }
+
+        if activeProfile == nil {
+          VStack(alignment: .leading, spacing: FlareSpacing.md) {
+            Text("Your \(venue.displayName) wallet")
+              .font(FlareTypography.headlineMedium)
+              .foregroundStyle(FlareColors.textPrimary)
+
+            Text(
+              venue.setup.openTradingAccount
+                ? "Set up an \(venue.chain.name) wallet and smart trading account to trade on \(venue.displayName)."
+                : "Set up a \(venue.chain.name) wallet to trade on \(venue.displayName)."
+            )
+            .font(FlareTypography.bodyMedium)
+            .foregroundStyle(FlareColors.textSecondary)
+
+            FlareButton(
+              text: "Set up wallet",
+              action: onAddWallet
+            )
+            .padding(.top, FlareSpacing.sm)
+          }
+          .padding(.top, FlareSpacing.sm)
+        } else {
+          if let setupNeed {
+            UnavailableNoticeView(
+              reason: setupNeed.reason,
+              need: setupNeed,
+              onFinishSetup: onFinishSetup
+            )
+          } else if let profile = activeProfile, !profile.onboardingComplete {
+            FlareButton(
+              text: "Finish setup",
+              action: { onContinueSetup(profile.id) }
+            )
+          }
+
+          walletHeaderCard(
+            walletName: walletName,
+            ownerAddress: ownerAddress,
+            multipleWallets: profiles.count > 1,
+            canSwitch: true,
+            onTapWallet: { showWalletSwitcher = true },
+            onRenameWallet: activeProfile.map { prof in
+              { onIntent(SettingsIntentRenameWallet(profileId: prof.id)) }
+            }
+          )
+
+          VStack(alignment: .leading, spacing: FlareSpacing.sm) {
+            HStack(spacing: FlareSpacing.sm) {
+              FlareButton(
+                text: "Receive",
+                action: { showReceiveSheet = true },
+                enabled: receiveAddress != nil && !state.profile.apiOnly
+              )
+
+              if venue.withdrawal != nil || state.capabilities.subaccounts {
+                FlareButton(
+                  text: "Withdraw",
+                  action: {
+                    onIntent(SettingsIntentOpenWithdraw.shared)
+                    showWithdrawSheet = true
+                  },
+                  style: .outline,
+                  enabled: withdrawalEnabled
+                )
+              }
+            }
+
+            if state.capabilities.inAppDeposit,
+              ownerAddress != nil,
+              selectedAddress != nil,
+              setupNeed == nil,
+              state.capabilities.unavailableReason(kind: .funds) == nil
+            {
+              FlareButton(
+                text: "Top up trading account",
+                action: onTopUpTradingAccount,
+                style: .outline,
+                enabled: !state.busy
+              )
+              Text(
+                "Move USDC or swap \(venue.chain.feeToken) from your main wallet into your trading account."
+              )
+              .font(FlareTypography.bodySmall)
+              .foregroundStyle(FlareColors.textSecondary)
+            }
+          }
+
+          if !state.walletBalances.isEmpty || state.walletBalanceAddress != nil {
+            walletBalancesCard(
+              state: state,
+              onRefresh: {
+                onIntent(SettingsIntentRefreshWalletBalances.shared)
+              })
+          }
+
+          if supportsSubaccounts || !subaccounts.isEmpty {
+            tradingAccountsSection(
+              state: state,
+              activeProfile: activeProfile,
+              subaccounts: subaccounts,
+              activeAddress: activeAddress,
+              onIntent: onIntent
+            )
+          }
         }
       }
       .padding(.horizontal, FlareSpacing.md)
@@ -513,6 +584,7 @@ private struct AccountSheetAnchorsModifier: ViewModifier {
   let state: SettingsUiState
   let venue: VenueDescriptor
   let explorer: TransactionExplorer
+  let walletName: String
   let profiles: [AccountProfile]
   let activeProfileId: String?
   let receiveAddress: String?
@@ -529,11 +601,8 @@ private struct AccountSheetAnchorsModifier: ViewModifier {
         Color.clear.sheet(isPresented: $showReceiveSheet) {
           if let address = receiveAddress {
             ReceiveSheetView(
-              title: state.venueAcceptsSubaccountDeposit
-                ? "Deposit to trading account" : "Deposit to wallet",
-              subtitle: state.venueAcceptsSubaccountDeposit
-                ? "Send funds on \(venue.displayName) directly to your active trading account."
-                : "Send funds on \(venue.displayName) to this wallet address.",
+              title: "Receive funds",
+              accountLabel: walletName,
               address: address,
               venue: venue,
               onDismiss: { showReceiveSheet = false }
@@ -599,12 +668,5 @@ private struct AccountSheetAnchorsModifier: ViewModifier {
           }
         }
       }
-  }
-}
-
-extension SettingsUiState {
-  /// True when the active venue directs USDC deposits straight to a subaccount rather than the owner wallet.
-  fileprivate var venueAcceptsSubaccountDeposit: Bool {
-    capabilities.subaccounts && capabilities.inAppDeposit
   }
 }

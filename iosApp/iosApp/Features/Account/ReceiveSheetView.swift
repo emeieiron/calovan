@@ -4,17 +4,33 @@ import UIKit
 
 struct ReceiveSheetView: View {
   let title: String
-  let subtitle: String
+  let accountLabel: String
   let address: String
   let venue: VenueDescriptor
   let onDismiss: () -> Void
 
   @State private var copied = false
 
+  private var summaryText: String {
+    if let summary = venue.receive?.summary, !summary.isEmpty {
+      return summary
+    }
+    let assets = venue.chain.depositAssets.joined(separator: " or ")
+    return "Send \(assets) on the \(venue.chain.name) network to \(accountLabel)."
+  }
+
+  private var warningText: String {
+    if let warning = venue.receive?.warning, !warning.isEmpty {
+      return warning
+    }
+    let assets = venue.chain.depositAssets.joined(separator: " and ")
+    return "Only send \(venue.chain.name)-native \(assets). Assets sent from other networks can be lost for good."
+  }
+
   var body: some View {
     FlareSheetContainer(title: title) {
       VStack(spacing: FlareSpacing.lg) {
-        Text(subtitle)
+        Text(summaryText)
           .font(FlareTypography.bodySmall)
           .foregroundStyle(FlareColors.textSecondary)
           .multilineTextAlignment(.center)
@@ -24,28 +40,21 @@ struct ReceiveSheetView: View {
           .background(Color.white)
           .clipShape(RoundedRectangle(cornerRadius: FlareRadius.md, style: .continuous))
 
-        VStack(spacing: FlareSpacing.xs) {
-          emphasizedAddressText(address)
-            .font(.system(size: 14, weight: .medium, design: .monospaced))
-            .multilineTextAlignment(.center)
-            .textSelection(.enabled)
-            .padding(.horizontal, FlareSpacing.md)
-            .padding(.vertical, FlareSpacing.sm)
-            .frame(maxWidth: .infinity)
-            .background(FlareColors.elevated)
-            .clipShape(RoundedRectangle(cornerRadius: FlareRadius.sm, style: .continuous))
-            .overlay(
-              RoundedRectangle(cornerRadius: FlareRadius.sm, style: .continuous)
-                .stroke(FlareColors.borderSubtle, lineWidth: 1)
-            )
+        emphasizedAddressText(address)
+          .font(.system(size: 14, weight: .medium, design: .monospaced))
+          .multilineTextAlignment(.center)
+          .textSelection(.enabled)
+          .padding(.horizontal, FlareSpacing.md)
+          .padding(.vertical, FlareSpacing.sm)
+          .frame(maxWidth: .infinity)
+          .background(FlareColors.elevated)
+          .clipShape(RoundedRectangle(cornerRadius: FlareRadius.sm, style: .continuous))
+          .overlay(
+            RoundedRectangle(cornerRadius: FlareRadius.sm, style: .continuous)
+              .stroke(FlareColors.borderSubtle, lineWidth: 1)
+          )
 
-          let chain = venue.chain
-          Text("Send \(chain.feeToken) or USDC on \(venue.displayName) to this address.")
-            .font(FlareTypography.bodySmall)
-            .foregroundStyle(FlareColors.textTertiary)
-            .multilineTextAlignment(.center)
-            .padding(.top, 2)
-        }
+        ActionNoticeView(message: warningText, tone: .info)
 
         VStack(spacing: FlareSpacing.sm) {
           FlareButton(

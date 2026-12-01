@@ -79,6 +79,8 @@ data class AccountProfile(
   /** Local display names; never submitted to the venue or used as wallet identifiers. */
   val walletName: String? = null,
   val tradingAccountNames: Map<String, String> = emptyMap(),
+  /** True when the stored owner secret is a BIP-39 recovery phrase (reusable across chains). */
+  val ownerIsRecoveryPhrase: Boolean? = null,
 )
 
 /** The wallet opens the app: its setup finished, or was left for later while it waits for funds. */

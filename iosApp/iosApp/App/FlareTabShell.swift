@@ -42,7 +42,7 @@ private struct FlareTabRoot: View {
         onMarketClick: { store.openTrade(marketAddress: $0) },
         onPredictionClick: { store.openPrediction(eventId: $0, marketId: $1) },
         onJoinRoom: { store.openTrade(marketAddress: $0, roomId: $1) },
-        onOpenSetup: { store.openAccountSetup(mode: "CREATE") },
+        onOpenSetup: { store.openSetupForVenue() },
         onFinishSetup: store.finishSetup,
         onTradePlaced: { store.recordTrade(amountUsd: $0) }
       )
@@ -50,7 +50,11 @@ private struct FlareTabRoot: View {
       PortfolioView(
         runtime: store.runtime,
         reselectionCount: store.reselectionCount(for: .portfolio),
-        onOpenSetup: { store.openAccountSetup(mode: "CREATE") },
+        openDeposit: Binding(
+          get: { store.openPortfolioDeposit },
+          set: { store.openPortfolioDeposit = $0 }
+        ),
+        onOpenSetup: { store.openSetupForVenue() },
         onMarketClick: { store.openTrade(marketAddress: $0) },
         onPositionClick: { store.openPosition(market: $0) },
         onPredictionClick: { store.openPrediction(eventId: $0, marketId: $1) },
@@ -73,7 +77,7 @@ private struct FlareRouteDestination: View {
         roomId: roomId,
         isGuestMode: false,
         onBack: pop,
-        onOpenSetup: { store.openAccountSetup(mode: "CREATE") },
+        onOpenSetup: { store.openSetupForVenue() },
         onOpenActivity: { store.openActivity() },
         onFinishSetup: store.finishSetup,
         onOrderPlaced: { store.recordTrade(amountUsd: $0) }
@@ -98,7 +102,7 @@ private struct FlareRouteDestination: View {
         BackBar(title: "", onBack: pop)
         OrdersView(
           runtime: store.runtime,
-          onOpenSetup: { store.openAccountSetup(mode: "CREATE") },
+          onOpenSetup: { store.openSetupForVenue() },
           onFinishSetup: store.finishSetup
         )
       }
@@ -113,7 +117,11 @@ private struct FlareRouteDestination: View {
             set: { store.receiveRequested = $0 }
           ),
           onOpenSettings: { store.openSettings() },
-          onAddWallet: { store.openAccountSetup(mode: "CREATE") },
+          onAddWallet: { store.openAccountSetup(mode: OnboardingContractKt.SETUP) },
+          onContinueSetup: { profileId in
+            store.openAccountSetup(mode: "CONTINUE", profileId: profileId)
+          },
+          onTopUpTradingAccount: { store.openTopUpTradingAccount() },
           onFinishSetup: store.finishSetup
         )
       }

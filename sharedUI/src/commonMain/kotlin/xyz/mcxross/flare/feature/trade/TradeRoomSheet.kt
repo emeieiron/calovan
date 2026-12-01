@@ -48,6 +48,7 @@ import xyz.mcxross.flare.design.FlareColors
 import xyz.mcxross.flare.design.FlareIcons
 import xyz.mcxross.flare.design.FlareSheet
 import xyz.mcxross.flare.design.FlareTextField
+import xyz.mcxross.flare.design.LocalVenue
 import xyz.mcxross.flare.design.NoticeTone
 import xyz.mcxross.flare.design.rememberPlatformSharer
 
@@ -166,9 +167,10 @@ fun TradeRoomSheet(
     } else {
       val clipboard = LocalClipboardManager.current
       val sharer = rememberPlatformSharer()
+      val venueId = LocalVenue.current.id
       val inviteUrl =
-        remember(room.roomId, roomBaseUrl) {
-          formatRoomInviteUrl(room.roomId, baseUrl = roomBaseUrl)
+        remember(room.roomId, roomBaseUrl, venueId) {
+          formatRoomInviteUrl(room.roomId, baseUrl = roomBaseUrl, venueId = venueId)
         }
       var copied by remember { mutableStateOf(false) }
       LaunchedEffect(copied) {

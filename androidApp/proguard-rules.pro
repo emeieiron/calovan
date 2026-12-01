@@ -8,6 +8,10 @@
 -keep class xyz.mcxross.fastkrypto.** { *; }
 -dontwarn java.awt.**
 
+# Ktor's IntelliJ debugger detector probes JVM-only management APIs inside a try/catch.
+-dontwarn java.lang.management.ManagementFactory
+-dontwarn java.lang.management.RuntimeMXBean
+
 # Readable stack traces from release crashes; the mapping file restores the names.
 -keepattributes SourceFile,LineNumberTable
 -renamesourcefileattribute SourceFile

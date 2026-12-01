@@ -1,8 +1,7 @@
 import java.util.Properties
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
-// The decibel flavor's settings: the Flare Worker it talks to and the builder that receives
-// Flare's fee.
+// Decibel venue settings: the Flare Worker it talks to and the builder that receives Flare's fee.
 val flareWorkerUrl =
   providers
     .gradleProperty("flareWorkerUrl")
@@ -33,7 +32,7 @@ val flareJupiterReferralAccount = providers.gradleProperty("flareJupiterReferral
 val releaseKeystore = providers.gradleProperty("flareKeystoreFile")
 val releaseSigned = releaseKeystore.isPresent
 
-// Each exchange's public version and build number live in version.properties, which iOS reads too.
+// Unified Flare public version and build number live in version.properties, which iOS reads too.
 val flareVersionProperties =
   providers
     .fileContents(rootProject.layout.projectDirectory.file("version.properties"))
@@ -43,8 +42,6 @@ val flareVersionProperties =
 
 data class FlareVersion(val name: String, val code: Int)
 
-// Build numbers increase independently of public versions so replacement releases can update in
-// place.
 fun flareVersion(versionKey: String, buildKey: String): FlareVersion {
   val name = flareVersionProperties.getProperty(versionKey).orEmpty().trim()
   require(Regex("""(\d+)\.(\d{1,2})\.(\d{1,2})""").matches(name)) {
@@ -59,15 +56,23 @@ fun flareVersion(versionKey: String, buildKey: String): FlareVersion {
   return FlareVersion(name, code)
 }
 
-val decibelVersion = flareVersion("FLARE_DECIBEL_VERSION", "FLARE_DECIBEL_BUILD")
-val hyperliquidVersion = flareVersion("FLARE_HYPERLIQUID_VERSION", "FLARE_HYPERLIQUID_BUILD")
-val jupiterVersion = flareVersion("FLARE_JUPITER_VERSION", "FLARE_JUPITER_BUILD")
+val appVersion = flareVersion("FLARE_VERSION", "FLARE_BUILD")
+
+// Apply google-services only when a google-services.json matching xyz.mcxross.flare is present,
+// so unified builds never break before the unified applicationId is registered in Firebase.
+val hasUnifiedGoogleServices =
+  listOf(file("google-services.json"), file("src/main/google-services.json")).any { candidate ->
+    candidate.isFile && candidate.readText().contains("\"package_name\": \"xyz.mcxross.flare\"")
+  }
 
 plugins {
   alias(libs.plugins.androidApplication)
   alias(libs.plugins.composeCompiler)
   alias(libs.plugins.baselineprofile)
-  alias(libs.plugins.googleServices)
+}
+
+if (hasUnifiedGoogleServices) {
+  apply(plugin = "com.google.gms.google-services")
 }
 
 kotlin {
@@ -79,6 +84,9 @@ kotlin {
 dependencies {
   coreLibraryDesugaring(libs.desugar.jdk.libs)
   implementation(project(":sharedUI"))
+  implementation(project(":venue-decibel"))
+  implementation(project(":venue-hyperliquid"))
+  implementation(project(":venue-jupiter"))
 
   implementation(libs.androidx.activity.compose)
   implementation(libs.androidx.core.splashscreen)
@@ -110,57 +118,31 @@ android {
   }
 
   defaultConfig {
+    applicationId = "xyz.mcxross.flare"
     minSdk = libs.versions.android.minSdk.get().toInt()
     targetSdk {
       version = release(libs.versions.android.targetSdk.get().toInt())
     }
+    versionCode = appVersion.code
+    versionName = appVersion.name
+
     resValue("string", "flare_rooms_url", flareRoomsUrl.get())
+    resValue("string", "flare_worker_url", flareWorkerUrl.get())
+    resValue("string", "flare_builder_address", flareBuilderAddress.get())
+    resValue("string", "flare_hyperliquid_builder_address", flareHyperliquidBuilderAddress.get())
+    resValue("string", "flare_jupiter_worker_url", flareJupiterWorkerUrl.get())
+    resValue("string", "flare_jupiter_rpc_url", flareJupiterRpcUrl.get())
+    resValue("string", "flare_jupiter_referral_account", flareJupiterReferralAccount.get())
+
     if (releaseSigned) {
       check(flareRoomsUrl.get().startsWith("https://")) {
         "A signed release needs an HTTPS flareRoomsUrl, not ${flareRoomsUrl.get()}"
       }
-    }
-  }
-  // One app per exchange: each flavor links its :venue-* module, provides VenueEntry from
-  // src/<flavor>, and installs under its own application ID.
-  flavorDimensions += "venue"
-  productFlavors {
-    create("decibel") {
-      dimension = "venue"
-      applicationId = "xyz.mcxross.flare.decibel"
-      versionCode = decibelVersion.code
-      versionName = decibelVersion.name
-      manifestPlaceholders["flareVenueScheme"] = "flare-decibel"
-      resValue("string", "flare_worker_url", flareWorkerUrl.get())
-      resValue("string", "flare_builder_address", flareBuilderAddress.get())
-      if (releaseSigned) {
-        // A signed build is one people install: it must reach a real, encrypted Worker.
-        check(flareWorkerUrl.get().startsWith("https://")) {
-          "A signed release needs an HTTPS flareWorkerUrl, not ${flareWorkerUrl.get()}"
-        }
+      check(flareWorkerUrl.get().startsWith("https://")) {
+        "A signed release needs an HTTPS flareWorkerUrl, not ${flareWorkerUrl.get()}"
       }
-    }
-    create("hyperliquid") {
-      dimension = "venue"
-      applicationId = "xyz.mcxross.flare.hyperliquid"
-      versionCode = hyperliquidVersion.code
-      versionName = hyperliquidVersion.name
-      manifestPlaceholders["flareVenueScheme"] = "flare-hyperliquid"
-      resValue("string", "flare_hyperliquid_builder_address", flareHyperliquidBuilderAddress.get())
-    }
-    create("jupiter") {
-      dimension = "venue"
-      applicationId = "xyz.mcxross.flare.jupiter"
-      versionCode = jupiterVersion.code
-      versionName = jupiterVersion.name
-      manifestPlaceholders["flareVenueScheme"] = "flare-jupiter"
-      resValue("string", "flare_jupiter_worker_url", flareJupiterWorkerUrl.get())
-      resValue("string", "flare_jupiter_rpc_url", flareJupiterRpcUrl.get())
-      resValue("string", "flare_jupiter_referral_account", flareJupiterReferralAccount.get())
-      if (releaseSigned) {
-        check(flareJupiterWorkerUrl.get().startsWith("https://")) {
-          "A signed release needs an HTTPS flareJupiterWorkerUrl, not ${flareJupiterWorkerUrl.get()}"
-        }
+      check(flareJupiterWorkerUrl.get().startsWith("https://")) {
+        "A signed release needs an HTTPS flareJupiterWorkerUrl, not ${flareJupiterWorkerUrl.get()}"
       }
     }
   }
@@ -207,24 +189,9 @@ android {
   }
 }
 
-// After android {}: a flavor's configurations exist once the flavor is declared.
-dependencies {
-  // Each flavor links the exchange it trades on.
-  "decibelImplementation"(project(":venue-decibel"))
-  "hyperliquidImplementation"(project(":venue-hyperliquid"))
-  "jupiterImplementation"(project(":venue-jupiter"))
-}
-
-// The baseline profile plugin's build types don't read their own src/<buildType> folders, so the
-// overlay that lets them reach the local worker is added to those variants here. Only the decibel
-// flavor has a local worker. With flavors, the plugin generates and reads each flavor's profiles in
-// src/<flavor>Release/generated/baselineProfiles (generateDecibelReleaseBaselineProfile).
 androidComponents {
   onVariants { variant ->
-    if (
-      variant.flavorName in setOf("decibel", "jupiter") &&
-        variant.buildType in setOf("nonMinifiedRelease", "benchmarkRelease")
-    ) {
+    if (variant.buildType in setOf("nonMinifiedRelease", "benchmarkRelease")) {
       variant.sources.manifests.addStaticManifestFile(
         file("src/benchmark/AndroidManifest.xml").path,
       )

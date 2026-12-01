@@ -163,6 +163,8 @@ private class UnopenedDatabase : FlareDatabase() {
 
   override fun marketCacheDao(): MarketCacheDao = generated.marketCacheDao()
 
+  override fun predictionFeedDao() = generated.predictionFeedDao()
+
   override fun transactionJournalDao(): TransactionJournalDao = EmptyJournal
 
   override fun assetCatalogDao(): AssetCatalogDao = generated.assetCatalogDao()

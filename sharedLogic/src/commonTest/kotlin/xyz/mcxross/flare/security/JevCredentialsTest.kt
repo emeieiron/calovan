@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import xyz.mcxross.flare.store.AppPreferences
+import xyz.mcxross.flare.store.AppStatePreferences
 
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 class JevCredentialsTest {
@@ -207,6 +208,26 @@ class JevCredentialsTest {
       assertFailsWith<IllegalArgumentException> { credentials.store(key) }
     }
     assertTrue(platform.secrets.isEmpty())
+  }
+
+  @Test
+  fun sharedAppStateKeepsJevMetadataConsistentAcrossVenues() = runTest {
+    val platform = SecretVault()
+    val vault = ForegroundWalletVault(platform)
+    val appState = AppStatePreferences(MetadataStore())
+    val decibelJev = JevCredentials(vault, AppPreferences(MetadataStore()), appState)
+    val hyperliquidJev = JevCredentials(vault, AppPreferences(MetadataStore()), appState)
+
+    decibelJev.store("shared-jev-key")
+    decibelJev.setEnabled(true)
+
+    assertTrue(hyperliquidJev.metadata.first().configured)
+    assertTrue(hyperliquidJev.metadata.first().enabled)
+    assertEquals("shared-jev-key", hyperliquidJev.withKey { it })
+
+    hyperliquidJev.remove()
+    assertFalse(decibelJev.metadata.first().configured)
+    assertFalse(decibelJev.metadata.first().enabled)
   }
 
   private class MetadataStore : DataStore<Preferences> {

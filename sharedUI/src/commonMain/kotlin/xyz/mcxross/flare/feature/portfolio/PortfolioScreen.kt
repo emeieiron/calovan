@@ -66,6 +66,8 @@ fun PortfolioRoute(
   onMarketClick: (String) -> Unit = {},
   onPositionClick: (String) -> Unit = {},
   onPredictionClick: (eventId: String, marketId: String?) -> Unit = { _, _ -> },
+  openDeposit: Boolean = false,
+  onDepositOpened: () -> Unit = {},
   modifier: Modifier = Modifier,
   viewModel: PortfolioViewModel = koinViewModel(),
 ) {
@@ -74,6 +76,12 @@ fun PortfolioRoute(
   LaunchedEffect(lifecycleOwner, viewModel) {
     lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
       viewModel.refreshWhileVisible()
+    }
+  }
+  LaunchedEffect(openDeposit) {
+    if (openDeposit) {
+      viewModel.onIntent(PortfolioIntent.OpenFunding(FundingMode.DEPOSIT))
+      onDepositOpened()
     }
   }
   PortfolioScreen(

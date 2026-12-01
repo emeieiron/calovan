@@ -14,12 +14,16 @@ import xyz.mcxross.flare.feature.settings.DirectJevKeyChecker
 import xyz.mcxross.flare.feature.settings.JevKeyChecker
 import xyz.mcxross.flare.jev.JevClient
 import xyz.mcxross.flare.security.ForegroundWalletVault
+import xyz.mcxross.flare.store.AppStatePreferences
 import xyz.mcxross.flare.store.VenueStorageNamespace
 import xyz.mcxross.flare.store.VenueStorageProvider
 import xyz.mcxross.flare.venue.Venue
 
 /** Process-wide clients and foreground vault shared across all venue containers. */
-class FlareAppRoot(val walletVault: ForegroundWalletVault) {
+class FlareAppRoot(
+  val walletVault: ForegroundWalletVault,
+  val appStatePreferences: AppStatePreferences? = null,
+) {
   val httpClient: HttpClient = HttpClient {
     install(ContentNegotiation) {
       json(
@@ -92,8 +96,14 @@ class VenueContainerRegistry(
   private val storageProvider: VenueStorageProvider,
   private val namespaceForVenue: (Venue) -> VenueStorageNamespace,
   private val roomBaseUrl: String = FlareRuntimeConfig.DEFAULT_ROOM_BASE_URL,
+  private val reusablePhraseProvider: ReusablePhraseProvider? = null,
 ) {
   private val containers = mutableMapOf<VenueStorageNamespace, VenueContainer>()
+
+  fun cachedContainerOrNull(namespace: VenueStorageNamespace): VenueContainer? =
+    containers[namespace]
+
+  fun cachedContainers(): List<VenueContainer> = containers.values.toList()
 
   fun containerFor(venue: Venue): VenueContainer {
     val namespace = namespaceForVenue(venue)
@@ -102,7 +112,15 @@ class VenueContainerRegistry(
       val runtime =
         FlareRuntimeConfig(network = venue.descriptor.network, roomBaseUrl = roomBaseUrl)
       val application = koinApplication {
-        modules(flareVenueModule(root = root, venue = venue, runtime = runtime, storage = storage))
+        modules(
+          flareVenueModule(
+            root = root,
+            venue = venue,
+            runtime = runtime,
+            storage = storage,
+            reusablePhraseProvider = reusablePhraseProvider,
+          ),
+        )
       }
       VenueContainer(venue = venue, namespace = namespace, koinApplication = application)
     }

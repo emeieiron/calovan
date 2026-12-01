@@ -910,6 +910,8 @@ private class OrderFeeDatabase(private val journal: TransactionJournalDao) : Fla
 
   override fun marketCacheDao() = generated.marketCacheDao()
 
+  override fun predictionFeedDao() = generated.predictionFeedDao()
+
   override fun transactionJournalDao() = journal
 
   override fun assetCatalogDao() = generated.assetCatalogDao()

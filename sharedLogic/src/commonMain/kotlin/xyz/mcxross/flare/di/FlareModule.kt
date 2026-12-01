@@ -142,6 +142,7 @@ fun flareVenueModule(
   venue: Venue,
   runtime: FlareRuntimeConfig,
   storage: VenueStorage,
+  reusablePhraseProvider: ReusablePhraseProvider? = null,
 ): Module = module {
   single { root.httpClient }
   single(named("ws")) { root.wsHttpClient }
@@ -150,6 +151,8 @@ fun flareVenueModule(
   single { root.jevKeyChecker }
   single { TradeRoomClient(get(), get(named("ws")), get<FlareRuntimeConfig>()) }
   single { root.walletVault }
+  root.appStatePreferences?.let { appState -> single { appState } }
+  reusablePhraseProvider?.let { provider -> single { provider } }
   single { storage.namespace }
   single { venue.descriptor }
   single { runtime }
@@ -210,7 +213,7 @@ private fun venueStorageAndFeatureModule(
   single { preferences }
   singleOf(::AppPreferences)
   single<SwapOperationStore> { PreferencesSwapOperationStore(get()) }
-  singleOf(::JevCredentials)
+  single { JevCredentials(get(), get(), getOrNull()) }
   single<DecisionModel> {
     val credentials = get<JevCredentials>()
     val client = get<JevClient>()
@@ -241,7 +244,9 @@ private fun venueStorageAndFeatureModule(
   viewModel {
     MarketsViewModel(get(), get(), get(), getOrNull(), computeDispatcher = Dispatchers.Default)
   }
-  viewModel { OnboardingViewModel(get(), get(), get(), get(), get(), get(), getOrNull()) }
+  viewModel {
+    OnboardingViewModel(get(), get(), get(), get(), get(), get(), getOrNull(), getOrNull())
+  }
   // Only venues with vaults bind a VaultsRepository.
   viewModel {
     PortfolioViewModel(

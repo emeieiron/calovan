@@ -4,6 +4,7 @@ import SwiftUI
 struct PortfolioView: View {
   let runtime: IosFlareRuntime
   let reselectionCount: Int
+  @Binding var openDeposit: Bool
   let onOpenSetup: () -> Void
   let onMarketClick: (String) -> Void
   let onPositionClick: (String) -> Void
@@ -21,6 +22,7 @@ struct PortfolioView: View {
   init(
     runtime: IosFlareRuntime,
     reselectionCount: Int,
+    openDeposit: Binding<Bool> = .constant(false),
     onOpenSetup: @escaping () -> Void,
     onMarketClick: @escaping (String) -> Void,
     onPositionClick: @escaping (String) -> Void,
@@ -29,6 +31,7 @@ struct PortfolioView: View {
   ) {
     self.runtime = runtime
     self.reselectionCount = reselectionCount
+    self._openDeposit = openDeposit
     self.onOpenSetup = onOpenSetup
     self.onMarketClick = onMarketClick
     self.onPositionClick = onPositionClick
@@ -180,6 +183,18 @@ struct PortfolioView: View {
       if state?.busy != true {
         page = .overview
         query = ""
+      }
+    }
+    .onAppear {
+      if openDeposit {
+        openDeposit = false
+        holder.viewModel.onIntent(intent: PortfolioIntentOpenFunding(mode: .deposit))
+      }
+    }
+    .onChange(of: openDeposit) { _, requested in
+      if requested {
+        openDeposit = false
+        holder.viewModel.onIntent(intent: PortfolioIntentOpenFunding(mode: .deposit))
       }
     }
   }

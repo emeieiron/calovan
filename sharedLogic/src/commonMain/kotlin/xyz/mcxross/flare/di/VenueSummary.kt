@@ -1,0 +1,55 @@
+package xyz.mcxross.flare.di
+
+import xyz.mcxross.flare.security.VaultPrompt
+import xyz.mcxross.flare.venue.VenueDescriptor
+
+enum class VenueSetupStatus {
+  /** Wallet exists and venue trading setup is complete. */
+  READY,
+
+  /** Wallet exists and setup was deferred waiting for the first deposit (e.g. Hyperliquid). */
+  AWAITING_FUNDS,
+
+  /** Wallet exists but on-chain trading account / delegation still needs to finish (e.g. Decibel). */
+  NEEDS_SETUP,
+
+  /** No wallet configured on this venue yet; markets remain browseable. */
+  NOT_CONFIGURED,
+}
+
+/** Reactive summary of one venue's readiness and cached balance for the venue switcher. */
+data class VenueSummary(
+  val descriptor: VenueDescriptor,
+  val setupStatus: VenueSetupStatus,
+  val hasWallet: Boolean,
+  val hasOwnerWallet: Boolean,
+  val accountValueUsd: Double? = null,
+  val ownerAddress: String? = null,
+  val selectedSubaccount: String? = null,
+) {
+  val venueId: String
+    get() = descriptor.id
+}
+
+/**
+ * Another venue on this device that holds an owner BIP-39 recovery phrase, which can derive a
+ * native key for a newly activated venue without forcing the user to back up another phrase.
+ */
+data class ReusablePhraseSource(
+  val venueId: String,
+  val venueDisplayName: String,
+  val profileId: String,
+  val ownerAddress: String,
+)
+
+/** Cross-venue provider bound in each venue's Koin container for opt-in phrase reuse. */
+interface ReusablePhraseProvider {
+  suspend fun sourcesFor(targetVenueId: String): List<ReusablePhraseSource>
+
+  suspend fun readPhrase(source: ReusablePhraseSource, prompt: VaultPrompt): String
+}
+
+internal fun isLikelyRecoveryPhrase(raw: String): Boolean {
+  val words = raw.trim().split(Regex("\\s+")).filter(String::isNotEmpty)
+  return words.size in setOf(12, 15, 18, 21, 24) && words.all { word -> word.all { it in 'a'..'z' || it in 'A'..'Z' } }
+}

@@ -15,23 +15,10 @@ android {
     // Benchmarks on the emulator are for comparing builds, not absolute numbers; a phone runs
     // clean.
     testInstrumentationRunnerArguments["androidx.benchmark.suppressErrors"] = "EMULATOR"
+    buildConfigField("String", "TARGET_PACKAGE", "\"xyz.mcxross.flare\"")
   }
 
   targetProjectPath = ":androidApp"
-
-  // The same flavors as :androidApp, so each app build gets its own profile and benchmarks.
-  flavorDimensions += "venue"
-  productFlavors {
-    create("decibel") {
-      dimension = "venue"
-      buildConfigField("String", "TARGET_PACKAGE", "\"xyz.mcxross.flare.decibel\"")
-    }
-    // No profile is generated for it yet.
-    create("hyperliquid") {
-      dimension = "venue"
-      buildConfigField("String", "TARGET_PACKAGE", "\"xyz.mcxross.flare.hyperliquid\"")
-    }
-  }
 
   buildFeatures {
     buildConfig = true

@@ -20,6 +20,7 @@ import xyz.mcxross.flare.data.SetupTransactionException
 import xyz.mcxross.flare.data.TradingRepository
 import xyz.mcxross.flare.data.WalletRepository
 import xyz.mcxross.flare.design.actionFailure
+import xyz.mcxross.flare.di.ReusablePhraseProvider
 import xyz.mcxross.flare.feature.referrals.ReferralController
 import xyz.mcxross.flare.feature.referrals.ReferralRepository
 import xyz.mcxross.flare.feature.referrals.ReferralUiState
@@ -34,9 +35,10 @@ class OnboardingViewModel(
   credentials: CredentialParser,
   accounts: AccountRepository,
   private val preferences: AppPreferences,
-  venue: VenueDescriptor,
+  private val venue: VenueDescriptor,
   trading: TradingRepository,
   referrals: ReferralRepository? = null,
+  private val reusablePhrases: ReusablePhraseProvider? = null,
 ) : ViewModel() {
   private val local = MutableStateFlow(OnboardingUiState())
   private val effectChannel = Channel<OnboardingEffect>(Channel.BUFFERED)
@@ -80,12 +82,20 @@ class OnboardingViewModel(
       activeProfile = { setupController.activeProfile() },
       onCreatedProfile = { createdProfileId = it },
       launchAction = ::launchAction,
+      reusablePhrases = reusablePhrases,
+      venueDisplayName = venue.displayName,
     )
 
   init {
     viewModelScope.launch {
       preferences.values.collect { saved ->
         referralController.context(saved.activeProfileId, saved.ownerAddress)
+      }
+    }
+    if (reusablePhrases != null) {
+      viewModelScope.launch {
+        val sources = runCatching { reusablePhrases.sourcesFor(venue.id) }.getOrDefault(emptyList())
+        local.value = local.value.copy(reusablePhraseSources = sources)
       }
     }
   }
@@ -159,6 +169,7 @@ class OnboardingViewModel(
             null -> setupController.enableTrading()
           }
       OnboardingIntent.CreateOwner -> backupController.createOwner()
+      is OnboardingIntent.ReuseExistingPhrase -> backupController.reuseExistingPhrase(intent.source)
       OnboardingIntent.ShowImport -> show(OnboardingStep.IMPORT)
       OnboardingIntent.ImportCredential ->
         if (local.value.apiImport) setupController.importTradingKey()
@@ -213,6 +224,10 @@ class OnboardingViewModel(
         when (mode.uppercase()) {
           "CREATE" -> backupController.createOwner()
           "IMPORT" -> show(OnboardingStep.IMPORT)
+          "SETUP" -> {
+            show(OnboardingStep.WELCOME)
+            local.value = local.value.copy(startedOver = true)
+          }
           CONTINUE -> {
             profileId?.let { preferences.activateProfile(it) }
             setupController.prepareOwnerAccount()
@@ -239,7 +254,10 @@ class OnboardingViewModel(
           error = null,
         )
     } else if (subflowMode != null) {
+      val returnToWelcome =
+        subflowMode.equals(SETUP, ignoreCase = true) && local.value.step != OnboardingStep.WELCOME
       val toClean = createdProfileId
+      if (returnToWelcome) createdProfileId = null
       viewModelScope.launch {
         if (toClean != null) {
           val current = preferences.values.first()
@@ -252,7 +270,12 @@ class OnboardingViewModel(
         if (previous != null && preferences.values.first().profiles.any { it.id == previous }) {
           preferences.activateProfile(previous)
         }
-        effectChannel.send(OnboardingEffect.Cancelled)
+        if (returnToWelcome) {
+          show(OnboardingStep.WELCOME)
+          local.value = local.value.copy(startedOver = true)
+        } else {
+          effectChannel.send(OnboardingEffect.Cancelled)
+        }
       }
     } else {
       // Stepping back to the start of a first setup leaves nothing half made behind.
@@ -320,6 +343,7 @@ class OnboardingViewModel(
         builderOptIn = local.value.builderOptIn,
         inApp = local.value.inApp,
         startedOver = local.value.startedOver,
+        reusablePhraseSources = local.value.reusablePhraseSources,
       )
   }
 

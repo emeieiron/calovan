@@ -100,8 +100,11 @@ import xyz.mcxross.flare.design.FlareTheme
 import xyz.mcxross.flare.design.LocalFinishSetup
 import xyz.mcxross.flare.design.LocalTransactionExplorer
 import xyz.mcxross.flare.design.LocalVenue
+import xyz.mcxross.flare.design.LocalVenueSwitcher
 import xyz.mcxross.flare.design.SplashMarkSize
 import xyz.mcxross.flare.design.TransactionExplorer
+import xyz.mcxross.flare.design.VenueSwitcherSheet
+import xyz.mcxross.flare.design.VenueSwitcherState
 import xyz.mcxross.flare.design.createVerifiedImageLoader
 import xyz.mcxross.flare.design.pagePopEnter
 import xyz.mcxross.flare.design.pagePopExit
@@ -112,12 +115,16 @@ import xyz.mcxross.flare.design.pagePushExit
 import xyz.mcxross.flare.design.rememberFlareIgnition
 import xyz.mcxross.flare.design.rememberReducedMotion
 import xyz.mcxross.flare.di.FlareAppHost
+import xyz.mcxross.flare.di.MultiVenueProfileStatus
 import xyz.mcxross.flare.di.VenueContainer
+import xyz.mcxross.flare.di.VenueSetupStatus
+import xyz.mcxross.flare.di.VenueSummary
 import xyz.mcxross.flare.feature.auto.AutoTradingRuntime
 import xyz.mcxross.flare.feature.markets.MarketsRoute
 import xyz.mcxross.flare.feature.onboarding.LocalCredentialParser
 import xyz.mcxross.flare.feature.onboarding.OnboardingRoute
 import xyz.mcxross.flare.feature.onboarding.RESUME
+import xyz.mcxross.flare.feature.onboarding.SETUP
 import xyz.mcxross.flare.feature.orders.OrdersRoute
 import xyz.mcxross.flare.feature.portfolio.PortfolioRoute
 import xyz.mcxross.flare.feature.portfolio.PositionRoute
@@ -247,39 +254,111 @@ fun App(
   host: FlareAppHost,
   venues: List<Venue>,
   activeVenueId: String,
+  onSelectVenue: (String) -> Unit = {},
+  venueSummaries: List<VenueSummary> = emptyList(),
+  multiVenueStatus: MultiVenueProfileStatus? = null,
+  browsingAllowed: Boolean = false,
+  onAllowBrowsing: () -> Unit = {},
   isForeground: StateFlow<Boolean>? = null,
   configureImageLoader: Boolean = true,
   pendingRoomInvite: StateFlow<RoomInvite?>? = null,
   onConsumeRoomInvite: () -> Unit = {},
 ) {
   require(venues.isNotEmpty()) { "At least one venue is required" }
-  val activeVenue = venues.firstOrNull { it.descriptor.id == activeVenueId } ?: venues.first()
+  val activeVenue =
+    venues.firstOrNull { it.descriptor.id.equals(activeVenueId, ignoreCase = true) } ?: venues.first()
   val container = remember(host, activeVenue.descriptor.id) { host.containerFor(activeVenue) }
-  key(activeVenue.descriptor.id) {
-    KoinIsolatedContext(context = container.koinApplication) {
-      if (configureImageLoader) {
-        val imageHttpClient: HttpClient = koinInject()
-        setSingletonImageLoaderFactory { context ->
-          createVerifiedImageLoader(context, imageHttpClient)
+  var showVenueSwitcher by rememberSaveable { mutableStateOf(false) }
+  var initialLaunchSettled by rememberSaveable { mutableStateOf(false) }
+
+  // Route cross-venue room invites to the room's venue before the venue shell consumes them.
+  val incomingInvite by
+    (pendingRoomInvite?.collectAsStateWithLifecycle() ?: remember { mutableStateOf(null) })
+  LaunchedEffect(incomingInvite, activeVenue.descriptor.id, venues) {
+    val invite = incomingInvite ?: return@LaunchedEffect
+    val explicitVenue =
+      invite.venueId?.takeIf { id -> venues.any { it.descriptor.id.equals(id, ignoreCase = true) } }
+    val targetVenueId =
+      explicitVenue
+        ?: if (venues.size > 1) {
+          runCatching { host.peekRoom(invite.roomId)?.venue }.getOrNull()
+        } else {
+          null
         }
-      }
-      CompositionLocalProvider(
-        LocalTransactionExplorer provides
-          remember(activeVenue) { TransactionExplorer(activeVenue.descriptor.explorer) },
-        LocalVenue provides activeVenue.descriptor,
-        LocalCredentialParser provides koinInject<CredentialParser>(),
-        LocalExternallyHostedForeground provides (isForeground != null),
-      ) {
-        FlareTheme {
-          FlareAppFlow(
-            host = host,
-            container = container,
-            venueId = activeVenue.descriptor.id,
-            externalForeground = isForeground,
-            pendingRoomInvite = pendingRoomInvite,
-            onConsumeRoomInvite = onConsumeRoomInvite,
+    if (
+      targetVenueId != null &&
+        !targetVenueId.equals(activeVenue.descriptor.id, ignoreCase = true) &&
+        venues.any { it.descriptor.id.equals(targetVenueId, ignoreCase = true) }
+    ) {
+      onSelectVenue(targetVenueId.lowercase())
+    }
+  }
+
+  val resolvedSummaries =
+    remember(venueSummaries, venues) {
+      venueSummaries.ifEmpty {
+        venues.map {
+          VenueSummary(
+            descriptor = it.descriptor,
+            setupStatus = VenueSetupStatus.NOT_CONFIGURED,
+            hasWallet = false,
+            hasOwnerWallet = false,
           )
         }
+      }
+    }
+  val venueSwitcherState =
+    remember(activeVenue.descriptor.id, activeVenue.descriptor.displayName, resolvedSummaries) {
+      VenueSwitcherState(
+        activeVenueId = activeVenue.descriptor.id,
+        activeVenueName = activeVenue.descriptor.displayName,
+        summaries = resolvedSummaries,
+        onOpenSheet = { showVenueSwitcher = true },
+      )
+    }
+
+  FlareTheme {
+    Box(Modifier.fillMaxSize()) {
+      key(activeVenue.descriptor.id) {
+        KoinIsolatedContext(context = container.koinApplication) {
+          if (configureImageLoader) {
+            val imageHttpClient: HttpClient = koinInject()
+            setSingletonImageLoaderFactory { context ->
+              createVerifiedImageLoader(context, imageHttpClient)
+            }
+          }
+          CompositionLocalProvider(
+            LocalTransactionExplorer provides
+              remember(activeVenue) { TransactionExplorer(activeVenue.descriptor.explorer) },
+            LocalVenue provides activeVenue.descriptor,
+            LocalVenueSwitcher provides venueSwitcherState,
+            LocalCredentialParser provides koinInject<CredentialParser>(),
+            LocalExternallyHostedForeground provides (isForeground != null),
+          ) {
+            FlareAppFlow(
+              host = host,
+              container = container,
+              activeVenue = activeVenue,
+              venues = venues,
+              multiVenueStatus = multiVenueStatus,
+              browsingAllowed = browsingAllowed,
+              onAllowBrowsing = onAllowBrowsing,
+              skipInitialCurtain = initialLaunchSettled,
+              onInitialLaunchSettled = { initialLaunchSettled = true },
+              externalForeground = isForeground,
+              pendingRoomInvite = pendingRoomInvite,
+              onConsumeRoomInvite = onConsumeRoomInvite,
+            )
+          }
+        }
+      }
+      if (showVenueSwitcher && resolvedSummaries.size > 1) {
+        VenueSwitcherSheet(
+          activeVenueId = activeVenue.descriptor.id,
+          summaries = resolvedSummaries,
+          onSelectVenue = onSelectVenue,
+          onDismiss = { showVenueSwitcher = false },
+        )
       }
     }
   }
@@ -289,11 +368,18 @@ fun App(
 private fun FlareAppFlow(
   host: FlareAppHost,
   container: VenueContainer,
-  venueId: String,
+  activeVenue: Venue,
+  venues: List<Venue>,
+  multiVenueStatus: MultiVenueProfileStatus?,
+  browsingAllowed: Boolean,
+  onAllowBrowsing: () -> Unit,
+  skipInitialCurtain: Boolean,
+  onInitialLaunchSettled: () -> Unit,
   externalForeground: StateFlow<Boolean>?,
   pendingRoomInvite: StateFlow<RoomInvite?>?,
   onConsumeRoomInvite: () -> Unit,
 ) {
+  val venueId = activeVenue.descriptor.id
   val appPreferences: AppPreferences = koinInject()
   val vault: VenueWalletVault = koinInject()
   val jevCredentials: JevCredentials = koinInject()
@@ -410,33 +496,22 @@ private fun FlareAppFlow(
   val walletProfile by
     wallets.profile.collectAsStateWithLifecycle(initialValue = initialWalletProfile)
   val hasCredentials = persisted?.profiles?.isNotEmpty() == true
+  val anyHasCredentials = (multiVenueStatus?.anyVenueHasProfiles == true) || hasCredentials
   if (externalForeground != null) {
-    LaunchedEffect(accounts, foreground, unlocked, hasCredentials, networkAdopted) {
-      accounts.setForeground(foreground && networkAdopted && (unlocked || !hasCredentials))
+    LaunchedEffect(accounts, foreground, unlocked, anyHasCredentials, networkAdopted) {
+      accounts.setForeground(foreground && networkAdopted && (unlocked || !anyHasCredentials))
     }
   } else {
-    DisposableEffect(accounts, foreground, unlocked, hasCredentials, networkAdopted) {
-      accounts.setForeground(foreground && networkAdopted && (unlocked || !hasCredentials))
+    DisposableEffect(accounts, foreground, unlocked, anyHasCredentials, networkAdopted) {
+      accounts.setForeground(foreground && networkAdopted && (unlocked || !anyHasCredentials))
       onDispose { accounts.setForeground(false) }
     }
   }
-  LaunchedEffect(foreground, hasCredentials, retry) {
-    if (foreground && hasCredentials && !vault.unlocked.value) {
+  LaunchedEffect(foreground, anyHasCredentials, retry) {
+    if (foreground && anyHasCredentials && !vault.unlocked.value) {
       unlockError = null
       try {
-        val currentPreferences = persisted!!
-        val activeProfile =
-          currentPreferences.profiles.firstOrNull { it.id == currentPreferences.activeProfileId }
-            ?: currentPreferences.profiles.firstOrNull()
-        val slots =
-          listOfNotNull(
-            activeProfile
-              ?.takeIf { it.apiWalletAddress != null }
-              ?.let {
-                WalletSecretSlot.API_PRIVATE_KEY to it.id
-              },
-          )
-        vault.unlock(slots, VaultPrompt("Open Flare", "Confirm your identity"))
+        host.unlockForActiveVenue(activeVenue, VaultPrompt("Open Flare", "Confirm your identity"))
       } catch (cancelled: CancellationException) {
         throw cancelled
       } catch (_: Exception) {
@@ -504,7 +579,24 @@ private fun FlareAppFlow(
       shownWallet(persisted, shownWallet[0]).also { shownWallet[0] = it }
     }
   val savedScreens = rememberSaveableStateHolder()
-  val stage = launchStage(persisted, walletLoaded = walletProfile != null, unlocked = unlocked)
+  val stage =
+    if (multiVenueStatus != null) {
+      appLaunchStage(
+        anyVenueHasProfiles = multiVenueStatus.anyVenueHasProfiles,
+        anyVenueOpensApp = multiVenueStatus.anyVenueOpensApp,
+        activePersisted = persisted,
+        walletLoaded = walletProfile != null,
+        unlocked = unlocked,
+        browsingAllowed = browsingAllowed,
+      )
+    } else {
+      launchStage(persisted, walletLoaded = walletProfile != null, unlocked = unlocked)
+    }
+  LaunchedEffect(stage) {
+    if (stage == LaunchStage.READY || stage == LaunchStage.ONBOARDING) {
+      onInitialLaunchSettled()
+    }
+  }
   // Whether this is the moment setup finished, worked out as the stage changes so the curtain
   // covers
   // the app in that same frame. A wallet that left setup for later isn't ready to trade yet.
@@ -534,9 +626,14 @@ private fun FlareAppFlow(
     var guestRoomInvite by remember { mutableStateOf<RoomInvite?>(null) }
     val onboardingInvite by
       (pendingRoomInvite?.collectAsStateWithLifecycle() ?: remember { mutableStateOf(null) })
-    LaunchedEffect(stage, onboardingInvite) {
-      if (stage == LaunchStage.ONBOARDING && onboardingInvite != null) {
-        guestRoomInvite = onboardingInvite
+    LaunchedEffect(stage, onboardingInvite, venueId) {
+      val invite = onboardingInvite
+      val belongsElsewhere =
+        invite?.venueId != null &&
+          !invite.venueId.equals(venueId, ignoreCase = true) &&
+          venues.any { it.descriptor.id.equals(invite.venueId, ignoreCase = true) }
+      if (stage == LaunchStage.ONBOARDING && invite != null && !belongsElsewhere) {
+        guestRoomInvite = invite
         onConsumeRoomInvite()
       } else if (stage == LaunchStage.READY && guestRoomInvite != null) {
         guestRoomInvite = null
@@ -599,6 +696,7 @@ private fun FlareAppFlow(
             onCompleted = {},
             initialMode = unfinished?.let { RESUME },
             profileId = unfinished,
+            onExplore = if (multiVenueStatus != null) onAllowBrowsing else null,
           )
         }
       }
@@ -627,6 +725,8 @@ private fun FlareAppFlow(
               "shell:$venueId:$lastCompletedProfileId:$shellAccount",
             ) {
               FlareShell(
+                venueId = venueId,
+                venues = venues,
                 startTab = currentTab,
                 accountChanged = shellAccount != selectedAccount,
                 pendingRoomInvite = pendingRoomInvite,
@@ -643,7 +743,13 @@ private fun FlareAppFlow(
       LaunchStage.LOADING,
       LaunchStage.LOCKED -> Unit
     }
-    LaunchCurtain(stage, finishedSetup, locked = unlockError != null, onUnlock = { retry++ })
+    LaunchCurtain(
+      stage = stage,
+      finishedSetup = finishedSetup,
+      locked = unlockError != null,
+      onUnlock = { retry++ },
+      skipInitialCurtain = skipInitialCurtain,
+    )
   }
 }
 
@@ -696,11 +802,12 @@ private fun LaunchCurtain(
   finishedSetup: Boolean,
   locked: Boolean,
   onUnlock: () -> Unit,
+  skipInitialCurtain: Boolean = false,
 ) {
   val reduceMotion = rememberReducedMotion()
   val haptics = LocalHapticFeedback.current
   val ignition = rememberFlareIgnition()
-  var covering by rememberSaveable { mutableStateOf(true) }
+  var covering by rememberSaveable { mutableStateOf(!skipInitialCurtain) }
   var celebrated by rememberSaveable { mutableStateOf(false) }
   val opacity = remember { Animatable(if (covering) 1f else 0f) }
   val celebrating = finishedSetup && !celebrated
@@ -782,6 +889,8 @@ private fun LaunchCurtain(
 
 @Composable
 private fun FlareShell(
+  venueId: String,
+  venues: List<Venue>,
   startTab: Int,
   accountChanged: Boolean,
   pendingRoomInvite: StateFlow<RoomInvite?>?,
@@ -798,11 +907,26 @@ private fun FlareShell(
   val currentRoom by activeRoomController.room.collectAsStateWithLifecycle()
   val incomingInvite by
     (pendingRoomInvite?.collectAsStateWithLifecycle() ?: remember { mutableStateOf(null) })
-  LaunchedEffect(incomingInvite) {
+  LaunchedEffect(incomingInvite, venueId) {
     val invite = incomingInvite ?: return@LaunchedEffect
+    if (
+      invite.venueId != null &&
+        !invite.venueId.equals(venueId, ignoreCase = true) &&
+        venues.any { it.descriptor.id.equals(invite.venueId, ignoreCase = true) }
+    ) {
+      return@LaunchedEffect
+    }
     val meta =
       if (invite.marketId == null) runCatching { roomClient?.peekRoom(invite.roomId) }.getOrNull()
       else null
+    val metaVenue = meta?.venue
+    if (
+      metaVenue != null &&
+        !metaVenue.equals(venueId, ignoreCase = true) &&
+        venues.any { it.descriptor.id.equals(metaVenue, ignoreCase = true) }
+    ) {
+      return@LaunchedEffect
+    }
     val rawMarketId = meta?.marketId ?: invite.marketId
     val resolvedMarketId =
       resolveRoomMarketQuote(
@@ -879,17 +1003,29 @@ private fun FlareShell(
     tabReselections.tryEmit(index)
   }
 
-  val onOpenSetup = { navigateTo(3) }
   val preferences: AppPreferences = koinInject()
   val activeProfileIdFlow =
     remember(preferences) {
-      preferences.values.map { it.activeProfileId }.distinctUntilChanged()
+      preferences.values
+        .map { prefs -> prefs.profiles.firstOrNull { it.id == prefs.activeProfileId }?.id }
+        .distinctUntilChanged()
     }
   val activeProfileId by
     activeProfileIdFlow.collectAsStateWithLifecycle(
-      initialValue = preferences.latestValues?.activeProfileId,
+      initialValue =
+        preferences.latestValues?.let { prefs ->
+          prefs.profiles.firstOrNull { it.id == prefs.activeProfileId }?.id
+        },
     )
+  val onOpenSetup = {
+    if (activeProfileId == null) {
+      navController.navigate(AccountSetupDestination(SETUP)) { launchSingleTop = true }
+    } else {
+      navigateTo(ACCOUNT_TAB)
+    }
+  }
   var receiveRequested by remember { mutableStateOf(false) }
+  var depositToTradingRequested by remember { mutableStateOf(false) }
   val currentFinishSetup =
     rememberUpdatedState<(SetupNeed) -> Unit> { need ->
       when (need) {
@@ -963,6 +1099,8 @@ private fun FlareShell(
                   launchSingleTop = true
                 }
               },
+              openDeposit = depositToTradingRequested,
+              onDepositOpened = { depositToTradingRequested = false },
             )
           }
           composable<PositionDestination> { backStackEntry ->
@@ -1025,6 +1163,13 @@ private fun FlareShell(
               onImportAccount = { navController.navigate(AccountSetupDestination("IMPORT")) },
               onContinueSetup = { id ->
                 navController.navigate(AccountSetupDestination("CONTINUE", id))
+              },
+              onSetupWallet = {
+                navController.navigate(AccountSetupDestination(SETUP)) { launchSingleTop = true }
+              },
+              onDepositToTradingAccount = {
+                depositToTradingRequested = true
+                navigateTo(1)
               },
               openReceive = receiveRequested,
               onReceiveOpened = { receiveRequested = false },

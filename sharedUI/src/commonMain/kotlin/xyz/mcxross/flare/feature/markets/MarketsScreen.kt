@@ -78,6 +78,7 @@ import xyz.mcxross.flare.design.FlareSegmentedControl
 import xyz.mcxross.flare.design.FlareTopBar
 import xyz.mcxross.flare.design.MarketListRow
 import xyz.mcxross.flare.design.MarketListSkeleton
+import xyz.mcxross.flare.design.VenueSwitcherPill
 import xyz.mcxross.flare.design.resolveMarketIdentity
 import xyz.mcxross.flare.feature.trade.ActiveRoomController
 import xyz.mcxross.flare.feature.trade.JoinRoomSheet
@@ -252,25 +253,33 @@ fun MarketsScreen(
       if (state.searching) {
         MarketSearchBar(state.query, { onIntent(MarketsIntent.Search(it)) }, closeSearch)
       } else {
-        FlareTopBar(
-          title = "Markets",
-          action = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-              IconButton(
-                onClick = onOpenJoinRoom,
-                modifier = Modifier.size(48.dp).semantics { contentDescription = "Join live room" },
-              ) {
-                Icon(FlareIcons.Room, null, tint = FlareColors.TextPrimary)
-              }
-              IconButton(
-                { onIntent(MarketsIntent.OpenSearch) },
-                Modifier.size(48.dp).semantics { contentDescription = "Search markets" },
-              ) {
-                Icon(FlareIcons.Search, null, tint = FlareColors.TextPrimary)
-              }
+        Row(
+          modifier = Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 20.dp).heightIn(min = 52.dp),
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+          Text(
+            "Markets",
+            style = MaterialTheme.typography.headlineLarge,
+            maxLines = 1,
+          )
+          VenueSwitcherPill()
+          Box(Modifier.weight(1f))
+          Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(
+              onClick = onOpenJoinRoom,
+              modifier = Modifier.size(44.dp).semantics { contentDescription = "Join live room" },
+            ) {
+              Icon(FlareIcons.Room, null, tint = FlareColors.TextPrimary)
             }
-          },
-        )
+            IconButton(
+              { onIntent(MarketsIntent.OpenSearch) },
+              Modifier.size(44.dp).semantics { contentDescription = "Search markets" },
+            ) {
+              Icon(FlareIcons.Search, null, tint = FlareColors.TextPrimary)
+            }
+          }
+        }
       }
     }
     AnimatedVisibility(
