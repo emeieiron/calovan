@@ -13,6 +13,8 @@ struct MarketsView: View {
   let onMarketClick: (String) -> Void
   let onPredictionClick: (_ eventId: String, _ marketId: String?) -> Void
   let onJoinRoom: (_ marketAddress: String?, _ roomId: String) -> Void
+  let onOpenSetup: () -> Void
+  let onFinishSetup: (SetupNeed) -> Void
 
   @StateObject private var holder: ScopedViewModelHolder<MarketsViewModel>
   @State private var state = MarketsUiState(
@@ -57,6 +59,9 @@ struct MarketsView: View {
   @State private var movingMarket: String? = nil
   @State private var pager = PagerProgress()
   @State private var showJoinRoomSheet = false
+  @State private var intentTarget: IntentTradeTarget? = nil
+  /// Where to go once the intent sheet is gone, so the next screen doesn't push under it.
+  @State private var afterIntent: (() -> Void)? = nil
   @State private var joiningRoom = false
   @State private var joinRoomError: String? = nil
 
@@ -65,13 +70,17 @@ struct MarketsView: View {
     reselectionCount: Int,
     onMarketClick: @escaping (String) -> Void,
     onPredictionClick: @escaping (_ eventId: String, _ marketId: String?) -> Void,
-    onJoinRoom: @escaping (_ marketAddress: String?, _ roomId: String) -> Void
+    onJoinRoom: @escaping (_ marketAddress: String?, _ roomId: String) -> Void,
+    onOpenSetup: @escaping () -> Void,
+    onFinishSetup: @escaping (SetupNeed) -> Void
   ) {
     self.runtime = runtime
     self.reselectionCount = reselectionCount
     self.onMarketClick = onMarketClick
     self.onPredictionClick = onPredictionClick
     self.onJoinRoom = onJoinRoom
+    self.onOpenSetup = onOpenSetup
+    self.onFinishSetup = onFinishSetup
     _holder = StateObject(
       wrappedValue: ScopedViewModelHolder(runtime: runtime) { $0.marketsViewModel() })
   }
@@ -256,6 +265,20 @@ struct MarketsView: View {
       )
       .presentationDetents([.medium])
     }
+    .sheet(item: $intentTarget, onDismiss: runAfterIntent) { target in
+      IntentTradeSheet(
+        runtime: runtime,
+        marketAddress: target.id,
+        onOpenMarket: { afterDismissingIntent { onMarketClick(target.id) } },
+        onOpenSetup: { afterDismissingIntent(onOpenSetup) },
+        onFinishSetup: { need in afterDismissingIntent { onFinishSetup(need) } },
+        onClose: { intentTarget = nil }
+      )
+      // A spot order is one line; a perp order wraps to three.
+      .presentationDetents([.height(target.spot ? 300 : 372)])
+      .presentationDragIndicator(.visible)
+      .presentationCornerRadius(32)
+    }
     // The view model already knows every mode; reading it before the first frame keeps
     // Predictions from popping into the header a moment later.
     .onAppear {
@@ -393,10 +416,25 @@ struct MarketsView: View {
           holder.viewModel.onIntent(
             intent: MarketsIntentToggleFavorite(marketAddress: row.quote.market.id))
         },
-        onMarketClick: onMarketClick
+        onMarketClick: onMarketClick,
+        onMarketLongPress: { address in
+          let row = rows[instrument]?.first { $0.id == address }
+          intentTarget = IntentTradeTarget(id: address, spot: row?.quote.market.kind == .spot)
+        }
       )
       .id(category ?? "all")
     }
+  }
+
+  private func afterDismissingIntent(_ action: @escaping () -> Void) {
+    afterIntent = action
+    intentTarget = nil
+  }
+
+  private func runAfterIntent() {
+    let action = afterIntent
+    afterIntent = nil
+    action?()
   }
 
   private func joinRoomWithInvite(_ raw: String) {
@@ -497,6 +535,7 @@ private struct MarketQuotesPageView: View {
   let movingMarket: String?
   let onToggleFavorite: (MarketRowItem) -> Void
   let onMarketClick: (String) -> Void
+  let onMarketLongPress: (String) -> Void
 
   @Environment(\.displayScale) private var displayScale
 
@@ -574,7 +613,8 @@ private struct MarketQuotesPageView: View {
       showsKind: showsKind,
       favorite: isFavorite(item),
       onToggleFavorite: { _ in onToggleFavorite(item) },
-      onMarketClick: onMarketClick
+      onMarketClick: onMarketClick,
+      onMarketLongPress: onMarketLongPress
     )
     // Opaque, and the moving row on top, so a row sliding past others glides over them cleanly.
     .background(FlareColors.canvas)

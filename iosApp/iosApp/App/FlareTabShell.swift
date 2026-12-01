@@ -49,7 +49,9 @@ private struct FlareTabRoot: View {
         reselectionCount: store.reselectionCount(for: .markets),
         onMarketClick: { store.openTrade(marketAddress: $0) },
         onPredictionClick: { store.openPrediction(eventId: $0, marketId: $1) },
-        onJoinRoom: { store.openTrade(marketAddress: $0, roomId: $1) }
+        onJoinRoom: { store.openTrade(marketAddress: $0, roomId: $1) },
+        onOpenSetup: { store.openAccountSetup(mode: "CREATE") },
+        onFinishSetup: store.finishSetup
       )
     case .portfolio:
       PortfolioView(

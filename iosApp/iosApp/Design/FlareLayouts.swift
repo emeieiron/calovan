@@ -245,10 +245,20 @@ struct MarketListRowView: View {
   var showsKind = true
   let onClick: () -> Void
   let onFavorite: () -> Void
+  var onLongPress: (() -> Void)? = nil
+
+  /// A held row still ends in a tap when the finger lifts; this swallows that one.
+  @State private var longPressed = false
 
   var body: some View {
     HStack(spacing: 12) {
-      Button(action: onClick) {
+      Button {
+        if longPressed {
+          longPressed = false
+        } else {
+          onClick()
+        }
+      } label: {
         HStack(spacing: 12) {
           FlareAssetIconView(
             symbol: asset.symbol,
@@ -282,6 +292,21 @@ struct MarketListRowView: View {
         .contentShape(Rectangle())
       }
       .buttonStyle(.flareRowPress)
+      .simultaneousGesture(
+        LongPressGesture(minimumDuration: 0.35).onEnded { _ in
+          guard let onLongPress else { return }
+          longPressed = true
+          FlareHaptics.impact(.medium)
+          onLongPress()
+          DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { longPressed = false }
+        },
+        including: onLongPress == nil ? .subviews : .all
+      )
+      .accessibilityActions {
+        if let onLongPress {
+          Button("Quick trade", action: onLongPress)
+        }
+      }
 
       Button(action: onFavorite) {
         Image(systemName: favorite ? "star.fill" : "star")

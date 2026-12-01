@@ -33,6 +33,7 @@ struct MarketQuoteRowView: View {
   var favorite: Bool? = nil
   let onToggleFavorite: (String) -> Void
   let onMarketClick: (String) -> Void
+  var onMarketLongPress: ((String) -> Void)? = nil
 
   var body: some View {
     let address = quote.market.id
@@ -45,7 +46,8 @@ struct MarketQuoteRowView: View {
       badgeText: showsKindBadge && quote.market.kind == .spot ? "SPOT" : nil,
       showsKind: showsKind,
       onClick: { onMarketClick(address) },
-      onFavorite: { onToggleFavorite(address) }
+      onFavorite: { onToggleFavorite(address) },
+      onLongPress: onMarketLongPress.map { handler in { handler(address) } }
     )
   }
 }
