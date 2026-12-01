@@ -15,6 +15,8 @@ struct MarketsView: View {
   let onJoinRoom: (_ marketAddress: String?, _ roomId: String) -> Void
   let onOpenSetup: () -> Void
   let onFinishSetup: (SetupNeed) -> Void
+  /// A trade placed from one of this screen's sheets, reported once the sheet has gone.
+  let onTradePlaced: (Double) -> Void
 
   @StateObject private var holder: ScopedViewModelHolder<MarketsViewModel>
   @State private var state = MarketsUiState(
@@ -63,6 +65,7 @@ struct MarketsView: View {
   @State private var betTarget: PredictionBetTarget? = nil
   /// Where to go once the intent sheet is gone, so the next screen doesn't push under it.
   @State private var afterIntent: (() -> Void)? = nil
+  @State private var placedAmount: Double? = nil
   @State private var joiningRoom = false
   @State private var joinRoomError: String? = nil
 
@@ -73,7 +76,8 @@ struct MarketsView: View {
     onPredictionClick: @escaping (_ eventId: String, _ marketId: String?) -> Void,
     onJoinRoom: @escaping (_ marketAddress: String?, _ roomId: String) -> Void,
     onOpenSetup: @escaping () -> Void,
-    onFinishSetup: @escaping (SetupNeed) -> Void
+    onFinishSetup: @escaping (SetupNeed) -> Void,
+    onTradePlaced: @escaping (Double) -> Void = { _ in }
   ) {
     self.runtime = runtime
     self.reselectionCount = reselectionCount
@@ -82,6 +86,7 @@ struct MarketsView: View {
     self.onJoinRoom = onJoinRoom
     self.onOpenSetup = onOpenSetup
     self.onFinishSetup = onFinishSetup
+    self.onTradePlaced = onTradePlaced
     _holder = StateObject(
       wrappedValue: ScopedViewModelHolder(runtime: runtime) { $0.marketsViewModel() })
   }
@@ -288,7 +293,8 @@ struct MarketsView: View {
           afterIntent = { onFinishSetup(need) }
           betTarget = nil
         },
-        onClose: { betTarget = nil }
+        onClose: { betTarget = nil },
+        onPlaced: { placedAmount = $0 }
       )
       .presentationDetents([.height(target.event.markets.count > 1 ? 440 : 420)])
       .presentationDragIndicator(.visible)
@@ -301,7 +307,8 @@ struct MarketsView: View {
         onOpenMarket: { afterDismissingIntent { onMarketClick(target.id) } },
         onOpenSetup: { afterDismissingIntent(onOpenSetup) },
         onFinishSetup: { need in afterDismissingIntent { onFinishSetup(need) } },
-        onClose: { intentTarget = nil }
+        onClose: { intentTarget = nil },
+        onPlaced: { placedAmount = $0 }
       )
       // A spot order is one line; a perp order wraps to three.
       .presentationDetents([.height(target.spot ? 300 : 372)])
@@ -458,6 +465,10 @@ struct MarketsView: View {
   }
 
   private func runAfterIntent() {
+    if let amount = placedAmount {
+      placedAmount = nil
+      onTradePlaced(amount)
+    }
     let action = afterIntent
     afterIntent = nil
     action?()

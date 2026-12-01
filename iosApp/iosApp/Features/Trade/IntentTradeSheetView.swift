@@ -19,6 +19,7 @@ struct IntentTradeSheet: View {
   let onOpenSetup: () -> Void
   let onFinishSetup: (SetupNeed) -> Void
   let onClose: () -> Void
+  var onPlaced: ((Double) -> Void)? = nil
 
   @AppStorage("intentTradeAmountUsd") private var amountUsd: Double = 100
   @State private var holder: ScopedViewModelHolder<TradeViewModel>? = nil
@@ -27,6 +28,7 @@ struct IntentTradeSheet: View {
   @State private var side: OrderSide = .buy
   @State private var amountText = ""
   @State private var submitPending = false
+  @State private var reportedPlacement = false
   @State private var scrubStart: Int? = nil
   @FocusState private var amountFocused: Bool
 
@@ -103,6 +105,10 @@ struct IntentTradeSheet: View {
   private func apply(_ newState: TradeUiState) {
     let hadEntry = state.flatMap { entryPrice(in: $0) } != nil
     state = newState
+    if newState.orderSent, newState.transaction is ActionStateCommitted, !reportedPlacement {
+      reportedPlacement = true
+      onPlaced?(amountUsd)
+    }
     if !hadEntry, entryPrice(in: newState) != nil {
       syncSize()
     }

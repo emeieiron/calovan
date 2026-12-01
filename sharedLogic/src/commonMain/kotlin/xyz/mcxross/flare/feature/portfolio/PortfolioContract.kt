@@ -20,6 +20,7 @@ import xyz.mcxross.flare.venue.model.SeriesPoint
 import xyz.mcxross.flare.venue.model.VaultCollateral
 import xyz.mcxross.flare.venue.model.VaultPosition
 import xyz.mcxross.flare.venue.model.VaultSummary
+import xyz.mcxross.flare.venue.model.totalValue
 
 enum class FundingMode {
   DEPOSIT,
@@ -149,14 +150,7 @@ data class PortfolioUiState(
     get() = account.overview != null && !account.stale
 
   val totalBalance: Double
-    get() {
-      val perpEquity = account.overview?.equity ?: 0.0
-      val spotAssetsValue = totalSpotValue
-      val vaultAssetsValue = account.overview?.vaultEquity ?: 0.0
-      // Spot value that also backs perpetuals is already in the perpetuals equity.
-      val shared = account.overview?.balances?.sharedWithEquity ?: 0.0
-      return perpEquity + spotAssetsValue + vaultAssetsValue - shared
-    }
+    get() = account.overview?.totalValue(totalSpotValue) ?: totalSpotValue
 
   val totalSpotValue: Double
     get() =

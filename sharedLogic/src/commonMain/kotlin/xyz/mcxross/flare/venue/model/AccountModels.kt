@@ -551,3 +551,10 @@ data class ReferralSummary(
   /** An approved affiliate rather than an ordinary referrer. */
   val affiliate: Boolean = false,
 )
+
+/**
+ * What the account is worth: perpetuals equity, spot and vaults, with collateral that backs both
+ * spot and perpetuals counted once.
+ */
+fun AccountOverview.totalValue(spotValue: Double = balances.spot?.totalUsd ?: 0.0): Double =
+  equity + spotValue + (vaultEquity ?: 0.0) - balances.sharedWithEquity

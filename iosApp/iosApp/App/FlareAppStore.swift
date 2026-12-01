@@ -14,8 +14,11 @@ final class FlareAppStore {
   var guestRoomInvite: RoomInvite? = nil
   var guestMarketAddress: String? = nil
   var receiveRequested: Bool = false
+  /// The account's total value for the portal pill; nil until the account has loaded.
+  var accountValue: Double? = nil
+  /// A trade just placed, which the portal pill shows briefly before the balance returns.
+  var tradeFlash: TradeFlash? = nil
 
-  private var shownWalletTabMap: [String: FlareTab] = [:]
   private var reselectionSubject: [FlareTab: Int] = [:]
 
   init() {
@@ -42,6 +45,12 @@ final class FlareAppStore {
         }
       }
       group.addTask { @MainActor in
+        for await value in self.runtime.accountValue {
+          guard !Task.isCancelled else { return }
+          self.accountValue = value?.doubleValue
+        }
+      }
+      group.addTask { @MainActor in
         for await invite in IosRoomInviteBridge.shared.pendingInvite {
           guard !Task.isCancelled else { return }
           self.pendingInvite = invite
@@ -65,21 +74,16 @@ final class FlareAppStore {
     runtime.toggleActiveRoomMic()
   }
 
-  /// Each tab keeps its own stack, as in any iOS app; the selected tab's stack is the one pushed to.
+  /// Markets and Portfolio each keep their own stack; the one showing is the one pushed to.
   var navigationPath: [FlareRoute] {
     get { paths[selectedTab] ?? [] }
     set { paths[selectedTab] = newValue }
   }
 
-  /// Tapping the selected tab returns it to its root, and tapping it again scrolls to the top.
-  func selectTab(_ tab: FlareTab) {
-    if tab != selectedTab {
-      selectedTab = tab
-    } else if !(paths[tab] ?? []).isEmpty {
-      paths[tab] = []
-    } else {
-      reselectionSubject[tab, default: 0] += 1
-    }
+  /// The portal pill's switch. Neither side is torn down, so each returns as it was left.
+  func switchRoot(to tab: FlareTab) {
+    guard tab != selectedTab else { return }
+    selectedTab = tab
   }
 
   func reselectionCount(for tab: FlareTab) -> Int {
@@ -102,6 +106,20 @@ final class FlareAppStore {
     navigationPath.append(.settings)
   }
 
+  func openActivity() {
+    navigationPath.append(.activity)
+  }
+
+  /// Opens Account; with `deposit`, its deposit address comes up straight away.
+  func openAccount(deposit: Bool = false) {
+    if deposit { receiveRequested = true }
+    navigationPath.append(.account)
+  }
+
+  func recordTrade(amountUsd: Double) {
+    tradeFlash = TradeFlash(amountUsd: amountUsd)
+  }
+
   func openAccountSetup(mode: String, profileId: String? = nil) {
     navigationPath.append(.accountSetup(mode: mode, profileId: profileId))
   }
@@ -109,13 +127,12 @@ final class FlareAppStore {
   func finishSetup(_ need: SetupNeed) {
     switch need {
     case .funds:
-      receiveRequested = true
-      selectTab(.account)
+      openAccount(deposit: true)
     case .trading:
       if let profileId = shellState.activeProfileId {
         openAccountSetup(mode: "CONTINUE", profileId: profileId)
       } else {
-        selectTab(.account)
+        openAccount()
       }
     }
   }
@@ -135,4 +152,9 @@ final class FlareAppStore {
       IosRoomInviteBridge.shared.consumePendingInvite()
     }
   }
+}
+
+struct TradeFlash: Equatable {
+  let id = UUID()
+  let amountUsd: Double
 }

@@ -10,6 +10,7 @@ struct PredictionBetSheet: View {
   let target: PredictionBetTarget
   let onFinishSetup: (SetupNeed) -> Void
   let onClose: () -> Void
+  var onPlaced: ((Double) -> Void)? = nil
 
   @AppStorage("predictionStakeUsd") private var stakeUsd: Double = 10
   @State private var holder: ScopedViewModelHolder<PredictionDetailViewModel>? = nil
@@ -45,7 +46,12 @@ struct PredictionBetSheet: View {
     .task {
       prepare()
       guard let vm else { return }
-      await collectStateFlow(vm.uiState) { state = $0 }
+      await collectStateFlow(vm.uiState) { newState in
+        if let receipt = newState.receipt, state?.receipt == nil {
+          onPlaced?(receipt.orderCostUsd)
+        }
+        state = newState
+      }
     }
     .onDisappear { holder = nil }
   }

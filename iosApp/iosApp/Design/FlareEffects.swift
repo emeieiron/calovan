@@ -38,16 +38,6 @@ extension View {
       self
     }
   }
-
-  /// Lets the tab bar shrink while a tab scrolls down, on iOS 26 and later.
-  @ViewBuilder
-  func flareTabBarMinimizesOnScroll() -> some View {
-    if #available(iOS 26.0, *) {
-      tabBarMinimizeBehavior(.onScrollDown)
-    } else {
-      self
-    }
-  }
 }
 
 /// Drag distance with friction that grows toward `limit`, like a scroll view pulled past its end.

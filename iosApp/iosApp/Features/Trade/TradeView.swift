@@ -10,6 +10,8 @@ struct TradeView: View {
   let onOpenSetup: () -> Void
   var onOpenActivity: (() -> Void)? = nil
   let onFinishSetup: (SetupNeed) -> Void
+  /// Called once when an order is confirmed, with the margin it put up.
+  var onOrderPlaced: ((Double) -> Void)? = nil
 
   @Environment(\.openURL) private var openURL
 
@@ -242,6 +244,11 @@ struct TradeView: View {
       await withTaskGroup(of: Void.self) { group in
         group.addTask {
           await collectStateFlow(vm.uiState) { newState in
+            let wasCommitted = state?.orderSent == true && state?.transaction is ActionStateCommitted
+            if newState.orderSent, newState.transaction is ActionStateCommitted, !wasCommitted {
+              let estimate = newState.orderEstimate(side: side)
+              onOrderPlaced?(estimate?.margin ?? estimate?.value ?? 0)
+            }
             let prevMarketId = state?.quote?.market.id
             let prevTimeframe = state?.timeframe
             state = newState

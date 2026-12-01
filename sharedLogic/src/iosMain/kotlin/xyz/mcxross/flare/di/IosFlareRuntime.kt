@@ -12,12 +12,14 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.koin.core.Koin
@@ -71,6 +73,7 @@ import xyz.mcxross.flare.store.adoptNetwork
 import xyz.mcxross.flare.store.setupPending
 import xyz.mcxross.flare.venue.Venue
 import xyz.mcxross.flare.venue.VenueDescriptor
+import xyz.mcxross.flare.venue.model.totalValue
 
 private const val RECONNECT_BASE_DELAY_MS = 2_000L
 private const val RECONNECT_MAX_DELAY_MS = 30_000L
@@ -216,6 +219,13 @@ class IosFlareRuntime(
     )
 
   val shellState: StateFlow<IosShellState> = mutableShellState.asStateFlow()
+
+  /** The account's total value, as Portfolio shows it; null until the account has loaded. */
+  val accountValue: StateFlow<Double?> =
+    accounts.snapshot
+      .map { it.overview?.totalValue() }
+      .distinctUntilChanged()
+      .stateIn(scope, SharingStarted.Eagerly, null)
 
   init {
     startLifecycleLoops()
