@@ -1,6 +1,7 @@
 package xyz.mcxross.flare.venue.jupiter
 
 import kotlin.math.roundToLong
+import kotlin.time.Clock
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -14,6 +15,7 @@ import xyz.mcxross.flare.jupiter.JupiterClient
 import xyz.mcxross.flare.jupiter.model.PredictionClosePositionRequest
 import xyz.mcxross.flare.jupiter.model.PredictionCreateOrderRequest
 import xyz.mcxross.flare.jupiter.model.PredictionEventDto
+import xyz.mcxross.flare.jupiter.model.PredictionEventsResponse
 import xyz.mcxross.flare.jupiter.model.PredictionHistoryEventDto
 import xyz.mcxross.flare.jupiter.model.PredictionMarketDto
 import xyz.mcxross.flare.jupiter.model.PredictionOrderbookDto
@@ -22,6 +24,8 @@ import xyz.mcxross.flare.jupiter.solana.SolanaAddress
 import xyz.mcxross.flare.jupiter.solana.SolanaProgramIds
 import xyz.mcxross.flare.security.VaultPrompt
 import xyz.mcxross.flare.store.AppPreferences
+import xyz.mcxross.flare.store.PredictionFeedDao
+import xyz.mcxross.flare.store.PredictionFeedEntity
 import xyz.mcxross.flare.venue.model.PredictionActivityItem
 import xyz.mcxross.flare.venue.model.PredictionActivityKind
 import xyz.mcxross.flare.venue.model.PredictionCategory
@@ -46,6 +50,8 @@ internal class JupiterPredictionsRepository(
   private val client: JupiterClient,
   private val executor: JupiterSolanaExecutor,
   private val preferences: AppPreferences,
+  private val feedCache: PredictionFeedDao? = null,
+  private val nowMs: () -> Long = { Clock.System.now().toEpochMilliseconds() },
 ) : PredictionsRepository {
   private val mutableCatalog = MutableStateFlow(PredictionCatalogSnapshot())
   private val mutableAccount = MutableStateFlow(PredictionAccountSnapshot())
@@ -54,6 +60,8 @@ internal class JupiterPredictionsRepository(
   override val account: StateFlow<PredictionAccountSnapshot> = mutableAccount.asStateFlow()
 
   override suspend fun refreshEvents(category: PredictionCategory, query: String) {
+    val cacheKey = feedKey(category, query)
+    if (cacheKey != null && mutableCatalog.value.events.isEmpty()) restoreFeed(cacheKey, category)
     mutableCatalog.update {
       it.copy(loading = true, error = null, category = category, query = query)
     }
@@ -61,6 +69,7 @@ internal class JupiterPredictionsRepository(
       val response =
         if (query.isNotBlank()) client.prediction.searchEvents(query.trim())
         else client.prediction.events(category = category.wireTag)
+      if (cacheKey != null) saveFeed(cacheKey, response)
       response.data.map { it.toDomain() }
     }
       .onSuccess { events ->
@@ -83,6 +92,35 @@ internal class JupiterPredictionsRepository(
           )
         }
       }
+  }
+
+  /** Only the unfiltered feed is kept; searches and categories are fetched fresh. */
+  private fun feedKey(category: PredictionCategory, query: String): String? =
+    if (feedCache != null && query.isBlank() && category == PredictionCategory.ALL) "all" else null
+
+  /** Shows the last feed at once, marked stale, while a fresh one loads. */
+  private suspend fun restoreFeed(key: String, category: PredictionCategory) {
+    val saved = runSuspendCatching { feedCache?.feed(key) }.getOrNull() ?: return
+    if (nowMs() - saved.updatedAtMs > FEED_MAX_AGE_MS) return
+    val events =
+      runCatching {
+          JupiterClient.DefaultJson.decodeFromString(
+              PredictionEventsResponse.serializer(),
+              saved.payloadJson,
+            )
+            .data
+            .map { it.toDomain() }
+        }
+        .getOrNull() ?: return
+    mutableCatalog.update {
+      if (it.events.isNotEmpty()) it
+      else it.copy(events = events, category = category, query = "", stale = true)
+    }
+  }
+
+  private suspend fun saveFeed(key: String, response: PredictionEventsResponse) {
+    val json = JupiterClient.DefaultJson.encodeToString(PredictionEventsResponse.serializer(), response)
+    runSuspendCatching { feedCache?.upsert(PredictionFeedEntity(key, json, nowMs())) }
   }
 
   override suspend fun loadEventDetail(eventId: String): PredictionEvent =
@@ -422,3 +460,6 @@ internal class JupiterPredictionsRepository(
       else (rawPrice.toDouble() / MICROS_PER_USD).coerceIn(0.0, 1.0)
   }
 }
+
+/** A saved feed older than this is skipped: its events may well have closed. */
+private const val FEED_MAX_AGE_MS = 24 * 60 * 60 * 1_000L

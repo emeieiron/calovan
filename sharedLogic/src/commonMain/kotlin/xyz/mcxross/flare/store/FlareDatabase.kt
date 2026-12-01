@@ -26,6 +26,14 @@ data class MarketEntity(
   val updatedAtMs: Long,
 )
 
+/** The last prediction feed, shown at launch while a fresh one loads. */
+@Entity(tableName = "prediction_feed")
+data class PredictionFeedEntity(
+  @PrimaryKey val feedKey: String,
+  val payloadJson: String,
+  val updatedAtMs: Long,
+)
+
 @Entity(
   tableName = "candles",
   primaryKeys = ["marketAddress", "interval", "openTimeMs"],
@@ -122,6 +130,14 @@ data class SessionRecapEntity(
   val durationSeconds: Long?,
   val createdAtMs: Long,
 )
+
+@Dao
+interface PredictionFeedDao {
+  @Query("SELECT * FROM prediction_feed WHERE feedKey = :feedKey")
+  suspend fun feed(feedKey: String): PredictionFeedEntity?
+
+  @Upsert suspend fun upsert(feed: PredictionFeedEntity)
+}
 
 @Dao
 interface MarketCacheDao {
@@ -276,8 +292,9 @@ interface SessionRecapDao {
       AssetCatalogSyncEntity::class,
       PriceAlertEntity::class,
       SessionRecapEntity::class,
+      PredictionFeedEntity::class,
     ],
-  version = 2,
+  version = 3,
   exportSchema = true,
 )
 @ConstructedBy(FlareDatabaseConstructor::class)
@@ -291,6 +308,8 @@ abstract class FlareDatabase : RoomDatabase() {
   abstract fun priceAlertDao(): PriceAlertDao
 
   abstract fun sessionRecapDao(): SessionRecapDao
+
+  abstract fun predictionFeedDao(): PredictionFeedDao
 }
 
 @Suppress("NO_ACTUAL_FOR_EXPECT")
@@ -347,9 +366,22 @@ val FlareDatabaseMigration1To2 =
     }
   }
 
+val FlareDatabaseMigration2To3 =
+  object : Migration(2, 3) {
+    override suspend fun migrate(connection: SQLiteConnection) {
+      connection.execSQL(
+        "CREATE TABLE IF NOT EXISTS `prediction_feed` (" +
+          "`feedKey` TEXT NOT NULL, " +
+          "`payloadJson` TEXT NOT NULL, " +
+          "`updatedAtMs` INTEGER NOT NULL, " +
+          "PRIMARY KEY(`feedKey`))",
+      )
+    }
+  }
+
 fun buildFlareDatabase(builder: RoomDatabase.Builder<FlareDatabase>): FlareDatabase =
   builder
-    .addMigrations(FlareDatabaseMigration1To2)
+    .addMigrations(FlareDatabaseMigration1To2, FlareDatabaseMigration2To3)
     .setDriver(BundledSQLiteDriver())
     .setQueryCoroutineContext(Dispatchers.IO)
     .build()

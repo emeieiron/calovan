@@ -169,6 +169,7 @@ private fun venueStorageAndFeatureModule(
   single { VenueWalletVault(get(), get()) }
   single { buildFlareDatabase(databaseBuilder) } onClose { it?.close() }
   single { get<FlareDatabase>().marketCacheDao() }
+  single { get<FlareDatabase>().predictionFeedDao() }
   single { get<FlareDatabase>().assetCatalogDao() }
   single { get<FlareDatabase>().transactionJournalDao() }
   single { get<FlareDatabase>().priceAlertDao() }

@@ -151,5 +151,5 @@ private fun jupiterModule(
     )
   }
 
-  single<PredictionsRepository> { JupiterPredictionsRepository(get(), get(), get()) }
+  single<PredictionsRepository> { JupiterPredictionsRepository(get(), get(), get(), getOrNull()) }
 }

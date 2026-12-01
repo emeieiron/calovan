@@ -182,12 +182,23 @@ struct MarketsView: View {
       pendingFavorites = pendingFavorites.filter { saved[$0.key] != $0.value }
     }
     let catalog = newState.predictions
-    if !catalog.loading, !catalog.stale, catalog.query.isEmpty {
+    let fresh = !catalog.loading && !catalog.stale
+    // A feed saved from last time shows until the fresh one lands.
+    let firstList = predictionLists[catalog.category] == nil && !catalog.events.isEmpty
+    if catalog.query.isEmpty, fresh || firstList {
       predictionLists[catalog.category] = catalog.events.map(PredictionRowItem.init)
+      if firstList { warmPredictionImages(catalog.events) }
     }
     if firstLoad {
       showCurrentPage()
     }
+  }
+
+  /// Decodes the first pictures in the feed ahead of time, so its top posts open complete.
+  private func warmPredictionImages(_ events: [PredictionEvent]) {
+    let urls = events.prefix(3).compactMap(\.imageUrl)
+    guard !urls.isEmpty else { return }
+    Task { await PredictionImageLoader.shared.prefetch(urls, maxPixel: PredictionPostImage.pixels) }
   }
 
   private func predictionRows(_ category: String?) -> [PredictionRowItem] {

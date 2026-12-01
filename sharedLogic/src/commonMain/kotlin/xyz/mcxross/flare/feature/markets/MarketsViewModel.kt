@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -280,6 +281,15 @@ class MarketsViewModel(
     viewModelScope.launch { repository.refresh() }
     viewModelScope.launch { runSuspendCatching { assetCatalog.refresh() } }
     // The live stream owns freshness from here: it reconnects on its own and backfills on connect.
+    if (predictionsEnabled) {
+      // Predictions load once markets have had their turn, so the feed is ready before it's opened.
+      viewModelScope.launch {
+        delay(PREDICTIONS_PRELOAD_DELAY_MS)
+        if (predictions?.catalog?.value?.events.isNullOrEmpty() && predictionFetchJob == null) {
+          refreshPredictions(category = PredictionCategory.ALL, query = "")
+        }
+      }
+    }
   }
 
   fun onIntent(intent: MarketsIntent) {
@@ -545,3 +555,5 @@ fun marketSectionTitle(favoritesOnly: Boolean, category: String?): String =
     category != null -> marketCategoryLabel(category)
     else -> "All markets"
   }
+
+private const val PREDICTIONS_PRELOAD_DELAY_MS = 1_500L

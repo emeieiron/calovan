@@ -14,6 +14,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
@@ -26,11 +27,57 @@ import xyz.mcxross.flare.security.VenueWalletVault
 import xyz.mcxross.flare.security.WalletSecretSlot
 import xyz.mcxross.flare.security.WalletVault
 import xyz.mcxross.flare.store.AppPreferences
+import xyz.mcxross.flare.store.PredictionFeedDao
+import xyz.mcxross.flare.store.PredictionFeedEntity
 import xyz.mcxross.flare.venue.model.PredictionCategory
 import xyz.mcxross.flare.venue.model.PredictionOrderRequest
 import xyz.mcxross.flare.venue.model.PredictionOutcomeSide
 
 class JupiterPredictionsRepositoryTest {
+  @Test
+  fun keepsTheLastFeedAndShowsItWhileTheNextOneLoads() = runTest {
+    val saved = InMemoryFeedDao()
+    var now = 1_000_000L
+    var online = true
+    val engine = MockEngine { request ->
+      if (!online) {
+        respond("{}", HttpStatusCode.BadGateway)
+      } else {
+        check(request.url.encodedPath == "/prediction/v1/events")
+        respond(
+          content =
+            """{"data":[{"eventId":"evt-1","category":"crypto","metadata":{"title":"BTC above 65k?","imageUrl":"https://img.example/btc.png"},"markets":[{"marketId":"mkt-1","status":"open","pricing":{"buyYesPriceUsd":620000,"buyNoPriceUsd":380000}}]}]}""",
+          status = HttpStatusCode.OK,
+          headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+        )
+      }
+    }
+    val prefs = AppPreferences(FakeDataStore())
+    val client = JupiterClient(JupiterConfig.withWorker(), HttpClient(engine))
+    val walletRepo =
+      JupiterWalletRepository(VenueWalletVault(ForegroundWalletVault(NoopWalletVault())), prefs)
+    fun repo() =
+      JupiterPredictionsRepository(
+        client, JupiterSolanaExecutor(client, walletRepo), prefs, saved, nowMs = { now })
+
+    repo().refreshEvents(PredictionCategory.ALL)
+    assertNotNull(saved.rows["all"])
+
+    // Next launch, offline: the saved feed still shows, marked stale.
+    online = false
+    val next = repo()
+    next.refreshEvents(PredictionCategory.ALL)
+    assertEquals("BTC above 65k?", next.catalog.value.events.single().title)
+    assertEquals("https://img.example/btc.png", next.catalog.value.events.single().imageUrl)
+    assertTrue(next.catalog.value.stale)
+
+    // A day later the saved events have likely closed, so they're not shown.
+    now += 25 * 60 * 60 * 1_000L
+    val later = repo()
+    later.refreshEvents(PredictionCategory.ALL)
+    assertTrue(later.catalog.value.events.isEmpty())
+  }
+
   @Test
   fun mapsEventsOrderbookPositionsAndEnforcesMinBuyStake() = runTest {
     val owner = SolanaProgramIds.SYSTEM_PROGRAM
@@ -152,5 +199,15 @@ class JupiterPredictionsRepositoryTest {
     override suspend fun remove(slot: WalletSecretSlot, prompt: VaultPrompt) = Unit
 
     override fun lock() = Unit
+  }
+}
+
+private class InMemoryFeedDao : PredictionFeedDao {
+  val rows = mutableMapOf<String, PredictionFeedEntity>()
+
+  override suspend fun feed(feedKey: String): PredictionFeedEntity? = rows[feedKey]
+
+  override suspend fun upsert(feed: PredictionFeedEntity) {
+    rows[feed.feedKey] = feed
   }
 }
