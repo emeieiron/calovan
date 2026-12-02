@@ -12,7 +12,9 @@ struct FlareTabStack: View {
       FlareTabRoot(store: store, tab: tab)
         .safeAreaInset(edge: .bottom, spacing: 0) {
           Color.clear
-            .frame(height: FlarePortalDock.reservedHeight(hasRoom: store.shellState.activeRoom != nil))
+            .frame(
+              height: FlarePortalDock.reservedHeight(hasRoom: store.shellState.activeRoom != nil)
+            )
             .allowsHitTesting(false)
         }
         .toolbar(.hidden, for: .navigationBar)
@@ -302,10 +304,12 @@ struct ActiveRoomPill: View {
           Circle()
             .fill(room.connected ? FlareColors.positive : FlareColors.warning)
             .frame(width: 7, height: 7)
-          Text("\(room.marketSymbol ?? room.marketId ?? "Room") · Live (\(max(1, room.participants.count)))")
-            .font(FlareTypography.labelMedium)
-            .foregroundStyle(FlareColors.textPrimary)
-            .lineLimit(1)
+          Text(
+            "\(room.marketSymbol ?? room.marketId ?? "Room") · Live (\(max(1, room.participants.count)))"
+          )
+          .font(FlareTypography.labelMedium)
+          .foregroundStyle(FlareColors.textPrimary)
+          .lineLimit(1)
         }
         .frame(maxHeight: .infinity)
         .contentShape(Rectangle())

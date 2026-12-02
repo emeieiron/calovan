@@ -54,18 +54,19 @@ object TradeVenueResolver {
     snapshots: Map<String, AccountSnapshot>,
   ): ResolvedTradeTarget {
     val enabled =
-      market.listings.filter { it.venueId.lowercase() in enabledVenueIds }.ifEmpty { market.listings }
+      market.listings
+        .filter { it.venueId.lowercase() in enabledVenueIds }
+        .ifEmpty { market.listings }
     require(enabled.isNotEmpty()) { "Canonical market ${market.canonicalId} has no listings" }
 
     val summaryByVenue = summaries.associateBy { it.venueId.lowercase() }
 
     // 1. Existing open position always wins so the user never misses their active trade.
-    val withPosition =
-      enabled.firstOrNull { listing ->
-        val snap = snapshots[listing.venueId.lowercase()]
-        snap?.positions?.any { pos -> pos.marketId.equals(listing.marketId, ignoreCase = true) } ==
-          true
-      }
+    val withPosition = enabled.firstOrNull { listing ->
+      val snap = snapshots[listing.venueId.lowercase()]
+      snap?.positions?.any { pos -> pos.marketId.equals(listing.marketId, ignoreCase = true) } ==
+        true
+    }
     if (withPosition != null) {
       return toTarget(market, withPosition, enabled)
     }
@@ -79,7 +80,9 @@ object TradeVenueResolver {
     val defaultListing = enabled.firstOrNull { it.venueId.equals(cleanDefault, ignoreCase = true) }
 
     // 3. User's preferred default venue from Settings if it is ready to trade.
-    if (defaultListing != null && summaryByVenue[cleanDefault]?.setupStatus == VenueSetupStatus.READY) {
+    if (
+      defaultListing != null && summaryByVenue[cleanDefault]?.setupStatus == VenueSetupStatus.READY
+    ) {
       return toTarget(market, defaultListing, enabled)
     }
 
@@ -89,9 +92,7 @@ object TradeVenueResolver {
         .filter { summaryByVenue[it.venueId.lowercase()]?.setupStatus == VenueSetupStatus.READY }
         .maxByOrNull { listing ->
           val key = listing.venueId.lowercase()
-          snapshots[key]?.overview?.availableToTrade
-            ?: summaryByVenue[key]?.accountValueUsd
-            ?: -1.0
+          snapshots[key]?.overview?.availableToTrade ?: summaryByVenue[key]?.accountValueUsd ?: -1.0
         }
     if (readyWithFunds != null) {
       val key = readyWithFunds.venueId.lowercase()
@@ -102,7 +103,8 @@ object TradeVenueResolver {
       }
     }
 
-    // 5. Fallback: user's Settings default (if listed) -> canonical referenceVenue -> first listing.
+    // 5. Fallback: user's Settings default (if listed) -> canonical referenceVenue -> first
+    // listing.
     val chosen =
       defaultListing
         ?: enabled.firstOrNull { it.venueId.equals(market.referenceVenue, ignoreCase = true) }

@@ -127,7 +127,9 @@ struct IntentTradeSheet: View {
         symbol: state?.quote?.market.symbol ?? "Market",
         options: venueOptions,
         onSelect: { option in
-          guard option.venueId != activeVenueId || option.marketId != activeMarketAddress else { return }
+          guard option.venueId != activeVenueId || option.marketId != activeMarketAddress else {
+            return
+          }
           holder = nil
           preparedKey = nil
           state = nil
@@ -188,10 +190,12 @@ struct IntentTradeSheet: View {
   private func composer(state: TradeUiState, quote: MarketQuote) -> some View {
     let isSpot = quote.market.kind == .spot
     let unavailable = state.capabilities.unavailableReason(kind: .trading)
-    let setupNeed = unavailable != nil && unavailable == state.setupNeed?.reason ? state.setupNeed : nil
+    let setupNeed =
+      unavailable != nil && unavailable == state.setupNeed?.reason ? state.setupNeed : nil
     let inputError = state.sizeInput.isEmpty ? nil : state.orderInputError(side: side)
     // The margin check passes while the balance is unknown; a one-gesture order waits for it.
-    let balanceKnown = isSpot && side == .sell ? state.baseBalance != nil : state.quoteBalance != nil
+    let balanceKnown =
+      isSpot && side == .sell ? state.baseBalance != nil : state.quoteBalance != nil
     let canPlace =
       state.tradingEnabled && unavailable == nil && inputError == nil && !state.sizeInput.isEmpty
       && !state.orderBusy && balanceKnown
@@ -421,10 +425,13 @@ struct IntentTradeSheet: View {
         label
       } else {
         Menu {
-          Picker("Leverage", selection: Binding(
-            get: { Int(state.leverage) },
-            set: { setLeverage($0) }
-          )) {
+          Picker(
+            "Leverage",
+            selection: Binding(
+              get: { Int(state.leverage) },
+              set: { setLeverage($0) }
+            )
+          ) {
             ForEach(stops.reversed(), id: \.self) { Text("\($0)×").tag($0) }
           }
         } label: {
@@ -542,7 +549,8 @@ struct IntentTradeSheet: View {
   }
 
   private static func amountString(_ value: Double) -> String {
-    value >= 100 ? String(format: "%.0f", value.rounded(.down)) : trimmed(String(format: "%.2f", value))
+    value >= 100
+      ? String(format: "%.0f", value.rounded(.down)) : trimmed(String(format: "%.2f", value))
   }
 
   private static func trimmed(_ number: String) -> String {

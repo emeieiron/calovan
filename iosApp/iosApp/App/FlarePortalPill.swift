@@ -81,13 +81,19 @@ struct FlarePortalPill: View {
     .buttonStyle(.flarePress)
     .flareGlass(in: Capsule(), interactive: true)
     .contextMenu {
-      Button { store.openAccount(deposit: true) } label: {
+      Button {
+        store.openAccount(deposit: true)
+      } label: {
         Label("Deposit", systemImage: "arrow.down.circle")
       }
-      Button { store.openActivity() } label: {
+      Button {
+        store.openActivity()
+      } label: {
         Label("Activity", systemImage: "clock.arrow.circlepath")
       }
-      Button { store.openAccount() } label: {
+      Button {
+        store.openAccount()
+      } label: {
         Label("Account", systemImage: "person.crop.circle")
       }
     }

@@ -187,8 +187,7 @@ internal fun WelcomeScreen(
             "Trade ${venue.displayName} perps and spot with a\nsmart trading account only you control."
           venue.capabilities.predictions ->
             "Trade ${venue.displayName} perps, spot, and predictions\nfrom a wallet only you control."
-          else ->
-            "Trade ${venue.displayName} perps and spot\nfrom a wallet only you control."
+          else -> "Trade ${venue.displayName} perps and spot\nfrom a wallet only you control."
         }
       Text(
         subtitle,

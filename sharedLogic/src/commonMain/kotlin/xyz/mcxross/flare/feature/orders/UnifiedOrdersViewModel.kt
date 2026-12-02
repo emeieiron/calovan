@@ -101,18 +101,17 @@ class UnifiedOrdersViewModel(
   private val errorMessage = MutableStateFlow<String?>(null)
   private val historyTick = MutableStateFlow(0)
 
-  private val historiesFlow: Flow<Map<String, AccountHistorySnapshot>> =
-    historyTick.flatMapLatest {
-      val pairs =
-        host.venues.mapNotNull { venue ->
-          val container = host.cachedContainerFor(venue)
-          val repo = container?.koinApplication?.koin?.getOrNull<AccountRepository>()
-            ?: return@mapNotNull null
-          venue.descriptor.id to repo.history
-        }
-      if (pairs.isEmpty()) flowOf(emptyMap())
-      else combine(pairs.map { (id, flow) -> flow.map { id to it } }) { it.toMap() }
-    }
+  private val historiesFlow: Flow<Map<String, AccountHistorySnapshot>> = historyTick.flatMapLatest {
+    val pairs =
+      host.venues.mapNotNull { venue ->
+        val container = host.cachedContainerFor(venue)
+        val repo =
+          container?.koinApplication?.koin?.getOrNull<AccountRepository>() ?: return@mapNotNull null
+        venue.descriptor.id to repo.history
+      }
+    if (pairs.isEmpty()) flowOf(emptyMap())
+    else combine(pairs.map { (id, flow) -> flow.map { id to it } }) { it.toMap() }
+  }
 
   private val dataBundle =
     combine(

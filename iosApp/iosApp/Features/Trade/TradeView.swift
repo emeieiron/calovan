@@ -78,7 +78,8 @@ struct TradeView: View {
   private var effectiveCanonicalId: String? {
     if let canonicalId { return canonicalId }
     guard let id = activeMarketAddress else { return nil }
-    return sessionHost.canonicalMarketForVenueListing(venueId: activeVenueId, marketId: id)?.canonicalId
+    return sessionHost.canonicalMarketForVenueListing(venueId: activeVenueId, marketId: id)?
+      .canonicalId
   }
 
   private var venueOptions: [TradeVenueOption] {
@@ -93,8 +94,9 @@ struct TradeView: View {
   }
 
   private func switchExecutionVenue(to option: TradeVenueOption) {
-    guard option.venueId.caseInsensitiveCompare(activeVenueId) != .orderedSame
-      || option.marketId != activeMarketAddress
+    guard
+      option.venueId.caseInsensitiveCompare(activeVenueId) != .orderedSame
+        || option.marketId != activeMarketAddress
     else { return }
     _ = sessionHost.focusRuntime(venueId: option.venueId)
     holder = nil
@@ -315,7 +317,8 @@ struct TradeView: View {
       await withTaskGroup(of: Void.self) { group in
         group.addTask {
           await collectStateFlow(vm.uiState) { newState in
-            let wasCommitted = state?.orderSent == true && state?.transaction is ActionStateCommitted
+            let wasCommitted =
+              state?.orderSent == true && state?.transaction is ActionStateCommitted
             if newState.orderSent, newState.transaction is ActionStateCommitted, !wasCommitted {
               let estimate = newState.orderEstimate(side: side)
               onOrderPlaced?(estimate?.margin ?? estimate?.value ?? 0)

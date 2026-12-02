@@ -84,7 +84,9 @@ struct FlareSegmentedControl<Option: Hashable>: View {
             .contentShape(Capsule())
         }
         .buttonStyle(SlidingThumbItemStyle(index: index, pressed: $pressed))
-        .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(SlidingThumb.space)) } action: {
+        .onGeometryChange(for: CGRect.self) {
+          $0.frame(in: .named(SlidingThumb.space))
+        } action: {
           frames[index] = $0
         }
       }
@@ -286,7 +288,9 @@ struct FlareFilterChipsView: View {
                 .contentShape(Capsule())
             }
             .buttonStyle(SlidingThumbItemStyle(index: index, pressed: $pressed))
-            .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(SlidingThumb.space)) } action: {
+            .onGeometryChange(for: CGRect.self) {
+              $0.frame(in: .named(SlidingThumb.space))
+            } action: {
               frames[index] = $0
             }
             .id(index)

@@ -64,7 +64,9 @@ final class FlareAppStore {
   }
 
   func venueSummary(for venueId: String) -> VenueSummary? {
-    resolvedVenueSummaries.first(where: { $0.venueId.caseInsensitiveCompare(venueId) == .orderedSame })
+    resolvedVenueSummaries.first(where: {
+      $0.venueId.caseInsensitiveCompare(venueId) == .orderedSame
+    })
   }
 
   func runtimeFor(venueId: String) -> IosFlareRuntime {
@@ -220,7 +222,8 @@ final class FlareAppStore {
   func openAccount(deposit: Bool = false) {
     if deposit {
       let target =
-        resolvedVenueSummaries.first(where: { $0.venueId == defaultVenueId && $0.hasWallet })?.venueId
+        resolvedVenueSummaries.first(where: { $0.venueId == defaultVenueId && $0.hasWallet })?
+        .venueId
         ?? resolvedVenueSummaries.first(where: { $0.hasWallet })?.venueId
       if let target {
         openVenueAccount(venueId: target, receive: true)

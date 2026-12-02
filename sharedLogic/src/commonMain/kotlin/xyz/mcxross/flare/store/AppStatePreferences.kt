@@ -56,16 +56,14 @@ class AppStatePreferences(private val dataStore: DataStore<Preferences>) {
             ?.map { it.trim().lowercase() }
             ?.filter(String::isNotEmpty)
             ?.toSet()
-            ?.takeIf(Set<String>::isNotEmpty)
-            ?: DEFAULT_ENABLED_VENUE_IDS
+            ?.takeIf(Set<String>::isNotEmpty) ?: DEFAULT_ENABLED_VENUE_IDS
         val favorites =
           if (preferences.contains(FavoriteCanonicalIdsKey)) {
             preferences[FavoriteCanonicalIdsKey]
               ?.split(',')
               ?.map(String::trim)
               ?.filter(String::isNotEmpty)
-              ?.toSet()
-              ?: emptySet()
+              ?.toSet() ?: emptySet()
           } else {
             null
           }
@@ -96,8 +94,7 @@ class AppStatePreferences(private val dataStore: DataStore<Preferences>) {
           ?.split(',')
           ?.map { it.trim().lowercase() }
           ?.filter(String::isNotEmpty)
-          ?.toMutableSet()
-          ?: DEFAULT_ENABLED_VENUE_IDS.toMutableSet()
+          ?.toMutableSet() ?: DEFAULT_ENABLED_VENUE_IDS.toMutableSet()
       if (current.add(clean)) {
         prefs[EnabledVenueIdsKey] = current.sorted().joinToString(",")
       }
@@ -121,8 +118,7 @@ class AppStatePreferences(private val dataStore: DataStore<Preferences>) {
           ?.split(',')
           ?.map { it.trim().lowercase() }
           ?.filter(String::isNotEmpty)
-          ?.toMutableSet()
-          ?: DEFAULT_ENABLED_VENUE_IDS.toMutableSet()
+          ?.toMutableSet() ?: DEFAULT_ENABLED_VENUE_IDS.toMutableSet()
       if (enabled) {
         current.add(clean)
       } else {
@@ -146,7 +142,8 @@ class AppStatePreferences(private val dataStore: DataStore<Preferences>) {
 
   suspend fun setFavoriteCanonicalIds(ids: Set<String>) {
     dataStore.edit { prefs ->
-      prefs[FavoriteCanonicalIdsKey] = ids.map(String::trim).filter(String::isNotEmpty).sorted().joinToString(",")
+      prefs[FavoriteCanonicalIdsKey] =
+        ids.map(String::trim).filter(String::isNotEmpty).sorted().joinToString(",")
     }
   }
 
@@ -160,8 +157,7 @@ class AppStatePreferences(private val dataStore: DataStore<Preferences>) {
             ?.split(',')
             ?.map(String::trim)
             ?.filter(String::isNotEmpty)
-            ?.toMutableSet()
-            ?: mutableSetOf()
+            ?.toMutableSet() ?: mutableSetOf()
         } else {
           seedDefaults.toMutableSet()
         }

@@ -61,7 +61,8 @@ class FlareAppHost(
   private val edgeWorkerUrl: String = FlareRuntimeConfig.DEFAULT_EDGE_WORKER_URL,
   val venues: List<Venue> = emptyList(),
   val appStatePreferences: AppStatePreferences? = null,
-  private val preferencesProvider: ((Venue, VenueStorageNamespace) -> DataStore<Preferences>)? = null,
+  private val preferencesProvider: ((Venue, VenueStorageNamespace) -> DataStore<Preferences>)? =
+    null,
 ) {
   val walletVault: ForegroundWalletVault = ForegroundWalletVault(walletVault)
   val root: FlareAppRoot = FlareAppRoot(this.walletVault, appStatePreferences)
@@ -106,8 +107,9 @@ class FlareAppHost(
   var latestMultiVenueStatus: MultiVenueProfileStatus? = null
     private set
 
-  fun venueById(venueId: String): Venue? =
-    venues.firstOrNull { it.descriptor.id.equals(venueId.trim(), ignoreCase = true) }
+  fun venueById(venueId: String): Venue? = venues.firstOrNull {
+    it.descriptor.id.equals(venueId.trim(), ignoreCase = true)
+  }
 
   fun cachedContainerFor(venue: Venue): VenueContainer? =
     registry.cachedContainerOrNull(namespaceForVenue(venue))
@@ -188,7 +190,8 @@ class FlareAppHost(
 
   /**
    * Persists the global slippage setting in [AppStatePreferences] and propagates it to every
-   * venue's [AppPreferences] so order tickets across Decibel, Hyperliquid, and Jupiter stay in sync.
+   * venue's [AppPreferences] so order tickets across Decibel, Hyperliquid, and Jupiter stay in
+   * sync.
    */
   suspend fun setGlobalSlippageBps(slippageBps: Int) {
     appStatePreferences?.setGlobalSlippageBps(slippageBps)
@@ -204,11 +207,10 @@ class FlareAppHost(
    */
   suspend fun warmConfiguredVenues() = coroutineScope {
     val globalSlippage = appStatePreferences?.values?.first()?.globalSlippageBps
-    val configured =
-      venues.filter { venue ->
-        val prefs = runSuspendCatching { venuePreferences(venue).values.first() }.getOrNull()
-        prefs != null && prefs.profiles.isNotEmpty()
-      }
+    val configured = venues.filter { venue ->
+      val prefs = runSuspendCatching { venuePreferences(venue).values.first() }.getOrNull()
+      prefs != null && prefs.profiles.isNotEmpty()
+    }
     configured
       .map { venue ->
         async {
@@ -232,7 +234,9 @@ class FlareAppHost(
     }
   }
 
-  /** Peeks room metadata using the process-wide HTTP client so deep links can pick the right venue. */
+  /**
+   * Peeks room metadata using the process-wide HTTP client so deep links can pick the right venue.
+   */
   suspend fun peekRoom(roomId: String): RoomMetaDto? {
     val client =
       TradeRoomClient(
@@ -249,16 +253,19 @@ class FlareAppHost(
   }
 
   /** Observes whether ANY venue on this device has profiles or an app-opening wallet. */
-  fun observeMultiVenueProfileStatus(targetVenues: List<Venue> = venues): Flow<MultiVenueProfileStatus> {
+  fun observeMultiVenueProfileStatus(
+    targetVenues: List<Venue> = venues,
+  ): Flow<MultiVenueProfileStatus> {
     if (targetVenues.isEmpty()) return flowOf(MultiVenueProfileStatus())
     val flows = targetVenues.map { venuePreferences(it).values }
     return combine(flows) { allPrefs ->
       val anyHasProfiles = allPrefs.any { it.profiles.isNotEmpty() }
       val anyOpensApp = allPrefs.any { prefs -> prefs.profiles.any { it.opensApp } }
       MultiVenueProfileStatus(
-        anyVenueHasProfiles = anyHasProfiles,
-        anyVenueOpensApp = anyOpensApp,
-      ).also { latestMultiVenueStatus = it }
+          anyVenueHasProfiles = anyHasProfiles,
+          anyVenueOpensApp = anyOpensApp,
+        )
+        .also { latestMultiVenueStatus = it }
     }
   }
 
@@ -271,27 +278,30 @@ class FlareAppHost(
   fun observeVenueSummaries(targetVenues: List<Venue> = venues): Flow<List<VenueSummary>> {
     if (targetVenues.isEmpty()) return flowOf(emptyList())
     return containerVersion.flatMapLatest {
-      val venueFlows =
-        targetVenues.map { venue ->
-          val namespace = namespaceForVenue(venue)
-          val prefsFlow = venuePreferences(venue).values
-          val cachedAccounts =
-            registry.cachedContainerOrNull(namespace)?.koinApplication?.koin?.getOrNull<AccountRepository>()
-          if (cachedAccounts != null) {
-            combine(prefsFlow, cachedAccounts.snapshot) { prefs, snap ->
-              buildVenueSummary(venue, prefs, snap.overview?.totalValue())
-            }
-          } else {
-            prefsFlow.map { prefs -> buildVenueSummary(venue, prefs, null) }
+      val venueFlows = targetVenues.map { venue ->
+        val namespace = namespaceForVenue(venue)
+        val prefsFlow = venuePreferences(venue).values
+        val cachedAccounts =
+          registry
+            .cachedContainerOrNull(namespace)
+            ?.koinApplication
+            ?.koin
+            ?.getOrNull<AccountRepository>()
+        if (cachedAccounts != null) {
+          combine(prefsFlow, cachedAccounts.snapshot) { prefs, snap ->
+            buildVenueSummary(venue, prefs, snap.overview?.totalValue())
           }
+        } else {
+          prefsFlow.map { prefs -> buildVenueSummary(venue, prefs, null) }
         }
+      }
       combine(venueFlows) { it.toList() }
     }
   }
 
   /**
-   * Observes combined USD equity across all configured & loaded venues. Returns null until at
-   * least one venue's account overview has loaded.
+   * Observes combined USD equity across all configured & loaded venues. Returns null until at least
+   * one venue's account overview has loaded.
    */
   fun observeCombinedAccountValue(targetVenues: List<Venue> = venues): Flow<Double?> =
     observeVenueSummaries(targetVenues).map { summaries ->
@@ -309,17 +319,16 @@ class FlareAppHost(
   ): Flow<Map<String, AccountSnapshot>> {
     if (targetVenues.isEmpty()) return flowOf(emptyMap())
     return containerVersion.flatMapLatest {
-      val activePairs =
-        targetVenues.mapNotNull { venue ->
-          val namespace = namespaceForVenue(venue)
-          val repo =
-            registry
-              .cachedContainerOrNull(namespace)
-              ?.koinApplication
-              ?.koin
-              ?.getOrNull<AccountRepository>() ?: return@mapNotNull null
-          venue.descriptor.id to repo.snapshot
-        }
+      val activePairs = targetVenues.mapNotNull { venue ->
+        val namespace = namespaceForVenue(venue)
+        val repo =
+          registry
+            .cachedContainerOrNull(namespace)
+            ?.koinApplication
+            ?.koin
+            ?.getOrNull<AccountRepository>() ?: return@mapNotNull null
+        venue.descriptor.id to repo.snapshot
+      }
       if (activePairs.isEmpty()) {
         flowOf(emptyMap())
       } else {
@@ -331,23 +340,28 @@ class FlareAppHost(
   }
 
   /**
-   * Collects local venue quotes from initialized (or configured) venues whenever `flare-edge-worker`
-   * is unreachable or reports a venue degraded (e.g. Decibel before an edge API key is provisioned).
+   * Collects local venue quotes from initialized (or configured) venues whenever
+   * `flare-edge-worker` is unreachable or reports a venue degraded (e.g. Decibel before an edge API
+   * key is provisioned).
    */
-  private suspend fun collectFallbackVenueSnapshots(): Map<String, List<MarketQuote>> = coroutineScope {
-    val result = mutableMapOf<String, List<MarketQuote>>()
-    val deferred =
-      venues.map { venue ->
+  private suspend fun collectFallbackVenueSnapshots(): Map<String, List<MarketQuote>> =
+    coroutineScope {
+      val result = mutableMapOf<String, List<MarketQuote>>()
+      val deferred = venues.map { venue ->
         async {
           val namespace = namespaceForVenue(venue)
           val cachedContainer = registry.cachedContainerOrNull(namespace)
           val container =
             cachedContainer
               ?: run {
-                val prefs = runSuspendCatching { venuePreferences(venue).values.first() }.getOrNull()
+                val prefs = runSuspendCatching {
+                  venuePreferences(venue).values.first()
+                }
+                  .getOrNull()
                 if (prefs != null && prefs.profiles.isNotEmpty()) peekContainer(venue) else null
               }
-          val repo = container?.koinApplication?.koin?.getOrNull<MarketsRepository>() ?: return@async null
+          val repo =
+            container?.koinApplication?.koin?.getOrNull<MarketsRepository>() ?: return@async null
           var quotes = repo.catalog.value.quotes
           if (quotes.isEmpty()) {
             runSuspendCatching { repo.refresh() }
@@ -356,9 +370,9 @@ class FlareAppHost(
           if (quotes.isEmpty()) null else venue.descriptor.id to quotes
         }
       }
-    deferred.awaitAll().filterNotNull().forEach { (id, quotes) -> result[id] = quotes }
-    result
-  }
+      deferred.awaitAll().filterNotNull().forEach { (id, quotes) -> result[id] = quotes }
+      result
+    }
 
   private fun buildVenueSummary(
     venue: Venue,
@@ -391,7 +405,8 @@ class FlareAppHost(
     val result = mutableListOf<ReusablePhraseSource>()
     for (venue in venues) {
       if (venue.descriptor.id.equals(targetVenueId, ignoreCase = true)) continue
-      val prefs = runSuspendCatching { venuePreferences(venue).values.first() }.getOrNull() ?: continue
+      val prefs =
+        runSuspendCatching { venuePreferences(venue).values.first() }.getOrNull() ?: continue
       val candidates =
         prefs.profiles.filter { profile ->
           profile.ownerAddress != null && profile.ownerIsRecoveryPhrase != false

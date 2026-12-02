@@ -72,7 +72,8 @@ private var activeSessionHost: IosFlareSessionHost? = null
  * Orders / Settings ViewModels, and cached per-venue [IosFlareRuntime] instances for Trade and
  * custody flows without global root resets.
  */
-class IosFlareSessionHost internal constructor(
+class IosFlareSessionHost
+internal constructor(
   val host: FlareAppHost,
   val venues: List<Venue>,
   val appStatePreferences: AppStatePreferences,
@@ -93,19 +94,13 @@ class IosFlareSessionHost internal constructor(
   val activeVenueId: StateFlow<String> = defaultVenueId
 
   val venueSummaries: StateFlow<List<VenueSummary>> =
-    host
-      .observeVenueSummaries(venues)
-      .stateIn(scope, SharingStarted.Eagerly, emptyList())
+    host.observeVenueSummaries(venues).stateIn(scope, SharingStarted.Eagerly, emptyList())
 
   val combinedAccountValue: StateFlow<Double?> =
-    host
-      .observeCombinedAccountValue(venues)
-      .stateIn(scope, SharingStarted.Eagerly, null)
+    host.observeCombinedAccountValue(venues).stateIn(scope, SharingStarted.Eagerly, null)
 
   val venueSnapshots: StateFlow<Map<String, AccountSnapshot>> =
-    host
-      .observeVenueAccountSnapshots(venues)
-      .stateIn(scope, SharingStarted.Eagerly, emptyMap())
+    host.observeVenueAccountSnapshots(venues).stateIn(scope, SharingStarted.Eagerly, emptyMap())
 
   private val runtimes = mutableMapOf<String, IosFlareRuntime>()
   private val mutableForeground = MutableStateFlow(true)
@@ -186,8 +181,8 @@ class IosFlareSessionHost internal constructor(
   fun currentRuntime(): IosFlareRuntime = primaryRuntime
 
   /**
-   * Returns the cached [IosFlareRuntime] for [venueId] without resetting navigation or tearing
-   * down other venues. Used by Trade venue switching, Predictions, Account cards, and Portfolio.
+   * Returns the cached [IosFlareRuntime] for [venueId] without resetting navigation or tearing down
+   * other venues. Used by Trade venue switching, Predictions, Account cards, and Portfolio.
    */
   fun runtimeFor(venueId: String): IosFlareRuntime {
     val target = venueFor(venueId)
@@ -206,7 +201,9 @@ class IosFlareSessionHost internal constructor(
     return rt
   }
 
-  /** Updates the Settings preferred default venue without resetting the Markets or Portfolio stack. */
+  /**
+   * Updates the Settings preferred default venue without resetting the Markets or Portfolio stack.
+   */
   fun setDefaultVenue(venueId: String) {
     val target = venueFor(venueId)
     mutableDefaultVenueId.value = target.descriptor.id
@@ -255,7 +252,8 @@ class IosFlareSessionHost internal constructor(
         ?: return null
 
     val appState = appStatePreferences.latestValues
-    val enabled = appState?.enabledVenueIds?.ifEmpty { DEFAULT_ENABLED_VENUE_IDS } ?: DEFAULT_ENABLED_VENUE_IDS
+    val enabled =
+      appState?.enabledVenueIds?.ifEmpty { DEFAULT_ENABLED_VENUE_IDS } ?: DEFAULT_ENABLED_VENUE_IDS
 
     if (!preferredVenueId.isNullOrBlank()) {
       val explicit = market.listingFor(preferredVenueId)
@@ -285,7 +283,8 @@ class IosFlareSessionHost internal constructor(
   fun tradeVenueOptions(canonicalId: String, selectedVenueId: String): List<TradeVenueOption> {
     val market = canonicalMarket(canonicalId) ?: return emptyList()
     val appState = appStatePreferences.latestValues
-    val enabled = appState?.enabledVenueIds?.ifEmpty { DEFAULT_ENABLED_VENUE_IDS } ?: DEFAULT_ENABLED_VENUE_IDS
+    val enabled =
+      appState?.enabledVenueIds?.ifEmpty { DEFAULT_ENABLED_VENUE_IDS } ?: DEFAULT_ENABLED_VENUE_IDS
     val filtered =
       market.copy(
         listings =
@@ -312,9 +311,11 @@ class IosFlareSessionHost internal constructor(
     }
     val metaVenue = host.peekRoom(invite.roomId)?.venue?.trim()?.lowercase()
     if (!metaVenue.isNullOrBlank()) {
-      venues.firstOrNull { it.descriptor.id.equals(metaVenue, ignoreCase = true) }?.let {
-        return it.descriptor.id
-      }
+      venues
+        .firstOrNull { it.descriptor.id.equals(metaVenue, ignoreCase = true) }
+        ?.let {
+          return it.descriptor.id
+        }
     }
     return null
   }

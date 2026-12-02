@@ -65,7 +65,6 @@ import xyz.mcxross.flare.resumedSetup
 import xyz.mcxross.flare.security.JevCredentials
 import xyz.mcxross.flare.security.VaultPrompt
 import xyz.mcxross.flare.security.VenueWalletVault
-import xyz.mcxross.flare.security.WalletSecretSlot
 import xyz.mcxross.flare.shownWallet
 import xyz.mcxross.flare.store.AppPreferences
 import xyz.mcxross.flare.store.FlareDatabase
@@ -331,9 +330,12 @@ class IosFlareRuntime(
     }
     host.appStatePreferences?.let { appState ->
       scope.launch {
-        appState.values.map { it.browsingAllowed }.distinctUntilChanged().collect { allowed ->
-          browsingAllowed.value = allowed
-        }
+        appState.values
+          .map { it.browsingAllowed }
+          .distinctUntilChanged()
+          .collect { allowed ->
+            browsingAllowed.value = allowed
+          }
       }
     }
 
@@ -643,8 +645,7 @@ class IosFlareRuntime(
       lastCompletedProfileId = lastCompletedProfileId,
       selectedSubaccount = selectedSubaccount,
       resumedSetupProfileId = resumed,
-      activeProfileId =
-        persisted?.profiles?.firstOrNull { it.id == persisted.activeProfileId }?.id,
+      activeProfileId = persisted?.profiles?.firstOrNull { it.id == persisted.activeProfileId }?.id,
       activeRoom = activeRoom,
       venue = venue.descriptor,
       explorer = explorer,

@@ -58,7 +58,12 @@ class JupiterPredictionsRepositoryTest {
       JupiterWalletRepository(VenueWalletVault(ForegroundWalletVault(NoopWalletVault())), prefs)
     fun repo() =
       JupiterPredictionsRepository(
-        client, JupiterSolanaExecutor(client, walletRepo), prefs, saved, nowMs = { now })
+        client,
+        JupiterSolanaExecutor(client, walletRepo),
+        prefs,
+        saved,
+        nowMs = { now },
+      )
 
     repo().refreshEvents(PredictionCategory.ALL)
     assertNotNull(saved.rows["all"])

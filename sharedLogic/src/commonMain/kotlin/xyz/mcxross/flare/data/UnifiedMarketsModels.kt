@@ -54,16 +54,17 @@ data class CanonicalMarket(
   val listings: List<VenueListing> = emptyList(),
   val favorite: Boolean = false,
 ) {
-  fun listingFor(venueId: String): VenueListing? =
-    listings.firstOrNull { it.venueId.equals(venueId, ignoreCase = true) }
+  fun listingFor(venueId: String): VenueListing? = listings.firstOrNull {
+    it.venueId.equals(venueId, ignoreCase = true)
+  }
 
   fun hasMultipleVenues(): Boolean = listings.size > 1
 
   fun venueIds(): List<String> = listings.map { it.venueId }
 
   /**
-   * Projects this canonical market into a display-only [MarketQuote] so existing row formatters
-   * and sorting helpers work cleanly without coupling to any single venue's order rules.
+   * Projects this canonical market into a display-only [MarketQuote] so existing row formatters and
+   * sorting helpers work cleanly without coupling to any single venue's order rules.
    */
   fun toDisplayQuote(): MarketQuote {
     val referenceListing = listingFor(referenceVenue) ?: listings.firstOrNull()
@@ -152,13 +153,15 @@ data class UnifiedMarketCatalog(
   val error: String? = null,
   val loading: Boolean = false,
 ) {
-  fun marketByCanonicalId(canonicalId: String): CanonicalMarket? =
-    markets.firstOrNull { it.canonicalId.equals(canonicalId.trim(), ignoreCase = true) }
+  fun marketByCanonicalId(canonicalId: String): CanonicalMarket? = markets.firstOrNull {
+    it.canonicalId.equals(canonicalId.trim(), ignoreCase = true)
+  }
 
   fun marketForVenueListing(venueId: String, marketId: String): CanonicalMarket? =
     markets.firstOrNull { market ->
       market.listings.any {
-        it.venueId.equals(venueId, ignoreCase = true) && it.marketId.equals(marketId, ignoreCase = true)
+        it.venueId.equals(venueId, ignoreCase = true) &&
+          it.marketId.equals(marketId, ignoreCase = true)
       }
     }
 }
@@ -181,12 +184,22 @@ fun canonicalSymbolFor(rawSymbol: String): String {
 
 fun normalizeCanonicalCategory(rawCategory: String?, symbol: String): String {
   return when (rawCategory?.trim()?.lowercase()) {
-    "commodity", "commodities", "metals", "fx" -> "commodity"
-    "equity", "equities", "stocks", "stock" -> "equity"
+    "commodity",
+    "commodities",
+    "metals",
+    "fx" -> "commodity"
+    "equity",
+    "equities",
+    "stocks",
+    "stock" -> "equity"
     "crypto" -> "crypto"
     else ->
       when (symbol.uppercase()) {
-        "GOLD", "XAU", "SILVER", "XAG", "OIL" -> "commodity"
+        "GOLD",
+        "XAU",
+        "SILVER",
+        "XAG",
+        "OIL" -> "commodity"
         else -> "crypto"
       }
   }
@@ -195,12 +208,13 @@ fun normalizeCanonicalCategory(rawCategory: String?, symbol: String): String {
 fun canonicalIdFor(symbol: String, kind: MarketKind, quoteAsset: String? = null): String {
   val cleanSymbol = canonicalSymbolFor(symbol)
   if (kind == MarketKind.PERP) return "perp:$cleanSymbol"
-  val quote =
-    quoteAsset?.trim()?.uppercase()?.takeIf { it.isNotEmpty() && it != "USD" } ?: "USDC"
+  val quote = quoteAsset?.trim()?.uppercase()?.takeIf { it.isNotEmpty() && it != "USD" } ?: "USDC"
   return "spot:$cleanSymbol/$quote"
 }
 
-/** Converts a local venue [MarketQuote] into a [VenueListing] for offline/degraded fallback merges. */
+/**
+ * Converts a local venue [MarketQuote] into a [VenueListing] for offline/degraded fallback merges.
+ */
 fun MarketQuote.toVenueListing(venueId: String, updatedAtMs: Long): VenueListing {
   val cleanSymbol = canonicalSymbolFor(market.symbol)
   val quote =
@@ -327,17 +341,21 @@ private fun selectReferenceListing(
 ): VenueListing {
   val priced = listings.filter { it.markPrice > 0.0 }
   val candidates = if (priced.isNotEmpty()) priced else listings
-  return candidates.sortedWith { a, b ->
-    val liqA = max(0.0, a.volume24h) + max(0.0, a.openInterest) * 0.25
-    val liqB = max(0.0, b.volume24h) + max(0.0, b.openInterest) * 0.25
-    val maxLiq = max(liqA, liqB)
-    if (maxLiq > 0.0 && abs(liqA - liqB) / maxLiq > 0.2) {
-      liqB.compareTo(liqA)
-    } else {
-      val rankDiff = venuePriorityRank(category, kind, a.venueId) - venuePriorityRank(category, kind, b.venueId)
-      if (rankDiff != 0) rankDiff else liqB.compareTo(liqA)
+  return candidates
+    .sortedWith { a, b ->
+      val liqA = max(0.0, a.volume24h) + max(0.0, a.openInterest) * 0.25
+      val liqB = max(0.0, b.volume24h) + max(0.0, b.openInterest) * 0.25
+      val maxLiq = max(liqA, liqB)
+      if (maxLiq > 0.0 && abs(liqA - liqB) / maxLiq > 0.2) {
+        liqB.compareTo(liqA)
+      } else {
+        val rankDiff =
+          venuePriorityRank(category, kind, a.venueId) -
+            venuePriorityRank(category, kind, b.venueId)
+        if (rankDiff != 0) rankDiff else liqB.compareTo(liqA)
+      }
     }
-  }.first()
+    .first()
 }
 
 private fun venuePriorityRank(category: String, kind: MarketKind, venueId: String): Int {

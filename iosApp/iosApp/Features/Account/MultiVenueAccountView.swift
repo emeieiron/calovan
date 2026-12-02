@@ -77,7 +77,8 @@ struct MultiVenueAccountView: View {
       case .awaitingFunds:
         return descriptor.id == "hyperliquid" ? "Deposit ≥ $5 USDC to activate" : "Awaiting funds"
       case .needsSetup:
-        return descriptor.setup.openTradingAccount ? "Smart trading account setup pending" : "Setup pending"
+        return descriptor.setup.openTradingAccount
+          ? "Smart trading account setup pending" : "Setup pending"
       case .notConfigured:
         return "Not set up"
       }
@@ -117,7 +118,9 @@ struct MultiVenueAccountView: View {
         Text(statusText)
           .font(FlareTypography.labelMedium)
           .monospacedDigit()
-          .foregroundStyle(summary.setupStatus == .ready ? FlareColors.textPrimary : FlareColors.warning)
+          .foregroundStyle(
+            summary.setupStatus == .ready ? FlareColors.textPrimary : FlareColors.warning
+          )
           .multilineTextAlignment(.trailing)
       }
 
@@ -169,7 +172,9 @@ struct MultiVenueAccountView: View {
       }
     }
     .padding(16)
-    .background(FlareColors.surface, in: RoundedRectangle(cornerRadius: FlareRadius.md, style: .continuous))
+    .background(
+      FlareColors.surface, in: RoundedRectangle(cornerRadius: FlareRadius.md, style: .continuous)
+    )
     .overlay(
       RoundedRectangle(cornerRadius: FlareRadius.md, style: .continuous)
         .stroke(FlareColors.borderSubtle, lineWidth: 1)

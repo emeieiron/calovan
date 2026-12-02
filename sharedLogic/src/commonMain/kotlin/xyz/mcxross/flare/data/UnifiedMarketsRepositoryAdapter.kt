@@ -17,8 +17,8 @@ import xyz.mcxross.flare.venue.VenueExplorer
 
 /**
  * Adapts [UnifiedMarketsRepository] to the [MarketsRepository] contract so `MarketsViewModel`,
- * SwiftUI `MarketsView`, and Compose `MarketsScreen` render the backend-aggregated multi-venue
- * feed natively with zero duplicated projection or search logic.
+ * SwiftUI `MarketsView`, and Compose `MarketsScreen` render the backend-aggregated multi-venue feed
+ * natively with zero duplicated projection or search logic.
  */
 class UnifiedMarketsRepositoryAdapter(
   private val unified: UnifiedMarketsRepository,
@@ -55,11 +55,7 @@ class UnifiedMarketsRepositoryAdapter(
 fun unifiedMarketsVenueDescriptor(venues: List<VenueDescriptor>): VenueDescriptor {
   val supportsPredictions = venues.any { it.capabilities.predictions }
   val categories =
-    venues
-      .flatMap { it.perpCategories }
-      .distinct()
-      .ifEmpty { DefaultPerpCategories }
-      .sorted()
+    venues.flatMap { it.perpCategories }.distinct().ifEmpty { DefaultPerpCategories }.sorted()
 
   return VenueDescriptor(
     id = "flare",

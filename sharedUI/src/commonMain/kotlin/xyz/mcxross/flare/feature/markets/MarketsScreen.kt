@@ -75,7 +75,6 @@ import xyz.mcxross.flare.design.FlareFilterChips
 import xyz.mcxross.flare.design.FlareIcons
 import xyz.mcxross.flare.design.FlareSearchField
 import xyz.mcxross.flare.design.FlareSegmentedControl
-import xyz.mcxross.flare.design.FlareTopBar
 import xyz.mcxross.flare.design.MarketListRow
 import xyz.mcxross.flare.design.MarketListSkeleton
 import xyz.mcxross.flare.design.resolveMarketIdentity
@@ -253,7 +252,8 @@ fun MarketsScreen(
         MarketSearchBar(state.query, { onIntent(MarketsIntent.Search(it)) }, closeSearch)
       } else {
         Row(
-          modifier = Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 20.dp).heightIn(min = 52.dp),
+          modifier =
+            Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 20.dp).heightIn(min = 52.dp),
           verticalAlignment = Alignment.CenterVertically,
           horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {

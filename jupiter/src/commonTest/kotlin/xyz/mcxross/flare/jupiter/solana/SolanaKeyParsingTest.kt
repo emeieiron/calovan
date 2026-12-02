@@ -19,7 +19,8 @@ class SolanaKeyParsingTest {
 
   private companion object {
     // A throwaway test key; it holds no funds.
-    const val KEYPAIR = "4ayVkTLwPPEHCaNrLN9wjHpWPTw11T7CKgf3sGqJCUvykATCCRXXDRTgXeFU2FMzSd7V47Qn5EZ38pDAmZBZ83e9"
+    const val KEYPAIR =
+      "4ayVkTLwPPEHCaNrLN9wjHpWPTw11T7CKgf3sGqJCUvykATCCRXXDRTgXeFU2FMzSd7V47Qn5EZ38pDAmZBZ83e9"
     const val ADDRESS = "CAAgRNarSNGaBSFMtumJWyfd8KD8Cgv5SC3uEypQrQbb"
   }
 }

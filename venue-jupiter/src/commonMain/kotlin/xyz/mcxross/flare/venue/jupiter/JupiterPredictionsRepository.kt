@@ -104,13 +104,13 @@ internal class JupiterPredictionsRepository(
     if (nowMs() - saved.updatedAtMs > FEED_MAX_AGE_MS) return
     val events =
       runCatching {
-          JupiterClient.DefaultJson.decodeFromString(
-              PredictionEventsResponse.serializer(),
-              saved.payloadJson,
-            )
-            .data
-            .map { it.toDomain() }
-        }
+        JupiterClient.DefaultJson.decodeFromString(
+            PredictionEventsResponse.serializer(),
+            saved.payloadJson,
+          )
+          .data
+          .map { it.toDomain() }
+      }
         .getOrNull() ?: return
     mutableCatalog.update {
       if (it.events.isNotEmpty()) it
@@ -119,7 +119,8 @@ internal class JupiterPredictionsRepository(
   }
 
   private suspend fun saveFeed(key: String, response: PredictionEventsResponse) {
-    val json = JupiterClient.DefaultJson.encodeToString(PredictionEventsResponse.serializer(), response)
+    val json =
+      JupiterClient.DefaultJson.encodeToString(PredictionEventsResponse.serializer(), response)
     runSuspendCatching { feedCache?.upsert(PredictionFeedEntity(key, json, nowMs())) }
   }
 

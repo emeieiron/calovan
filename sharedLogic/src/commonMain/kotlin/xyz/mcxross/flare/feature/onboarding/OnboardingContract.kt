@@ -105,7 +105,9 @@ data class OnboardingUiState(
   val inApp: Boolean = false,
   /** A resumed first setup went back to its start, so its first step is the welcome page again. */
   val startedOver: Boolean = false,
-  /** Other venues on this device holding a BIP-39 recovery phrase that can derive this venue's key. */
+  /**
+   * Other venues on this device holding a BIP-39 recovery phrase that can derive this venue's key.
+   */
   val reusablePhraseSources: List<ReusablePhraseSource> = emptyList(),
   val busy: Boolean = false,
   val error: String? = null,

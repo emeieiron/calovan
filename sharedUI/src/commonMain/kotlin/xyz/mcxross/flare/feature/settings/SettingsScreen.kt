@@ -103,7 +103,8 @@ fun SettingsRoute(
     onSelectDefaultVenue = { unifiedViewModel?.setDefaultVenue(it) },
     onToggleVenueEnabled = { id, enabled -> unifiedViewModel?.setVenueEnabled(id, enabled) },
     onSetGlobalSlippage = { bps ->
-      unifiedViewModel?.setGlobalSlippageBps(bps) ?: viewModel.onIntent(SettingsIntent.SetSlippage(bps))
+      unifiedViewModel?.setGlobalSlippageBps(bps)
+        ?: viewModel.onIntent(SettingsIntent.SetSlippage(bps))
     },
   )
 }
@@ -175,7 +176,8 @@ fun SettingsScreen(
         val enabled = unifiedState.isVenueEnabled(summary.venueId)
         SwitchRow(
           title = summary.descriptor.displayName,
-          subtitle = "Include ${summary.descriptor.chainSubtitle} markets in feed and Trade switcher.",
+          subtitle =
+            "Include ${summary.descriptor.chainSubtitle} markets in feed and Trade switcher.",
           checked = enabled,
           onCheckedChange = { next -> onToggleVenueEnabled(summary.venueId, next) },
           enabled = unifiedState.canDisableVenue(summary.venueId),

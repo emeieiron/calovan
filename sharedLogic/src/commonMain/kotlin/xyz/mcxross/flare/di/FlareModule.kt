@@ -143,7 +143,8 @@ fun flareVenueModule(
   runtime: FlareRuntimeConfig,
   storage: VenueStorage,
   reusablePhraseProvider: ReusablePhraseProvider? = null,
-  resolveSharedAssetCatalog: ((() -> DefaultAssetCatalogRepository) -> AssetCatalogRepository)? = null,
+  resolveSharedAssetCatalog: ((() -> DefaultAssetCatalogRepository) -> AssetCatalogRepository)? =
+    null,
 ): Module = module {
   single { root.httpClient }
   single(named("ws")) { root.wsHttpClient }
@@ -170,7 +171,8 @@ fun flareVenueModule(
 private fun venueStorageAndFeatureModule(
   databaseBuilder: RoomDatabase.Builder<FlareDatabase>,
   preferences: DataStore<Preferences>,
-  resolveSharedAssetCatalog: ((() -> DefaultAssetCatalogRepository) -> AssetCatalogRepository)? = null,
+  resolveSharedAssetCatalog: ((() -> DefaultAssetCatalogRepository) -> AssetCatalogRepository)? =
+    null,
 ) = module {
   single { VenueWalletVault(get(), get()) }
   single { buildFlareDatabase(databaseBuilder) } onClose { it?.close() }

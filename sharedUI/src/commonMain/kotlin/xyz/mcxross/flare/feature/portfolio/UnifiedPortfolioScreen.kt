@@ -280,8 +280,8 @@ private fun VenuePortfolioCardView(
               .clickable {
                 when {
                   !card.hasWallet -> onSetup()
-                  card.descriptor.capabilities.inAppDeposit && card.setupStatus == VenueSetupStatus.READY ->
-                    onOpenPortfolio(true)
+                  card.descriptor.capabilities.inAppDeposit &&
+                    card.setupStatus == VenueSetupStatus.READY -> onOpenPortfolio(true)
                   card.setupStatus == VenueSetupStatus.AWAITING_FUNDS -> onOpenAccount(true)
                   else -> onOpenAccount(false)
                 }
@@ -336,14 +336,17 @@ private fun MultiVenuePositionCard(
       ) {
         Text(item.symbol, style = MaterialTheme.typography.titleMedium)
         Text(
-          text = if (item.position.isLong) "Long ${item.position.leverage}×" else "Short ${item.position.leverage}×",
+          text =
+            if (item.position.isLong) "Long ${item.position.leverage}×"
+            else "Short ${item.position.leverage}×",
           style = MaterialTheme.typography.labelSmall,
           color = sideColor,
         )
         InstrumentBadge(item.venueDisplayName)
       }
       Text(
-        text = "Size ${item.position.absoluteSize} · Entry ${formatPrice(item.position.entryPrice)}",
+        text =
+          "Size ${item.position.absoluteSize} · Entry ${formatPrice(item.position.entryPrice)}",
         style = MaterialTheme.typography.bodySmall,
         color = FlareColors.TextSecondary,
         maxLines = 1,

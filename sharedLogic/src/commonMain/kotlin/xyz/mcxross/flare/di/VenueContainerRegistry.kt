@@ -10,7 +10,6 @@ import kotlinx.serialization.json.Json
 import org.koin.core.KoinApplication
 import org.koin.dsl.koinApplication
 import xyz.mcxross.flare.core.FlareRuntimeConfig
-import xyz.mcxross.flare.data.AssetCatalogRepository
 import xyz.mcxross.flare.data.DefaultAssetCatalogRepository
 import xyz.mcxross.flare.feature.settings.DirectJevKeyChecker
 import xyz.mcxross.flare.feature.settings.JevKeyChecker

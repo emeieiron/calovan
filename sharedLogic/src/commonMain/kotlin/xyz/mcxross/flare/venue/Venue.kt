@@ -122,7 +122,10 @@ data class VenueDescriptor(
   /** Distinct network/chain subtitle avoiding redundant labels like "Hyperliquid Hyperliquid". */
   val chainSubtitle: String
     get() =
-      if (id.equals("hyperliquid", ignoreCase = true) && chain.name.equals(displayName, ignoreCase = true)) {
+      if (
+        id.equals("hyperliquid", ignoreCase = true) &&
+          chain.name.equals(displayName, ignoreCase = true)
+      ) {
         "HyperCore"
       } else {
         chain.name

@@ -175,13 +175,15 @@ class FlareAppHostTest {
       prefsB.deferSetup()
 
       val prompt = VaultPrompt("Save", "Confirm")
-      val phrase = "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about"
-      VenueWalletVault(host.walletVault, nsA).store(
-        WalletSecretSlot.OWNER_MNEMONIC,
-        profileAId,
-        phrase.encodeToByteArray(),
-        prompt,
-      )
+      val phrase =
+        "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about"
+      VenueWalletVault(host.walletVault, nsA)
+        .store(
+          WalletSecretSlot.OWNER_MNEMONIC,
+          profileAId,
+          phrase.encodeToByteArray(),
+          prompt,
+        )
 
       val status = host.observeMultiVenueProfileStatus().first()
       assertTrue(status.anyVenueHasProfiles)
@@ -245,8 +247,10 @@ class FlareAppHostTest {
     val returnedBuffers = mutableListOf<ByteArray>()
     var lockCalls = 0
       private set
+
     var readCalls = 0
       private set
+
     var lastPrompt: VaultPrompt? = null
       private set
 

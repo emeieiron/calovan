@@ -191,7 +191,11 @@ private fun VenueCustodyCard(
               .clickable(onClick = onReceive)
               .padding(horizontal = 12.dp, vertical = 7.dp),
         ) {
-          Text("Receive", style = MaterialTheme.typography.labelMedium, color = FlareColors.TextPrimary)
+          Text(
+            "Receive",
+            style = MaterialTheme.typography.labelMedium,
+            color = FlareColors.TextPrimary,
+          )
         }
         if (descriptor.capabilities.inAppDeposit) {
           Box(
@@ -213,7 +217,8 @@ private fun VenueCustodyCard(
           text = "Manage",
           style = MaterialTheme.typography.labelMedium,
           color = FlareColors.TextSecondary,
-          modifier = Modifier.clickable(onClick = onManage).padding(horizontal = 6.dp, vertical = 6.dp),
+          modifier =
+            Modifier.clickable(onClick = onManage).padding(horizontal = 6.dp, vertical = 6.dp),
         )
       }
     } else {

@@ -128,7 +128,9 @@ struct UnifiedPortfolioView: View {
       }
     }
     .padding(16)
-    .background(FlareColors.surface, in: RoundedRectangle(cornerRadius: FlareRadius.md, style: .continuous))
+    .background(
+      FlareColors.surface, in: RoundedRectangle(cornerRadius: FlareRadius.md, style: .continuous)
+    )
     .overlay(
       RoundedRectangle(cornerRadius: FlareRadius.md, style: .continuous)
         .stroke(FlareColors.borderSubtle, lineWidth: 1)
@@ -257,7 +259,9 @@ struct UnifiedPortfolioView: View {
       }
     }
     .padding(14)
-    .background(FlareColors.surface, in: RoundedRectangle(cornerRadius: FlareRadius.md, style: .continuous))
+    .background(
+      FlareColors.surface, in: RoundedRectangle(cornerRadius: FlareRadius.md, style: .continuous)
+    )
     .overlay(
       RoundedRectangle(cornerRadius: FlareRadius.md, style: .continuous)
         .stroke(FlareColors.borderSubtle, lineWidth: 1)
@@ -281,15 +285,21 @@ struct UnifiedPortfolioView: View {
                   Text(item.symbol)
                     .font(FlareTypography.titleMedium)
                     .foregroundStyle(FlareColors.textPrimary)
-                  Text(item.position.isLong ? "Long \(item.position.leverage)×" : "Short \(item.position.leverage)×")
-                    .font(FlareTypography.labelSmall)
-                    .foregroundStyle(item.position.isLong ? FlareColors.positive : FlareColors.negative)
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 2)
-                    .background(
-                      (item.position.isLong ? FlareColors.positive : FlareColors.negative).opacity(0.14),
-                      in: Capsule()
-                    )
+                  Text(
+                    item.position.isLong
+                      ? "Long \(item.position.leverage)×" : "Short \(item.position.leverage)×"
+                  )
+                  .font(FlareTypography.labelSmall)
+                  .foregroundStyle(
+                    item.position.isLong ? FlareColors.positive : FlareColors.negative
+                  )
+                  .padding(.horizontal, 6)
+                  .padding(.vertical, 2)
+                  .background(
+                    (item.position.isLong ? FlareColors.positive : FlareColors.negative).opacity(
+                      0.14),
+                    in: Capsule()
+                  )
                 }
                 Text(
                   "\(item.venueDisplayName) · Size \(item.position.absoluteSize) · Entry \(MarketsRepositoryKt.formatPrice(value: item.position.entryPrice))"

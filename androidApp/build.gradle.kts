@@ -2,9 +2,7 @@ import java.util.Properties
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 val flareEdgeWorkerUrl =
-  providers
-    .gradleProperty("flareEdgeWorkerUrl")
-    .orElse("https://markets.mcxross.xyz")
+  providers.gradleProperty("flareEdgeWorkerUrl").orElse("https://markets.mcxross.xyz")
 
 // Decibel venue settings: the Flare Worker it talks to and the builder that receives Flare's fee.
 val flareWorkerUrl =

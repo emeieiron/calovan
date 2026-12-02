@@ -128,7 +128,8 @@ struct SettingsView: View {
               let canToggle = unifiedState.canDisableVenue(venueId: venue.venueId)
               SwitchRow(
                 title: venue.descriptor.displayName,
-                subtitle: "Include \(venue.descriptor.chainSubtitle) markets in feed and Trade switcher.",
+                subtitle:
+                  "Include \(venue.descriptor.chainSubtitle) markets in feed and Trade switcher.",
                 isOn: Binding(
                   get: { isEnabled },
                   set: { next in
@@ -150,9 +151,11 @@ struct SettingsView: View {
             Text("Max slippage tolerance")
               .font(FlareTypography.titleMedium)
               .foregroundStyle(FlareColors.textPrimary)
-            Text("Global default across all venues. Orders cancel if price moves beyond this threshold.")
-              .font(FlareTypography.bodySmall)
-              .foregroundStyle(FlareColors.textSecondary)
+            Text(
+              "Global default across all venues. Orders cancel if price moves beyond this threshold."
+            )
+            .font(FlareTypography.bodySmall)
+            .foregroundStyle(FlareColors.textSecondary)
 
             HStack(spacing: FlareSpacing.xs) {
               ForEach(slippageOptions, id: \.bps) { option in

@@ -24,7 +24,8 @@ struct ReceiveSheetView: View {
       return warning
     }
     let assets = venue.chain.depositAssets.joined(separator: " and ")
-    return "Only send \(venue.chain.name)-native \(assets). Assets sent from other networks can be lost for good."
+    return
+      "Only send \(venue.chain.name)-native \(assets). Assets sent from other networks can be lost for good."
   }
 
   var body: some View {

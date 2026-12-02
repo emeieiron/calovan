@@ -104,8 +104,10 @@ struct UnifiedOrdersView: View {
       }
     case .orders:
       if state.orderHistory.isEmpty {
-        EmptyStateView(title: "No order history", message: "Recent orders across venues appear here.")
-          .padding(.top, 24)
+        EmptyStateView(
+          title: "No order history", message: "Recent orders across venues appear here."
+        )
+        .padding(.top, 24)
       } else {
         VStack(spacing: 8) {
           ForEach(Array(state.orderHistory.enumerated()), id: \.offset) { _, item in
@@ -139,8 +141,10 @@ struct UnifiedOrdersView: View {
       }
     case .trades:
       if state.trades.isEmpty {
-        EmptyStateView(title: "No trades yet", message: "Executed fills across your venues appear here.")
-          .padding(.top, 24)
+        EmptyStateView(
+          title: "No trades yet", message: "Executed fills across your venues appear here."
+        )
+        .padding(.top, 24)
       } else {
         VStack(spacing: 8) {
           ForEach(Array(state.trades.enumerated()), id: \.offset) { _, item in
@@ -174,8 +178,10 @@ struct UnifiedOrdersView: View {
       }
     case .funding:
       if state.funding.isEmpty {
-        EmptyStateView(title: "No funding history", message: "Funding payments across venues appear here.")
-          .padding(.top, 24)
+        EmptyStateView(
+          title: "No funding history", message: "Funding payments across venues appear here."
+        )
+        .padding(.top, 24)
       } else {
         VStack(spacing: 8) {
           ForEach(Array(state.funding.enumerated()), id: \.offset) { _, item in
@@ -204,8 +210,10 @@ struct UnifiedOrdersView: View {
       }
     case .transfers, .twap, .recaps, .predictions:
       if state.transfers.isEmpty {
-        EmptyStateView(title: "No transfers yet", message: "Deposits and withdrawals across venues appear here.")
-          .padding(.top, 24)
+        EmptyStateView(
+          title: "No transfers yet", message: "Deposits and withdrawals across venues appear here."
+        )
+        .padding(.top, 24)
       } else {
         VStack(spacing: 8) {
           ForEach(Array(state.transfers.enumerated()), id: \.offset) { _, item in
@@ -294,7 +302,9 @@ struct UnifiedOrdersView: View {
       .buttonStyle(.flarePress)
     }
     .padding(14)
-    .background(FlareColors.surface, in: RoundedRectangle(cornerRadius: FlareRadius.md, style: .continuous))
+    .background(
+      FlareColors.surface, in: RoundedRectangle(cornerRadius: FlareRadius.md, style: .continuous)
+    )
     .overlay(
       RoundedRectangle(cornerRadius: FlareRadius.md, style: .continuous)
         .stroke(FlareColors.borderSubtle, lineWidth: 1)

@@ -17,9 +17,6 @@ import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.builtins.ListSerializer
-import kotlinx.serialization.builtins.MapSerializer
-import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.jsonPrimitive
@@ -28,7 +25,8 @@ import xyz.mcxross.flare.core.FlareRuntimeConfig
 sealed interface UnifiedStreamEvent {
   data class Snapshot(val snapshot: UnifiedMarketsSnapshotDto) : UnifiedStreamEvent
 
-  data class Ticks(val generatedAtMs: Long, val ticks: List<MarketTickDeltaDto>) : UnifiedStreamEvent
+  data class Ticks(val generatedAtMs: Long, val ticks: List<MarketTickDeltaDto>) :
+    UnifiedStreamEvent
 
   data class Health(val generatedAtMs: Long, val venueHealth: Map<String, VenueFeedHealth>) :
     UnifiedStreamEvent
@@ -41,8 +39,8 @@ data class UnifiedMarketsFetchResult(
 )
 
 /**
- * Network client for `flare-edge-worker` (`https://markets.mcxross.xyz`), fetching canonical
- * market snapshots via HTTP with ETag support and streaming live tick deltas over `/v1/stream`.
+ * Network client for `flare-edge-worker` (`https://markets.mcxross.xyz`), fetching canonical market
+ * snapshots via HTTP with ETag support and streaming live tick deltas over `/v1/stream`.
  */
 class UnifiedMarketsClient(
   private val httpClient: HttpClient,
@@ -110,13 +108,12 @@ class UnifiedMarketsClient(
     val obj = runCatching { json.parseToJsonElement(raw) as? JsonObject }.getOrNull() ?: return null
     val type = obj["type"]?.jsonPrimitive?.content ?: return null
     return when (type) {
-      "snapshot" ->
-        runCatching {
+      "snapshot" -> runCatching {
           val dto = json.decodeFromJsonElement(UnifiedMarketsSnapshotDto.serializer(), obj)
           UnifiedStreamEvent.Snapshot(dto)
-        }.getOrNull()
-      "ticks" ->
-        runCatching {
+        }
+          .getOrNull()
+      "ticks" -> runCatching {
           val generatedAtMs = obj["generatedAtMs"]?.jsonPrimitive?.content?.toLongOrNull() ?: 0L
           val ticksEl = obj["ticks"] ?: return null
           val ticks =
@@ -125,9 +122,9 @@ class UnifiedMarketsClient(
               ticksEl,
             )
           UnifiedStreamEvent.Ticks(generatedAtMs = generatedAtMs, ticks = ticks)
-        }.getOrNull()
-      "venue_health" ->
-        runCatching {
+        }
+          .getOrNull()
+      "venue_health" -> runCatching {
           val generatedAtMs = obj["generatedAtMs"]?.jsonPrimitive?.content?.toLongOrNull() ?: 0L
           val healthEl = obj["venueHealth"] ?: return null
           val health =
@@ -136,7 +133,8 @@ class UnifiedMarketsClient(
               healthEl,
             )
           UnifiedStreamEvent.Health(generatedAtMs = generatedAtMs, venueHealth = health)
-        }.getOrNull()
+        }
+          .getOrNull()
       else -> null
     }
   }

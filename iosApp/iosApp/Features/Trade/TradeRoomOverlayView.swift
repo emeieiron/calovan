@@ -807,7 +807,9 @@ struct TradeRoomOverlayView: View {
               }
             }
           }
-          .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.95, anchor: .leading)))
+          .transition(
+            reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.95, anchor: .leading))
+          )
         }
       }
     }

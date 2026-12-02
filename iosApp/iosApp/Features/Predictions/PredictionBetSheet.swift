@@ -74,7 +74,8 @@ struct PredictionBetSheet: View {
   // MARK: - Composer
 
   @ViewBuilder
-  private func composer(state: PredictionDetailUiState, market: PredictionMarketOption) -> some View {
+  private func composer(state: PredictionDetailUiState, market: PredictionMarketOption) -> some View
+  {
     let isYes = state.selectedSide == .yes
     let tint = isYes ? FlareColors.positive : FlareColors.negative
 
@@ -177,7 +178,9 @@ struct PredictionBetSheet: View {
         .onChange(of: stakeText) { _, text in
           vm?.onIntent(intent: PredictionDetailIntentChangeStake(value: text))
           // Only a stake that can be placed is remembered for next time.
-          if let value = Double(text), value >= Self.minimumStake, value.isFinite { stakeUsd = value }
+          if let value = Double(text), value >= Self.minimumStake, value.isFinite {
+            stakeUsd = value
+          }
         }
         .onChange(of: stakeFocused) { _, focused in
           guard focused else { return }

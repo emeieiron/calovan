@@ -10,7 +10,9 @@ enum class VenueSetupStatus {
   /** Wallet exists and setup was deferred waiting for the first deposit (e.g. Hyperliquid). */
   AWAITING_FUNDS,
 
-  /** Wallet exists but on-chain trading account / delegation still needs to finish (e.g. Decibel). */
+  /**
+   * Wallet exists but on-chain trading account / delegation still needs to finish (e.g. Decibel).
+   */
   NEEDS_SETUP,
 
   /** No wallet configured on this venue yet; markets remain browseable. */
@@ -51,5 +53,6 @@ interface ReusablePhraseProvider {
 
 internal fun isLikelyRecoveryPhrase(raw: String): Boolean {
   val words = raw.trim().split(Regex("\\s+")).filter(String::isNotEmpty)
-  return words.size in setOf(12, 15, 18, 21, 24) && words.all { word -> word.all { it in 'a'..'z' || it in 'A'..'Z' } }
+  return words.size in setOf(12, 15, 18, 21, 24) &&
+    words.all { word -> word.all { it in 'a'..'z' || it in 'A'..'Z' } }
 }

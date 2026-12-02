@@ -153,7 +153,6 @@ import xyz.mcxross.flare.feature.trade.resolveRoomMarketQuote
 import xyz.mcxross.flare.security.JevCredentials
 import xyz.mcxross.flare.security.VaultPrompt
 import xyz.mcxross.flare.security.VenueWalletVault
-import xyz.mcxross.flare.security.WalletSecretSlot
 import xyz.mcxross.flare.security.WalletVault
 import xyz.mcxross.flare.store.AppPreferences
 import xyz.mcxross.flare.store.DEFAULT_ENABLED_VENUE_IDS
@@ -292,7 +291,8 @@ fun App(
 ) {
   require(venues.isNotEmpty()) { "At least one venue is required" }
   val activeVenue =
-    venues.firstOrNull { it.descriptor.id.equals(activeVenueId, ignoreCase = true) } ?: venues.first()
+    venues.firstOrNull { it.descriptor.id.equals(activeVenueId, ignoreCase = true) }
+      ?: venues.first()
   val container = remember(host, activeVenue.descriptor.id) { host.containerFor(activeVenue) }
   var initialLaunchSettled by rememberSaveable { mutableStateOf(false) }
 
@@ -1239,9 +1239,10 @@ private fun FlareShell(
             val dest = backStackEntry.toRoute<VenuePortfolioDestination>()
             val targetVenue = host.venueById(dest.venueId) ?: venues.first()
             val targetContainer = remember(host, dest.venueId) { host.peekContainer(targetVenue) }
-            var openDep by rememberSaveable(dest.venueId, dest.openDeposit) {
-              mutableStateOf(dest.openDeposit)
-            }
+            var openDep by
+              rememberSaveable(dest.venueId, dest.openDeposit) {
+                mutableStateOf(dest.openDeposit)
+              }
             KoinIsolatedContext(context = targetContainer.koinApplication) {
               CompositionLocalProvider(
                 LocalTransactionExplorer provides
@@ -1256,7 +1257,9 @@ private fun FlareShell(
                   )
                   PortfolioRoute(
                     onOpenSetup = {
-                      navController.navigate(AccountSetupDestination(SETUP, venueId = dest.venueId)) {
+                      navController.navigate(
+                        AccountSetupDestination(SETUP, venueId = dest.venueId),
+                      ) {
                         launchSingleTop = true
                       }
                     },
@@ -1376,7 +1379,8 @@ private fun FlareShell(
               remember(canonical, activeTradeVenueId, venueSummaries, venueSnapshots, venues) {
                 if (canonical == null || !isMultiVenue) emptyList()
                 else {
-                  val enabled = unifiedSettingsState.enabledVenueIds.ifEmpty { DEFAULT_ENABLED_VENUE_IDS }
+                  val enabled =
+                    unifiedSettingsState.enabledVenueIds.ifEmpty { DEFAULT_ENABLED_VENUE_IDS }
                   val filtered =
                     canonical.copy(
                       listings =
@@ -1453,7 +1457,9 @@ private fun FlareShell(
                 summaries = venueSummaries,
                 onOpenSettings = { navController.navigate(SettingsDestination) },
                 onManageVenue = { targetVenue ->
-                  navController.navigate(VenueAccountDestination(targetVenue, openReceive = false)) {
+                  navController.navigate(
+                    VenueAccountDestination(targetVenue, openReceive = false),
+                  ) {
                     launchSingleTop = true
                   }
                 },
@@ -1463,7 +1469,9 @@ private fun FlareShell(
                   }
                 },
                 onTopUpTradingAccount = { targetVenue ->
-                  navController.navigate(VenuePortfolioDestination(targetVenue, openDeposit = true)) {
+                  navController.navigate(
+                    VenuePortfolioDestination(targetVenue, openDeposit = true),
+                  ) {
                     launchSingleTop = true
                   }
                 },
@@ -1497,9 +1505,10 @@ private fun FlareShell(
             val dest = backStackEntry.toRoute<VenueAccountDestination>()
             val targetVenue = host.venueById(dest.venueId) ?: venues.first()
             val targetContainer = remember(host, dest.venueId) { host.peekContainer(targetVenue) }
-            var openRec by rememberSaveable(dest.venueId, dest.openReceive) {
-              mutableStateOf(dest.openReceive)
-            }
+            var openRec by
+              rememberSaveable(dest.venueId, dest.openReceive) {
+                mutableStateOf(dest.openReceive)
+              }
             KoinIsolatedContext(context = targetContainer.koinApplication) {
               CompositionLocalProvider(
                 LocalTransactionExplorer provides
@@ -1515,10 +1524,14 @@ private fun FlareShell(
                   AccountRoute(
                     onOpenSettings = { navController.navigate(SettingsDestination) },
                     onCreateAccount = {
-                      navController.navigate(AccountSetupDestination("CREATE", venueId = dest.venueId))
+                      navController.navigate(
+                        AccountSetupDestination("CREATE", venueId = dest.venueId),
+                      )
                     },
                     onImportAccount = {
-                      navController.navigate(AccountSetupDestination("IMPORT", venueId = dest.venueId))
+                      navController.navigate(
+                        AccountSetupDestination("IMPORT", venueId = dest.venueId),
+                      )
                     },
                     onContinueSetup = { id ->
                       navController.navigate(
@@ -1526,7 +1539,9 @@ private fun FlareShell(
                       )
                     },
                     onSetupWallet = {
-                      navController.navigate(AccountSetupDestination(SETUP, venueId = dest.venueId)) {
+                      navController.navigate(
+                        AccountSetupDestination(SETUP, venueId = dest.venueId),
+                      ) {
                         launchSingleTop = true
                       }
                     },

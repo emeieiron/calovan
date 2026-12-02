@@ -53,27 +53,26 @@ class UnifiedMarketsRepository(
   )
 
   private val appStateFlow =
-    appStatePreferences?.values
-      ?: MutableStateFlow(xyz.mcxross.flare.store.FlareAppState())
+    appStatePreferences?.values ?: MutableStateFlow(xyz.mcxross.flare.store.FlareAppState())
 
   val catalog: StateFlow<UnifiedMarketCatalog> =
     combine(rawSnapshot, supplementaryListings, statusState, appStateFlow) {
-      snapshot,
-      supplement,
-      status,
-      appState ->
-      val enabled = appState.enabledVenueIds.ifEmpty { DEFAULT_ENABLED_VENUE_IDS }
-      val favorites = appState.favoriteCanonicalIds ?: DEFAULT_CANONICAL_WATCHLIST
-      val mergedMarkets = buildProjectedMarkets(snapshot, supplement, enabled, favorites)
-      UnifiedMarketCatalog(
-        markets = mergedMarkets,
-        venueHealth = snapshot.venueHealth,
-        updatedAtMs = snapshot.generatedAtMs,
-        stale = status.stale || mergedMarkets.isEmpty(),
-        error = status.error,
-        loading = status.loading && mergedMarkets.isEmpty(),
-      )
-    }
+        snapshot,
+        supplement,
+        status,
+        appState ->
+        val enabled = appState.enabledVenueIds.ifEmpty { DEFAULT_ENABLED_VENUE_IDS }
+        val favorites = appState.favoriteCanonicalIds ?: DEFAULT_CANONICAL_WATCHLIST
+        val mergedMarkets = buildProjectedMarkets(snapshot, supplement, enabled, favorites)
+        UnifiedMarketCatalog(
+          markets = mergedMarkets,
+          venueHealth = snapshot.venueHealth,
+          updatedAtMs = snapshot.generatedAtMs,
+          stale = status.stale || mergedMarkets.isEmpty(),
+          error = status.error,
+          loading = status.loading && mergedMarkets.isEmpty(),
+        )
+      }
       .stateIn(scope, SharingStarted.Eagerly, UnifiedMarketCatalog(loading = true, stale = true))
 
   init {
@@ -81,24 +80,32 @@ class UnifiedMarketsRepository(
   }
 
   private suspend fun hydrateFromCache() {
-    val cachedJson =
-      runSuspendCatching { appStatePreferences?.cachedMarketsSnapshotJson?.first() }.getOrNull()
+    val cachedJson = runSuspendCatching {
+      appStatePreferences?.cachedMarketsSnapshotJson?.first()
+    }
+      .getOrNull()
     if (!cachedJson.isNullOrBlank()) {
-      val decoded =
-        runCatching { json.decodeFromString(UnifiedMarketsSnapshotDto.serializer(), cachedJson) }
-          .getOrNull()
+      val decoded = runCatching {
+        json.decodeFromString(UnifiedMarketsSnapshotDto.serializer(), cachedJson)
+      }
+        .getOrNull()
       if (decoded != null && decoded.markets.isNotEmpty() && rawSnapshot.value.markets.isEmpty()) {
         rawSnapshot.value = decoded
       }
     }
-    statusState.value = statusState.value.copy(hydrated = true, loading = rawSnapshot.value.markets.isEmpty())
+    statusState.value =
+      statusState.value.copy(hydrated = true, loading = rawSnapshot.value.markets.isEmpty())
   }
 
   /**
    * Registers live local venue quotes (for instance, from an authenticated Decibel session when
    * `flare-edge-worker` does not yet have a Decibel API key or is temporarily degraded).
    */
-  fun supplementVenueQuotes(venueId: String, quotes: List<MarketQuote>, updatedAtMs: Long = nowMs()) {
+  fun supplementVenueQuotes(
+    venueId: String,
+    quotes: List<MarketQuote>,
+    updatedAtMs: Long = nowMs(),
+  ) {
     val cleanVenue = venueId.trim().lowercase()
     if (cleanVenue.isEmpty() || quotes.isEmpty()) return
     val converted = quotes.map { it.toVenueListing(cleanVenue, updatedAtMs) }
@@ -117,7 +124,8 @@ class UnifiedMarketsRepository(
           } else {
             statusState.value = statusState.value.copy(loading = false, stale = false, error = null)
           }
-          // Supplement any venue reported unhealthy on the edge worker if local fallback is available.
+          // Supplement any venue reported unhealthy on the edge worker if local fallback is
+          // available.
           val snapshot = rawSnapshot.value
           val needsSupplement =
             snapshot.markets.isEmpty() ||
@@ -218,7 +226,8 @@ class UnifiedMarketsRepository(
         val listingDeltaByKey = delta.listings.associateBy { "${it.venueId}:${it.marketId}" }
         val nextListings =
           market.listings.map { listing ->
-            val ld = listingDeltaByKey["${listing.venueId}:${listing.marketId}"] ?: return@map listing
+            val ld =
+              listingDeltaByKey["${listing.venueId}:${listing.marketId}"] ?: return@map listing
             listing.copy(
               markPrice = ld.markPrice,
               changePercent24h = ld.changePercent24h,
@@ -249,7 +258,8 @@ class UnifiedMarketsRepository(
     enabledVenues: Set<String>,
     favorites: Set<String>,
   ): List<CanonicalMarket> {
-    // Check whether any enabled venue needs local supplementary listings (missing or degraded on edge).
+    // Check whether any enabled venue needs local supplementary listings (missing or degraded on
+    // edge).
     val venuesPresentInEdge =
       snapshot.markets
         .asSequence()
@@ -271,8 +281,9 @@ class UnifiedMarketsRepository(
         val filteredListings = market.listings.filter { it.venueId.lowercase() in enabledVenues }
         if (filteredListings.isEmpty()) return@mapNotNull null
         val refListing =
-          filteredListings.firstOrNull { it.venueId.equals(market.referenceVenue, ignoreCase = true) }
-            ?: filteredListings.first()
+          filteredListings.firstOrNull {
+            it.venueId.equals(market.referenceVenue, ignoreCase = true)
+          } ?: filteredListings.first()
         market.copy(
           referenceVenue = refListing.venueId,
           markPrice = refListing.markPrice,
@@ -288,11 +299,10 @@ class UnifiedMarketsRepository(
       }
     }
 
-    // Re-merge edge listings + supplementary local venue listings cleanly using shared canonical rules.
+    // Re-merge edge listings + supplementary local venue listings cleanly using shared canonical
+    // rules.
     val edgeListings =
-      snapshot.markets
-        .flatMap { it.listings }
-        .filter { it.venueId.lowercase() in enabledVenues }
+      snapshot.markets.flatMap { it.listings }.filter { it.venueId.lowercase() in enabledVenues }
     return mergeListingsIntoCanonicalMarkets(edgeListings + extraListings, favorites = favorites)
   }
 

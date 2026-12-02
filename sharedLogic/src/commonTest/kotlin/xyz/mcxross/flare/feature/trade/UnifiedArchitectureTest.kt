@@ -139,7 +139,13 @@ class UnifiedArchitectureTest {
     val summaries =
       listOf(
         VenueSummary(descriptor("decibel", "Decibel"), VenueSetupStatus.READY, true, true, 500.0),
-        VenueSummary(descriptor("hyperliquid", "Hyperliquid"), VenueSetupStatus.READY, true, true, 1200.0),
+        VenueSummary(
+          descriptor("hyperliquid", "Hyperliquid"),
+          VenueSetupStatus.READY,
+          true,
+          true,
+          1200.0,
+        ),
         VenueSummary(descriptor("jupiter", "Jupiter"), VenueSetupStatus.READY, true, true, 300.0),
       )
     val snapshots =
@@ -176,7 +182,13 @@ class UnifiedArchitectureTest {
     val summariesDefaultReady =
       listOf(
         VenueSummary(descriptor("decibel", "Decibel"), VenueSetupStatus.READY, true, true, 100.0),
-        VenueSummary(descriptor("hyperliquid", "Hyperliquid"), VenueSetupStatus.READY, true, true, 2000.0),
+        VenueSummary(
+          descriptor("hyperliquid", "Hyperliquid"),
+          VenueSetupStatus.READY,
+          true,
+          true,
+          2000.0,
+        ),
       )
     val chosenDefault =
       TradeVenueResolver.resolveInitialTarget(
@@ -192,8 +204,20 @@ class UnifiedArchitectureTest {
     // When Settings default is NOT configured, pick ready venue with highest collateral.
     val summariesDefaultUnconfigured =
       listOf(
-        VenueSummary(descriptor("decibel", "Decibel"), VenueSetupStatus.NOT_CONFIGURED, false, false, null),
-        VenueSummary(descriptor("hyperliquid", "Hyperliquid"), VenueSetupStatus.READY, true, true, 850.0),
+        VenueSummary(
+          descriptor("decibel", "Decibel"),
+          VenueSetupStatus.NOT_CONFIGURED,
+          false,
+          false,
+          null,
+        ),
+        VenueSummary(
+          descriptor("hyperliquid", "Hyperliquid"),
+          VenueSetupStatus.READY,
+          true,
+          true,
+          850.0,
+        ),
         VenueSummary(descriptor("jupiter", "Jupiter"), VenueSetupStatus.READY, true, true, 200.0),
       )
     val snapshots =

@@ -132,34 +132,34 @@ class UnifiedPortfolioViewModel(
     isRefreshing: Boolean,
   ): UnifiedPortfolioUiState {
     val anyConfigured = summaries.any { it.hasWallet }
-    val cards =
-      summaries.map { summary ->
-        val snap = snapshots[summary.venueId]
-        val overview = snap?.overview
-        val equity = overview?.totalValue() ?: summary.accountValueUsd
-        val available = overview?.availableToTrade
-        val actionHint =
-          when {
-            !summary.hasWallet -> "Set up wallet"
-            summary.setupStatus == VenueSetupStatus.AWAITING_FUNDS ->
-              if (summary.venueId == "hyperliquid") "Deposit USDC to enable trading" else "Fund account"
-            summary.setupStatus == VenueSetupStatus.NEEDS_SETUP -> "Finish setup"
-            summary.descriptor.capabilities.inAppDeposit && (equity ?: 0.0) <= 0.0 ->
-              "Top up trading account"
-            else -> null
-          }
-        VenuePortfolioCard(
-          descriptor = summary.descriptor,
-          setupStatus = summary.setupStatus,
-          hasWallet = summary.hasWallet,
-          ownerAddress = summary.ownerAddress,
-          selectedSubaccount = summary.selectedSubaccount,
-          equityUsd = equity,
-          availableToTradeUsd = available,
-          openPositionCount = snap?.positions?.size ?: 0,
-          actionHint = actionHint,
-        )
-      }
+    val cards = summaries.map { summary ->
+      val snap = snapshots[summary.venueId]
+      val overview = snap?.overview
+      val equity = overview?.totalValue() ?: summary.accountValueUsd
+      val available = overview?.availableToTrade
+      val actionHint =
+        when {
+          !summary.hasWallet -> "Set up wallet"
+          summary.setupStatus == VenueSetupStatus.AWAITING_FUNDS ->
+            if (summary.venueId == "hyperliquid") "Deposit USDC to enable trading"
+            else "Fund account"
+          summary.setupStatus == VenueSetupStatus.NEEDS_SETUP -> "Finish setup"
+          summary.descriptor.capabilities.inAppDeposit && (equity ?: 0.0) <= 0.0 ->
+            "Top up trading account"
+          else -> null
+        }
+      VenuePortfolioCard(
+        descriptor = summary.descriptor,
+        setupStatus = summary.setupStatus,
+        hasWallet = summary.hasWallet,
+        ownerAddress = summary.ownerAddress,
+        selectedSubaccount = summary.selectedSubaccount,
+        equityUsd = equity,
+        availableToTradeUsd = available,
+        openPositionCount = snap?.positions?.size ?: 0,
+        actionHint = actionHint,
+      )
+    }
 
     val loadedEquities = cards.mapNotNull { it.equityUsd }
     val totalEquity = if (loadedEquities.isEmpty()) null else loadedEquities.sum()
@@ -180,10 +180,7 @@ class UnifiedPortfolioViewModel(
         val pnl = (mark - position.entryPrice) * signedSize + position.unrealizedFunding
         totalPnl += pnl
         val fallbackSymbol =
-          position.marketId
-            .substringBefore('/')
-            .substringBefore('-')
-            .takeIf { it.length <= 12 }
+          position.marketId.substringBefore('/').substringBefore('-').takeIf { it.length <= 12 }
             ?: position.marketId.take(8)
         allPositions +=
           MultiVenuePositionItem(
@@ -209,10 +206,9 @@ class UnifiedPortfolioViewModel(
       }
     }
 
-    val sortedPositions =
-      allPositions.sortedByDescending { item ->
-        kotlin.math.abs((item.position.size.toDoubleOrNull() ?: 0.0) * item.markPrice)
-      }
+    val sortedPositions = allPositions.sortedByDescending { item ->
+      kotlin.math.abs((item.position.size.toDoubleOrNull() ?: 0.0) * item.markPrice)
+    }
     val sortedSpots = allSpots.sortedByDescending { it.balance.valueUsd }
 
     val anyLoading = isRefreshing || snapshots.values.any { it.loading }

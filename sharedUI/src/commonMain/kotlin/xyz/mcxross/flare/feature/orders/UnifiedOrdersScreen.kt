@@ -137,7 +137,8 @@ fun UnifiedOrdersScreen(
                   item.order.price?.let(::formatPrice)
                     ?: item.order.triggerPrice?.let { "Trigger ${formatPrice(it)}" }
                     ?: "Market"
-                val sizeText = item.order.remainingSize?.let { " · ${formatQuantity(it, 4)}" }.orEmpty()
+                val sizeText =
+                  item.order.remainingSize?.let { " · ${formatQuantity(it, 4)}" }.orEmpty()
                 Text(
                   "$priceText$sizeText",
                   style = MaterialTheme.typography.bodySmall,
@@ -188,7 +189,9 @@ fun UnifiedOrdersScreen(
                   color = FlareColors.TextSecondary,
                 )
               }
-              item.entry.order.price?.let { Text(formatPrice(it), style = MaterialTheme.typography.bodyMedium) }
+              item.entry.order.price?.let {
+                Text(formatPrice(it), style = MaterialTheme.typography.bodyMedium)
+              }
             }
           }
         }
@@ -278,10 +281,9 @@ fun UnifiedOrdersScreen(
                   horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                   val kindLabel =
-                    item.movement.kind.name
-                      .replace('_', ' ')
-                      .lowercase()
-                      .replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
+                    item.movement.kind.name.replace('_', ' ').lowercase().replaceFirstChar {
+                      if (it.isLowerCase()) it.titlecase() else it.toString()
+                    }
                   Text(
                     kindLabel,
                     style = MaterialTheme.typography.titleMedium,
