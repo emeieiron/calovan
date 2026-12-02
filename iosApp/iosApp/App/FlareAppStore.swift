@@ -8,7 +8,7 @@ import SwiftUI
 final class FlareAppStore {
   let sessionHost: IosFlareSessionHost
   var runtime: IosFlareRuntime
-  var activeVenueId: String
+  var defaultVenueId: String
   var venueSummaries: [VenueSummary]
   var shellState: IosShellState
   var selectedTab: FlareTab = .markets
@@ -16,10 +16,8 @@ final class FlareAppStore {
   var pendingInvite: RoomInvite? = nil
   var guestRoomInvite: RoomInvite? = nil
   var guestMarketAddress: String? = nil
-  var receiveRequested: Bool = false
-  var openPortfolioDeposit: Bool = false
-  var showVenueSwitcher: Bool = false
-  /// The account's total value for the portal pill; nil until the account has loaded.
+  var guestVenueId: String? = nil
+  /// Combined USD equity across all configured venues for the portal pill; nil until loaded.
   var accountValue: Double? = nil
   /// A trade just placed, which the portal pill shows briefly before the balance returns.
   var tradeFlash: TradeFlash? = nil
@@ -37,14 +35,15 @@ final class FlareAppStore {
     let runtime = sessionHost.currentRuntime()
     self.sessionHost = sessionHost
     self.runtime = runtime
-    self.activeVenueId = sessionHost.activeVenueId.value
+    self.defaultVenueId = sessionHost.defaultVenueId.value
     self.venueSummaries = sessionHost.venueSummaries.value
     self.shellState = runtime.shellState.value
-    self.accountValue = runtime.accountValue.value?.doubleValue
+    self.accountValue =
+      sessionHost.combinedAccountValue.value?.doubleValue ?? runtime.accountValue.value?.doubleValue
   }
 
-  var hasMultipleVenues: Bool {
-    sessionHost.venueDescriptors.count > 1
+  var activeVenueId: String {
+    runtime.venue.descriptor.id
   }
 
   var resolvedVenueSummaries: [VenueSummary] {
@@ -64,29 +63,39 @@ final class FlareAppStore {
     }
   }
 
-  var activeVenueName: String {
-    runtime.venue.descriptor.displayName
+  func venueSummary(for venueId: String) -> VenueSummary? {
+    resolvedVenueSummaries.first(where: { $0.venueId.caseInsensitiveCompare(venueId) == .orderedSame })
   }
 
-  var activeVenueStatus: VenueSetupStatus {
-    resolvedVenueSummaries.first(where: { $0.venueId == activeVenueId })?.setupStatus
-      ?? .notConfigured
+  func runtimeFor(venueId: String) -> IosFlareRuntime {
+    sessionHost.runtimeFor(venueId: venueId)
+  }
+
+  func focusVenue(_ venueId: String) -> IosFlareRuntime {
+    let next = sessionHost.focusRuntime(venueId: venueId)
+    self.runtime = next
+    self.shellState = next.shellState.value
+    return next
   }
 
   func observeSession() async {
     await withTaskGroup(of: Void.self) { group in
       group.addTask { @MainActor in
-        for await venueId in self.sessionHost.activeVenueId {
+        for await venueId in self.sessionHost.defaultVenueId {
           guard !Task.isCancelled else { return }
-          if venueId != self.activeVenueId || self.runtime !== self.sessionHost.currentRuntime() {
-            self.adoptCurrentRuntime(venueId: venueId)
-          }
+          self.defaultVenueId = venueId
         }
       }
       group.addTask { @MainActor in
         for await summaries in self.sessionHost.venueSummaries {
           guard !Task.isCancelled else { return }
           self.venueSummaries = summaries
+        }
+      }
+      group.addTask { @MainActor in
+        for await combined in self.sessionHost.combinedAccountValue {
+          guard !Task.isCancelled else { return }
+          self.accountValue = combined?.doubleValue
         }
       }
       group.addTask { @MainActor in
@@ -103,29 +112,13 @@ final class FlareAppStore {
 
   func observeRuntime() async {
     let observedRuntime = self.runtime
-    await withTaskGroup(of: Void.self) { group in
-      group.addTask { @MainActor in
-        for await state in observedRuntime.shellState {
-          guard !Task.isCancelled, self.runtime === observedRuntime else { return }
-          self.shellState = state
-          if state.stage == .ready, self.guestRoomInvite != nil {
-            self.guestRoomInvite = nil
-          }
-        }
-      }
-      group.addTask { @MainActor in
-        for await value in observedRuntime.accountValue {
-          guard !Task.isCancelled, self.runtime === observedRuntime else { return }
-          self.accountValue = value?.doubleValue
-        }
+    for await state in observedRuntime.shellState {
+      guard !Task.isCancelled, self.runtime === observedRuntime else { return }
+      self.shellState = state
+      if state.stage == .ready, self.guestRoomInvite != nil {
+        self.guestRoomInvite = nil
       }
     }
-  }
-
-  func switchVenue(to venueId: String) {
-    guard venueId != activeVenueId else { return }
-    let next = sessionHost.switchVenue(venueId: venueId)
-    adoptRuntime(next, venueId: next.venue.descriptor.id)
   }
 
   func allowBrowsing() {
@@ -160,16 +153,59 @@ final class FlareAppStore {
     reselectionSubject[tab, default: 0]
   }
 
-  func openTrade(marketAddress: String? = nil, roomId: String? = nil) {
-    navigationPath.append(.trade(marketAddress: marketAddress, roomId: roomId))
+  /// Resolves a canonical asset (`perp:BTC`, `spot:SOL/USDC`) or explicit venue market into a
+  /// Trade screen route, picking the smartest default venue automatically.
+  func openCanonicalTrade(
+    canonicalIdOrMarketId: String?,
+    preferredVenueId: String? = nil,
+    roomId: String? = nil
+  ) {
+    if let raw = canonicalIdOrMarketId,
+      let resolved = sessionHost.resolveTradeTarget(
+        canonicalIdOrMarketId: raw,
+        preferredVenueId: preferredVenueId
+      )
+    {
+      _ = focusVenue(resolved.venueId)
+      navigationPath.append(
+        .trade(
+          canonicalId: resolved.canonicalId,
+          venueId: resolved.venueId,
+          marketAddress: resolved.marketId,
+          roomId: roomId
+        )
+      )
+      return
+    }
+    let fallbackVenue = preferredVenueId ?? defaultVenueId
+    _ = focusVenue(fallbackVenue)
+    navigationPath.append(
+      .trade(
+        canonicalId: nil,
+        venueId: fallbackVenue,
+        marketAddress: canonicalIdOrMarketId,
+        roomId: roomId
+      )
+    )
   }
 
   func openPrediction(eventId: String, marketId: String? = nil) {
     navigationPath.append(.predictionDetail(eventId: eventId, marketId: marketId))
   }
 
-  func openPosition(market: String) {
-    navigationPath.append(.position(market: market))
+  func openPosition(venueId: String, market: String) {
+    _ = focusVenue(venueId)
+    navigationPath.append(.position(venueId: venueId, market: market))
+  }
+
+  func openVenuePortfolio(venueId: String, openDeposit: Bool = false) {
+    _ = focusVenue(venueId)
+    navigationPath.append(.venuePortfolio(venueId: venueId, openDeposit: openDeposit))
+  }
+
+  func openVenueAccount(venueId: String, receive: Bool = false) {
+    _ = focusVenue(venueId)
+    navigationPath.append(.venueAccount(venueId: venueId, receive: receive))
   }
 
   func openSettings() {
@@ -180,84 +216,80 @@ final class FlareAppStore {
     navigationPath.append(.activity)
   }
 
-  /// Opens Account; with `deposit`, its deposit address comes up straight away.
+  /// Opens the multi-venue Account hub (or directly triggers Receive on the default configured venue).
   func openAccount(deposit: Bool = false) {
-    if deposit { receiveRequested = true }
+    if deposit {
+      let target =
+        resolvedVenueSummaries.first(where: { $0.venueId == defaultVenueId && $0.hasWallet })?.venueId
+        ?? resolvedVenueSummaries.first(where: { $0.hasWallet })?.venueId
+      if let target {
+        openVenueAccount(venueId: target, receive: true)
+        return
+      }
+    }
     navigationPath.append(.account)
   }
 
-  /// Switches to Portfolio and opens the in-app Main Wallet -> Trading Account transfer sheet.
-  func openTopUpTradingAccount() {
-    paths = [:]
-    selectedTab = .portfolio
-    openPortfolioDeposit = true
+  /// Opens Decibel's (or the target venue's) Main Wallet -> Trading Account funding sheet directly.
+  func openTopUpTradingAccount(venueId: String = "decibel") {
+    openVenuePortfolio(venueId: venueId, openDeposit: true)
   }
 
   func recordTrade(amountUsd: Double) {
     tradeFlash = TradeFlash(amountUsd: amountUsd)
   }
 
-  func openAccountSetup(mode: String, profileId: String? = nil) {
-    navigationPath.append(.accountSetup(mode: mode, profileId: profileId))
+  func openAccountSetup(venueId: String? = nil, mode: String, profileId: String? = nil) {
+    let targetVenue = venueId ?? defaultVenueId
+    _ = focusVenue(targetVenue)
+    navigationPath.append(.accountSetup(venueId: targetVenue, mode: mode, profileId: profileId))
   }
 
-  func openSetupForVenue() {
-    if shellState.activeProfileId == nil {
-      openAccountSetup(mode: OnboardingContractKt.SETUP)
+  func openSetupForVenue(_ venueId: String? = nil) {
+    let targetVenue = venueId ?? defaultVenueId
+    let summary = venueSummary(for: targetVenue)
+    if summary?.hasWallet != true {
+      openAccountSetup(venueId: targetVenue, mode: OnboardingContractKt.SETUP)
     } else {
-      openAccount()
+      openVenueAccount(venueId: targetVenue, receive: false)
     }
   }
 
-  func finishSetup(_ need: SetupNeed) {
+  func finishSetup(venueId: String? = nil, _ need: SetupNeed) {
+    let targetVenue = venueId ?? activeVenueId
+    let targetRuntime = runtimeFor(venueId: targetVenue)
     switch need {
     case .funds:
-      openAccount(deposit: true)
+      openVenueAccount(venueId: targetVenue, receive: true)
     case .trading:
-      if let profileId = shellState.activeProfileId {
-        openAccountSetup(mode: "CONTINUE", profileId: profileId)
+      if let profileId = targetRuntime.shellState.value.activeProfileId {
+        openAccountSetup(venueId: targetVenue, mode: "CONTINUE", profileId: profileId)
       } else {
-        openAccount()
+        openVenueAccount(venueId: targetVenue, receive: false)
       }
     }
   }
 
-  private func adoptCurrentRuntime(venueId: String) {
-    let next = sessionHost.currentRuntime()
-    adoptRuntime(next, venueId: venueId)
-  }
-
-  private func adoptRuntime(_ next: IosFlareRuntime, venueId: String) {
-    self.runtime = next
-    self.activeVenueId = venueId
-    self.shellState = next.shellState.value
-    self.accountValue = next.accountValue.value?.doubleValue
-    self.selectedTab = .markets
-    self.paths = [:]
-    self.receiveRequested = false
-    self.openPortfolioDeposit = false
-    self.guestRoomInvite = nil
-    self.guestMarketAddress = nil
-    self.tradeFlash = nil
-  }
-
   private func handleIncomingInvite(_ invite: RoomInvite) async {
-    if let targetVenue = try? await sessionHost.resolveInviteVenueId(invite: invite),
-      targetVenue != activeVenueId
-    {
-      switchVenue(to: targetVenue)
-    }
+    let targetVenue =
+      (try? await sessionHost.resolveInviteVenueId(invite: invite)) ?? defaultVenueId
+    let rt = focusVenue(targetVenue)
     if shellState.stage == .onboarding {
       guestRoomInvite = invite
+      guestVenueId = targetVenue
       guestMarketAddress = invite.marketId
       IosRoomInviteBridge.shared.consumePendingInvite()
-      let resolved = try? await runtime.resolveRoomInviteMarketId(invite: invite)
+      let resolved = try? await rt.resolveRoomInviteMarketId(invite: invite)
       if let resolved {
         guestMarketAddress = resolved
       }
     } else if shellState.stage == .ready {
-      let resolved = try? await runtime.resolveRoomInviteMarketId(invite: invite)
-      openTrade(marketAddress: resolved, roomId: invite.roomId)
+      let resolved = try? await rt.resolveRoomInviteMarketId(invite: invite)
+      openCanonicalTrade(
+        canonicalIdOrMarketId: resolved,
+        preferredVenueId: targetVenue,
+        roomId: invite.roomId
+      )
       IosRoomInviteBridge.shared.consumePendingInvite()
     }
   }

@@ -10,6 +10,8 @@ import kotlinx.serialization.json.Json
 import org.koin.core.KoinApplication
 import org.koin.dsl.koinApplication
 import xyz.mcxross.flare.core.FlareRuntimeConfig
+import xyz.mcxross.flare.data.AssetCatalogRepository
+import xyz.mcxross.flare.data.DefaultAssetCatalogRepository
 import xyz.mcxross.flare.feature.settings.DirectJevKeyChecker
 import xyz.mcxross.flare.feature.settings.JevKeyChecker
 import xyz.mcxross.flare.jev.JevClient
@@ -96,9 +98,11 @@ class VenueContainerRegistry(
   private val storageProvider: VenueStorageProvider,
   private val namespaceForVenue: (Venue) -> VenueStorageNamespace,
   private val roomBaseUrl: String = FlareRuntimeConfig.DEFAULT_ROOM_BASE_URL,
+  private val edgeWorkerUrl: String = FlareRuntimeConfig.DEFAULT_EDGE_WORKER_URL,
   private val reusablePhraseProvider: ReusablePhraseProvider? = null,
 ) {
   private val containers = mutableMapOf<VenueStorageNamespace, VenueContainer>()
+  private var sharedAssetCatalog: DefaultAssetCatalogRepository? = null
 
   fun cachedContainerOrNull(namespace: VenueStorageNamespace): VenueContainer? =
     containers[namespace]
@@ -110,7 +114,11 @@ class VenueContainerRegistry(
     return containers.getOrPut(namespace) {
       val storage = storageProvider.storageFor(venue, namespace)
       val runtime =
-        FlareRuntimeConfig(network = venue.descriptor.network, roomBaseUrl = roomBaseUrl)
+        FlareRuntimeConfig(
+          network = venue.descriptor.network,
+          roomBaseUrl = roomBaseUrl,
+          edgeWorkerUrl = edgeWorkerUrl,
+        )
       val application = koinApplication {
         modules(
           flareVenueModule(
@@ -119,6 +127,9 @@ class VenueContainerRegistry(
             runtime = runtime,
             storage = storage,
             reusablePhraseProvider = reusablePhraseProvider,
+            resolveSharedAssetCatalog = { create ->
+              sharedAssetCatalog ?: create().also { sharedAssetCatalog = it }
+            },
           ),
         )
       }
@@ -127,6 +138,8 @@ class VenueContainerRegistry(
   }
 
   fun close() {
+    sharedAssetCatalog?.close()
+    sharedAssetCatalog = null
     containers.values.forEach(VenueContainer::close)
     containers.clear()
     root.close()

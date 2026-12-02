@@ -3,6 +3,9 @@ package xyz.mcxross.flare.di
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
@@ -13,7 +16,12 @@ import kotlinx.coroutines.flow.map
 import xyz.mcxross.flare.core.FlareRuntimeConfig
 import xyz.mcxross.flare.core.runSuspendCatching
 import xyz.mcxross.flare.data.AccountRepository
+import xyz.mcxross.flare.data.AccountSnapshot
+import xyz.mcxross.flare.data.MarketQuote
+import xyz.mcxross.flare.data.MarketsRepository
 import xyz.mcxross.flare.data.PriceAlertMonitor
+import xyz.mcxross.flare.data.UnifiedMarketsClient
+import xyz.mcxross.flare.data.UnifiedMarketsRepository
 import xyz.mcxross.flare.feature.auto.AutoTradingRuntime
 import xyz.mcxross.flare.feature.trade.ActiveRoomController
 import xyz.mcxross.flare.feature.trade.RoomMetaDto
@@ -39,9 +47,9 @@ data class MultiVenueProfileStatus(
 )
 
 /**
- * Process-scoped owner for Flare's network clients, foreground vault, and per-venue Koin
- * containers. Survives Android configuration changes and iOS UI rebuilds while keeping
- * foreground/background lock transitions explicit and venue switches lightweight.
+ * Process-scoped owner for Flare's network clients, foreground vault, unified canonical markets
+ * hub, and per-venue Koin containers. Survives Android configuration changes and iOS UI rebuilds
+ * while keeping foreground/background lock transitions explicit and per-venue custody isolated.
  */
 class FlareAppHost(
   walletVault: WalletVault,
@@ -50,6 +58,7 @@ class FlareAppHost(
     VenueStorageNamespace.Namespaced(it.descriptor.id)
   },
   private val roomBaseUrl: String = FlareRuntimeConfig.DEFAULT_ROOM_BASE_URL,
+  private val edgeWorkerUrl: String = FlareRuntimeConfig.DEFAULT_EDGE_WORKER_URL,
   val venues: List<Venue> = emptyList(),
   val appStatePreferences: AppStatePreferences? = null,
   private val preferencesProvider: ((Venue, VenueStorageNamespace) -> DataStore<Preferences>)? = null,
@@ -57,6 +66,20 @@ class FlareAppHost(
   val walletVault: ForegroundWalletVault = ForegroundWalletVault(walletVault)
   val root: FlareAppRoot = FlareAppRoot(this.walletVault, appStatePreferences)
   private val appPreferencesCache = mutableMapOf<VenueStorageNamespace, AppPreferences>()
+
+  val unifiedMarketsClient: UnifiedMarketsClient =
+    UnifiedMarketsClient(
+      httpClient = root.httpClient,
+      wsHttpClient = root.wsHttpClient,
+      baseUrl = edgeWorkerUrl,
+    )
+
+  val unifiedMarketsRepository: UnifiedMarketsRepository =
+    UnifiedMarketsRepository(
+      client = unifiedMarketsClient,
+      appStatePreferences = appStatePreferences,
+      fallbackVenueSnapshots = ::collectFallbackVenueSnapshots,
+    )
 
   val reusablePhraseProvider: ReusablePhraseProvider =
     object : ReusablePhraseProvider {
@@ -73,6 +96,7 @@ class FlareAppHost(
       storageProvider = storageProvider,
       namespaceForVenue = namespaceForVenue,
       roomBaseUrl = roomBaseUrl,
+      edgeWorkerUrl = edgeWorkerUrl,
       reusablePhraseProvider = reusablePhraseProvider,
     )
 
@@ -85,18 +109,33 @@ class FlareAppHost(
   fun venueById(venueId: String): Venue? =
     venues.firstOrNull { it.descriptor.id.equals(venueId.trim(), ignoreCase = true) }
 
-  fun containerFor(venue: Venue): VenueContainer {
+  fun cachedContainerFor(venue: Venue): VenueContainer? =
+    registry.cachedContainerOrNull(namespaceForVenue(venue))
+
+  /**
+   * Returns (and caches) a venue's isolated container WITHOUT tearing down or pausing sibling
+   * containers. Used by multi-venue readers (Portfolio, Orders, Account, Predictions).
+   */
+  fun peekContainer(venue: Venue): VenueContainer {
     val namespace = namespaceForVenue(venue)
     val wasCached = registry.cachedContainerOrNull(namespace) != null
     val container = registry.containerFor(venue)
+    if (!wasCached) containerVersion.value += 1
+    return container
+  }
+
+  /**
+   * Focuses [venue] as the active execution container (e.g. when entering Trade on that venue).
+   * Pauses any active voice room / auto-trading on the previous venue while keeping the foreground
+   * vault unlocked for this foreground visit.
+   */
+  fun containerFor(venue: Venue): VenueContainer {
+    val container = peekContainer(venue)
     val previous = activeContainer
     if (previous != null && previous !== container) {
-      // Switching venues pauses active rooms/auto-trading and clears the previous venue's cached
-      // trading key, while keeping the foreground vault unlocked for this visit.
       deactivateContainer(previous, pauseReason = "Switched venue", lockVault = false)
     }
     activeContainer = container
-    if (!wasCached) containerVersion.value += 1
     return container
   }
 
@@ -111,13 +150,20 @@ class FlareAppHost(
     activeContainer?.koinApplication?.koin?.getOrNull<ActiveRoomController>()?.toggleMic()
   }
 
+  /**
+   * Synchronously pauses rooms/auto-trading across EVERY initialized venue container and locks the
+   * foreground vault when the app enters the background.
+   */
   fun onBackground() {
-    val active = activeContainer
-    if (active != null) {
-      deactivateContainer(active, pauseReason = "Paused in background", lockVault = true)
-    } else {
+    val cached = registry.cachedContainers()
+    if (cached.isEmpty()) {
       walletVault.lock()
+      return
     }
+    for (container in cached) {
+      deactivateContainer(container, pauseReason = "Paused in background", lockVault = false)
+    }
+    walletVault.lock()
   }
 
   /**
@@ -140,6 +186,44 @@ class FlareAppHost(
     venueVault.unlock(slots, prompt)
   }
 
+  /**
+   * Persists the global slippage setting in [AppStatePreferences] and propagates it to every
+   * venue's [AppPreferences] so order tickets across Decibel, Hyperliquid, and Jupiter stay in sync.
+   */
+  suspend fun setGlobalSlippageBps(slippageBps: Int) {
+    appStatePreferences?.setGlobalSlippageBps(slippageBps)
+    for (venue in venues) {
+      runSuspendCatching { venuePreferences(venue).setSlippageBps(slippageBps) }
+    }
+  }
+
+  /**
+   * Lazily initializes containers ONLY for venues that already have a configured wallet profile,
+   * refreshing their account snapshots in parallel so combined Portfolio equity and positions
+   * appear immediately without waking unconfigured venues.
+   */
+  suspend fun warmConfiguredVenues() = coroutineScope {
+    val globalSlippage = appStatePreferences?.values?.first()?.globalSlippageBps
+    val configured =
+      venues.filter { venue ->
+        val prefs = runSuspendCatching { venuePreferences(venue).values.first() }.getOrNull()
+        prefs != null && prefs.profiles.isNotEmpty()
+      }
+    configured
+      .map { venue ->
+        async {
+          if (globalSlippage != null) {
+            runSuspendCatching { venuePreferences(venue).setSlippageBps(globalSlippage) }
+          }
+          val container = peekContainer(venue)
+          val accounts = container.koinApplication.koin.getOrNull<AccountRepository>()
+          runSuspendCatching { accounts?.refresh() }
+        }
+      }
+      .awaitAll()
+    Unit
+  }
+
   /** Re-syncs active remote price alerts for every initialized venue when the FCM token changes. */
   suspend fun syncAllVenueAlerts(fcmToken: String) {
     for (container in registry.cachedContainers()) {
@@ -154,7 +238,12 @@ class FlareAppHost(
       TradeRoomClient(
         http = root.httpClient,
         wsHttp = root.wsHttpClient,
-        runtime = FlareRuntimeConfig(network = Network.MAINNET, roomBaseUrl = roomBaseUrl),
+        runtime =
+          FlareRuntimeConfig(
+            network = Network.MAINNET,
+            roomBaseUrl = roomBaseUrl,
+            edgeWorkerUrl = edgeWorkerUrl,
+          ),
       )
     return runSuspendCatching { client.peekRoom(roomId) }.getOrNull()
   }
@@ -176,7 +265,7 @@ class FlareAppHost(
   /**
    * Observes lightweight per-venue summaries across [targetVenues] without eagerly instantiating
    * unvisited venue Koin containers or databases. Automatically attaches to each venue's live
-   * [AccountRepository] equity once that venue is visited.
+   * [AccountRepository] equity once that venue is initialized.
    */
   @OptIn(ExperimentalCoroutinesApi::class)
   fun observeVenueSummaries(targetVenues: List<Venue> = venues): Flow<List<VenueSummary>> {
@@ -198,6 +287,77 @@ class FlareAppHost(
         }
       combine(venueFlows) { it.toList() }
     }
+  }
+
+  /**
+   * Observes combined USD equity across all configured & loaded venues. Returns null until at
+   * least one venue's account overview has loaded.
+   */
+  fun observeCombinedAccountValue(targetVenues: List<Venue> = venues): Flow<Double?> =
+    observeVenueSummaries(targetVenues).map { summaries ->
+      val loaded = summaries.mapNotNull { it.accountValueUsd }
+      if (loaded.isEmpty()) null else loaded.sum()
+    }
+
+  /**
+   * Observes live [AccountSnapshot]s for every initialized venue keyed by `venueId`.
+   * Unconfigured/uninitialized venues are omitted cleanly without forcing DB creation.
+   */
+  @OptIn(ExperimentalCoroutinesApi::class)
+  fun observeVenueAccountSnapshots(
+    targetVenues: List<Venue> = venues,
+  ): Flow<Map<String, AccountSnapshot>> {
+    if (targetVenues.isEmpty()) return flowOf(emptyMap())
+    return containerVersion.flatMapLatest {
+      val activePairs =
+        targetVenues.mapNotNull { venue ->
+          val namespace = namespaceForVenue(venue)
+          val repo =
+            registry
+              .cachedContainerOrNull(namespace)
+              ?.koinApplication
+              ?.koin
+              ?.getOrNull<AccountRepository>() ?: return@mapNotNull null
+          venue.descriptor.id to repo.snapshot
+        }
+      if (activePairs.isEmpty()) {
+        flowOf(emptyMap())
+      } else {
+        combine(activePairs.map { (id, flow) -> flow.map { id to it } }) { entries ->
+          entries.toMap()
+        }
+      }
+    }
+  }
+
+  /**
+   * Collects local venue quotes from initialized (or configured) venues whenever `flare-edge-worker`
+   * is unreachable or reports a venue degraded (e.g. Decibel before an edge API key is provisioned).
+   */
+  private suspend fun collectFallbackVenueSnapshots(): Map<String, List<MarketQuote>> = coroutineScope {
+    val result = mutableMapOf<String, List<MarketQuote>>()
+    val deferred =
+      venues.map { venue ->
+        async {
+          val namespace = namespaceForVenue(venue)
+          val cachedContainer = registry.cachedContainerOrNull(namespace)
+          val container =
+            cachedContainer
+              ?: run {
+                val prefs = runSuspendCatching { venuePreferences(venue).values.first() }.getOrNull()
+                if (prefs != null && prefs.profiles.isNotEmpty()) peekContainer(venue) else null
+              }
+          val repo = container?.koinApplication?.koin?.getOrNull<MarketsRepository>() ?: return@async null
+          var quotes = repo.catalog.value.quotes
+          if (quotes.isEmpty()) {
+            runSuspendCatching { repo.refresh() }
+            quotes = repo.catalog.value.quotes
+          }
+          if (quotes.isEmpty()) null else venue.descriptor.id to quotes
+        }
+      }
+    deferred.awaitAll().filterNotNull().forEach { (id, quotes) -> result[id] = quotes }
+    result
   }
 
   private fun buildVenueSummary(
@@ -276,7 +436,7 @@ class FlareAppHost(
     }
   }
 
-  private fun venuePreferences(venue: Venue): AppPreferences {
+  internal fun venuePreferences(venue: Venue): AppPreferences {
     val namespace = namespaceForVenue(venue)
     return appPreferencesCache.getOrPut(namespace) {
       val dataStore =
@@ -290,6 +450,7 @@ class FlareAppHost(
     activeContainer = null
     adoptedNetworks.clear()
     appPreferencesCache.clear()
+    unifiedMarketsRepository.close()
     registry.close()
   }
 

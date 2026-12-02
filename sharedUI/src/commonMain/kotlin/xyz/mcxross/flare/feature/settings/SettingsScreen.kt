@@ -73,10 +73,12 @@ import xyz.mcxross.flare.venue.model.TradingKeyScope
 fun SettingsRoute(
   onBack: () -> Unit,
   modifier: Modifier = Modifier,
+  unifiedViewModel: UnifiedSettingsViewModel? = null,
   viewModel: SettingsViewModel = koinViewModel(),
   jevViewModel: JevSettingsViewModel = koinViewModel(),
 ) {
   val state by viewModel.uiState.collectAsStateWithLifecycle()
+  val unifiedState = unifiedViewModel?.uiState?.collectAsStateWithLifecycle()?.value
   val lifecycleOwner = LocalLifecycleOwner.current
   LaunchedEffect(viewModel, lifecycleOwner) {
     lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -97,6 +99,12 @@ fun SettingsRoute(
     jevState,
     jevViewModel::onIntent,
     onStopAuto = { autoRuntime.pause("Paused in Settings") },
+    unifiedState = unifiedState,
+    onSelectDefaultVenue = { unifiedViewModel?.setDefaultVenue(it) },
+    onToggleVenueEnabled = { id, enabled -> unifiedViewModel?.setVenueEnabled(id, enabled) },
+    onSetGlobalSlippage = { bps ->
+      unifiedViewModel?.setGlobalSlippageBps(bps) ?: viewModel.onIntent(SettingsIntent.SetSlippage(bps))
+    },
   )
 }
 
@@ -109,6 +117,10 @@ fun SettingsScreen(
   jevState: JevSettingsUiState = JevSettingsUiState(),
   onJevIntent: (JevSettingsIntent) -> Unit = {},
   onStopAuto: (() -> Unit)? = null,
+  unifiedState: UnifiedSettingsUiState? = null,
+  onSelectDefaultVenue: (String) -> Unit = {},
+  onToggleVenueEnabled: (String, Boolean) -> Unit = { _, _ -> },
+  onSetGlobalSlippage: (Int) -> Unit = { onIntent(SettingsIntent.SetSlippage(it)) },
 ) {
   val venue = LocalVenue.current
   var showAccess by remember { mutableStateOf(false) }
@@ -133,6 +145,45 @@ fun SettingsScreen(
   ) {
     BackBar(title = "Settings", onBack = onBack)
 
+    if (unifiedState != null && unifiedState.venues.isNotEmpty()) {
+      SectionLabel("Venues")
+      Text(
+        "Default venue",
+        Modifier.padding(top = 4.dp),
+        style = MaterialTheme.typography.bodyLarge,
+      )
+      Text(
+        "Preferred exchange when an asset trades on multiple venues.",
+        Modifier.padding(top = 6.dp),
+        color = FlareColors.TextSecondary,
+        style = MaterialTheme.typography.bodySmall,
+      )
+      Row(
+        Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 14.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+      ) {
+        unifiedState.venues.forEach { summary ->
+          FlareChip(
+            text = summary.descriptor.displayName,
+            selected = unifiedState.defaultVenueId == summary.venueId,
+            onClick = { onSelectDefaultVenue(summary.venueId) },
+            modifier = Modifier.weight(1f),
+          )
+        }
+      }
+      unifiedState.venues.forEach { summary ->
+        val enabled = unifiedState.isVenueEnabled(summary.venueId)
+        SwitchRow(
+          title = summary.descriptor.displayName,
+          subtitle = "Include ${summary.descriptor.chainSubtitle} markets in feed and Trade switcher.",
+          checked = enabled,
+          onCheckedChange = { next -> onToggleVenueEnabled(summary.venueId, next) },
+          enabled = unifiedState.canDisableVenue(summary.venueId),
+        )
+      }
+      HorizontalDivider(Modifier.padding(vertical = 16.dp), color = FlareColors.BorderSubtle)
+    }
+
     SectionLabel("Trading")
     Text(
       "Maximum slippage",
@@ -140,7 +191,7 @@ fun SettingsScreen(
       style = MaterialTheme.typography.bodyLarge,
     )
     Text(
-      "The most a market order’s price may move before it fills.",
+      "Global default across all venues. Orders cancel if price moves beyond this threshold.",
       Modifier.padding(top = 6.dp),
       color = FlareColors.TextSecondary,
       style = MaterialTheme.typography.bodySmall,
@@ -149,11 +200,12 @@ fun SettingsScreen(
       Modifier.fillMaxWidth().padding(top = 14.dp),
       horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-      listOf(25, 50, 100).forEach { bps ->
+      val currentSlippage = unifiedState?.globalSlippageBps ?: state.preferences.slippageBps
+      listOf(10, 50, 100, 200).forEach { bps ->
         FlareChip(
           "${bps / 100.0}%",
-          state.preferences.slippageBps == bps,
-          { onIntent(SettingsIntent.SetSlippage(bps)) },
+          currentSlippage == bps,
+          { onSetGlobalSlippage(bps) },
           Modifier.weight(1f),
         )
       }

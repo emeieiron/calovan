@@ -8,17 +8,18 @@ struct RecentRoomBannerModel {
 }
 
 struct MarketsView: View {
-  let runtime: IosFlareRuntime
+  let sessionHost: IosFlareSessionHost
   let reselectionCount: Int
   let onMarketClick: (String) -> Void
   let onPredictionClick: (_ eventId: String, _ marketId: String?) -> Void
   let onJoinRoom: (_ marketAddress: String?, _ roomId: String) -> Void
-  let onOpenSetup: () -> Void
-  let onFinishSetup: (SetupNeed) -> Void
+  let onOpenSetup: (_ venueId: String) -> Void
+  let onFinishSetup: (_ venueId: String, _ need: SetupNeed) -> Void
   /// A trade placed from one of this screen's sheets, reported once the sheet has gone.
   let onTradePlaced: (Double) -> Void
 
-  @StateObject private var holder: ScopedViewModelHolder<MarketsViewModel>
+  private var viewModel: MarketsViewModel { sessionHost.unifiedMarketsViewModel }
+  private var runtime: IosFlareRuntime { sessionHost.currentRuntime() }
   @State private var state = MarketsUiState(
     loading: true,
     query: "",
@@ -70,16 +71,16 @@ struct MarketsView: View {
   @State private var joinRoomError: String? = nil
 
   init(
-    runtime: IosFlareRuntime,
+    sessionHost: IosFlareSessionHost,
     reselectionCount: Int,
     onMarketClick: @escaping (String) -> Void,
     onPredictionClick: @escaping (_ eventId: String, _ marketId: String?) -> Void,
     onJoinRoom: @escaping (_ marketAddress: String?, _ roomId: String) -> Void,
-    onOpenSetup: @escaping () -> Void,
-    onFinishSetup: @escaping (SetupNeed) -> Void,
+    onOpenSetup: @escaping (_ venueId: String) -> Void,
+    onFinishSetup: @escaping (_ venueId: String, _ need: SetupNeed) -> Void,
     onTradePlaced: @escaping (Double) -> Void = { _ in }
   ) {
-    self.runtime = runtime
+    self.sessionHost = sessionHost
     self.reselectionCount = reselectionCount
     self.onMarketClick = onMarketClick
     self.onPredictionClick = onPredictionClick
@@ -87,8 +88,6 @@ struct MarketsView: View {
     self.onOpenSetup = onOpenSetup
     self.onFinishSetup = onFinishSetup
     self.onTradePlaced = onTradePlaced
-    _holder = StateObject(
-      wrappedValue: ScopedViewModelHolder(runtime: runtime) { $0.marketsViewModel() })
   }
 
   private var activeRoom: TradeRoomState? {
@@ -144,14 +143,14 @@ struct MarketsView: View {
   }
 
   private func showCurrentPage() {
-    holder.viewModel.onIntent(intent: MarketsIntentShowPage(key: pageKey(currentInstrument)))
+    viewModel.onIntent(intent: MarketsIntentShowPage(key: pageKey(currentInstrument)))
   }
 
   /// A filter is used often, so its result appears at once rather than animating in.
   private func selectCategory(_ category: String?, for instrument: MarketInstrumentFilter) {
     categories[instrument] = category
     rebuildRows()
-    holder.viewModel.onIntent(intent: MarketsIntentShowPage(key: pageKey(instrument)))
+    viewModel.onIntent(intent: MarketsIntentShowPage(key: pageKey(instrument)))
   }
 
   /// Builds each mode's rows once per update, with quotes and assets looked up on the Kotlin side
@@ -219,7 +218,7 @@ struct MarketsView: View {
         searchHeader
         MarketSearchResultsView(
           state: state,
-          onIntent: holder.viewModel.onIntent,
+          onIntent: viewModel.onIntent,
           onMarketClick: onMarketClick,
           onPredictionClick: onPredictionClick
         )
@@ -237,7 +236,7 @@ struct MarketsView: View {
             joinRoomError = nil
             showJoinRoomSheet = true
           },
-          onSearch: { holder.viewModel.onIntent(intent: MarketsIntentOpenSearch.shared) }
+          onSearch: { viewModel.onIntent(intent: MarketsIntentOpenSearch.shared) }
         )
         if let banner = recentRoom {
           recentRoomBanner(banner)
@@ -290,10 +289,10 @@ struct MarketsView: View {
       onDismiss: runAfterIntent
     ) { target in
       PredictionBetSheet(
-        runtime: runtime,
+        runtime: sessionHost.runtimeFor(venueId: "jupiter"),
         target: target,
         onFinishSetup: { need in
-          afterIntent = { onFinishSetup(need) }
+          afterIntent = { onFinishSetup("jupiter", need) }
           betTarget = nil
         },
         onClose: { betTarget = nil },
@@ -303,15 +302,15 @@ struct MarketsView: View {
     // A spot order is one line; a perp order wraps to three.
     .flareBottomSheet(
       item: $intentTarget,
-      height: { $0.spot ? 300 : 372 },
+      height: { $0.spot ? 320 : 396 },
       onDismiss: runAfterIntent
     ) { target in
       IntentTradeSheet(
-        runtime: runtime,
-        marketAddress: target.id,
+        sessionHost: sessionHost,
+        canonicalId: target.id,
         onOpenMarket: { afterDismissingIntent { onMarketClick(target.id) } },
-        onOpenSetup: { afterDismissingIntent(onOpenSetup) },
-        onFinishSetup: { need in afterDismissingIntent { onFinishSetup(need) } },
+        onOpenSetup: { venueId in afterDismissingIntent { onOpenSetup(venueId) } },
+        onFinishSetup: { venueId, need in afterDismissingIntent { onFinishSetup(venueId, need) } },
         onClose: { intentTarget = nil },
         onPlaced: { placedAmount = $0 }
       )
@@ -319,12 +318,12 @@ struct MarketsView: View {
     // The view model already knows every mode; reading it before the first frame keeps
     // Predictions from popping into the header a moment later.
     .onAppear {
-      apply(holder.viewModel.uiState.value)
+      apply(viewModel.uiState.value)
     }
     .task {
       await withTaskGroup(of: Void.self) { group in
         group.addTask { @MainActor in
-          await collectStateFlow(holder.viewModel.uiState) { newState in
+          await collectStateFlow(viewModel.uiState) { newState in
             apply(newState)
           }
         }
@@ -337,7 +336,7 @@ struct MarketsView: View {
     }
     .onChange(of: reselectionCount) { _, _ in
       dismissKeyboard()
-      holder.viewModel.onIntent(intent: MarketsIntentCloseSearch.shared)
+      viewModel.onIntent(intent: MarketsIntentCloseSearch.shared)
     }
   }
 
@@ -346,14 +345,14 @@ struct MarketsView: View {
       FlareSearchField(
         query: Binding(
           get: { state.query },
-          set: { holder.viewModel.onIntent(intent: MarketsIntentSearch(value: $0)) }
+          set: { viewModel.onIntent(intent: MarketsIntentSearch(value: $0)) }
         ),
         placeholder: "Search all markets",
         autoFocus: true
       )
       Button("Cancel") {
         dismissKeyboard()
-        holder.viewModel.onIntent(intent: MarketsIntentCloseSearch.shared)
+        viewModel.onIntent(intent: MarketsIntentCloseSearch.shared)
       }
       .font(FlareTypography.labelLarge)
       .foregroundStyle(FlareColors.positive)
@@ -447,7 +446,7 @@ struct MarketsView: View {
         onToggleFavorite: { row in
           pendingFavorites[row.id] = !(pendingFavorites[row.id] ?? row.quote.favorite)
           movingMarket = row.id
-          holder.viewModel.onIntent(
+          viewModel.onIntent(
             intent: MarketsIntentToggleFavorite(marketAddress: row.quote.market.id))
         },
         onMarketClick: onMarketClick,

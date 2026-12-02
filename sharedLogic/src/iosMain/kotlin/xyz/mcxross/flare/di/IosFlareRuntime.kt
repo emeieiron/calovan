@@ -165,8 +165,11 @@ class IosViewModelOwner internal constructor(private val koin: Koin) {
 class IosFlareRuntime(
   val host: FlareAppHost,
   val venue: Venue,
+  focusContainer: Boolean = true,
+  private val connectVenueMarketStream: Boolean = true,
 ) {
-  private val container: VenueContainer = host.containerFor(venue)
+  private val container: VenueContainer =
+    if (focusContainer) host.containerFor(venue) else host.peekContainer(venue)
   private val koin: Koin = container.koinApplication.koin
   private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
@@ -296,6 +299,18 @@ class IosFlareRuntime(
       ?.id ?: rawMarketId ?: markets.catalog.value.quotes.firstOrNull()?.market?.id
   }
 
+  fun refreshMarketsInBackground() {
+    scope.launch(Dispatchers.Default) {
+      runCatching {
+        markets.refresh()
+        val quotes = markets.catalog.value.quotes
+        if (quotes.isNotEmpty()) {
+          host.unifiedMarketsRepository.supplementVenueQuotes(venue.descriptor.id, quotes)
+        }
+      }
+    }
+  }
+
   /** Detaches this venue runtime without closing the shared [FlareAppHost] or other venues. */
   fun detach() {
     voiceController.disconnect()
@@ -331,13 +346,33 @@ class IosFlareRuntime(
       appPreferences.recoverRealAutoTrading()
     }
 
-    scope.launch {
-      combine(mutableForeground, mutableNetworkAdopted) { fg, adopted -> fg && adopted }
-        .distinctUntilChanged()
-        // Polling decodes every market's JSON; doing that on the main thread drops frames.
-        .collectLatest { active ->
-          if (active) withContext(Dispatchers.Default) { markets.connectLive() }
-        }
+    if (connectVenueMarketStream) {
+      scope.launch {
+        combine(mutableForeground, mutableNetworkAdopted) { fg, adopted -> fg && adopted }
+          .distinctUntilChanged()
+          // Polling decodes every market's JSON; doing that on the main thread drops frames.
+          .collectLatest { active ->
+            if (active) withContext(Dispatchers.Default) { markets.connectLive() }
+          }
+      }
+    } else {
+      scope.launch {
+        combine(mutableForeground, mutableNetworkAdopted) { fg, adopted -> fg && adopted }
+          .distinctUntilChanged()
+          .collectLatest { active ->
+            if (active && markets.catalog.value.quotes.isEmpty()) {
+              withContext(Dispatchers.Default) {
+                runCatching {
+                  markets.refresh()
+                  val quotes = markets.catalog.value.quotes
+                  if (quotes.isNotEmpty()) {
+                    host.unifiedMarketsRepository.supplementVenueQuotes(venue.descriptor.id, quotes)
+                  }
+                }
+              }
+            }
+          }
+      }
     }
 
     if (priceAlertMonitor != null) {

@@ -13,10 +13,8 @@ struct FlareRootView: View {
       switch store.shellState.stage {
       case .onboarding:
         onboardingOrGuestView
-          .id(store.activeVenueId)
       case .ready:
         mainShellView
-          .id(store.activeVenueId)
       case .loading, .locked:
         EmptyView()
       }
@@ -29,26 +27,11 @@ struct FlareRootView: View {
       )
     }
     .preferredColorScheme(.dark)
-    .sheet(isPresented: $store.showVenueSwitcher) {
-      VenueSwitcherSheet(
-        activeVenueId: store.activeVenueId,
-        summaries: store.resolvedVenueSummaries,
-        onSelectVenue: { venueId in
-          store.switchVenue(to: venueId)
-        },
-        onDismiss: { store.showVenueSwitcher = false }
-      )
-      .presentationDetents([.medium, .large])
-      .presentationBackground(FlareColors.surface)
-    }
     .task {
       await store.observeSession()
     }
     .task(id: store.activeVenueId) {
       await store.observeRuntime()
-    }
-    .onChange(of: store.activeVenueId) { _, _ in
-      portfolioOpened = false
     }
     .onChange(of: scenePhase) { _, phase in
       // Face ID, passcode and paste prompts make the scene inactive; locking then would cancel them.
@@ -63,21 +46,24 @@ struct FlareRootView: View {
   @ViewBuilder
   private var onboardingOrGuestView: some View {
     if let invite = store.guestRoomInvite {
+      let guestVenue = store.guestVenueId ?? store.defaultVenueId
       TradeView(
-        runtime: store.runtime,
+        sessionHost: store.sessionHost,
+        initialVenueId: guestVenue,
+        canonicalId: nil,
         marketAddress: store.guestMarketAddress,
         roomId: invite.roomId,
         isGuestMode: true,
         onBack: {
-          store.runtime.activeRoomController.leaveRoom()
+          store.runtimeFor(venueId: guestVenue).activeRoomController.leaveRoom()
           store.guestRoomInvite = nil
         },
-        onOpenSetup: {
-          store.runtime.activeRoomController.leaveRoom()
+        onOpenSetup: { _ in
+          store.runtimeFor(venueId: guestVenue).activeRoomController.leaveRoom()
           store.guestRoomInvite = nil
         },
         onOpenActivity: nil,
-        onFinishSetup: store.finishSetup
+        onFinishSetup: { venueId, need in store.finishSetup(venueId: venueId, need) }
       )
     } else {
       OnboardingRouteView(
@@ -85,9 +71,9 @@ struct FlareRootView: View {
         initialMode: store.shellState.resumedSetupProfileId != nil
           ? OnboardingContractKt.RESUME : nil,
         profileId: store.shellState.resumedSetupProfileId,
-        venueStatus: store.activeVenueStatus,
-        hasMultipleVenues: store.hasMultipleVenues,
-        onOpenVenueSwitcher: { store.showVenueSwitcher = true },
+        venueStatus: store.venueSummary(for: store.defaultVenueId)?.setupStatus ?? .notConfigured,
+        hasMultipleVenues: false,
+        onOpenVenueSwitcher: nil,
         onExplore: { store.allowBrowsing() },
         onCompleted: {},
         onBack: nil

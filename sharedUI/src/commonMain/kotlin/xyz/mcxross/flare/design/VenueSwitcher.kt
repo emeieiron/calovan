@@ -8,12 +8,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -22,8 +20,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -34,126 +30,136 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import xyz.mcxross.flare.data.formatBalance
+import xyz.mcxross.flare.data.formatPrice
 import xyz.mcxross.flare.di.VenueSetupStatus
-import xyz.mcxross.flare.di.VenueSummary
-import xyz.mcxross.flare.venue.VenueDescriptor
+import xyz.mcxross.flare.feature.trade.TradeVenueOption
+import xyz.mcxross.flare.venue.model.MarketKind
 
-@Immutable
-data class VenueSwitcherState(
-  val activeVenueId: String,
-  val activeVenueName: String,
-  val summaries: List<VenueSummary>,
-  val onOpenSheet: () -> Unit,
-)
-
-val LocalVenueSwitcher = staticCompositionLocalOf<VenueSwitcherState?> { null }
-
-/** Compact dark capsule showing the active venue and opening the venue switcher sheet. */
+/**
+ * Compact venue pill placed in the Trade header. Tapping opens [TradeVenuePickerSheet] when the
+ * asset trades on multiple venues; single-venue assets show a static venue indicator.
+ */
 @Composable
-fun VenueSwitcherPill(modifier: Modifier = Modifier) {
-  val switcher = LocalVenueSwitcher.current ?: return
-  if (switcher.summaries.size <= 1) return
-  val activeSummary = switcher.summaries.firstOrNull { it.venueId == switcher.activeVenueId }
-  val dotColor =
-    when (activeSummary?.setupStatus) {
-      VenueSetupStatus.READY -> FlareColors.Positive
-      VenueSetupStatus.AWAITING_FUNDS,
-      VenueSetupStatus.NEEDS_SETUP -> FlareColors.Warning
-      VenueSetupStatus.NOT_CONFIGURED,
-      null -> FlareColors.TextTertiary
-    }
-  Row(
-    modifier =
-      modifier
-        .heightIn(min = 34.dp)
-        .clip(RoundedCornerShape(999.dp))
-        .background(FlareColors.Elevated)
-        .border(BorderStroke(1.dp, FlareColors.BorderSubtle), RoundedCornerShape(999.dp))
-        .clickable(
-          role = Role.Button,
-          onClickLabel = "Switch venue",
-          onClick = switcher.onOpenSheet,
-        )
-        .semantics { contentDescription = "Venue ${switcher.activeVenueName}. Switch venue" }
-        .padding(start = 10.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
-    verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.spacedBy(6.dp),
-  ) {
-    Box(Modifier.size(6.dp).clip(CircleShape).background(dotColor))
-    Text(
-      text = switcher.activeVenueName,
-      style = MaterialTheme.typography.labelLarge,
-      color = FlareColors.TextPrimary,
-      maxLines = 1,
-      overflow = TextOverflow.Ellipsis,
-    )
-    Icon(
-      imageVector = FlareIcons.ChevronDown,
-      contentDescription = null,
-      tint = FlareColors.TextSecondary,
-      modifier = Modifier.size(14.dp),
-    )
-  }
-}
-
-/** Bottom sheet listing every linked venue, its wallet/account status, and cached equity. */
-@Composable
-fun VenueSwitcherSheet(
-  activeVenueId: String,
-  summaries: List<VenueSummary>,
-  onSelectVenue: (String) -> Unit,
-  onDismiss: () -> Unit,
-) {
-  FlareSheet(title = "Switch venue", onDismiss = onDismiss) {
-    Text(
-      text = "Each venue keeps its own wallet and trading accounts.",
-      style = MaterialTheme.typography.bodyMedium,
-      color = FlareColors.TextSecondary,
-      modifier = Modifier.padding(bottom = 16.dp),
-    )
-    Column(
-      modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
-      verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-      summaries.forEach { summary ->
-        val isSelected = summary.venueId == activeVenueId
-        VenueSwitcherCard(
-          summary = summary,
-          selected = isSelected,
-          onClick = {
-            if (!isSelected) onSelectVenue(summary.venueId)
-            onDismiss()
-          },
-        )
-      }
-      Text(
-        text = "Switching pauses live rooms and updates your active wallet.",
-        style = MaterialTheme.typography.bodySmall,
-        color = FlareColors.TextTertiary,
-        modifier = Modifier.padding(top = 8.dp),
-      )
-    }
-  }
-}
-
-@Composable
-private fun VenueSwitcherCard(
-  summary: VenueSummary,
-  selected: Boolean,
+fun TradeVenueHeaderChip(
+  venueName: String,
+  status: VenueSetupStatus,
+  canSwitch: Boolean,
   onClick: () -> Unit,
+  modifier: Modifier = Modifier,
 ) {
-  val shape = RoundedCornerShape(16.dp)
-  val borderColor =
-    if (selected) FlareColors.Positive.copy(alpha = 0.5f) else FlareColors.BorderSubtle
-  val containerColor = if (selected) FlareColors.Elevated else FlareColors.Surface
-  val statusText = venueStatusLabel(summary)
-  val statusColor =
-    when (summary.setupStatus) {
+  val dotColor =
+    when (status) {
       VenueSetupStatus.READY -> FlareColors.Positive
       VenueSetupStatus.AWAITING_FUNDS,
       VenueSetupStatus.NEEDS_SETUP -> FlareColors.Warning
       VenueSetupStatus.NOT_CONFIGURED -> FlareColors.TextTertiary
     }
+  val shape = RoundedCornerShape(999.dp)
+  Row(
+    modifier =
+      modifier
+        .heightIn(min = 32.dp)
+        .clip(shape)
+        .background(if (canSwitch) FlareColors.Surface else FlareColors.Surface.copy(alpha = 0.6f))
+        .then(
+          if (canSwitch) {
+            Modifier.border(BorderStroke(1.dp, FlareColors.BorderSubtle), shape)
+              .clickable(
+                role = Role.Button,
+                onClickLabel = "Switch exchange",
+                onClick = onClick,
+              )
+              .semantics { contentDescription = "Venue $venueName. Switch exchange" }
+          } else {
+            Modifier
+          },
+        )
+        .padding(start = 10.dp, end = if (canSwitch) 8.dp else 10.dp, top = 5.dp, bottom = 5.dp),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(5.dp),
+  ) {
+    Box(Modifier.size(6.dp).clip(CircleShape).background(dotColor))
+    Text(
+      text = venueName,
+      style = MaterialTheme.typography.labelMedium,
+      color = if (canSwitch) FlareColors.TextPrimary else FlareColors.TextSecondary,
+      maxLines = 1,
+      overflow = TextOverflow.Ellipsis,
+    )
+    if (canSwitch) {
+      Icon(
+        imageVector = FlareIcons.ChevronDown,
+        contentDescription = null,
+        tint = FlareColors.TextSecondary,
+        modifier = Modifier.size(13.dp),
+      )
+    }
+  }
+}
+
+/**
+ * Trade-scoped venue picker comparing every exchange listing the current asset: live mark price,
+ * funding rate, max leverage, open position badge, and your available balance on each venue.
+ */
+@Composable
+fun TradeVenuePickerSheet(
+  symbol: String,
+  options: List<TradeVenueOption>,
+  onSelect: (TradeVenueOption) -> Unit,
+  onDismiss: () -> Unit,
+) {
+  FlareSheet(title = "Trade $symbol on", onDismiss = onDismiss) {
+    Text(
+      text = "Switches chart, order book, margin, and execution atomically.",
+      style = MaterialTheme.typography.bodySmall,
+      color = FlareColors.TextSecondary,
+      modifier = Modifier.padding(bottom = 14.dp),
+    )
+    Column(
+      modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+      verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+      options.forEach { option ->
+        TradeVenueOptionCard(
+          option = option,
+          onClick = {
+            onSelect(option)
+            onDismiss()
+          },
+        )
+      }
+    }
+  }
+}
+
+@Composable
+private fun TradeVenueOptionCard(
+  option: TradeVenueOption,
+  onClick: () -> Unit,
+) {
+  val listing = option.listing
+  val shape = RoundedCornerShape(16.dp)
+  val borderColor =
+    if (option.isSelected) FlareColors.Positive.copy(alpha = 0.55f) else FlareColors.BorderSubtle
+  val containerColor = if (option.isSelected) FlareColors.Elevated else FlareColors.Surface
+  val dotColor =
+    when (option.setupStatus) {
+      VenueSetupStatus.READY -> FlareColors.Positive
+      VenueSetupStatus.AWAITING_FUNDS,
+      VenueSetupStatus.NEEDS_SETUP -> FlareColors.Warning
+      VenueSetupStatus.NOT_CONFIGURED -> FlareColors.TextTertiary
+    }
+  val statusLabel =
+    when {
+      option.hasOpenPosition -> "Open position"
+      option.setupStatus == VenueSetupStatus.READY ->
+        option.availableToTradeUsd?.let { "${formatBalance(it)} available" } ?: "Ready"
+      option.setupStatus == VenueSetupStatus.AWAITING_FUNDS ->
+        if (option.venueId == "hyperliquid") "Deposit USDC to trade" else "Awaiting funds"
+      option.setupStatus == VenueSetupStatus.NEEDS_SETUP -> "Finish setup"
+      else -> "Not set up"
+    }
+
   Row(
     modifier =
       Modifier.fillMaxWidth()
@@ -162,10 +168,10 @@ private fun VenueSwitcherCard(
         .border(BorderStroke(1.dp, borderColor), shape)
         .clickable(
           role = Role.RadioButton,
-          onClickLabel = "Switch to ${summary.descriptor.displayName}",
+          onClickLabel = "Trade on ${option.venueDisplayName}",
           onClick = onClick,
         )
-        .semantics { this.selected = selected }
+        .semantics { selected = option.isSelected }
         .padding(horizontal = 16.dp, vertical = 14.dp),
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -176,83 +182,55 @@ private fun VenueSwitcherCard(
     ) {
       Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
       ) {
         Text(
-          text = summary.descriptor.displayName,
+          text = option.venueDisplayName,
           style = MaterialTheme.typography.titleMedium,
           color = FlareColors.TextPrimary,
           maxLines = 1,
           overflow = TextOverflow.Ellipsis,
         )
-        val chainBadge =
-          if (summary.descriptor.chain.name.equals(summary.descriptor.displayName, ignoreCase = true)) {
-            "HYPERCORE"
-          } else {
-            summary.descriptor.chain.name.uppercase()
-          }
-        InstrumentBadge(chainBadge)
+        if (option.isSelected) {
+          InstrumentBadge("ACTIVE")
+        }
+        if (option.hasOpenPosition) {
+          InstrumentBadge("POSITION")
+        }
       }
-      Text(
-        text = venueCapabilitiesSummary(summary.descriptor),
-        style = MaterialTheme.typography.bodySmall,
-        color = FlareColors.TextSecondary,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-      )
       Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
       ) {
-        Box(Modifier.size(6.dp).clip(CircleShape).background(statusColor))
-        val addressHint =
-          summary.ownerAddress?.let { " · ${shortAddress(it)}" }.orEmpty()
+        Box(Modifier.size(6.dp).clip(CircleShape).background(dotColor))
         Text(
-          text = "$statusText$addressHint",
-          style = MaterialTheme.typography.labelSmall,
-          color = statusColor,
+          text = "${option.chainName} · $statusLabel",
+          style = MaterialTheme.typography.bodySmall,
+          color = FlareColors.TextSecondary,
           maxLines = 1,
           overflow = TextOverflow.Ellipsis,
         )
       }
     }
-    Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-      summary.accountValueUsd?.let { equity ->
+
+    Column(
+      horizontalAlignment = Alignment.End,
+      verticalArrangement = Arrangement.spacedBy(3.dp),
+    ) {
+      Text(
+        text = formatPrice(listing.markPrice),
+        style = MaterialTheme.typography.titleMedium,
+        color = FlareColors.TextPrimary,
+        maxLines = 1,
+      )
+      if (listing.kind == MarketKind.PERP) {
         Text(
-          text = formatBalance(equity),
-          style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
-          color = FlareColors.TextPrimary,
+          text = "Up to ${listing.maxLeverage}×",
+          style = MaterialTheme.typography.labelSmall,
+          color = FlareColors.TextSecondary,
+          maxLines = 1,
         )
-      }
-      if (selected) {
-        Icon(
-          imageVector = FlareIcons.Check,
-          contentDescription = "Active venue",
-          tint = FlareColors.Positive,
-          modifier = Modifier.size(18.dp),
-        )
-      } else {
-        Spacer(Modifier.width(18.dp))
       }
     }
   }
 }
-
-private fun venueCapabilitiesSummary(descriptor: VenueDescriptor): String {
-  val parts = buildList {
-    add("Perps")
-    if (descriptor.capabilities.spot) add("Spot")
-    if (descriptor.capabilities.predictions) add("Predictions")
-    if (descriptor.setup.openTradingAccount) add("Smart account")
-  }
-  return parts.joinToString(" · ")
-}
-
-private fun venueStatusLabel(summary: VenueSummary): String =
-  when (summary.setupStatus) {
-    VenueSetupStatus.READY -> "Ready"
-    VenueSetupStatus.AWAITING_FUNDS -> "Add funds to trade"
-    VenueSetupStatus.NEEDS_SETUP ->
-      if (summary.descriptor.setup.openTradingAccount) "Finish trading account" else "Finish setup"
-    VenueSetupStatus.NOT_CONFIGURED -> "Browse or set up"
-  }

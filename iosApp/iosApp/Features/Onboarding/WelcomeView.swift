@@ -65,7 +65,9 @@ struct WelcomeView: View {
   }
 
   private var subtitle: String {
-    if venue.setup.openTradingAccount {
+    if onBack == nil {
+      return "Trade perps, spot, and predictions across venues\nfrom a wallet only you control."
+    } else if venue.setup.openTradingAccount {
       return "Trade \(venue.displayName) perps and spot with a\nsmart trading account only you control."
     } else if venue.capabilities.predictions {
       return "Trade \(venue.displayName) perps, spot, and predictions\nfrom a wallet only you control."

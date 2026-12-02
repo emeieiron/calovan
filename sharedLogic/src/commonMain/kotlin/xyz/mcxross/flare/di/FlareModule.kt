@@ -143,6 +143,7 @@ fun flareVenueModule(
   runtime: FlareRuntimeConfig,
   storage: VenueStorage,
   reusablePhraseProvider: ReusablePhraseProvider? = null,
+  resolveSharedAssetCatalog: ((() -> DefaultAssetCatalogRepository) -> AssetCatalogRepository)? = null,
 ): Module = module {
   single { root.httpClient }
   single(named("ws")) { root.wsHttpClient }
@@ -160,6 +161,7 @@ fun flareVenueModule(
     venueStorageAndFeatureModule(
       databaseBuilder = storage.databaseBuilder,
       preferences = storage.preferences,
+      resolveSharedAssetCatalog = resolveSharedAssetCatalog,
     ),
   )
   includes(venue.module())
@@ -168,6 +170,7 @@ fun flareVenueModule(
 private fun venueStorageAndFeatureModule(
   databaseBuilder: RoomDatabase.Builder<FlareDatabase>,
   preferences: DataStore<Preferences>,
+  resolveSharedAssetCatalog: ((() -> DefaultAssetCatalogRepository) -> AssetCatalogRepository)? = null,
 ) = module {
   single { VenueWalletVault(get(), get()) }
   single { buildFlareDatabase(databaseBuilder) } onClose { it?.close() }
@@ -237,10 +240,16 @@ private fun venueStorageAndFeatureModule(
   viewModelOf(::AutoTradingViewModel)
   viewModel { StrategiesViewModel(get(), get(), get(), get(), get(), get()) }
   single { AccountSetupGate(get(), get()) }
-  singleOf(::DefaultAssetCatalogRepository) { bind<AssetCatalogRepository>() } onClose
-    {
-      it?.close()
+  if (resolveSharedAssetCatalog != null) {
+    single<AssetCatalogRepository> {
+      resolveSharedAssetCatalog { DefaultAssetCatalogRepository(get(), get()) }
     }
+  } else {
+    singleOf(::DefaultAssetCatalogRepository) { bind<AssetCatalogRepository>() } onClose
+      {
+        it?.close()
+      }
+  }
   viewModel {
     MarketsViewModel(get(), get(), get(), getOrNull(), computeDispatcher = Dispatchers.Default)
   }

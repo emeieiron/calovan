@@ -86,7 +86,10 @@ import xyz.mcxross.flare.design.LocalVenue
 import xyz.mcxross.flare.design.NoticeTone
 import xyz.mcxross.flare.design.SectionLabel
 import xyz.mcxross.flare.design.TradeScreenSkeleton
+import xyz.mcxross.flare.design.TradeVenueHeaderChip
+import xyz.mcxross.flare.design.TradeVenuePickerSheet
 import xyz.mcxross.flare.design.rememberPlatformSharer
+import xyz.mcxross.flare.di.VenueSetupStatus
 import xyz.mcxross.flare.feature.auto.AutoTradingRoute
 import xyz.mcxross.flare.feature.strategies.StrategiesRoute
 import xyz.mcxross.flare.venue.model.ActionKind
@@ -106,6 +109,9 @@ fun TradeRoute(
   onBack: () -> Unit = {},
   onOpenSetup: () -> Unit = {},
   onOpenActivity: (() -> Unit)? = null,
+  venueOptions: List<TradeVenueOption> = emptyList(),
+  activeVenueStatus: VenueSetupStatus = VenueSetupStatus.NOT_CONFIGURED,
+  onSwitchVenue: ((TradeVenueOption) -> Unit)? = null,
   viewModel: TradeViewModel = koinViewModel(),
 ) {
   val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -147,6 +153,9 @@ fun TradeRoute(
     onDismissAlertBanner = { alertMonitor?.dismissBanner() },
     recentRoomRecap = roomRecap,
     onDismissRoomRecap = { activeRoomController?.dismissLastRoomRecap() },
+    venueOptions = venueOptions,
+    activeVenueStatus = activeVenueStatus,
+    onSwitchVenue = onSwitchVenue,
   )
   val market = state.quote?.market
   if (showStrategies && market != null) {
@@ -200,9 +209,14 @@ fun TradeScreen(
   onDismissAlertBanner: () -> Unit = {},
   recentRoomRecap: xyz.mcxross.flare.store.SessionRecapEntity? = null,
   onDismissRoomRecap: () -> Unit = {},
+  venueOptions: List<TradeVenueOption> = emptyList(),
+  activeVenueStatus: VenueSetupStatus = VenueSetupStatus.NOT_CONFIGURED,
+  onSwitchVenue: ((TradeVenueOption) -> Unit)? = null,
 ) {
   val quote = state.quote
+  val currentVenue = LocalVenue.current
   val sharer = rememberPlatformSharer()
+  var showVenuePicker by rememberSaveable { mutableStateOf(false) }
   var showBook by rememberSaveable(quote?.market?.id) { mutableStateOf(false) }
   var trading by rememberSaveable(quote?.market?.id) { mutableStateOf(false) }
   var side by rememberSaveable(quote?.market?.id) { mutableStateOf(OrderSide.BUY) }
@@ -373,11 +387,26 @@ fun TradeScreen(
         }
       },
       titleDecoration =
-        if (
-          stage == TradeStage.MARKET && (state.room != null || state.activeRoomElsewhere != null)
-        ) {
-          val liveRoom = state.room ?: state.activeRoomElsewhere!!
-          { RoomLiveDot(liveRoom.connected) }
+        if (stage == TradeStage.MARKET) {
+          {
+            Row(
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+              if (state.room != null || state.activeRoomElsewhere != null) {
+                val liveRoom = state.room ?: state.activeRoomElsewhere!!
+                RoomLiveDot(liveRoom.connected)
+              }
+              if (venueOptions.isNotEmpty() && onSwitchVenue != null) {
+                TradeVenueHeaderChip(
+                  venueName = currentVenue.displayName,
+                  status = activeVenueStatus,
+                  canSwitch = venueOptions.size > 1,
+                  onClick = { showVenuePicker = true },
+                )
+              }
+            }
+          }
         } else null,
     )
     if (quote == null) {
@@ -936,6 +965,17 @@ fun TradeScreen(
           }
         }
       },
+    )
+  }
+  if (showVenuePicker && venueOptions.isNotEmpty() && onSwitchVenue != null) {
+    TradeVenuePickerSheet(
+      symbol = quote?.market?.symbol ?: "Market",
+      options = venueOptions,
+      onSelect = { option ->
+        showVenuePicker = false
+        onSwitchVenue(option)
+      },
+      onDismiss = { showVenuePicker = false },
     )
   }
   if (showTimeframes) {

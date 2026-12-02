@@ -61,7 +61,6 @@ import xyz.mcxross.flare.design.IGNITION_REST
 import xyz.mcxross.flare.design.LocalVenue
 import xyz.mcxross.flare.design.NoticeTone
 import xyz.mcxross.flare.design.SplashMarkSize
-import xyz.mcxross.flare.design.VenueSwitcherPill
 import xyz.mcxross.flare.design.drawFlareAfterglow
 import xyz.mcxross.flare.design.drawLitFlareMark
 import xyz.mcxross.flare.design.rememberAfterglowBreath
@@ -168,9 +167,6 @@ internal fun WelcomeScreen(
         }
         Text("flare", style = MaterialTheme.typography.headlineSmall)
         Spacer(Modifier.weight(1f))
-        if (onBack == null) {
-          VenueSwitcherPill()
-        }
       }
       Box(
         Modifier.fillMaxWidth().weight(1f).heightIn(min = HeroMarkSize * 2.4f),
@@ -185,6 +181,8 @@ internal fun WelcomeScreen(
       )
       val subtitle =
         when {
+          onBack == null ->
+            "Trade perps, spot, and predictions across venues\nfrom a wallet only you control."
           venue.setup.openTradingAccount ->
             "Trade ${venue.displayName} perps and spot with a\nsmart trading account only you control."
           venue.capabilities.predictions ->

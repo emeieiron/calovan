@@ -12,17 +12,21 @@ struct IntentTradeTarget: Identifiable {
 /// you change in place, and a slide places it. Built on the trade view model, so validation, fees,
 /// and the liquidation estimate are the trade page's own.
 struct IntentTradeSheet: View {
-  let runtime: IosFlareRuntime
-  let marketAddress: String
+  let sessionHost: IosFlareSessionHost
+  let canonicalId: String
   /// Opens the full trade page, for anything the sentence doesn't cover.
   let onOpenMarket: () -> Void
-  let onOpenSetup: () -> Void
-  let onFinishSetup: (SetupNeed) -> Void
+  let onOpenSetup: (_ venueId: String) -> Void
+  let onFinishSetup: (_ venueId: String, _ need: SetupNeed) -> Void
   let onClose: () -> Void
   var onPlaced: ((Double) -> Void)? = nil
 
   @AppStorage("intentTradeAmountUsd") private var amountUsd: Double = 100
+  @State private var activeVenueId: String
+  @State private var activeMarketAddress: String
+  @State private var showVenuePicker = false
   @State private var holder: ScopedViewModelHolder<TradeViewModel>? = nil
+  @State private var preparedKey: String? = nil
   @State private var state: TradeUiState? = nil
   @State private var asset: AssetMetadata? = nil
   @State private var side: OrderSide = .buy
@@ -31,6 +35,40 @@ struct IntentTradeSheet: View {
   @State private var reportedPlacement = false
   @State private var scrubStart: Int? = nil
   @FocusState private var amountFocused: Bool
+
+  init(
+    sessionHost: IosFlareSessionHost,
+    canonicalId: String,
+    onOpenMarket: @escaping () -> Void,
+    onOpenSetup: @escaping (_ venueId: String) -> Void,
+    onFinishSetup: @escaping (_ venueId: String, _ need: SetupNeed) -> Void,
+    onClose: @escaping () -> Void,
+    onPlaced: ((Double) -> Void)? = nil
+  ) {
+    self.sessionHost = sessionHost
+    self.canonicalId = canonicalId
+    self.onOpenMarket = onOpenMarket
+    self.onOpenSetup = onOpenSetup
+    self.onFinishSetup = onFinishSetup
+    self.onClose = onClose
+    self.onPlaced = onPlaced
+    let resolved = sessionHost.resolveTradeTarget(
+      canonicalIdOrMarketId: canonicalId,
+      preferredVenueId: nil
+    )
+    _activeVenueId = State(initialValue: resolved?.venueId ?? sessionHost.defaultVenueId.value)
+    _activeMarketAddress = State(initialValue: resolved?.marketId ?? canonicalId)
+  }
+
+  private var runtime: IosFlareRuntime {
+    sessionHost.runtimeFor(venueId: activeVenueId)
+  }
+
+  private var venueOptions: [TradeVenueOption] {
+    sessionHost.tradeVenueOptions(canonicalId: canonicalId, selectedVenueId: activeVenueId)
+  }
+
+  private var sessionKey: String { "\(activeVenueId)|\(activeMarketAddress)" }
 
   private var vm: TradeViewModel? { holder?.viewModel }
 
@@ -62,7 +100,7 @@ struct IntentTradeSheet: View {
     .onTapGesture { amountFocused = false }
     .animation(FlareMotion.settle, value: amountFocused)
     .onAppear(perform: prepare)
-    .task {
+    .task(id: sessionKey) {
       prepare()
       guard let vm else { return }
       await withTaskGroup(of: Void.self) { group in
@@ -82,6 +120,24 @@ struct IntentTradeSheet: View {
         vm?.onIntent(intent: TradeIntentDismissOrderReceipt.shared)
       }
       holder = nil
+      preparedKey = nil
+    }
+    .sheet(isPresented: $showVenuePicker) {
+      TradeVenuePickerSheet(
+        symbol: state?.quote?.market.symbol ?? "Market",
+        options: venueOptions,
+        onSelect: { option in
+          guard option.venueId != activeVenueId || option.marketId != activeMarketAddress else { return }
+          holder = nil
+          preparedKey = nil
+          state = nil
+          activeVenueId = option.venueId
+          activeMarketAddress = option.marketId
+        },
+        onDismiss: { showVenuePicker = false }
+      )
+      .presentationDetents([.medium])
+      .presentationBackground(FlareColors.canvas)
     }
   }
 
@@ -89,22 +145,28 @@ struct IntentTradeSheet: View {
 
   /// Runs before the first frame, so the sentence opens already filled in.
   private func prepare() {
-    guard holder == nil else { return }
-    let scoped = ScopedViewModelHolder(runtime: runtime) { $0.tradeViewModel() }
+    guard preparedKey != sessionKey else { return }
+    let activeRuntime = sessionHost.focusRuntime(venueId: activeVenueId)
+    let scoped = ScopedViewModelHolder(runtime: activeRuntime) { $0.tradeViewModel() }
     holder = scoped
+    preparedKey = sessionKey
     let vm = scoped.viewModel
-    vm.onIntent(intent: TradeIntentSelectMarket(marketAddress: marketAddress))
+    vm.onIntent(intent: TradeIntentSelectMarket(marketAddress: activeMarketAddress))
     vm.onIntent(intent: TradeIntentSetOrderType(type: .market))
     amountText = Self.amountString(amountUsd)
     let initial = vm.uiState.value
     state = initial
-    asset = initial.quote.flatMap { runtime.assetMetadata(symbol: $0.market.symbol) }
+    asset = initial.quote.flatMap { activeRuntime.assetMetadata(symbol: $0.market.symbol) }
     syncSize()
   }
 
   private func apply(_ newState: TradeUiState) {
     let hadEntry = state.flatMap { entryPrice(in: $0) } != nil
+    let prevSymbol = state?.quote?.market.symbol
     state = newState
+    if let sym = newState.quote?.market.symbol, sym != prevSymbol || asset == nil {
+      asset = runtime.assetMetadata(symbol: sym)
+    }
     if newState.orderSent, newState.transaction is ActionStateCommitted, !reportedPlacement {
       reportedPlacement = true
       onPlaced?(amountUsd)
@@ -140,12 +202,20 @@ struct IntentTradeSheet: View {
         amountToken(state: state)
         word("of")
         marketToken(quote: quote)
+        if venueOptions.count > 1 {
+          word("on")
+          venueToken()
+        }
       } else {
         word("Open")
         word("a")
         sideToken(isSpot: false)
         word("on")
         marketToken(quote: quote)
+        if venueOptions.count > 1 {
+          word("via")
+          venueToken()
+        }
         word("with")
         amountToken(state: state)
         word("at")
@@ -174,9 +244,12 @@ struct IntentTradeSheet: View {
     }
 
     if let setupNeed {
-      FlareButton(text: setupNeed.actionLabel, action: { onFinishSetup(setupNeed) })
+      FlareButton(text: setupNeed.actionLabel, action: { onFinishSetup(activeVenueId, setupNeed) })
     } else if state.tradingKeyAddress == nil {
-      FlareButton(text: "Set up trading", action: onOpenSetup)
+      FlareButton(
+        text: "Set up \(runtime.venue.descriptor.displayName)",
+        action: { onOpenSetup(activeVenueId) }
+      )
     } else {
       SlideToConfirm(
         label: slideLabel(isSpot: isSpot),
@@ -221,6 +294,26 @@ struct IntentTradeSheet: View {
     .buttonStyle(.flarePress)
     .accessibilityLabel(isSpot ? label : "\(label) position")
     .accessibilityHint("Switches between \(isSpot ? "buy and sell" : "long and short")")
+  }
+
+  private func venueToken() -> some View {
+    Button {
+      FlareHaptics.selection()
+      showVenuePicker = true
+    } label: {
+      HStack(spacing: 5) {
+        Text(runtime.venue.descriptor.displayName)
+          .font(Self.sentenceFont)
+          .foregroundStyle(FlareColors.textPrimary)
+        Image(systemName: "chevron.down")
+          .font(.system(size: 11, weight: .semibold))
+          .foregroundStyle(FlareColors.textSecondary)
+      }
+      .modifier(IntentToken())
+    }
+    .buttonStyle(.flarePress)
+    .accessibilityLabel("Exchange \(runtime.venue.descriptor.displayName)")
+    .accessibilityHint("Switches which exchange executes this order")
   }
 
   private func marketToken(quote: MarketQuote) -> some View {

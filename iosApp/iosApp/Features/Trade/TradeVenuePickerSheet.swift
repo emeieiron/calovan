@@ -1,0 +1,215 @@
+import SharedLogic
+import SwiftUI
+
+/// Compact venue switcher pill placed beside the ticker in the Trade header when an asset trades
+/// on multiple venues. Single-venue assets show a subtle non-interactive venue tag instead.
+struct TradeVenueHeaderPill: View {
+  let venueName: String
+  let status: VenueSetupStatus
+  let canSwitch: Bool
+  let action: () -> Void
+
+  private var dotColor: Color {
+    switch status {
+    case .ready: FlareColors.positive
+    case .awaitingFunds, .needsSetup: FlareColors.warning
+    case .notConfigured: FlareColors.textTertiary
+    }
+  }
+
+  var body: some View {
+    if canSwitch {
+      Button {
+        FlareHaptics.impact(.light)
+        action()
+      } label: {
+        HStack(spacing: 5) {
+          Circle()
+            .fill(dotColor)
+            .frame(width: 6, height: 6)
+          Text(venueName)
+            .font(FlareTypography.labelMedium)
+            .foregroundStyle(FlareColors.textPrimary)
+            .lineLimit(1)
+          Image(systemName: "chevron.down")
+            .font(.system(size: 10, weight: .semibold))
+            .foregroundStyle(FlareColors.textSecondary)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 5)
+        .background(FlareColors.surface, in: Capsule())
+        .overlay(Capsule().stroke(FlareColors.borderSubtle, lineWidth: 1))
+      }
+      .buttonStyle(.flarePress)
+      .accessibilityLabel("Venue \(venueName)")
+      .accessibilityHint("Switch exchange chart, order book, and order execution")
+    } else {
+      HStack(spacing: 5) {
+        Circle()
+          .fill(dotColor)
+          .frame(width: 5, height: 5)
+        Text(venueName)
+          .font(FlareTypography.labelSmall)
+          .foregroundStyle(FlareColors.textSecondary)
+          .lineLimit(1)
+      }
+      .padding(.horizontal, 8)
+      .padding(.vertical, 4)
+      .background(FlareColors.surface.opacity(0.6), in: Capsule())
+    }
+  }
+}
+
+/// Trade-scoped venue comparison sheet showing every exchange listing the current asset: live mark
+/// price, funding rate, max leverage, open position badge, and your available balance on each.
+struct TradeVenuePickerSheet: View {
+  let symbol: String
+  let options: [TradeVenueOption]
+  let onSelect: (TradeVenueOption) -> Void
+  let onDismiss: () -> Void
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 0) {
+      HStack {
+        VStack(alignment: .leading, spacing: 2) {
+          Text("Trade \(symbol) on")
+            .font(FlareTypography.titleLarge)
+            .foregroundStyle(FlareColors.textPrimary)
+          Text("Switches chart, order book, margin, and execution atomically.")
+            .font(FlareTypography.bodySmall)
+            .foregroundStyle(FlareColors.textSecondary)
+        }
+        Spacer()
+        Button(action: onDismiss) {
+          Image(systemName: "xmark")
+            .font(.system(size: 14, weight: .semibold))
+            .foregroundStyle(FlareColors.textSecondary)
+            .frame(width: 32, height: 32)
+            .background(FlareColors.elevated, in: Circle())
+        }
+        .buttonStyle(.flarePress)
+        .accessibilityLabel("Close")
+      }
+      .padding(.horizontal, 20)
+      .padding(.top, 20)
+      .padding(.bottom, 14)
+
+      ScrollView(showsIndicators: false) {
+        VStack(spacing: 10) {
+          ForEach(options, id: \.venueId) { option in
+            venueOptionCard(option)
+          }
+        }
+        .padding(.horizontal, 20)
+        .padding(.bottom, 24)
+      }
+    }
+    .background(FlareColors.canvas.ignoresSafeArea())
+  }
+
+  private func venueOptionCard(_ option: TradeVenueOption) -> some View {
+    let listing = option.listing
+    let dotColor: Color = {
+      switch option.setupStatus {
+      case .ready: FlareColors.positive
+      case .awaitingFunds, .needsSetup: FlareColors.warning
+      case .notConfigured: FlareColors.textTertiary
+      }
+    }()
+    let statusLabel: String = {
+      if option.hasOpenPosition { return "Open position" }
+      switch option.setupStatus {
+      case .ready:
+        if let avail = option.availableToTradeUsd?.doubleValue {
+          return "$\(String(format: "%.2f", avail)) available"
+        }
+        return "Ready"
+      case .awaitingFunds:
+        return option.venueId == "hyperliquid" ? "Deposit USDC to trade" : "Awaiting funds"
+      case .needsSetup:
+        return "Finish setup"
+      case .notConfigured:
+        return "Not set up"
+      }
+    }()
+
+    return Button {
+      FlareHaptics.selection()
+      onSelect(option)
+      onDismiss()
+    } label: {
+      VStack(alignment: .leading, spacing: 10) {
+        HStack(alignment: .center, spacing: 10) {
+          VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 6) {
+              Text(option.venueDisplayName)
+                .font(FlareTypography.titleMedium)
+                .foregroundStyle(FlareColors.textPrimary)
+              if option.isSelected {
+                Text("Active")
+                  .font(FlareTypography.labelSmall)
+                  .foregroundStyle(FlareColors.positive)
+                  .padding(.horizontal, 6)
+                  .padding(.vertical, 2)
+                  .background(FlareColors.positive.opacity(0.14), in: Capsule())
+              }
+              if option.hasOpenPosition {
+                Text("Position")
+                  .font(FlareTypography.labelSmall)
+                  .foregroundStyle(FlareColors.warning)
+                  .padding(.horizontal, 6)
+                  .padding(.vertical, 2)
+                  .background(FlareColors.warning.opacity(0.14), in: Capsule())
+              }
+            }
+            HStack(spacing: 5) {
+              Circle()
+                .fill(dotColor)
+                .frame(width: 6, height: 6)
+              Text("\(option.chainName) · \(statusLabel)")
+                .font(FlareTypography.bodySmall)
+                .foregroundStyle(FlareColors.textSecondary)
+                .lineLimit(1)
+            }
+          }
+
+          Spacer()
+
+          VStack(alignment: .trailing, spacing: 2) {
+            Text(MarketsRepositoryKt.formatPrice(value: listing.markPrice))
+              .font(FlareTypography.titleMedium)
+              .monospacedDigit()
+              .foregroundStyle(FlareColors.textPrimary)
+            HStack(spacing: 6) {
+              if listing.kind == .perp {
+                Text("Up to \(listing.maxLeverage)×")
+                  .font(FlareTypography.labelSmall)
+                  .foregroundStyle(FlareColors.textSecondary)
+              }
+              if let fundingBps = listing.fundingRateBps?.doubleValue {
+                let sign = fundingBps >= 0 ? "+" : ""
+                Text("\(sign)\(String(format: "%.3f", fundingBps / 100.0))%")
+                  .font(FlareTypography.labelSmall)
+                  .monospacedDigit()
+                  .foregroundStyle(fundingBps >= 0 ? FlareColors.positive : FlareColors.negative)
+              }
+            }
+          }
+        }
+      }
+      .padding(14)
+      .background(
+        option.isSelected ? FlareColors.elevated : FlareColors.surface,
+        in: RoundedRectangle(cornerRadius: FlareRadius.md, style: .continuous)
+      )
+      .overlay(
+        RoundedRectangle(cornerRadius: FlareRadius.md, style: .continuous)
+          .stroke(
+            option.isSelected ? FlareColors.positive.opacity(0.6) : FlareColors.borderSubtle,
+            lineWidth: 1
+          )
+      )
+    }
+    .buttonStyle(.flarePress)
+  }
+}

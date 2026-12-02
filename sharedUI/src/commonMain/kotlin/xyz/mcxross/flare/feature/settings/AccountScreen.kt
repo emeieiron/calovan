@@ -104,7 +104,6 @@ import xyz.mcxross.flare.design.NoticeTone
 import xyz.mcxross.flare.design.Outcome
 import xyz.mcxross.flare.design.OutcomeIcon
 import xyz.mcxross.flare.design.UnavailableNotice
-import xyz.mcxross.flare.design.VenueSwitcherPill
 import xyz.mcxross.flare.design.actionFailure
 import xyz.mcxross.flare.design.emphasizedAddress
 import xyz.mcxross.flare.design.fullBleed
@@ -264,17 +263,11 @@ fun AccountScreen(
     FlareTopBar(
       "Account",
       action = {
-        Row(
-          verticalAlignment = Alignment.CenterVertically,
-          horizontalArrangement = Arrangement.spacedBy(4.dp),
+        IconButton(
+          onClick = onOpenSettings,
+          modifier = Modifier.size(48.dp).semantics { contentDescription = "Settings" },
         ) {
-          VenueSwitcherPill()
-          IconButton(
-            onClick = onOpenSettings,
-            modifier = Modifier.size(48.dp).semantics { contentDescription = "Settings" },
-          ) {
-            Icon(FlareIcons.Settings, null, tint = FlareColors.TextPrimary)
-          }
+          Icon(FlareIcons.Settings, null, tint = FlareColors.TextPrimary)
         }
       },
     )

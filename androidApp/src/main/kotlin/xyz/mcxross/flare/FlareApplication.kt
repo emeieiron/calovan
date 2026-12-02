@@ -14,6 +14,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import xyz.mcxross.flare.data.PushTokenRegistry
@@ -76,12 +77,28 @@ class FlareApplication :
           },
         namespaceForVenue = { VenueStorageNamespace.Namespaced(it.descriptor.id) },
         roomBaseUrl = getString(R.string.flare_rooms_url),
+        edgeWorkerUrl = getString(R.string.flare_edge_worker_url),
         venues = venues,
         appStatePreferences = appStatePreferences,
         preferencesProvider = { _, namespace ->
           androidPreferencesDataStore(applicationContext, namespace)
         },
       )
+    appScope.launch {
+      isForeground.collectLatest { active ->
+        if (active) {
+          runCatching { host.unifiedMarketsRepository.refresh() }
+          host.unifiedMarketsRepository.connectLive()
+        }
+      }
+    }
+    appScope.launch {
+      isForeground.collectLatest { active ->
+        if (active) {
+          runCatching { host.warmConfiguredVenues() }
+        }
+      }
+    }
     appScope.launch {
       PushTokenRegistry.token.filterNotNull().collect { token ->
         host.syncAllVenueAlerts(token)

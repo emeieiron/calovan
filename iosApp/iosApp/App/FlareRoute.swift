@@ -7,13 +7,15 @@ enum FlareTab: Int, CaseIterable, Hashable {
 }
 
 enum FlareRoute: Hashable {
-  case trade(marketAddress: String?, roomId: String?)
+  case trade(canonicalId: String?, venueId: String, marketAddress: String?, roomId: String?)
   case predictionDetail(eventId: String, marketId: String?)
-  case position(market: String)
+  case position(venueId: String, market: String)
+  case venuePortfolio(venueId: String, openDeposit: Bool)
+  case venueAccount(venueId: String, receive: Bool)
   case activity
   case account
   case settings
-  case accountSetup(mode: String, profileId: String?)
+  case accountSetup(venueId: String, mode: String, profileId: String?)
 
   var isDetailPage: Bool { true }
 }

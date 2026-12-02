@@ -118,6 +118,15 @@ data class VenueDescriptor(
 
   val maxBuilderFeeBps: Int
     get() = builderFee?.maxBps ?: 0
+
+  /** Distinct network/chain subtitle avoiding redundant labels like "Hyperliquid Hyperliquid". */
+  val chainSubtitle: String
+    get() =
+      if (id.equals("hyperliquid", ignoreCase = true) && chain.name.equals(displayName, ignoreCase = true)) {
+        "HyperCore"
+      } else {
+        chain.name
+      }
 }
 
 val DefaultPerpCategories = listOf("commodity", "crypto", "equity")

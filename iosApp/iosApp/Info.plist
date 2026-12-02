@@ -25,6 +25,8 @@
 	</array>
 	<key>FlareBuilderAddress</key>
 	<string>$(FLARE_BUILDER_ADDRESS)</string>
+	<key>FlareEdgeWorkerURL</key>
+	<string>$(FLARE_EDGE_WORKER_URL)</string>
 	<key>FlareHyperliquidBuilderAddress</key>
 	<string>$(FLARE_HYPERLIQUID_BUILDER_ADDRESS)</string>
 	<key>FlareJupiterReferralAccount</key>

@@ -78,7 +78,6 @@ import xyz.mcxross.flare.design.FlareSegmentedControl
 import xyz.mcxross.flare.design.FlareTopBar
 import xyz.mcxross.flare.design.MarketListRow
 import xyz.mcxross.flare.design.MarketListSkeleton
-import xyz.mcxross.flare.design.VenueSwitcherPill
 import xyz.mcxross.flare.design.resolveMarketIdentity
 import xyz.mcxross.flare.feature.trade.ActiveRoomController
 import xyz.mcxross.flare.feature.trade.JoinRoomSheet
@@ -263,7 +262,6 @@ fun MarketsScreen(
             style = MaterialTheme.typography.headlineLarge,
             maxLines = 1,
           )
-          VenueSwitcherPill()
           Box(Modifier.weight(1f))
           Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(

@@ -2,19 +2,24 @@ import SharedLogic
 import SwiftUI
 
 struct TradeView: View {
-  let runtime: IosFlareRuntime
+  let sessionHost: IosFlareSessionHost
+  let initialVenueId: String
+  var canonicalId: String? = nil
   let marketAddress: String?
   var roomId: String? = nil
   var isGuestMode: Bool = false
   let onBack: () -> Void
-  let onOpenSetup: () -> Void
+  let onOpenSetup: (_ venueId: String) -> Void
   var onOpenActivity: (() -> Void)? = nil
-  let onFinishSetup: (SetupNeed) -> Void
+  let onFinishSetup: (_ venueId: String, _ need: SetupNeed) -> Void
   /// Called once when an order is confirmed, with the margin it put up.
   var onOrderPlaced: ((Double) -> Void)? = nil
 
   @Environment(\.openURL) private var openURL
 
+  @State private var activeVenueId: String
+  @State private var activeMarketAddress: String?
+  @State private var showVenuePicker = false
   @State private var holder: ScopedViewModelHolder<TradeViewModel>? = nil
   @State private var preparedKey: String? = nil
   @State private var state: TradeUiState? = nil
@@ -38,6 +43,71 @@ struct TradeView: View {
   @State private var hadRoomOnSheetOpen = false
   @State private var sharePayload: SharePayload? = nil
 
+  init(
+    sessionHost: IosFlareSessionHost,
+    initialVenueId: String,
+    canonicalId: String? = nil,
+    marketAddress: String?,
+    roomId: String? = nil,
+    isGuestMode: Bool = false,
+    onBack: @escaping () -> Void,
+    onOpenSetup: @escaping (_ venueId: String) -> Void,
+    onOpenActivity: (() -> Void)? = nil,
+    onFinishSetup: @escaping (_ venueId: String, _ need: SetupNeed) -> Void,
+    onOrderPlaced: ((Double) -> Void)? = nil
+  ) {
+    self.sessionHost = sessionHost
+    self.initialVenueId = initialVenueId
+    self.canonicalId = canonicalId
+    self.marketAddress = marketAddress
+    self.roomId = roomId
+    self.isGuestMode = isGuestMode
+    self.onBack = onBack
+    self.onOpenSetup = onOpenSetup
+    self.onOpenActivity = onOpenActivity
+    self.onFinishSetup = onFinishSetup
+    self.onOrderPlaced = onOrderPlaced
+    _activeVenueId = State(initialValue: initialVenueId)
+    _activeMarketAddress = State(initialValue: marketAddress)
+  }
+
+  private var runtime: IosFlareRuntime {
+    sessionHost.runtimeFor(venueId: activeVenueId)
+  }
+
+  private var effectiveCanonicalId: String? {
+    if let canonicalId { return canonicalId }
+    guard let id = activeMarketAddress else { return nil }
+    return sessionHost.canonicalMarketForVenueListing(venueId: activeVenueId, marketId: id)?.canonicalId
+  }
+
+  private var venueOptions: [TradeVenueOption] {
+    guard let cid = effectiveCanonicalId else { return [] }
+    return sessionHost.tradeVenueOptions(canonicalId: cid, selectedVenueId: activeVenueId)
+  }
+
+  private var activeVenueStatus: VenueSetupStatus {
+    sessionHost.venueSummaries.value.first(where: {
+      $0.venueId.caseInsensitiveCompare(activeVenueId) == .orderedSame
+    })?.setupStatus ?? .notConfigured
+  }
+
+  private func switchExecutionVenue(to option: TradeVenueOption) {
+    guard option.venueId.caseInsensitiveCompare(activeVenueId) != .orderedSame
+      || option.marketId != activeMarketAddress
+    else { return }
+    _ = sessionHost.focusRuntime(venueId: option.venueId)
+    holder = nil
+    preparedKey = nil
+    state = nil
+    trading = false
+    reviewing = false
+    exitsOpen = false
+    chartWindow.reset()
+    activeVenueId = option.venueId
+    activeMarketAddress = option.marketId
+  }
+
   private func currentStage(state: TradeUiState) -> TradeStage {
     if state.orderSent { return .result }
     if state.orderBusy { return .review }
@@ -47,17 +117,18 @@ struct TradeView: View {
     return .market
   }
 
-  private var sessionKey: String { "\(marketAddress ?? "")|\(roomId ?? "")" }
+  private var sessionKey: String { "\(activeVenueId)|\(activeMarketAddress ?? "")|\(roomId ?? "")" }
 
   /// Runs before the first frame: selecting a known market fills the state at once, so the page
   /// slides in already showing it instead of a placeholder that swaps out mid-transition.
   private func prepareSession() {
     guard preparedKey != sessionKey else { return }
-    let scoped = holder ?? ScopedViewModelHolder(runtime: runtime) { $0.tradeViewModel() }
+    let activeRuntime = sessionHost.focusRuntime(venueId: activeVenueId)
+    let scoped = ScopedViewModelHolder(runtime: activeRuntime) { $0.tradeViewModel() }
     holder = scoped
     preparedKey = sessionKey
     let vm = scoped.viewModel
-    vm.onIntent(intent: TradeIntentSelectMarket(marketAddress: marketAddress))
+    vm.onIntent(intent: TradeIntentSelectMarket(marketAddress: activeMarketAddress))
     if let roomId {
       vm.onIntent(intent: TradeIntentJoinRoom(codeOrLink: roomId))
     }
@@ -290,6 +361,16 @@ struct TradeView: View {
       holder = nil
       preparedKey = nil
     }
+    .sheet(isPresented: $showVenuePicker) {
+      TradeVenuePickerSheet(
+        symbol: state?.quote?.market.symbol ?? "Market",
+        options: venueOptions,
+        onSelect: { option in switchExecutionVenue(to: option) },
+        onDismiss: { showVenuePicker = false }
+      )
+      .presentationDetents([.medium, .large])
+      .presentationBackground(FlareColors.canvas)
+    }
   }
 
   @ViewBuilder
@@ -312,6 +393,15 @@ struct TradeView: View {
         handleBack(state: state, stage: stage, onIntent: onIntent)
       }
       .disabled(state.orderBusy)
+
+      if stage == .market {
+        TradeVenueHeaderPill(
+          venueName: runtime.venue.descriptor.displayName,
+          status: activeVenueStatus,
+          canSwitch: venueOptions.count > 1,
+          action: { showVenuePicker = true }
+        )
+      }
 
       Spacer()
 
@@ -672,11 +762,11 @@ struct TradeView: View {
         switch stage {
         case .market:
           if isGuestMode {
-            onOpenSetup()
+            onOpenSetup(activeVenueId)
           } else if let setupNeed {
-            onFinishSetup(setupNeed)
+            onFinishSetup(activeVenueId, setupNeed)
           } else if state.tradingKeyAddress == nil {
-            onOpenSetup()
+            onOpenSetup(activeVenueId)
           } else {
             trading = true
           }

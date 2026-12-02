@@ -2,6 +2,7 @@ import SharedLogic
 import SwiftUI
 
 struct SettingsView: View {
+  let sessionHost: IosFlareSessionHost
   let runtime: IosFlareRuntime
   let onBack: () -> Void
 
@@ -9,6 +10,12 @@ struct SettingsView: View {
   @State private var jevViewModel: JevSettingsViewModel?
   @State private var state: SettingsUiState?
   @State private var jevState: JevSettingsUiState?
+  @State private var unifiedState = UnifiedSettingsUiState(
+    defaultVenueId: AppStatePreferencesKt.DEFAULT_VENUE_ID,
+    enabledVenueIds: AppStatePreferencesKt.DEFAULT_ENABLED_VENUE_IDS,
+    globalSlippageBps: AppStatePreferencesKt.DEFAULT_GLOBAL_SLIPPAGE_BPS,
+    venues: []
+  )
   @State private var autoPausedNotice: String? = nil
 
   @State private var activeSheet: SettingsSheet? = nil
@@ -38,10 +45,17 @@ struct SettingsView: View {
     .task {
       let sVm = settingsViewModel ?? runtime.walletViewModelOwner.settingsViewModel()
       let jVm = jevViewModel ?? runtime.walletViewModelOwner.jevSettingsViewModel()
+      let uVm = sessionHost.unifiedSettingsViewModel
       settingsViewModel = sVm
       jevViewModel = jVm
+      unifiedState = uVm.uiState.value
 
       await withTaskGroup(of: Void.self) { group in
+        group.addTask {
+          await collectStateFlow(uVm.uiState) { nextUnified in
+            unifiedState = nextUnified
+          }
+        }
         group.addTask {
           await collectStateFlow(sVm.uiState) { newState in
             state = newState
@@ -76,13 +90,67 @@ struct SettingsView: View {
 
     ScrollView(showsIndicators: false) {
       VStack(alignment: .leading, spacing: FlareSpacing.lg) {
+        sectionHeader("Venues")
+        VStack(alignment: .leading, spacing: FlareSpacing.md) {
+          VStack(alignment: .leading, spacing: FlareSpacing.xs) {
+            Text("Default venue")
+              .font(FlareTypography.titleMedium)
+              .foregroundStyle(FlareColors.textPrimary)
+            Text("Preferred exchange when an asset trades on multiple venues.")
+              .font(FlareTypography.bodySmall)
+              .foregroundStyle(FlareColors.textSecondary)
+
+            HStack(spacing: FlareSpacing.xs) {
+              ForEach(unifiedState.venues, id: \.venueId) { venue in
+                FlareChip(
+                  text: venue.descriptor.displayName,
+                  selected: unifiedState.defaultVenueId == venue.venueId,
+                  enabled: true,
+                  action: {
+                    sessionHost.unifiedSettingsViewModel.setDefaultVenue(venueId: venue.venueId)
+                  }
+                )
+              }
+            }
+            .padding(.top, 4)
+          }
+          .padding(FlareSpacing.md)
+          .background(FlareColors.surface)
+          .clipShape(RoundedRectangle(cornerRadius: FlareRadius.md, style: .continuous))
+          .overlay(
+            RoundedRectangle(cornerRadius: FlareRadius.md, style: .continuous)
+              .stroke(FlareColors.borderSubtle, lineWidth: 1)
+          )
+
+          VStack(spacing: FlareSpacing.xs) {
+            ForEach(unifiedState.venues, id: \.venueId) { venue in
+              let isEnabled = unifiedState.isVenueEnabled(venueId: venue.venueId)
+              let canToggle = unifiedState.canDisableVenue(venueId: venue.venueId)
+              SwitchRow(
+                title: venue.descriptor.displayName,
+                subtitle: "Include \(venue.descriptor.chainSubtitle) markets in feed and Trade switcher.",
+                isOn: Binding(
+                  get: { isEnabled },
+                  set: { next in
+                    sessionHost.unifiedSettingsViewModel.setVenueEnabled(
+                      venueId: venue.venueId,
+                      enabled: next
+                    )
+                  }
+                ),
+                enabled: canToggle
+              )
+            }
+          }
+        }
+
         sectionHeader("Trading")
         VStack(alignment: .leading, spacing: FlareSpacing.md) {
           VStack(alignment: .leading, spacing: FlareSpacing.xs) {
             Text("Max slippage tolerance")
               .font(FlareTypography.titleMedium)
               .foregroundStyle(FlareColors.textPrimary)
-            Text("Orders cancel automatically if price moves beyond this threshold.")
+            Text("Global default across all venues. Orders cancel if price moves beyond this threshold.")
               .font(FlareTypography.bodySmall)
               .foregroundStyle(FlareColors.textSecondary)
 
@@ -90,9 +158,13 @@ struct SettingsView: View {
               ForEach(slippageOptions, id: \.bps) { option in
                 FlareChip(
                   text: option.label,
-                  selected: prefs.slippageBps == option.bps,
+                  selected: unifiedState.globalSlippageBps == option.bps,
                   enabled: !state.busy,
-                  action: { onIntent(SettingsIntentSetSlippage(basisPoints: option.bps)) }
+                  action: {
+                    sessionHost.unifiedSettingsViewModel.setGlobalSlippageBps(
+                      slippageBps: option.bps
+                    )
+                  }
                 )
               }
             }
@@ -214,7 +286,7 @@ struct SettingsView: View {
         sectionHeader("About")
         VStack(spacing: 2) {
           DetailRow(label: "Venue", value: descriptor.displayName)
-          DetailRow(label: "Network", value: descriptor.chain.name)
+          DetailRow(label: "Network", value: descriptor.chainSubtitle)
           DetailRow(label: "App version", value: FlareAppInfo.versionString)
         }
         .padding(FlareSpacing.md)

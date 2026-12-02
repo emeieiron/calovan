@@ -1,6 +1,11 @@
 import java.util.Properties
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
+val flareEdgeWorkerUrl =
+  providers
+    .gradleProperty("flareEdgeWorkerUrl")
+    .orElse("https://markets.mcxross.xyz")
+
 // Decibel venue settings: the Flare Worker it talks to and the builder that receives Flare's fee.
 val flareWorkerUrl =
   providers
@@ -126,6 +131,7 @@ android {
     versionCode = appVersion.code
     versionName = appVersion.name
 
+    resValue("string", "flare_edge_worker_url", flareEdgeWorkerUrl.get())
     resValue("string", "flare_rooms_url", flareRoomsUrl.get())
     resValue("string", "flare_worker_url", flareWorkerUrl.get())
     resValue("string", "flare_builder_address", flareBuilderAddress.get())
@@ -135,6 +141,9 @@ android {
     resValue("string", "flare_jupiter_referral_account", flareJupiterReferralAccount.get())
 
     if (releaseSigned) {
+      check(flareEdgeWorkerUrl.get().startsWith("https://")) {
+        "A signed release needs an HTTPS flareEdgeWorkerUrl, not ${flareEdgeWorkerUrl.get()}"
+      }
       check(flareRoomsUrl.get().startsWith("https://")) {
         "A signed release needs an HTTPS flareRoomsUrl, not ${flareRoomsUrl.get()}"
       }

@@ -83,13 +83,18 @@ import org.koin.compose.viewmodel.koinViewModel
 import xyz.mcxross.flare.core.FlareRuntimeConfig
 import xyz.mcxross.flare.data.AccountRepository
 import xyz.mcxross.flare.data.AccountSetupGate
+import xyz.mcxross.flare.data.AssetCatalogRepository
 import xyz.mcxross.flare.data.CredentialParser
 import xyz.mcxross.flare.data.MarketsRepository
+import xyz.mcxross.flare.data.PredictionsRepository
 import xyz.mcxross.flare.data.PriceAlertMonitor
 import xyz.mcxross.flare.data.SetupNeed
 import xyz.mcxross.flare.data.TradingRepository
+import xyz.mcxross.flare.data.UnifiedMarketsRepositoryAdapter
 import xyz.mcxross.flare.data.WalletProfile
 import xyz.mcxross.flare.data.WalletRepository
+import xyz.mcxross.flare.data.unifiedMarketsVenueDescriptor
+import xyz.mcxross.flare.design.BackBar
 import xyz.mcxross.flare.design.FlareBottomNavigation
 import xyz.mcxross.flare.design.FlareButton
 import xyz.mcxross.flare.design.FlareColors
@@ -100,11 +105,8 @@ import xyz.mcxross.flare.design.FlareTheme
 import xyz.mcxross.flare.design.LocalFinishSetup
 import xyz.mcxross.flare.design.LocalTransactionExplorer
 import xyz.mcxross.flare.design.LocalVenue
-import xyz.mcxross.flare.design.LocalVenueSwitcher
 import xyz.mcxross.flare.design.SplashMarkSize
 import xyz.mcxross.flare.design.TransactionExplorer
-import xyz.mcxross.flare.design.VenueSwitcherSheet
-import xyz.mcxross.flare.design.VenueSwitcherState
 import xyz.mcxross.flare.design.createVerifiedImageLoader
 import xyz.mcxross.flare.design.pagePopEnter
 import xyz.mcxross.flare.design.pagePopExit
@@ -121,23 +123,31 @@ import xyz.mcxross.flare.di.VenueSetupStatus
 import xyz.mcxross.flare.di.VenueSummary
 import xyz.mcxross.flare.feature.auto.AutoTradingRuntime
 import xyz.mcxross.flare.feature.markets.MarketsRoute
+import xyz.mcxross.flare.feature.markets.MarketsViewModel
 import xyz.mcxross.flare.feature.onboarding.LocalCredentialParser
 import xyz.mcxross.flare.feature.onboarding.OnboardingRoute
 import xyz.mcxross.flare.feature.onboarding.RESUME
 import xyz.mcxross.flare.feature.onboarding.SETUP
 import xyz.mcxross.flare.feature.orders.OrdersRoute
+import xyz.mcxross.flare.feature.orders.UnifiedOrdersScreen
+import xyz.mcxross.flare.feature.orders.UnifiedOrdersViewModel
 import xyz.mcxross.flare.feature.portfolio.PortfolioRoute
 import xyz.mcxross.flare.feature.portfolio.PositionRoute
+import xyz.mcxross.flare.feature.portfolio.UnifiedPortfolioScreen
+import xyz.mcxross.flare.feature.portfolio.UnifiedPortfolioViewModel
 import xyz.mcxross.flare.feature.predictions.PredictionDetailRoute
 import xyz.mcxross.flare.feature.settings.AccountRoute
 import xyz.mcxross.flare.feature.settings.LocalWalletViewModels
+import xyz.mcxross.flare.feature.settings.MultiVenueAccountScreen
 import xyz.mcxross.flare.feature.settings.SettingsRoute
+import xyz.mcxross.flare.feature.settings.UnifiedSettingsViewModel
 import xyz.mcxross.flare.feature.trade.ActiveRoomController
 import xyz.mcxross.flare.feature.trade.FloatingActiveRoomPill
 import xyz.mcxross.flare.feature.trade.RoomInvite
 import xyz.mcxross.flare.feature.trade.RoomVoiceCommand
 import xyz.mcxross.flare.feature.trade.TradeRoomClient
 import xyz.mcxross.flare.feature.trade.TradeRoute
+import xyz.mcxross.flare.feature.trade.TradeVenueResolver
 import xyz.mcxross.flare.feature.trade.rememberRoomVoiceController
 import xyz.mcxross.flare.feature.trade.resolveRoomMarketQuote
 import xyz.mcxross.flare.security.JevCredentials
@@ -146,6 +156,7 @@ import xyz.mcxross.flare.security.VenueWalletVault
 import xyz.mcxross.flare.security.WalletSecretSlot
 import xyz.mcxross.flare.security.WalletVault
 import xyz.mcxross.flare.store.AppPreferences
+import xyz.mcxross.flare.store.DEFAULT_ENABLED_VENUE_IDS
 import xyz.mcxross.flare.store.FlareDatabase
 import xyz.mcxross.flare.store.VenueStorage
 import xyz.mcxross.flare.store.VenueStorageNamespace
@@ -163,12 +174,23 @@ private const val RECONNECT_MAX_DELAY_MS = 30_000L
 @Serializable data object MarketsDestination
 
 @Serializable
-data class TradeDestination(val marketAddress: String? = null, val roomId: String? = null)
+data class TradeDestination(
+  val marketAddress: String? = null,
+  val roomId: String? = null,
+  val canonicalId: String? = null,
+  val venueId: String? = null,
+)
 
 @Serializable
 data class PredictionDetailDestination(val eventId: String, val marketId: String? = null)
 
-@Serializable data class PositionDestination(val market: String)
+@Serializable data class PositionDestination(val market: String, val venueId: String? = null)
+
+@Serializable
+data class VenuePortfolioDestination(val venueId: String, val openDeposit: Boolean = false)
+
+@Serializable
+data class VenueAccountDestination(val venueId: String, val openReceive: Boolean = false)
 
 @Serializable data object OrdersDestination
 
@@ -177,7 +199,11 @@ data class PredictionDetailDestination(val eventId: String, val marketId: String
 @Serializable data object SettingsDestination
 
 @Serializable
-data class AccountSetupDestination(val mode: String = "CREATE", val profileId: String? = null)
+data class AccountSetupDestination(
+  val mode: String = "CREATE",
+  val profileId: String? = null,
+  val venueId: String? = null,
+)
 
 internal val LocalExternallyHostedForeground = staticCompositionLocalOf { false }
 
@@ -268,7 +294,6 @@ fun App(
   val activeVenue =
     venues.firstOrNull { it.descriptor.id.equals(activeVenueId, ignoreCase = true) } ?: venues.first()
   val container = remember(host, activeVenue.descriptor.id) { host.containerFor(activeVenue) }
-  var showVenueSwitcher by rememberSaveable { mutableStateOf(false) }
   var initialLaunchSettled by rememberSaveable { mutableStateOf(false) }
 
   // Route cross-venue room invites to the room's venue before the venue shell consumes them.
@@ -307,58 +332,39 @@ fun App(
         }
       }
     }
-  val venueSwitcherState =
-    remember(activeVenue.descriptor.id, activeVenue.descriptor.displayName, resolvedSummaries) {
-      VenueSwitcherState(
-        activeVenueId = activeVenue.descriptor.id,
-        activeVenueName = activeVenue.descriptor.displayName,
-        summaries = resolvedSummaries,
-        onOpenSheet = { showVenueSwitcher = true },
-      )
-    }
 
   FlareTheme {
     Box(Modifier.fillMaxSize()) {
-      key(activeVenue.descriptor.id) {
-        KoinIsolatedContext(context = container.koinApplication) {
-          if (configureImageLoader) {
-            val imageHttpClient: HttpClient = koinInject()
-            setSingletonImageLoaderFactory { context ->
-              createVerifiedImageLoader(context, imageHttpClient)
-            }
-          }
-          CompositionLocalProvider(
-            LocalTransactionExplorer provides
-              remember(activeVenue) { TransactionExplorer(activeVenue.descriptor.explorer) },
-            LocalVenue provides activeVenue.descriptor,
-            LocalVenueSwitcher provides venueSwitcherState,
-            LocalCredentialParser provides koinInject<CredentialParser>(),
-            LocalExternallyHostedForeground provides (isForeground != null),
-          ) {
-            FlareAppFlow(
-              host = host,
-              container = container,
-              activeVenue = activeVenue,
-              venues = venues,
-              multiVenueStatus = multiVenueStatus,
-              browsingAllowed = browsingAllowed,
-              onAllowBrowsing = onAllowBrowsing,
-              skipInitialCurtain = initialLaunchSettled,
-              onInitialLaunchSettled = { initialLaunchSettled = true },
-              externalForeground = isForeground,
-              pendingRoomInvite = pendingRoomInvite,
-              onConsumeRoomInvite = onConsumeRoomInvite,
-            )
+      KoinIsolatedContext(context = container.koinApplication) {
+        if (configureImageLoader) {
+          val imageHttpClient: HttpClient = koinInject()
+          setSingletonImageLoaderFactory { context ->
+            createVerifiedImageLoader(context, imageHttpClient)
           }
         }
-      }
-      if (showVenueSwitcher && resolvedSummaries.size > 1) {
-        VenueSwitcherSheet(
-          activeVenueId = activeVenue.descriptor.id,
-          summaries = resolvedSummaries,
-          onSelectVenue = onSelectVenue,
-          onDismiss = { showVenueSwitcher = false },
-        )
+        CompositionLocalProvider(
+          LocalTransactionExplorer provides
+            remember(activeVenue) { TransactionExplorer(activeVenue.descriptor.explorer) },
+          LocalVenue provides activeVenue.descriptor,
+          LocalCredentialParser provides koinInject<CredentialParser>(),
+          LocalExternallyHostedForeground provides (isForeground != null),
+        ) {
+          FlareAppFlow(
+            host = host,
+            container = container,
+            activeVenue = activeVenue,
+            venues = venues,
+            venueSummaries = resolvedSummaries,
+            multiVenueStatus = multiVenueStatus,
+            browsingAllowed = browsingAllowed,
+            onAllowBrowsing = onAllowBrowsing,
+            skipInitialCurtain = initialLaunchSettled,
+            onInitialLaunchSettled = { initialLaunchSettled = true },
+            externalForeground = isForeground,
+            pendingRoomInvite = pendingRoomInvite,
+            onConsumeRoomInvite = onConsumeRoomInvite,
+          )
+        }
       }
     }
   }
@@ -370,6 +376,7 @@ private fun FlareAppFlow(
   container: VenueContainer,
   activeVenue: Venue,
   venues: List<Venue>,
+  venueSummaries: List<VenueSummary>,
   multiVenueStatus: MultiVenueProfileStatus?,
   browsingAllowed: Boolean,
   onAllowBrowsing: () -> Unit,
@@ -725,8 +732,10 @@ private fun FlareAppFlow(
               "shell:$venueId:$lastCompletedProfileId:$shellAccount",
             ) {
               FlareShell(
+                host = host,
                 venueId = venueId,
                 venues = venues,
+                venueSummaries = venueSummaries,
                 startTab = currentTab,
                 accountChanged = shellAccount != selectedAccount,
                 pendingRoomInvite = pendingRoomInvite,
@@ -889,8 +898,10 @@ private fun LaunchCurtain(
 
 @Composable
 private fun FlareShell(
+  host: FlareAppHost,
   venueId: String,
   venues: List<Venue>,
+  venueSummaries: List<VenueSummary>,
   startTab: Int,
   accountChanged: Boolean,
   pendingRoomInvite: StateFlow<RoomInvite?>?,
@@ -903,8 +914,100 @@ private fun FlareShell(
   val koinScope = currentKoinScope()
   val roomClient = remember(koinScope) { koinScope.getOrNull<TradeRoomClient>() }
   val markets: MarketsRepository = koinInject()
+  val assetCatalog: AssetCatalogRepository = koinInject()
   val activeRoomController: ActiveRoomController = koinInject()
   val currentRoom by activeRoomController.room.collectAsStateWithLifecycle()
+  val isMultiVenue = venues.size > 1
+  val venueSnapshots by
+    remember(host) { host.observeVenueAccountSnapshots(venues) }
+      .collectAsStateWithLifecycle(initialValue = emptyMap())
+  val unifiedMarketsAdapter =
+    remember(host) { UnifiedMarketsRepositoryAdapter(host.unifiedMarketsRepository) }
+  DisposableEffect(unifiedMarketsAdapter) { onDispose { unifiedMarketsAdapter.close() } }
+  val unifiedMarketsViewModel: MarketsViewModel =
+    viewModel(key = "unified_markets") {
+      val jupiterPredictions =
+        venues
+          .firstOrNull { it.descriptor.capabilities.predictions }
+          ?.let { host.peekContainer(it).koinApplication.koin.getOrNull<PredictionsRepository>() }
+      MarketsViewModel(
+        repository = unifiedMarketsAdapter,
+        assetCatalog = assetCatalog,
+        venue = unifiedMarketsVenueDescriptor(venues.map { it.descriptor }),
+        predictions = jupiterPredictions,
+      )
+    }
+  val unifiedPortfolioViewModel: UnifiedPortfolioViewModel =
+    viewModel(key = "unified_portfolio") { UnifiedPortfolioViewModel(host) }
+  val unifiedOrdersViewModel: UnifiedOrdersViewModel =
+    viewModel(key = "unified_orders") { UnifiedOrdersViewModel(host) }
+  val unifiedSettingsViewModel: UnifiedSettingsViewModel =
+    viewModel(key = "unified_settings") { UnifiedSettingsViewModel(host) }
+  val unifiedSettingsState by unifiedSettingsViewModel.uiState.collectAsStateWithLifecycle()
+
+  fun navigateToCanonicalTrade(
+    canonicalIdOrMarketId: String?,
+    preferredVenueId: String? = null,
+    roomId: String? = null,
+  ) {
+    if (!isMultiVenue || canonicalIdOrMarketId.isNullOrBlank()) {
+      navController.navigate(
+        TradeDestination(
+          marketAddress = canonicalIdOrMarketId,
+          roomId = roomId,
+          venueId = preferredVenueId ?: venueId,
+        ),
+      ) {
+        launchSingleTop = true
+      }
+      return
+    }
+    val catalog = host.unifiedMarketsRepository.catalog.value
+    val market =
+      catalog.marketByCanonicalId(canonicalIdOrMarketId)
+        ?: preferredVenueId?.let { catalog.marketForVenueListing(it, canonicalIdOrMarketId) }
+        ?: catalog.markets.firstOrNull { m ->
+          m.listings.any { it.marketId.equals(canonicalIdOrMarketId, ignoreCase = true) }
+        }
+    if (market == null) {
+      navController.navigate(
+        TradeDestination(
+          marketAddress = canonicalIdOrMarketId,
+          roomId = roomId,
+          venueId = preferredVenueId ?: unifiedSettingsState.defaultVenueId,
+        ),
+      ) {
+        launchSingleTop = true
+      }
+      return
+    }
+    val enabled = unifiedSettingsState.enabledVenueIds.ifEmpty { DEFAULT_ENABLED_VENUE_IDS }
+    val explicit = preferredVenueId?.let { market.listingFor(it) }
+    val target =
+      if (explicit != null) {
+        Triple(market.canonicalId, explicit.venueId.lowercase(), explicit.marketId)
+      } else {
+        val resolved =
+          TradeVenueResolver.resolveInitialTarget(
+            market = market,
+            defaultVenueId = unifiedSettingsState.defaultVenueId,
+            enabledVenueIds = enabled,
+            summaries = venueSummaries,
+            snapshots = venueSnapshots,
+          )
+        Triple(resolved.canonicalId, resolved.venueId, resolved.marketId)
+      }
+    navController.navigate(
+      TradeDestination(
+        marketAddress = target.third,
+        roomId = roomId,
+        canonicalId = target.first,
+        venueId = target.second,
+      ),
+    ) {
+      launchSingleTop = true
+    }
+  }
   val incomingInvite by
     (pendingRoomInvite?.collectAsStateWithLifecycle() ?: remember { mutableStateOf(null) })
   LaunchedEffect(incomingInvite, venueId) {
@@ -1085,109 +1188,388 @@ private fun FlareShell(
           sizeTransform = { null },
         ) {
           composable<PortfolioDestination> {
-            PortfolioRoute(
-              onOpenSetup = onOpenSetup,
-              reselections = remember { reselectionsOf(1) },
-              onMarketClick = { marketAddress ->
-                navController.navigate(TradeDestination(marketAddress)) { launchSingleTop = true }
-              },
-              onPositionClick = { market ->
-                navController.navigate(PositionDestination(market)) { launchSingleTop = true }
-              },
-              onPredictionClick = { eventId, marketId ->
-                navController.navigate(PredictionDetailDestination(eventId, marketId)) {
-                  launchSingleTop = true
+            if (isMultiVenue) {
+              UnifiedPortfolioScreen(
+                viewModel = unifiedPortfolioViewModel,
+                defaultVenueId = unifiedSettingsState.defaultVenueId,
+                onOpenVenuePortfolio = { targetVenue, openDeposit ->
+                  navController.navigate(VenuePortfolioDestination(targetVenue, openDeposit)) {
+                    launchSingleTop = true
+                  }
+                },
+                onOpenVenueAccount = { targetVenue, receive ->
+                  navController.navigate(VenueAccountDestination(targetVenue, receive)) {
+                    launchSingleTop = true
+                  }
+                },
+                onOpenVenueSetup = { targetVenue ->
+                  navController.navigate(AccountSetupDestination(SETUP, venueId = targetVenue)) {
+                    launchSingleTop = true
+                  }
+                },
+                onOpenPosition = { targetVenue, marketId ->
+                  navController.navigate(PositionDestination(marketId, targetVenue)) {
+                    launchSingleTop = true
+                  }
+                },
+              )
+            } else {
+              PortfolioRoute(
+                onOpenSetup = onOpenSetup,
+                reselections = remember { reselectionsOf(1) },
+                onMarketClick = { marketAddress ->
+                  navigateToCanonicalTrade(marketAddress)
+                },
+                onPositionClick = { market ->
+                  navController.navigate(PositionDestination(market, venueId)) {
+                    launchSingleTop = true
+                  }
+                },
+                onPredictionClick = { eventId, marketId ->
+                  navController.navigate(PredictionDetailDestination(eventId, marketId)) {
+                    launchSingleTop = true
+                  }
+                },
+                openDeposit = depositToTradingRequested,
+                onDepositOpened = { depositToTradingRequested = false },
+              )
+            }
+          }
+          composable<VenuePortfolioDestination> { backStackEntry ->
+            val dest = backStackEntry.toRoute<VenuePortfolioDestination>()
+            val targetVenue = host.venueById(dest.venueId) ?: venues.first()
+            val targetContainer = remember(host, dest.venueId) { host.peekContainer(targetVenue) }
+            var openDep by rememberSaveable(dest.venueId, dest.openDeposit) {
+              mutableStateOf(dest.openDeposit)
+            }
+            KoinIsolatedContext(context = targetContainer.koinApplication) {
+              CompositionLocalProvider(
+                LocalTransactionExplorer provides
+                  remember(targetVenue) { TransactionExplorer(targetVenue.descriptor.explorer) },
+                LocalVenue provides targetVenue.descriptor,
+                LocalCredentialParser provides koinInject<CredentialParser>(),
+              ) {
+                Column(Modifier.fillMaxSize()) {
+                  BackBar(
+                    title = targetVenue.descriptor.displayName,
+                    onBack = { navController.popBackStack() },
+                  )
+                  PortfolioRoute(
+                    onOpenSetup = {
+                      navController.navigate(AccountSetupDestination(SETUP, venueId = dest.venueId)) {
+                        launchSingleTop = true
+                      }
+                    },
+                    onMarketClick = { marketAddress ->
+                      navigateToCanonicalTrade(marketAddress, preferredVenueId = dest.venueId)
+                    },
+                    onPositionClick = { market ->
+                      navController.navigate(PositionDestination(market, dest.venueId)) {
+                        launchSingleTop = true
+                      }
+                    },
+                    onPredictionClick = { eventId, marketId ->
+                      navController.navigate(PredictionDetailDestination(eventId, marketId)) {
+                        launchSingleTop = true
+                      }
+                    },
+                    openDeposit = openDep,
+                    onDepositOpened = { openDep = false },
+                  )
                 }
-              },
-              openDeposit = depositToTradingRequested,
-              onDepositOpened = { depositToTradingRequested = false },
-            )
+              }
+            }
           }
           composable<PositionDestination> { backStackEntry ->
-            // Shares the portfolio's view model, so the list and the position never disagree.
-            val portfolioEntry =
-              remember(backStackEntry) { navController.getBackStackEntry<PortfolioDestination>() }
-            PositionRoute(
-              market = backStackEntry.toRoute<PositionDestination>().market,
-              onBack = { navController.popBackStack() },
-              viewModel = koinViewModel(viewModelStoreOwner = portfolioEntry),
-            )
+            val dest = backStackEntry.toRoute<PositionDestination>()
+            val targetVenueId = dest.venueId ?: venueId
+            val targetVenue = host.venueById(targetVenueId) ?: venues.first()
+            val targetContainer = remember(host, targetVenueId) { host.peekContainer(targetVenue) }
+            KoinIsolatedContext(context = targetContainer.koinApplication) {
+              CompositionLocalProvider(
+                LocalTransactionExplorer provides
+                  remember(targetVenue) { TransactionExplorer(targetVenue.descriptor.explorer) },
+                LocalVenue provides targetVenue.descriptor,
+                LocalCredentialParser provides koinInject<CredentialParser>(),
+              ) {
+                PositionRoute(
+                  market = dest.market,
+                  onBack = { navController.popBackStack() },
+                  viewModel = koinViewModel(),
+                )
+              }
+            }
           }
           composable<MarketsDestination> {
             MarketsRoute(
               reselections = remember { reselectionsOf(0) },
-              onMarketClick = { marketAddress ->
-                navController.navigate(TradeDestination(marketAddress)) { launchSingleTop = true }
-              },
+              onMarketClick = { canonicalId -> navigateToCanonicalTrade(canonicalId) },
               onPredictionClick = { eventId, marketId ->
                 navController.navigate(PredictionDetailDestination(eventId, marketId)) {
                   launchSingleTop = true
                 }
               },
               onJoinRoom = { marketAddress, roomId ->
-                navController.navigate(TradeDestination(marketAddress, roomId)) {
-                  launchSingleTop = true
-                }
+                navigateToCanonicalTrade(marketAddress, roomId = roomId)
               },
+              viewModel = if (isMultiVenue) unifiedMarketsViewModel else koinViewModel(),
             )
           }
           composable<PredictionDetailDestination> { backStackEntry ->
             val dest = backStackEntry.toRoute<PredictionDetailDestination>()
-            PredictionDetailRoute(
-              eventId = dest.eventId,
-              marketId = dest.marketId,
-              onBack = { navController.popBackStack() },
-              onOpenSetup = onOpenSetup,
-            )
+            val jupiterVenue =
+              venues.firstOrNull { it.descriptor.capabilities.predictions } ?: venues.first()
+            val jupiterContainer =
+              remember(host, jupiterVenue.descriptor.id) { host.peekContainer(jupiterVenue) }
+            KoinIsolatedContext(context = jupiterContainer.koinApplication) {
+              CompositionLocalProvider(
+                LocalTransactionExplorer provides
+                  remember(jupiterVenue) { TransactionExplorer(jupiterVenue.descriptor.explorer) },
+                LocalVenue provides jupiterVenue.descriptor,
+                LocalCredentialParser provides koinInject<CredentialParser>(),
+              ) {
+                PredictionDetailRoute(
+                  eventId = dest.eventId,
+                  marketId = dest.marketId,
+                  onBack = { navController.popBackStack() },
+                  onOpenSetup = {
+                    navController.navigate(
+                      AccountSetupDestination(SETUP, venueId = jupiterVenue.descriptor.id),
+                    ) {
+                      launchSingleTop = true
+                    }
+                  },
+                )
+              }
+            }
           }
           composable<TradeDestination> { backStackEntry ->
             val dest = backStackEntry.toRoute<TradeDestination>()
-            TradeRoute(
-              onOpenActivity = {
-                // The finished order isn't kept: returning to Markets shows the list, not the
-                // receipt.
-                navController.popBackStack()
-                navigateTo(2)
-              },
-              marketAddress = dest.marketAddress,
-              roomId = dest.roomId,
-              onBack = { navController.popBackStack() },
-              onOpenSetup = onOpenSetup,
-            )
+            var activeTradeVenueId by
+              rememberSaveable(dest.venueId, dest.canonicalId, dest.marketAddress) {
+                mutableStateOf(dest.venueId ?: unifiedSettingsState.defaultVenueId)
+              }
+            var activeTradeMarketId by
+              rememberSaveable(dest.venueId, dest.canonicalId, dest.marketAddress) {
+                mutableStateOf(dest.marketAddress)
+              }
+            val targetVenue = host.venueById(activeTradeVenueId) ?: venues.first()
+            val targetContainer =
+              remember(host, targetVenue.descriptor.id) { host.containerFor(targetVenue) }
+            // Ensure this venue's local market rules & metadata are warmed when switching venues.
+            LaunchedEffect(targetContainer) {
+              val repo = targetContainer.koinApplication.koin.getOrNull<MarketsRepository>()
+              if (repo != null && repo.catalog.value.quotes.isEmpty()) {
+                runCatching { repo.refresh() }
+              }
+            }
+            val unifiedCatalog by
+              host.unifiedMarketsRepository.catalog.collectAsStateWithLifecycle()
+            val canonical =
+              remember(dest.canonicalId, activeTradeVenueId, activeTradeMarketId, unifiedCatalog) {
+                dest.canonicalId?.let { unifiedCatalog.marketByCanonicalId(it) }
+                  ?: activeTradeMarketId?.let {
+                    unifiedCatalog.marketForVenueListing(activeTradeVenueId, it)
+                  }
+              }
+            val venueOptions =
+              remember(canonical, activeTradeVenueId, venueSummaries, venueSnapshots, venues) {
+                if (canonical == null || !isMultiVenue) emptyList()
+                else {
+                  val enabled = unifiedSettingsState.enabledVenueIds.ifEmpty { DEFAULT_ENABLED_VENUE_IDS }
+                  val filtered =
+                    canonical.copy(
+                      listings =
+                        canonical.listings
+                          .filter { it.venueId.lowercase() in enabled }
+                          .ifEmpty { canonical.listings },
+                    )
+                  TradeVenueResolver.buildOptions(
+                    market = filtered,
+                    selectedVenueId = activeTradeVenueId,
+                    venues = venues.map { it.descriptor },
+                    summaries = venueSummaries,
+                    snapshots = venueSnapshots,
+                  )
+                }
+              }
+            val tradeVenueStatus =
+              venueSummaries
+                .firstOrNull { it.venueId.equals(activeTradeVenueId, ignoreCase = true) }
+                ?.setupStatus ?: VenueSetupStatus.NOT_CONFIGURED
+
+            key(activeTradeVenueId, activeTradeMarketId) {
+              KoinIsolatedContext(context = targetContainer.koinApplication) {
+                CompositionLocalProvider(
+                  LocalTransactionExplorer provides
+                    remember(targetVenue) { TransactionExplorer(targetVenue.descriptor.explorer) },
+                  LocalVenue provides targetVenue.descriptor,
+                  LocalCredentialParser provides koinInject<CredentialParser>(),
+                ) {
+                  TradeRoute(
+                    onOpenActivity = {
+                      navController.popBackStack()
+                      navigateTo(2)
+                    },
+                    marketAddress = activeTradeMarketId,
+                    roomId = dest.roomId,
+                    onBack = { navController.popBackStack() },
+                    onOpenSetup = {
+                      navController.navigate(
+                        AccountSetupDestination(SETUP, venueId = activeTradeVenueId),
+                      ) {
+                        launchSingleTop = true
+                      }
+                    },
+                    venueOptions = venueOptions,
+                    activeVenueStatus = tradeVenueStatus,
+                    onSwitchVenue = { option ->
+                      activeTradeVenueId = option.venueId
+                      activeTradeMarketId = option.marketId
+                    },
+                  )
+                }
+              }
+            }
           }
-          composable<OrdersDestination> { OrdersRoute(onOpenSetup) }
+          composable<OrdersDestination> {
+            if (isMultiVenue) {
+              UnifiedOrdersScreen(
+                viewModel = unifiedOrdersViewModel,
+                onOpenTrade = { canonicalId, targetVenue, marketId ->
+                  navigateToCanonicalTrade(
+                    canonicalIdOrMarketId = canonicalId ?: marketId,
+                    preferredVenueId = targetVenue,
+                  )
+                },
+              )
+            } else {
+              OrdersRoute(onOpenSetup)
+            }
+          }
           composable<AccountDestination> {
-            AccountRoute(
-              onOpenSettings = { navController.navigate(SettingsDestination) },
-              onCreateAccount = { navController.navigate(AccountSetupDestination("CREATE")) },
-              onImportAccount = { navController.navigate(AccountSetupDestination("IMPORT")) },
-              onContinueSetup = { id ->
-                navController.navigate(AccountSetupDestination("CONTINUE", id))
-              },
-              onSetupWallet = {
-                navController.navigate(AccountSetupDestination(SETUP)) { launchSingleTop = true }
-              },
-              onDepositToTradingAccount = {
-                depositToTradingRequested = true
-                navigateTo(1)
-              },
-              openReceive = receiveRequested,
-              onReceiveOpened = { receiveRequested = false },
-            )
+            if (isMultiVenue) {
+              MultiVenueAccountScreen(
+                summaries = venueSummaries,
+                onOpenSettings = { navController.navigate(SettingsDestination) },
+                onManageVenue = { targetVenue ->
+                  navController.navigate(VenueAccountDestination(targetVenue, openReceive = false)) {
+                    launchSingleTop = true
+                  }
+                },
+                onReceiveVenue = { targetVenue ->
+                  navController.navigate(VenueAccountDestination(targetVenue, openReceive = true)) {
+                    launchSingleTop = true
+                  }
+                },
+                onTopUpTradingAccount = { targetVenue ->
+                  navController.navigate(VenuePortfolioDestination(targetVenue, openDeposit = true)) {
+                    launchSingleTop = true
+                  }
+                },
+                onSetupVenue = { targetVenue ->
+                  navController.navigate(AccountSetupDestination(SETUP, venueId = targetVenue)) {
+                    launchSingleTop = true
+                  }
+                },
+              )
+            } else {
+              AccountRoute(
+                onOpenSettings = { navController.navigate(SettingsDestination) },
+                onCreateAccount = { navController.navigate(AccountSetupDestination("CREATE")) },
+                onImportAccount = { navController.navigate(AccountSetupDestination("IMPORT")) },
+                onContinueSetup = { id ->
+                  navController.navigate(AccountSetupDestination("CONTINUE", id))
+                },
+                onSetupWallet = {
+                  navController.navigate(AccountSetupDestination(SETUP)) { launchSingleTop = true }
+                },
+                onDepositToTradingAccount = {
+                  depositToTradingRequested = true
+                  navigateTo(1)
+                },
+                openReceive = receiveRequested,
+                onReceiveOpened = { receiveRequested = false },
+              )
+            }
+          }
+          composable<VenueAccountDestination> { backStackEntry ->
+            val dest = backStackEntry.toRoute<VenueAccountDestination>()
+            val targetVenue = host.venueById(dest.venueId) ?: venues.first()
+            val targetContainer = remember(host, dest.venueId) { host.peekContainer(targetVenue) }
+            var openRec by rememberSaveable(dest.venueId, dest.openReceive) {
+              mutableStateOf(dest.openReceive)
+            }
+            KoinIsolatedContext(context = targetContainer.koinApplication) {
+              CompositionLocalProvider(
+                LocalTransactionExplorer provides
+                  remember(targetVenue) { TransactionExplorer(targetVenue.descriptor.explorer) },
+                LocalVenue provides targetVenue.descriptor,
+                LocalCredentialParser provides koinInject<CredentialParser>(),
+              ) {
+                Column(Modifier.fillMaxSize()) {
+                  BackBar(
+                    title = targetVenue.descriptor.displayName,
+                    onBack = { navController.popBackStack() },
+                  )
+                  AccountRoute(
+                    onOpenSettings = { navController.navigate(SettingsDestination) },
+                    onCreateAccount = {
+                      navController.navigate(AccountSetupDestination("CREATE", venueId = dest.venueId))
+                    },
+                    onImportAccount = {
+                      navController.navigate(AccountSetupDestination("IMPORT", venueId = dest.venueId))
+                    },
+                    onContinueSetup = { id ->
+                      navController.navigate(
+                        AccountSetupDestination("CONTINUE", id, venueId = dest.venueId),
+                      )
+                    },
+                    onSetupWallet = {
+                      navController.navigate(AccountSetupDestination(SETUP, venueId = dest.venueId)) {
+                        launchSingleTop = true
+                      }
+                    },
+                    onDepositToTradingAccount = {
+                      navController.navigate(
+                        VenuePortfolioDestination(dest.venueId, openDeposit = true),
+                      ) {
+                        launchSingleTop = true
+                      }
+                    },
+                    openReceive = openRec,
+                    onReceiveOpened = { openRec = false },
+                  )
+                }
+              }
+            }
           }
           composable<SettingsDestination> {
             SettingsRoute(
               onBack = { navController.popBackStack() },
+              unifiedViewModel = if (isMultiVenue) unifiedSettingsViewModel else null,
             )
           }
           composable<AccountSetupDestination> { backStackEntry ->
             val setup = backStackEntry.toRoute<AccountSetupDestination>()
-            OnboardingRoute(
-              initialMode = setup.mode,
-              profileId = setup.profileId,
-              onCompleted = { navController.popBackStack() },
-              onBack = { navController.popBackStack() },
-            )
+            val targetVenueId = setup.venueId ?: unifiedSettingsState.defaultVenueId
+            val targetVenue = host.venueById(targetVenueId) ?: venues.first()
+            val targetContainer = remember(host, targetVenueId) { host.peekContainer(targetVenue) }
+            KoinIsolatedContext(context = targetContainer.koinApplication) {
+              CompositionLocalProvider(
+                LocalTransactionExplorer provides
+                  remember(targetVenue) { TransactionExplorer(targetVenue.descriptor.explorer) },
+                LocalVenue provides targetVenue.descriptor,
+                LocalCredentialParser provides koinInject<CredentialParser>(),
+              ) {
+                OnboardingRoute(
+                  initialMode = setup.mode,
+                  profileId = setup.profileId,
+                  onCompleted = { navController.popBackStack() },
+                  onBack = { navController.popBackStack() },
+                )
+              }
+            }
           }
         }
         val roomForPill = currentRoom
@@ -1218,5 +1600,7 @@ private fun NavDestination.isDetailPage(): Boolean =
   hasRoute<TradeDestination>() ||
     hasRoute<PredictionDetailDestination>() ||
     hasRoute<PositionDestination>() ||
+    hasRoute<VenuePortfolioDestination>() ||
+    hasRoute<VenueAccountDestination>() ||
     hasRoute<SettingsDestination>() ||
     hasRoute<AccountSetupDestination>()

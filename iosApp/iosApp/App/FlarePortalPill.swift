@@ -1,8 +1,8 @@
 import SharedLogic
 import SwiftUI
 
-/// The bottom-left dock: the live room, when there is one, above the portal pill. It keeps to the
-/// left so the bottom right stays clear for Yes, No and trade buttons.
+/// The bottom-left dock: the live room, when there is one, above the single pure Liquid Glass
+/// portal pill. Keeps to the left so the bottom right stays clear for Yes, No and trade buttons.
 struct FlarePortalDock: View {
   @Bindable var store: FlareAppStore
 
@@ -22,18 +22,18 @@ struct FlarePortalDock: View {
         ActiveRoomPill(
           room: room,
           onToggleMic: store.toggleActiveRoomMic,
-          onOpen: { store.openTrade(marketAddress: room.marketId, roomId: room.roomId) }
+          onOpen: {
+            store.openCanonicalTrade(
+              canonicalIdOrMarketId: room.marketId,
+              preferredVenueId: store.activeVenueId,
+              roomId: room.roomId
+            )
+          }
         )
         .flareGlass(in: Capsule(), interactive: true)
         .transition(.opacity.combined(with: .scale(scale: 0.92, anchor: .bottomLeading)))
       }
-      HStack(spacing: 8) {
-        FlarePortalPill(store: store)
-        if store.hasMultipleVenues {
-          FlareVenueGlassPill(store: store)
-        }
-      }
-      .flareGlassGroup(spacing: 8)
+      FlarePortalPill(store: store)
     }
     .padding(.leading, 16)
     .padding(.bottom, Self.bottomInset)
@@ -43,52 +43,9 @@ struct FlarePortalDock: View {
   }
 }
 
-/// Companion Liquid Glass capsule in the portal dock for 1-tap venue switching.
-private struct FlareVenueGlassPill: View {
-  @Bindable var store: FlareAppStore
-
-  private var dotColor: Color {
-    switch store.activeVenueStatus {
-    case .ready: FlareColors.positive
-    case .awaitingFunds, .needsSetup: FlareColors.warning
-    case .notConfigured: FlareColors.textTertiary
-    }
-  }
-
-  var body: some View {
-    Button {
-      FlareHaptics.impact(.light)
-      store.showVenueSwitcher = true
-    } label: {
-      HStack(spacing: 6) {
-        Circle()
-          .fill(dotColor)
-          .frame(width: 6, height: 6)
-        Text(store.activeVenueName)
-          .font(FlareTypography.labelLarge)
-          .foregroundStyle(FlareColors.textPrimary)
-          .lineLimit(1)
-          .id(store.activeVenueId)
-          .transition(.blurReplace)
-        Image(systemName: "chevron.up.chevron.down")
-          .font(.system(size: 10, weight: .semibold))
-          .foregroundStyle(FlareColors.textSecondary)
-      }
-      .padding(.horizontal, 14)
-      .frame(height: FlarePortalDock.pillHeight)
-      .contentShape(Capsule())
-    }
-    .buttonStyle(.flarePress)
-    .flareGlass(in: Capsule(), interactive: true)
-    .animation(FlareMotion.move, value: store.activeVenueId)
-    .accessibilityLabel("Venue \(store.activeVenueName)")
-    .accessibilityHint("Opens the venue switcher")
-  }
-}
-
 /// One glass capsule that switches between Markets and Portfolio and stays put while doing it: on
-/// Markets it carries the account's value, on Portfolio it becomes the way back. Touch and hold
-/// for Deposit, Activity and Account.
+/// Markets it carries the combined account value across all configured venues, on Portfolio it
+/// becomes the way back. Touch and hold for Deposit, Activity and Account.
 struct FlarePortalPill: View {
   @Bindable var store: FlareAppStore
 
@@ -124,11 +81,6 @@ struct FlarePortalPill: View {
     .buttonStyle(.flarePress)
     .flareGlass(in: Capsule(), interactive: true)
     .contextMenu {
-      if store.hasMultipleVenues {
-        Button { store.showVenueSwitcher = true } label: {
-          Label("Switch venue", systemImage: "arrow.left.arrow.right.circle")
-        }
-      }
       Button { store.openAccount(deposit: true) } label: {
         Label("Deposit", systemImage: "arrow.down.circle")
       }
@@ -142,11 +94,8 @@ struct FlarePortalPill: View {
     .animation(FlareMotion.move, value: face)
     .task(id: "\(store.tradeFlash?.id.uuidString ?? "")|\(onPortfolio)") { await showTradeFlash() }
     .accessibilityLabel(accessibilityLabel)
-    .accessibilityHint("Touch and hold for Switch venue, Deposit, Activity and Account.")
+    .accessibilityHint("Touch and hold for Deposit, Activity and Account.")
     .accessibilityActions {
-      if store.hasMultipleVenues {
-        Button("Switch venue") { store.showVenueSwitcher = true }
-      }
       Button("Deposit") { store.openAccount(deposit: true) }
       Button("Activity") { store.openActivity() }
       Button("Account") { store.openAccount() }
@@ -200,20 +149,29 @@ struct FlarePortalPill: View {
     }
   }
 
-  /// Shows a just-placed trade for a moment on Markets, then hands back to the balance. It waits
-  /// for a sheet that placed it to finish leaving, so it isn't missed underneath.
   private func showTradeFlash() async {
-    guard let flash = store.tradeFlash, !onPortfolio else { return }
-    try? await Task.sleep(for: .milliseconds(400))
-    guard !Task.isCancelled else { return }
+    guard !onPortfolio, let flash = store.tradeFlash else {
+      shownFlash = nil
+      return
+    }
     shownFlash = flash
-    FlareHaptics.notification(.success)
-    try? await Task.sleep(for: .seconds(2.2))
-    shownFlash = nil
-    if store.tradeFlash == flash { store.tradeFlash = nil }
+    try? await Task.sleep(for: .seconds(1.8))
+    if shownFlash == flash {
+      shownFlash = nil
+      if store.tradeFlash == flash { store.tradeFlash = nil }
+    }
   }
 
-  private static func compact(_ amount: Double) -> String {
-    PredictionModelsKt.formatCompactUsd(amount: max(0, amount))
+  /// Compact enough for a floating capsule: `$12.4K`, `$482`, `$0`.
+  private static func compact(_ value: Double) -> String {
+    let absValue = abs(value)
+    let sign = value < 0 ? "-" : ""
+    switch absValue {
+    case 1_000_000...: return "\(sign)$\(String(format: "%.1fM", absValue / 1_000_000))"
+    case 1_000...: return "\(sign)$\(String(format: "%.1fK", absValue / 1_000))"
+    case 100...: return "\(sign)$\(String(format: "%.0f", absValue))"
+    case 0.005...: return "\(sign)$\(String(format: "%.2f", absValue))"
+    default: return "$0"
+    }
   }
 }
