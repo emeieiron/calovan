@@ -45,14 +45,19 @@ internal class OnboardingBackupController(
           prompt = VaultPrompt(title = "Import account", subtitle = "Confirm your identity"),
         )
       onCreatedProfile("owner_$address")
-      if (isLikelyRecoveryPhrase(rawCredential)) {
-        reusablePhrases?.provisionSiblingVenues(
-          sourceVenueId = venueId,
-          phrase = rawCredential,
-          createdInApp = false,
-        )
-      }
-      local.value = local.value.copy(input = "")
+      val failedSiblings =
+        if (isLikelyRecoveryPhrase(rawCredential)) {
+          reusablePhrases
+            ?.provisionSiblingVenues(
+              sourceVenueId = venueId,
+              phrase = rawCredential,
+              createdInApp = false,
+            )
+            .orEmpty()
+        } else {
+          emptyList()
+        }
+      local.value = local.value.copy(input = "", failedSiblingVenues = failedSiblings)
       if (isWalletOnly()) {
         onFinishWalletOnly()
       } else {
@@ -102,23 +107,28 @@ internal class OnboardingBackupController(
       require(matches) { "The confirmation words do not match the recovery phrase" }
       val phrase = state.backupWords.joinToString(" ")
       wallets.confirmOwnerBackup()
-      reusablePhrases?.provisionSiblingVenues(
-        sourceVenueId = venueId,
-        phrase = phrase,
-        createdInApp = true,
-      )
+      val failedSiblings =
+        reusablePhrases
+          ?.provisionSiblingVenues(
+            sourceVenueId = venueId,
+            phrase = phrase,
+            createdInApp = true,
+          )
+          .orEmpty()
       val cleared =
         state.copy(
           backupWords = emptyList(),
           confirmationIndices = emptyList(),
           confirmationOptions = emptyMap(),
           confirmations = emptyMap(),
+          failedSiblingVenues = failedSiblings,
         )
       if (isWalletOnly()) {
         local.value = cleared
         onFinishWalletOnly()
       } else if (activeProfile()?.createdInApp == true && setup.openTradingAccount) {
-        // A wallet made here has nothing to look up: it goes straight to opening its trading account.
+        // A wallet made here has nothing to look up: it goes straight to opening its trading
+        // account.
         local.value = cleared.copy(step = OnboardingStep.OPEN_ACCOUNT, accountOpened = false)
       } else {
         local.value = cleared

@@ -1,5 +1,10 @@
 package xyz.mcxross.flare.feature.portfolio
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -22,7 +27,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -35,29 +45,181 @@ import xyz.mcxross.flare.data.formatPrice
 import xyz.mcxross.flare.data.formatQuantity
 import xyz.mcxross.flare.data.formatSignedBalance
 import xyz.mcxross.flare.design.FlareButton
+import xyz.mcxross.flare.design.FlareButtonStyle
 import xyz.mcxross.flare.design.FlareColors
 import xyz.mcxross.flare.design.FlareIcons
 import xyz.mcxross.flare.design.InstrumentBadge
 import xyz.mcxross.flare.design.SectionLabel
 import xyz.mcxross.flare.design.shortAddress
+import xyz.mcxross.flare.di.FlareAppHost
 import xyz.mcxross.flare.di.VenueSetupStatus
+import xyz.mcxross.flare.feature.onboarding.CONTINUE
+import xyz.mcxross.flare.feature.onboarding.SETUP
+import xyz.mcxross.flare.feature.onboarding.WALLET_ONLY_CREATE
+import xyz.mcxross.flare.feature.onboarding.WALLET_ONLY_RESUME
+import xyz.mcxross.flare.venue.Venue
 
 @Composable
 fun UnifiedPortfolioScreen(
+  host: FlareAppHost,
+  venues: List<Venue>,
   viewModel: UnifiedPortfolioViewModel,
   onOpenVenuePortfolio: (venueId: String, openDeposit: Boolean) -> Unit,
   onOpenVenueAccount: (venueId: String, receive: Boolean) -> Unit,
   onOpenVenueSetup: (venueId: String) -> Unit,
-  onOpenWalletSetup: () -> Unit,
   onOpenPosition: (venueId: String, marketId: String) -> Unit,
+  onInlineSetupActiveChange: (Boolean) -> Unit = {},
   modifier: Modifier = Modifier,
 ) {
   val state by viewModel.uiState.collectAsStateWithLifecycle()
+  var inlineFlow by remember { mutableStateOf<PortfolioInlineFlow>(PortfolioInlineFlow.None) }
 
+  LaunchedEffect(inlineFlow) { onInlineSetupActiveChange(inlineFlow != PortfolioInlineFlow.None) }
+  DisposableEffect(Unit) { onDispose { onInlineSetupActiveChange(false) } }
+
+  val universalVenue =
+    remember(venues) {
+      venues.firstOrNull { it.descriptor.id.equals("jupiter", ignoreCase = true) } ?: venues.first()
+    }
+
+  AnimatedContent(
+    targetState = inlineFlow to state.walletStage,
+    modifier = modifier.fillMaxSize().background(FlareColors.Canvas),
+    transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(150)) },
+    label = "Portfolio inline wallet flow",
+  ) { (flow, stage) ->
+    when (flow) {
+      PortfolioInlineFlow.CreateWallet ->
+        InlineVenueOnboardingHost(
+          flowKey = "portfolio-inline-create",
+          host = host,
+          venue = universalVenue,
+          initialMode = WALLET_ONLY_CREATE,
+          onCompleted = {
+            viewModel.refresh()
+            inlineFlow = PortfolioInlineFlow.VenueReadiness(imported = false)
+          },
+          onBack = { inlineFlow = PortfolioInlineFlow.None },
+          onClose = { inlineFlow = PortfolioInlineFlow.None },
+        )
+
+      is PortfolioInlineFlow.ResumeBackup -> {
+        val venue =
+          venues.firstOrNull { it.descriptor.id.equals(flow.venueId, ignoreCase = true) }
+            ?: universalVenue
+        InlineVenueOnboardingHost(
+          flowKey = "portfolio-inline-resume-${flow.venueId}-${flow.profileId}",
+          host = host,
+          venue = venue,
+          initialMode = WALLET_ONLY_RESUME,
+          profileId = flow.profileId,
+          onCompleted = {
+            viewModel.refresh()
+            inlineFlow = PortfolioInlineFlow.VenueReadiness(imported = false)
+          },
+          onBack = { inlineFlow = PortfolioInlineFlow.None },
+          onClose = { inlineFlow = PortfolioInlineFlow.None },
+        )
+      }
+
+      PortfolioInlineFlow.ImportWallet ->
+        PortfolioInlineImportContent(
+          host = host,
+          venues = venues,
+          onUniversalImported = {
+            viewModel.refresh()
+            inlineFlow = PortfolioInlineFlow.VenueReadiness(imported = true)
+          },
+          onSingleVenueImported = {
+            viewModel.refresh()
+            inlineFlow = PortfolioInlineFlow.None
+          },
+          onCancel = { inlineFlow = PortfolioInlineFlow.None },
+        )
+
+      is PortfolioInlineFlow.VenueReadiness ->
+        PortfolioVenueReadinessContent(
+          state = state,
+          imported = flow.imported,
+          onSetupVenue = { venueId, profileId ->
+            inlineFlow = PortfolioInlineFlow.VenueActivation(venueId, profileId)
+          },
+          onRetryMissingVenues = viewModel::retryMissingVenues,
+          onDone = { inlineFlow = PortfolioInlineFlow.None },
+        )
+
+      is PortfolioInlineFlow.VenueActivation -> {
+        val venue =
+          venues.firstOrNull { it.descriptor.id.equals(flow.venueId, ignoreCase = true) }
+            ?: venues.first()
+        InlineVenueOnboardingHost(
+          flowKey = "portfolio-inline-activate-${flow.venueId}-${flow.profileId ?: "new"}",
+          host = host,
+          venue = venue,
+          initialMode = if (flow.profileId != null) CONTINUE else SETUP,
+          profileId = flow.profileId,
+          onCompleted = {
+            viewModel.refresh()
+            inlineFlow = PortfolioInlineFlow.None
+          },
+          onBack = { inlineFlow = PortfolioInlineFlow.None },
+          onClose = { inlineFlow = PortfolioInlineFlow.None },
+        )
+      }
+
+      PortfolioInlineFlow.None ->
+        when (stage) {
+          PortfolioWalletStage.NO_WALLET ->
+            PortfolioNoWalletContent(
+              venueCards = state.venueCards,
+              onCreateWallet = { inlineFlow = PortfolioInlineFlow.CreateWallet },
+              onImportWallet = { inlineFlow = PortfolioInlineFlow.ImportWallet },
+            )
+
+          PortfolioWalletStage.BACKUP_PENDING ->
+            PortfolioBackupPendingContent(
+              working = state.workingAction,
+              error = state.actionError,
+              onResumeBackup = {
+                val venueId = state.pendingBackupVenueId
+                val profileId = state.pendingBackupProfileId
+                if (venueId != null && profileId != null) {
+                  inlineFlow = PortfolioInlineFlow.ResumeBackup(venueId, profileId)
+                }
+              },
+              onStartOver = viewModel::discardPendingBackup,
+            )
+
+          PortfolioWalletStage.READY ->
+            LivePortfolioContent(
+              state = state,
+              onOpenVenuePortfolio = onOpenVenuePortfolio,
+              onOpenVenueAccount = onOpenVenueAccount,
+              onOpenVenueSetup = onOpenVenueSetup,
+              onInlineActivateVenue = { venueId, profileId ->
+                inlineFlow = PortfolioInlineFlow.VenueActivation(venueId, profileId)
+              },
+              onRetryMissingVenues = viewModel::retryMissingVenues,
+              onOpenPosition = onOpenPosition,
+            )
+        }
+    }
+  }
+}
+
+@Composable
+private fun LivePortfolioContent(
+  state: UnifiedPortfolioUiState,
+  onOpenVenuePortfolio: (venueId: String, openDeposit: Boolean) -> Unit,
+  onOpenVenueAccount: (venueId: String, receive: Boolean) -> Unit,
+  onOpenVenueSetup: (venueId: String) -> Unit,
+  onInlineActivateVenue: (venueId: String, profileId: String?) -> Unit,
+  onRetryMissingVenues: () -> Unit,
+  onOpenPosition: (venueId: String, marketId: String) -> Unit,
+) {
   Column(
     modifier =
-      modifier
-        .fillMaxSize()
+      Modifier.fillMaxSize()
         .background(FlareColors.Canvas)
         .verticalScroll(rememberScrollState())
         .padding(horizontal = 24.dp, vertical = 16.dp),
@@ -74,73 +236,95 @@ fun UnifiedPortfolioScreen(
         style = MaterialTheme.typography.displaySmall,
         color = FlareColors.TextPrimary,
       )
-      if (state.anyConfiguredVenue) {
-        Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-          if (abs(state.totalUnrealizedPnlUsd) >= 0.005) {
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-              Text(
-                "Open P&L",
-                style = MaterialTheme.typography.bodySmall,
-                color = FlareColors.TextSecondary,
-              )
-              Text(
-                formatSignedBalance(state.totalUnrealizedPnlUsd),
-                style = MaterialTheme.typography.bodySmall,
-                color =
-                  if (state.totalUnrealizedPnlUsd >= 0.0) FlareColors.Positive
-                  else FlareColors.Negative,
-              )
-            }
+      Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        if (abs(state.totalUnrealizedPnlUsd) >= 0.005) {
+          Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(
+              "Open P&L",
+              style = MaterialTheme.typography.bodySmall,
+              color = FlareColors.TextSecondary,
+            )
+            Text(
+              formatSignedBalance(state.totalUnrealizedPnlUsd),
+              style = MaterialTheme.typography.bodySmall,
+              color =
+                if (state.totalUnrealizedPnlUsd >= 0.0) FlareColors.Positive
+                else FlareColors.Negative,
+            )
           }
-          if (state.totalAvailableToTradeUsd > 0.0) {
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-              Text(
-                "Available",
-                style = MaterialTheme.typography.bodySmall,
-                color = FlareColors.TextSecondary,
-              )
-              Text(
-                formatBalance(state.totalAvailableToTradeUsd),
-                style = MaterialTheme.typography.bodySmall,
-                color = FlareColors.TextPrimary,
-              )
-            }
+        }
+        if (state.totalAvailableToTradeUsd > 0.0) {
+          Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(
+              "Available",
+              style = MaterialTheme.typography.bodySmall,
+              color = FlareColors.TextSecondary,
+            )
+            Text(
+              formatBalance(state.totalAvailableToTradeUsd),
+              style = MaterialTheme.typography.bodySmall,
+              color = FlareColors.TextPrimary,
+            )
           }
         }
       }
     }
 
-    if (!state.anyConfiguredVenue) {
+    if (state.hasMissingSiblingVenues) {
+      val shape = RoundedCornerShape(16.dp)
       Column(
         modifier =
           Modifier.fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(shape)
             .background(FlareColors.Surface)
-            .border(BorderStroke(1.dp, FlareColors.BorderSubtle), RoundedCornerShape(16.dp))
+            .border(BorderStroke(1.dp, FlareColors.Warning.copy(alpha = 0.4f)), shape)
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
       ) {
-        Text("No wallet set up yet", style = MaterialTheme.typography.titleMedium)
+        Text("Finish syncing venues", style = MaterialTheme.typography.titleMedium)
         Text(
-          "Create or import one Flare recovery phrase to trade across Decibel, Hyperliquid, and Jupiter.",
+          state.actionError
+            ?: "Some venues haven’t derived addresses from your recovery phrase yet.",
           style = MaterialTheme.typography.bodySmall,
           color = FlareColors.TextSecondary,
         )
         FlareButton(
-          text = "Set up wallet",
-          onClick = onOpenWalletSetup,
+          text = "Sync remaining venues",
+          onClick = onRetryMissingVenues,
           modifier = Modifier.fillMaxWidth(),
+          style = FlareButtonStyle.OUTLINE,
+          working = state.workingAction,
         )
       }
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-      SectionLabel("Venues")
-      state.venueCards.forEach { card ->
+      Row(
+        Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+      ) {
+        SectionLabel("Venues")
+        if (state.totalVenueCount > 0 && state.readyVenueCount < state.totalVenueCount) {
+          Box(
+            Modifier.clip(RoundedCornerShape(999.dp))
+              .background(FlareColors.Elevated)
+              .padding(horizontal = 8.dp, vertical = 3.dp),
+          ) {
+            Text(
+              "${state.readyVenueCount} of ${state.totalVenueCount} ready",
+              style = MaterialTheme.typography.labelSmall,
+              color = FlareColors.TextSecondary,
+            )
+          }
+        }
+      }
+      orderedPortfolioVenueCards(state.venueCards).forEach { card ->
         VenuePortfolioCardView(
           card = card,
           onOpenPortfolio = { openDeposit -> onOpenVenuePortfolio(card.venueId, openDeposit) },
           onOpenAccount = { receive -> onOpenVenueAccount(card.venueId, receive) },
+          onInlineActivate = { onInlineActivateVenue(card.venueId, card.activeProfileId) },
           onSetup = { onOpenVenueSetup(card.venueId) },
         )
       }
@@ -206,15 +390,19 @@ private fun VenuePortfolioCardView(
   card: VenuePortfolioCard,
   onOpenPortfolio: (openDeposit: Boolean) -> Unit,
   onOpenAccount: (receive: Boolean) -> Unit,
+  onInlineActivate: () -> Unit,
   onSetup: () -> Unit,
 ) {
   val dotColor =
-    when (card.setupStatus) {
-      VenueSetupStatus.READY -> FlareColors.Positive
-      VenueSetupStatus.AWAITING_FUNDS,
-      VenueSetupStatus.NEEDS_SETUP -> FlareColors.Warning
-      VenueSetupStatus.NOT_CONFIGURED -> FlareColors.TextTertiary
+    when {
+      card.readyToEnableTrading -> FlareColors.Positive
+      card.setupStatus == VenueSetupStatus.READY -> FlareColors.Positive
+      card.setupStatus == VenueSetupStatus.AWAITING_FUNDS ||
+        card.setupStatus == VenueSetupStatus.NEEDS_SETUP -> FlareColors.Warning
+      else -> FlareColors.TextTertiary
     }
+  val needsInlineActivation =
+    card.setupStatus == VenueSetupStatus.NEEDS_SETUP || card.readyToEnableTrading
   val shape = RoundedCornerShape(16.dp)
   Column(
     modifier =
@@ -223,10 +411,10 @@ private fun VenuePortfolioCardView(
         .background(FlareColors.Surface)
         .border(BorderStroke(1.dp, FlareColors.BorderSubtle), shape)
         .clickable {
-          if (card.hasWallet && card.setupStatus != VenueSetupStatus.NEEDS_SETUP) {
-            onOpenPortfolio(false)
-          } else {
-            onSetup()
+          when {
+            needsInlineActivation -> onInlineActivate()
+            card.hasWallet -> onOpenPortfolio(false)
+            else -> onSetup()
           }
         }
         .padding(14.dp),
@@ -250,15 +438,29 @@ private fun VenuePortfolioCardView(
             color = FlareColors.TextTertiary,
           )
         }
+        val subtitle =
+          card.ownerAddress?.let { address ->
+            if (card.setupStatus == VenueSetupStatus.READY) shortAddress(address)
+            else "${shortAddress(address)} · ${card.statusSummary}"
+          } ?: card.statusSummary.ifBlank { "Not configured" }
         Text(
-          card.ownerAddress?.let(::shortAddress) ?: "Not configured",
+          subtitle,
           style = MaterialTheme.typography.bodySmall,
-          color = FlareColors.TextSecondary,
+          color =
+            if (card.setupStatus == VenueSetupStatus.READY || !card.hasWallet) {
+              FlareColors.TextSecondary
+            } else {
+              dotColor
+            },
+          maxLines = 2,
+          overflow = TextOverflow.Ellipsis,
         )
       }
       Column(horizontalAlignment = Alignment.End) {
         Text(
-          text = card.equityUsd?.let(::formatBalance) ?: if (card.hasWallet) "—" else "",
+          text =
+            card.equityUsd?.let(::formatBalance)
+              ?: if (card.hasWallet && card.setupStatus == VenueSetupStatus.READY) "—" else "",
           style = MaterialTheme.typography.titleMedium,
         )
         if (card.openPositionCount > 0) {
@@ -277,7 +479,9 @@ private fun VenuePortfolioCardView(
       )
     }
 
-    card.actionHint?.let { hint ->
+    val actionHint = card.actionHint
+    val showDepositOnly = actionHint == null && card.hasWallet && (card.equityUsd ?: 0.0) <= 0.0
+    if (actionHint != null) {
       Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Box(
           modifier =
@@ -285,7 +489,8 @@ private fun VenuePortfolioCardView(
               .background(FlareColors.Positive.copy(alpha = 0.14f))
               .clickable {
                 when {
-                  !card.hasWallet || card.setupStatus == VenueSetupStatus.NEEDS_SETUP -> onSetup()
+                  needsInlineActivation -> onInlineActivate()
+                  !card.hasWallet -> onSetup()
                   card.descriptor.capabilities.inAppDeposit &&
                     card.setupStatus == VenueSetupStatus.READY -> onOpenPortfolio(true)
                   card.setupStatus == VenueSetupStatus.AWAITING_FUNDS -> onOpenAccount(true)
@@ -294,9 +499,13 @@ private fun VenuePortfolioCardView(
               }
               .padding(horizontal = 12.dp, vertical = 7.dp),
         ) {
-          Text(hint, style = MaterialTheme.typography.labelMedium, color = FlareColors.Positive)
+          Text(
+            actionHint,
+            style = MaterialTheme.typography.labelMedium,
+            color = FlareColors.Positive,
+          )
         }
-        if (card.hasWallet) {
+        if (card.hasWallet && card.setupStatus != VenueSetupStatus.AWAITING_FUNDS) {
           Box(
             modifier =
               Modifier.clip(RoundedCornerShape(999.dp))
@@ -311,6 +520,16 @@ private fun VenuePortfolioCardView(
             )
           }
         }
+      }
+    } else if (showDepositOnly) {
+      Box(
+        modifier =
+          Modifier.clip(RoundedCornerShape(999.dp))
+            .background(FlareColors.Positive.copy(alpha = 0.14f))
+            .clickable { onOpenAccount(true) }
+            .padding(horizontal = 12.dp, vertical = 7.dp),
+      ) {
+        Text("Deposit", style = MaterialTheme.typography.labelMedium, color = FlareColors.Positive)
       }
     }
   }

@@ -11,11 +11,13 @@ struct FlareTabStack: View {
     NavigationStack(path: pathBinding) {
       FlareTabRoot(store: store, tab: tab)
         .safeAreaInset(edge: .bottom, spacing: 0) {
-          Color.clear
-            .frame(
-              height: FlarePortalDock.reservedHeight(hasRoom: store.shellState.activeRoom != nil)
-            )
-            .allowsHitTesting(false)
+          if !(tab == .portfolio && store.isPortfolioInlineSetupActive) {
+            Color.clear
+              .frame(
+                height: FlarePortalDock.reservedHeight(hasRoom: store.shellState.activeRoom != nil)
+              )
+              .allowsHitTesting(false)
+          }
         }
         .toolbar(.hidden, for: .navigationBar)
         .navigationDestination(for: FlareRoute.self) { route in
@@ -55,6 +57,10 @@ private struct FlareTabRoot: View {
     case .portfolio:
       UnifiedPortfolioView(
         sessionHost: store.sessionHost,
+        isInlineSetupActive: Binding(
+          get: { store.isPortfolioInlineSetupActive },
+          set: { store.isPortfolioInlineSetupActive = $0 }
+        ),
         onOpenVenuePortfolio: { venueId, openDeposit in
           store.openVenuePortfolio(venueId: venueId, openDeposit: openDeposit)
         },
@@ -175,14 +181,6 @@ private struct FlareRouteDestination: View {
       SettingsView(
         sessionHost: store.sessionHost,
         runtime: store.runtimeFor(venueId: store.defaultVenueId),
-        onBack: pop
-      )
-    case .accountSetup(let venueId, let mode, let profileId):
-      OnboardingRouteView(
-        runtime: store.runtimeFor(venueId: venueId),
-        initialMode: mode,
-        profileId: profileId,
-        onCompleted: pop,
         onBack: pop
       )
     }

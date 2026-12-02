@@ -109,6 +109,8 @@ data class OnboardingUiState(
    * Other venues on this device holding a BIP-39 recovery phrase that can derive this venue's key.
    */
   val reusablePhraseSources: List<ReusablePhraseSource> = emptyList(),
+  /** Sibling venue names that failed to derive during multichain provisioning, if any. */
+  val failedSiblingVenues: List<String> = emptyList(),
   val busy: Boolean = false,
   val error: String? = null,
 )
@@ -192,6 +194,22 @@ const val SETUP = "SETUP"
  * (e.g. Portfolio) without forcing any venue's on-chain account opening until traded on.
  */
 const val WALLET_ONLY = "WALLET_ONLY"
+
+/** Direct universal wallet creation straight into phrase reveal/backup (skips Welcome). */
+const val WALLET_ONLY_CREATE = "WALLET_ONLY_CREATE"
+
+/** Direct universal recovery-phrase import straight into Import (skips Welcome). */
+const val WALLET_ONLY_IMPORT = "WALLET_ONLY_IMPORT"
+
+/** Resuming an unconfirmed universal wallet backup straight into phrase reveal/verify. */
+const val WALLET_ONLY_RESUME = "WALLET_ONLY_RESUME"
+
+internal fun isWalletOnlyMode(mode: String?): Boolean =
+  mode != null &&
+    (mode.equals(WALLET_ONLY, ignoreCase = true) ||
+      mode.equals(WALLET_ONLY_CREATE, ignoreCase = true) ||
+      mode.equals(WALLET_ONLY_IMPORT, ignoreCase = true) ||
+      mode.equals(WALLET_ONLY_RESUME, ignoreCase = true))
 
 /** Finishing, from inside the app, a setup that was left for later. */
 const val CONTINUE = "CONTINUE"

@@ -96,7 +96,7 @@ class FlareAppHost(
         sourceVenueId: String,
         phrase: String,
         createdInApp: Boolean,
-      ) = provisionMultichainSiblingWallets(sourceVenueId, phrase, createdInApp)
+      ): List<String> = provisionMultichainSiblingWallets(sourceVenueId, phrase, createdInApp)
     }
 
   val registry: VenueContainerRegistry =
@@ -225,7 +225,10 @@ class FlareAppHost(
     val globalSlippage = appStatePreferences?.values?.first()?.globalSlippageBps
     val configured = venues.filter { venue ->
       val prefs = runSuspendCatching { venuePreferences(venue).values.first() }.getOrNull()
-      prefs != null && prefs.profiles.isNotEmpty()
+      prefs != null &&
+        prefs.profiles.any { profile ->
+          profile.ownerAddress == null || profile.ownerBackupConfirmed
+        }
     }
     configured
       .map { venue ->
@@ -412,6 +415,12 @@ class FlareAppHost(
       accountValueUsd = accountValueUsd,
       ownerAddress = active?.ownerAddress,
       selectedSubaccount = active?.selectedSubaccount,
+      ownerBackupConfirmed = active?.ownerBackupConfirmed ?: true,
+      tradingAccountOpened =
+        active?.tradingAccountOpened == true || active?.selectedSubaccount != null,
+      activeProfileId = active?.id,
+      createdInApp = active?.createdInApp == true,
+      ownerIsRecoveryPhrase = active?.ownerIsRecoveryPhrase,
     )
   }
 
@@ -442,17 +451,82 @@ class FlareAppHost(
     return result
   }
 
+  /**
+   * Discards a locally generated wallet whose recovery phrase was never verified, removing both its
+   * encrypted vault secret (best-effort) and its stored profile so setup can start fresh cleanly.
+   */
+  suspend fun discardUnconfirmedWallet(venueId: String) {
+    val venue = venueById(venueId) ?: return
+    val prefs = venuePreferences(venue)
+    val saved = prefs.values.first()
+    val pending =
+      saved.profiles.firstOrNull {
+        it.id == saved.activeProfileId && it.ownerAddress != null && !it.ownerBackupConfirmed
+      }
+        ?: saved.profiles.firstOrNull { it.ownerAddress != null && !it.ownerBackupConfirmed }
+        ?: return
+    val namespace = namespaceForVenue(venue)
+    val venueVault = VenueWalletVault(walletVault, namespace)
+    runSuspendCatching {
+      venueVault.remove(
+        base = WalletSecretSlot.OWNER_MNEMONIC,
+        profileId = pending.id,
+        prompt =
+          VaultPrompt(
+            title = "Start over",
+            subtitle = "Confirm your identity",
+            requireFreshAuthorization = false,
+          ),
+      )
+    }
+    prefs.removeProfile(pending.id)
+  }
+
+  /**
+   * Retries deriving any unconfigured sibling venues from an already-confirmed BIP-39 recovery
+   * phrase on this device. Returns any sibling venue display names that still failed.
+   */
+  suspend fun retryMissingSiblingWallets(prompt: VaultPrompt): List<String> {
+    var source: Pair<ReusablePhraseSource, Boolean>? = null
+    for (venue in venues) {
+      val prefs =
+        runSuspendCatching { venuePreferences(venue).values.first() }.getOrNull() ?: continue
+      val active =
+        prefs.profiles.firstOrNull { it.id == prefs.activeProfileId }
+          ?: prefs.profiles.firstOrNull()
+      if (
+        active != null &&
+          active.ownerAddress != null &&
+          active.ownerBackupConfirmed &&
+          active.ownerIsRecoveryPhrase != false
+      ) {
+        source =
+          ReusablePhraseSource(
+            venueId = venue.descriptor.id,
+            venueDisplayName = venue.descriptor.displayName,
+            profileId = active.id,
+            ownerAddress = active.ownerAddress,
+          ) to active.createdInApp
+        break
+      }
+    }
+    val (phraseSource, createdInApp) = source ?: return emptyList()
+    val phrase = readReusablePhrase(phraseSource, prompt)
+    return provisionMultichainSiblingWallets(phraseSource.venueId, phrase, createdInApp)
+  }
+
   private suspend fun provisionMultichainSiblingWallets(
     sourceVenueId: String,
     phrase: String,
     createdInApp: Boolean,
-  ) {
+  ): List<String> {
     val cleanPhrase = phrase.trim()
-    if (!isLikelyRecoveryPhrase(cleanPhrase)) return
+    if (!isLikelyRecoveryPhrase(cleanPhrase)) return emptyList()
 
+    val failed = mutableListOf<String>()
     for (sibling in venues) {
       if (sibling.descriptor.id.equals(sourceVenueId, ignoreCase = true)) continue
-      runSuspendCatching {
+      val outcome = runSuspendCatching {
         val prefs = venuePreferences(sibling)
         val existing = prefs.values.first()
         if (existing.profiles.any { it.ownerAddress != null }) return@runSuspendCatching
@@ -489,7 +563,11 @@ class FlareAppHost(
           }
         }
       }
+      if (outcome.isFailure) {
+        failed += sibling.descriptor.displayName
+      }
     }
+    return failed
   }
 
   private suspend fun readReusablePhrase(

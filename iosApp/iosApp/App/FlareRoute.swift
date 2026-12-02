@@ -15,7 +15,13 @@ enum FlareRoute: Hashable {
   case activity
   case account
   case settings
-  case accountSetup(venueId: String, mode: String, profileId: String?)
 
   var isDetailPage: Bool { true }
+}
+
+struct AccountSetupPresentation: Identifiable, Hashable {
+  let id = UUID()
+  let venueId: String
+  let mode: String
+  let profileId: String?
 }

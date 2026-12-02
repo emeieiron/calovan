@@ -38,15 +38,30 @@ struct TradeRoomSheetView: View {
   @State private var copied = false
 
   var body: some View {
-    FlareSheetContainer(title: "Live room") {
+    Group {
       if let room {
         connectedRoomContent(room: room)
-      } else if let other = activeRoomElsewhere {
-        activeElsewhereContent(other: other)
       } else {
-        startOrJoinContent
+        VStack(alignment: .leading, spacing: FlareSpacing.lg) {
+          Text("Live room")
+            .font(FlareTypography.titleLarge)
+            .foregroundStyle(FlareColors.textPrimary)
+
+          if let other = activeRoomElsewhere {
+            activeElsewhereContent(other: other)
+          } else {
+            startOrJoinContent
+          }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, FlareSpacing.xxl)
+        .padding(.top, 28)
+        .padding(.bottom, 28)
+        .background(FlareColors.surface)
       }
     }
+    .presentationDragIndicator(.visible)
+    .presentationBackground(FlareColors.surface)
     .interactiveDismissDisabled(roomBusy)
     .onAppear {
       aliasDraft = room?.selfDisplayName ?? ""
@@ -163,74 +178,90 @@ struct TradeRoomSheetView: View {
     let peopleLabel = count == 1 ? "1 trader" : "\(count) traders"
     let lockTag = room.locked ? " · Locked" : ""
 
-    ScrollView(showsIndicators: false) {
-      VStack(alignment: .leading, spacing: 0) {
+    VStack(alignment: .leading, spacing: 0) {
+      VStack(alignment: .leading, spacing: 6) {
+        Text("Live room")
+          .font(FlareTypography.titleLarge)
+          .foregroundStyle(FlareColors.textPrimary)
+
         HStack(spacing: 8) {
           RoomLiveDotView(connected: room.connected)
           Text(room.connected ? "Connected · \(peopleLabel)\(lockTag)" : "Reconnecting…")
             .font(FlareTypography.bodyMedium)
             .foregroundStyle(FlareColors.textSecondary)
         }
+      }
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .padding(.horizontal, FlareSpacing.xxl)
+      .padding(.top, 28)
+      .padding(.bottom, 16)
 
-        roomCodeCard(room: room, inviteUrl: inviteUrl)
-          .padding(.top, 16)
+      ScrollView(showsIndicators: false) {
+        VStack(alignment: .leading, spacing: 0) {
+          roomCodeCard(room: room, inviteUrl: inviteUrl)
 
-        presenterSection(room: room)
-          .padding(.top, 14)
+          presenterSection(room: room)
+            .padding(.top, 12)
 
-        privacyAndNameSection(room: room)
-          .padding(.top, 12)
+          privacyAndNameSection(room: room)
+            .padding(.top, 22)
 
-        if room.isHost {
-          hostControlsSection(room: room)
-            .padding(.top, 14)
+          if room.isHost {
+            hostControlsSection(room: room)
+              .padding(.top, 22)
+          }
+
+          if room.audioDevices.count > 1 {
+            audioDevicesSection(room: room)
+              .padding(.top, 22)
+          }
+
+          if !room.participants.isEmpty {
+            participantsSection(room: room)
+              .padding(.top, 22)
+          }
+
+          if let voiceError = room.voiceError {
+            ActionNoticeView(message: voiceError, tone: .alert)
+              .padding(.top, 16)
+          }
+
+          if room.isHost {
+            FlareButton(
+              text: "Leave room",
+              action: {
+                onLeaveRoom()
+                onDismiss()
+              }, style: .outline
+            )
+            .padding(.top, 24)
+
+            FlareButton(
+              text: "End room for everyone",
+              action: {
+                onEndRoomForEveryone()
+                onDismiss()
+              }, style: .destructive
+            )
+            .padding(.top, 10)
+          } else {
+            FlareButton(
+              text: "Leave room",
+              action: {
+                onLeaveRoom()
+                onDismiss()
+              }, style: .destructive
+            )
+            .padding(.top, 24)
+          }
         }
-
-        if room.audioDevices.count > 1 {
-          audioDevicesSection(room: room)
-            .padding(.top, 14)
-        }
-
-        if !room.participants.isEmpty {
-          participantsSection(room: room)
-            .padding(.top, 18)
-        }
-
-        if let voiceError = room.voiceError {
-          ActionNoticeView(message: voiceError, tone: .alert)
-            .padding(.top, 14)
-        }
-
-        if room.isHost {
-          FlareButton(
-            text: "Leave room",
-            action: {
-              onLeaveRoom()
-              onDismiss()
-            }, style: .outline
-          )
-          .padding(.top, 22)
-
-          FlareButton(
-            text: "End room for everyone",
-            action: {
-              onEndRoomForEveryone()
-              onDismiss()
-            }, style: .destructive
-          )
-          .padding(.top, 10)
-        } else {
-          FlareButton(
-            text: "Leave room",
-            action: {
-              onLeaveRoom()
-              onDismiss()
-            }, style: .destructive
-          )
-          .padding(.top, 24)
-        }
+        .padding(.horizontal, FlareSpacing.xxl)
+        .padding(.top, 2)
+        .padding(.bottom, 32)
       }
     }
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    .background(FlareColors.surface)
     .task(id: copied) {
       guard copied else { return }
       try? await Task.sleep(for: .seconds(2))
@@ -299,11 +330,17 @@ struct TradeRoomSheetView: View {
       ? "You are presenting"
       : "\(participantDisplayLabel(presenter, fallbackId: room.presenterId)) presenting"
 
-    return HStack {
+    return HStack(spacing: 10) {
+      Image(systemName: "person.wave.2")
+        .font(.system(size: 13, weight: .medium))
+        .foregroundStyle(room.isPresenter ? FlareColors.positive : FlareColors.textSecondary)
+
       Text(label)
         .font(FlareTypography.bodySmall)
         .foregroundStyle(FlareColors.textSecondary)
+
       Spacer()
+
       HStack(spacing: 12) {
         if !room.isPresenter && !room.followingPresenter {
           Button("Follow", action: onFollowPresenter)
@@ -319,13 +356,21 @@ struct TradeRoomSheetView: View {
         }
       }
     }
+    .padding(.horizontal, 14)
+    .padding(.vertical, 10)
+    .background(FlareColors.elevated)
+    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+    .overlay(
+      RoundedRectangle(cornerRadius: 12, style: .continuous)
+        .stroke(FlareColors.borderSubtle, lineWidth: 1)
+    )
   }
 
   private func privacyAndNameSection(room: TradeRoomState) -> some View {
     let trimmedDraft = aliasDraft.trimmingCharacters(in: .whitespacesAndNewlines)
     let currentName = room.selfDisplayName ?? ""
 
-    return VStack(alignment: .leading, spacing: 8) {
+    return VStack(alignment: .leading, spacing: 10) {
       Text("Your name & privacy")
         .font(FlareTypography.labelSmall)
         .foregroundStyle(FlareColors.textTertiary)
@@ -349,46 +394,51 @@ struct TradeRoomSheetView: View {
       }
 
       if !isSpot && !isGuestMode {
-        SwitchRow(
-          title: "Share my position",
-          isOn: Binding(
-            get: { room.sharePosition },
-            set: { onSetSharePosition($0) }
-          )
-        )
-        if room.sharePosition {
-          SwitchRow(
-            title: "Hide position size",
+        VStack(spacing: 2) {
+          roomSwitchRow(
+            title: "Share my position",
             isOn: Binding(
-              get: { room.hidePositionSize },
-              set: { onSetHidePositionSize($0) }
+              get: { room.sharePosition },
+              set: { onSetSharePosition($0) }
             )
           )
+          if room.sharePosition {
+            roomSwitchRow(
+              title: "Hide position size",
+              isOn: Binding(
+                get: { room.hidePositionSize },
+                set: { onSetHidePositionSize($0) }
+              )
+            )
+          }
         }
+        .padding(.top, 2)
       }
     }
   }
 
   private func hostControlsSection(room: TradeRoomState) -> some View {
-    VStack(alignment: .leading, spacing: 6) {
+    VStack(alignment: .leading, spacing: 8) {
       Text("Host controls")
         .font(FlareTypography.labelSmall)
         .foregroundStyle(FlareColors.textTertiary)
 
-      SwitchRow(
-        title: "Host-only drawing",
-        isOn: Binding(
-          get: { room.hostOnlyDraw },
-          set: { onSetHostOnlyDraw($0) }
+      VStack(spacing: 2) {
+        roomSwitchRow(
+          title: "Host-only drawing",
+          isOn: Binding(
+            get: { room.hostOnlyDraw },
+            set: { onSetHostOnlyDraw($0) }
+          )
         )
-      )
-      SwitchRow(
-        title: "Lock room",
-        isOn: Binding(
-          get: { room.locked },
-          set: { onSetRoomLocked($0) }
+        roomSwitchRow(
+          title: "Lock room",
+          isOn: Binding(
+            get: { room.locked },
+            set: { onSetRoomLocked($0) }
+          )
         )
-      )
+      }
 
       if !room.drawings.isEmpty {
         FlareButton(
@@ -396,13 +446,23 @@ struct TradeRoomSheetView: View {
           action: onClearDrawings,
           style: .outline
         )
-        .padding(.top, 4)
+        .padding(.top, 8)
       }
     }
   }
 
+  private func roomSwitchRow(title: String, isOn: Binding<Bool>) -> some View {
+    Toggle(isOn: isOn) {
+      Text(title)
+        .font(FlareTypography.bodyMedium)
+        .foregroundStyle(FlareColors.textPrimary)
+    }
+    .tint(FlareColors.positive)
+    .padding(.vertical, 4)
+  }
+
   private func audioDevicesSection(room: TradeRoomState) -> some View {
-    VStack(alignment: .leading, spacing: 8) {
+    VStack(alignment: .leading, spacing: 10) {
       Text("Audio output")
         .font(FlareTypography.labelSmall)
         .foregroundStyle(FlareColors.textTertiary)
@@ -415,10 +475,10 @@ struct TradeRoomSheetView: View {
               onSelectAudioDevice(device.id)
             } label: {
               Text(device.label)
-                .font(FlareTypography.labelSmall)
+                .font(FlareTypography.labelMedium)
                 .foregroundStyle(selected ? FlareColors.textPrimary : FlareColors.textSecondary)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 6)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 8)
                 .background(selected ? FlareColors.elevated : FlareColors.surface)
                 .clipShape(Capsule())
                 .overlay(
@@ -431,12 +491,14 @@ struct TradeRoomSheetView: View {
             .buttonStyle(.flarePress)
           }
         }
+        .padding(.horizontal, 1)
+        .padding(.vertical, 2)
       }
     }
   }
 
   private func participantsSection(room: TradeRoomState) -> some View {
-    VStack(alignment: .leading, spacing: 10) {
+    VStack(alignment: .leading, spacing: 12) {
       Text("In room")
         .font(FlareTypography.labelSmall)
         .foregroundStyle(FlareColors.textTertiary)

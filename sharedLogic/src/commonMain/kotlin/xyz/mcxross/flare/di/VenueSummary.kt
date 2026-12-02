@@ -28,9 +28,20 @@ data class VenueSummary(
   val accountValueUsd: Double? = null,
   val ownerAddress: String? = null,
   val selectedSubaccount: String? = null,
+  val ownerBackupConfirmed: Boolean = true,
+  val tradingAccountOpened: Boolean = false,
+  val activeProfileId: String? = null,
+  val createdInApp: Boolean = false,
+  val ownerIsRecoveryPhrase: Boolean? = null,
 ) {
   val venueId: String
     get() = descriptor.id
+
+  /**
+   * True when this venue holds a locally generated wallet whose phrase hasn't been verified yet.
+   */
+  val backupPending: Boolean
+    get() = hasOwnerWallet && !ownerBackupConfirmed
 }
 
 /**
@@ -54,12 +65,15 @@ interface ReusablePhraseProvider {
    * Provisions a newly created or imported BIP-39 recovery phrase across all unconfigured sibling
    * venues so one Flare wallet derives Aptos (Decibel), HyperCore (Hyperliquid), and Solana
    * (Jupiter) keys atomically — without running sibling on-chain activation until traded on.
+   *
+   * Returns the display names of any sibling venues that failed to derive so callers can surface an
+   * explicit retry instead of silently leaving a venue unconfigured.
    */
   suspend fun provisionSiblingVenues(
     sourceVenueId: String,
     phrase: String,
     createdInApp: Boolean,
-  ) = Unit
+  ): List<String> = emptyList()
 }
 
 internal fun isLikelyRecoveryPhrase(raw: String): Boolean {

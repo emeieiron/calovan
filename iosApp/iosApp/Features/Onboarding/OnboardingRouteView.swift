@@ -7,10 +7,13 @@ struct OnboardingRouteView: View {
   var profileId: String? = nil
   var venueStatus: VenueSetupStatus = .notConfigured
   var hasMultipleVenues: Bool = false
+  var recoveryPhraseOnly: Bool = false
+  var importTopAccessory: AnyView? = nil
   var onOpenVenueSwitcher: (() -> Void)? = nil
   var onExplore: (() -> Void)? = nil
   let onCompleted: () -> Void
   var onBack: (() -> Void)? = nil
+  var onClose: (() -> Void)? = nil
 
   @StateObject private var holder: ScopedViewModelHolder<OnboardingViewModel>
   @State private var state = OnboardingUiState(
@@ -55,6 +58,7 @@ struct OnboardingRouteView: View {
     inApp: false,
     startedOver: false,
     reusablePhraseSources: [],
+    failedSiblingVenues: [],
     busy: false,
     error: nil
   )
@@ -67,20 +71,26 @@ struct OnboardingRouteView: View {
     profileId: String? = nil,
     venueStatus: VenueSetupStatus = .notConfigured,
     hasMultipleVenues: Bool = false,
+    recoveryPhraseOnly: Bool = false,
+    importTopAccessory: AnyView? = nil,
     onOpenVenueSwitcher: (() -> Void)? = nil,
     onExplore: (() -> Void)? = nil,
     onCompleted: @escaping () -> Void,
-    onBack: (() -> Void)? = nil
+    onBack: (() -> Void)? = nil,
+    onClose: (() -> Void)? = nil
   ) {
     self.runtime = runtime
     self.initialMode = initialMode
     self.profileId = profileId
     self.venueStatus = venueStatus
     self.hasMultipleVenues = hasMultipleVenues
+    self.recoveryPhraseOnly = recoveryPhraseOnly
+    self.importTopAccessory = importTopAccessory
     self.onOpenVenueSwitcher = onOpenVenueSwitcher
     self.onExplore = onExplore
     self.onCompleted = onCompleted
     self.onBack = onBack
+    self.onClose = onClose
     _holder = StateObject(
       wrappedValue: ScopedViewModelHolder(runtime: runtime) { $0.onboardingViewModel() })
   }
@@ -177,6 +187,8 @@ struct OnboardingRouteView: View {
     .onDisappear {
       holder.viewModel.onIntent(intent: OnboardingIntentClearSensitiveState.shared)
     }
+    .interactiveDismissDisabled(state.busy || pastReturn)
+    .animation(FlareMotion.enter(0.22), value: state.showsWelcome(initialMode: initialMode))
   }
 
   private var setupFlowView: some View {
@@ -195,6 +207,21 @@ struct OnboardingRouteView: View {
           .padding(.leading, 4)
           .accessibilityLabel("Back")
           Spacer()
+          if let closeAction = onClose ?? onBack, canGoBack {
+            Button {
+              holder.viewModel.onIntent(intent: OnboardingIntentClearSensitiveState.shared)
+              closeAction()
+            } label: {
+              Image(systemName: "xmark")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(FlareColors.textSecondary)
+                .frame(width: 32, height: 32)
+                .background(FlareColors.elevated, in: Circle())
+            }
+            .buttonStyle(.flarePress)
+            .padding(.trailing, 16)
+            .accessibilityLabel("Close")
+          }
         }
         SetupProgressMarkView(stage: stage)
           .frame(width: 28, height: 28)
@@ -215,6 +242,8 @@ struct OnboardingRouteView: View {
             state: state,
             venue: venue,
             credentialParser: runtime.credentialParser,
+            recoveryPhraseOnly: recoveryPhraseOnly,
+            topAccessory: importTopAccessory,
             onIntent: holder.viewModel.onIntent
           )
         case .showBackup:

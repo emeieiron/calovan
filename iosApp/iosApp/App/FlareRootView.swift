@@ -99,15 +99,37 @@ struct FlareRootView: View {
       }
     }
     .overlay(alignment: .bottomLeading) {
-      // Pushed pages bring their own bottom controls, so the dock steps aside for them.
-      if store.navigationPath.isEmpty {
+      // Pushed pages and Portfolio's inline setup steps bring their own bottom controls, so the
+      // portal dock steps aside cleanly for them.
+      let showPortalDock =
+        store.navigationPath.isEmpty
+        && !(store.selectedTab == .portfolio && store.isPortfolioInlineSetupActive)
+      if showPortalDock {
         FlarePortalDock(store: store)
           .transition(.opacity.combined(with: .scale(scale: 0.94, anchor: .bottomLeading)))
       }
     }
-    .animation(FlareMotion.enter(0.2), value: store.navigationPath.isEmpty)
+    .animation(
+      FlareMotion.enter(0.2),
+      value: store.navigationPath.isEmpty
+        && !(store.selectedTab == .portfolio && store.isPortfolioInlineSetupActive)
+    )
     .onChange(of: store.selectedTab) { _, tab in
       if tab == .portfolio { portfolioOpened = true }
+    }
+    .sheet(item: $store.presentedAccountSetup) { request in
+      OnboardingRouteView(
+        runtime: store.runtimeFor(venueId: request.venueId),
+        initialMode: request.mode,
+        profileId: request.profileId,
+        venueStatus: store.venueSummary(for: request.venueId)?.setupStatus ?? .notConfigured,
+        onCompleted: { store.dismissAccountSetup() },
+        onBack: { store.dismissAccountSetup() }
+      )
+      .presentationDetents([.large])
+      .presentationDragIndicator(.hidden)
+      .presentationCornerRadius(28)
+      .presentationBackground(FlareColors.canvas)
     }
   }
 

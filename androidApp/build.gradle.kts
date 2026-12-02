@@ -98,6 +98,12 @@ dependencies {
   implementation(libs.androidx.room3.runtime)
   implementation(libs.coil.compose)
   implementation(libs.kotlinx.coroutines.core)
+  // Keep kotlinx-datetime on the 0.6.x binary-compat artifact required by Cloudflare RealtimeKit
+  // (RtkLogger references kotlinx.datetime.Clock.System), preventing transitive upgrades (e.g.
+  // 0.8.0 from kaptos) from stripping the Clock$System shim at runtime.
+  implementation(libs.kotlinx.datetime) {
+    version { strictly(libs.versions.kotlinx.datetime.get()) }
+  }
   implementation(libs.gitlive.firebase.app)
   implementation(libs.gitlive.firebase.messaging)
   // Hands the shipped baseline profile to ART on installs that don't apply it themselves, like

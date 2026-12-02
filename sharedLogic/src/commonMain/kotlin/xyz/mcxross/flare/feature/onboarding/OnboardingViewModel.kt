@@ -85,7 +85,7 @@ class OnboardingViewModel(
       reusablePhrases = reusablePhrases,
       venueId = venue.id,
       venueDisplayName = venue.displayName,
-      isWalletOnly = { subflowMode.equals(WALLET_ONLY, ignoreCase = true) },
+      isWalletOnly = { isWalletOnlyMode(subflowMode) },
       onFinishWalletOnly = { finishWalletOnlyInternal(wallets) },
     )
 
@@ -225,14 +225,17 @@ class OnboardingViewModel(
       viewModelScope.launch {
         previousProfileId = preferences.values.first().activeProfileId
         when (mode.uppercase()) {
-          "CREATE" -> backupController.createOwner()
-          "IMPORT" -> show(OnboardingStep.IMPORT)
+          "CREATE",
+          WALLET_ONLY_CREATE -> backupController.createOwner()
+          "IMPORT",
+          WALLET_ONLY_IMPORT -> show(OnboardingStep.IMPORT)
           "SETUP",
           WALLET_ONLY -> {
             show(OnboardingStep.WELCOME)
             local.value = local.value.copy(startedOver = true)
           }
-          CONTINUE -> {
+          CONTINUE,
+          WALLET_ONLY_RESUME -> {
             profileId?.let { preferences.activateProfile(it) }
             setupController.prepareOwnerAccount()
           }

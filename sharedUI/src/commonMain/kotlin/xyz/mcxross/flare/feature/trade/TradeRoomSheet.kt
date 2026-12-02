@@ -6,9 +6,12 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -276,7 +279,14 @@ fun TradeRoomSheet(
           if (room.isPresenter) "You are presenting"
           else "${participantDisplayLabel(presenterParticipant, room.presenterId)} presenting"
         Row(
-          modifier = Modifier.fillMaxWidth().padding(top = 14.dp),
+          modifier =
+            Modifier.fillMaxWidth()
+              .padding(top = 12.dp)
+              .defaultMinSize(minHeight = 42.dp)
+              .clip(RoundedCornerShape(12.dp))
+              .background(FlareColors.Surface)
+              .border(1.dp, FlareColors.BorderSubtle, RoundedCornerShape(12.dp))
+              .padding(horizontal = 14.dp, vertical = 6.dp),
           verticalAlignment = Alignment.CenterVertically,
           horizontalArrangement = Arrangement.SpaceBetween,
         ) {
@@ -288,10 +298,20 @@ fun TradeRoomSheet(
           )
           Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             if (!room.isPresenter && !room.followingPresenter) {
-              TextButton(onClick = onFollowPresenter) { Text("Follow") }
+              TextButton(
+                onClick = onFollowPresenter,
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                modifier = Modifier.heightIn(min = 32.dp),
+              ) {
+                Text("Follow")
+              }
             }
             if (!room.isPresenter && (room.isHost || !room.hostOnlyDraw)) {
-              TextButton(onClick = { onSetPresenter(room.participantId) }) {
+              TextButton(
+                onClick = { onSetPresenter(room.participantId) },
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                modifier = Modifier.heightIn(min = 32.dp),
+              ) {
                 Text("Present")
               }
             }
@@ -300,8 +320,8 @@ fun TradeRoomSheet(
 
         // Alias & Position Privacy
         Column(
-          modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
-          verticalArrangement = Arrangement.spacedBy(8.dp),
+          modifier = Modifier.fillMaxWidth().padding(top = 22.dp),
+          verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
           Text(
             "Your name & privacy",
@@ -324,17 +344,19 @@ fun TradeRoomSheet(
             }
           }
           if (!isSpot) {
-            RoomSwitchRow(
-              title = "Share my position",
-              checked = room.sharePosition,
-              onCheckedChange = onSetSharePosition,
-            )
-            if (room.sharePosition) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
               RoomSwitchRow(
-                title = "Hide position size",
-                checked = room.hidePositionSize,
-                onCheckedChange = onSetHidePositionSize,
+                title = "Share my position",
+                checked = room.sharePosition,
+                onCheckedChange = onSetSharePosition,
               )
+              if (room.sharePosition) {
+                RoomSwitchRow(
+                  title = "Hide position size",
+                  checked = room.hidePositionSize,
+                  onCheckedChange = onSetHidePositionSize,
+                )
+              }
             }
           }
         }
@@ -342,29 +364,31 @@ fun TradeRoomSheet(
         // Host Moderation Controls
         if (room.isHost) {
           Column(
-            modifier = Modifier.fillMaxWidth().padding(top = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.fillMaxWidth().padding(top = 22.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
           ) {
             Text(
               "Host controls",
               color = FlareColors.TextTertiary,
               style = MaterialTheme.typography.labelSmall,
             )
-            RoomSwitchRow(
-              title = "Host-only drawing",
-              checked = room.hostOnlyDraw,
-              onCheckedChange = onSetHostOnlyDraw,
-            )
-            RoomSwitchRow(
-              title = "Lock room",
-              checked = room.locked,
-              onCheckedChange = onSetRoomLocked,
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+              RoomSwitchRow(
+                title = "Host-only drawing",
+                checked = room.hostOnlyDraw,
+                onCheckedChange = onSetHostOnlyDraw,
+              )
+              RoomSwitchRow(
+                title = "Lock room",
+                checked = room.locked,
+                onCheckedChange = onSetRoomLocked,
+              )
+            }
             if (room.drawings.isNotEmpty()) {
               FlareButton(
                 text = "Clear all drawings (${room.drawings.size})",
                 onClick = onClearDrawings,
-                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                 style = FlareButtonStyle.OUTLINE,
               )
             }
@@ -374,8 +398,8 @@ fun TradeRoomSheet(
         // Audio output selector when multiple routes (e.g. Speaker / Bluetooth) exist
         if (room.audioDevices.size > 1) {
           Column(
-            modifier = Modifier.fillMaxWidth().padding(top = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxWidth().padding(top = 22.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
           ) {
             Text(
               "Audio output",
@@ -395,12 +419,12 @@ fun TradeRoomSheet(
                         CircleShape,
                       )
                       .clickable { onSelectAudioDevice(device.id) }
-                      .padding(horizontal = 12.dp, vertical = 6.dp),
+                      .padding(horizontal = 14.dp, vertical = 8.dp),
                 ) {
                   Text(
                     device.label,
                     color = if (selected) FlareColors.TextPrimary else FlareColors.TextSecondary,
-                    style = MaterialTheme.typography.labelSmall,
+                    style = MaterialTheme.typography.labelMedium,
                   )
                 }
               }
@@ -410,8 +434,8 @@ fun TradeRoomSheet(
 
         if (room.participants.isNotEmpty()) {
           Column(
-            modifier = Modifier.fillMaxWidth().padding(top = 18.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.fillMaxWidth().padding(top = 22.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
           ) {
             Text(
               "In room",

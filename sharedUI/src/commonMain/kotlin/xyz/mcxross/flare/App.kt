@@ -10,6 +10,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
@@ -1151,16 +1152,29 @@ private fun FlareShell(
 
   /**
    * Intelligent venue-aware setup routing:
-   * - No wallet on this venue -> multichain wallet setup (derives all 3 chains, then continues
-   *   only into what this venue needs).
+   * - No wallet on this venue -> multichain wallet setup (derives all 3 chains, then continues only
+   *   into what this venue needs).
    * - Wallet exists (`NEEDS_SETUP`) -> jump directly to venue account completion (e.g. Decibel
    *   trading account + trading key).
    * - Wallet awaiting funds (`AWAITING_FUNDS`) -> open venue receive/deposit sheet.
    * - Ready -> open venue account details.
    */
   fun openSetupForVenue(targetVenueId: String) {
-    val summary =
-      venueSummaries.firstOrNull { it.venueId.equals(targetVenueId, ignoreCase = true) }
+    val hasConfirmedWallet = venueSummaries.any { it.hasWallet && !it.backupPending }
+    val pendingBackup = venueSummaries.firstOrNull { it.backupPending }
+    if (!hasConfirmedWallet && pendingBackup != null && pendingBackup.activeProfileId != null) {
+      navController.navigate(
+        AccountSetupDestination(
+          CONTINUE,
+          profileId = pendingBackup.activeProfileId,
+          venueId = pendingBackup.venueId,
+        ),
+      ) {
+        launchSingleTop = true
+      }
+      return
+    }
+    val summary = venueSummaries.firstOrNull { it.venueId.equals(targetVenueId, ignoreCase = true) }
     val status = summary?.setupStatus ?: VenueSetupStatus.NOT_CONFIGURED
     when (status) {
       VenueSetupStatus.READY -> {
@@ -1174,7 +1188,7 @@ private fun FlareShell(
         }
       }
       VenueSetupStatus.NEEDS_SETUP -> {
-        val profileId = activeProfileIdForVenue(targetVenueId)
+        val profileId = summary?.activeProfileId ?: activeProfileIdForVenue(targetVenueId)
         if (profileId != null) {
           navController.navigate(
             AccountSetupDestination(CONTINUE, profileId = profileId, venueId = targetVenueId),
@@ -1215,6 +1229,7 @@ private fun FlareShell(
   }
   var receiveRequested by remember { mutableStateOf(false) }
   var depositToTradingRequested by remember { mutableStateOf(false) }
+  var portfolioInlineSetupActive by remember { mutableStateOf(false) }
 
   fun finishSetupForVenue(targetVenueId: String): (SetupNeed) -> Unit = { need ->
     if (!isMultiVenue) {
@@ -1258,7 +1273,7 @@ private fun FlareShell(
     Scaffold(
       contentWindowInsets = WindowInsets.safeDrawing,
       bottomBar = {
-        if (!isDetailDestination)
+        if (!isDetailDestination && !(selectedIndex == 1 && portfolioInlineSetupActive))
           FlareBottomNavigation(
             items = navigationItems,
             selectedIndex = selectedIndex,
@@ -1279,10 +1294,18 @@ private fun FlareShell(
             if (targetState.destination.isDetailPage()) pagePushEnter() else EnterTransition.None
           },
           exitTransition = {
-            if (targetState.destination.isDetailPage()) pagePushExit() else ExitTransition.None
+            when {
+              targetState.destination.hasRoute<AccountSetupDestination>() -> ExitTransition.None
+              targetState.destination.isDetailPage() -> pagePushExit()
+              else -> ExitTransition.None
+            }
           },
           popEnterTransition = {
-            if (initialState.destination.isDetailPage()) pagePopEnter() else EnterTransition.None
+            when {
+              initialState.destination.hasRoute<AccountSetupDestination>() -> EnterTransition.None
+              initialState.destination.isDetailPage() -> pagePopEnter()
+              else -> EnterTransition.None
+            }
           },
           popExitTransition = {
             if (initialState.destination.isDetailPage()) pagePopExit() else ExitTransition.None
@@ -1300,6 +1323,8 @@ private fun FlareShell(
           composable<PortfolioDestination> {
             if (isMultiVenue) {
               UnifiedPortfolioScreen(
+                host = host,
+                venues = venues,
                 viewModel = unifiedPortfolioViewModel,
                 onOpenVenuePortfolio = { targetVenue, openDeposit ->
                   navController.navigate(VenuePortfolioDestination(targetVenue, openDeposit)) {
@@ -1312,12 +1337,12 @@ private fun FlareShell(
                   }
                 },
                 onOpenVenueSetup = { targetVenue -> openSetupForVenue(targetVenue) },
-                onOpenWalletSetup = { openWalletOnlySetup() },
                 onOpenPosition = { targetVenue, marketId ->
                   navController.navigate(PositionDestination(marketId, targetVenue)) {
                     launchSingleTop = true
                   }
                 },
+                onInlineSetupActiveChange = { active -> portfolioInlineSetupActive = active },
               )
             } else {
               PortfolioRoute(
@@ -1654,7 +1679,18 @@ private fun FlareShell(
               unifiedViewModel = if (isMultiVenue) unifiedSettingsViewModel else null,
             )
           }
-          composable<AccountSetupDestination> { backStackEntry ->
+          composable<AccountSetupDestination>(
+            enterTransition = {
+              slideInVertically(tween(280, easing = FastOutSlowInEasing)) { it } +
+                fadeIn(tween(200))
+            },
+            exitTransition = { ExitTransition.None },
+            popEnterTransition = { EnterTransition.None },
+            popExitTransition = {
+              slideOutVertically(tween(240, easing = FastOutSlowInEasing)) { it } +
+                fadeOut(tween(180))
+            },
+          ) { backStackEntry ->
             val setup = backStackEntry.toRoute<AccountSetupDestination>()
             val targetVenueId = setup.venueId ?: unifiedSettingsState.defaultVenueId
             val targetVenue = host.venueById(targetVenueId) ?: venues.first()

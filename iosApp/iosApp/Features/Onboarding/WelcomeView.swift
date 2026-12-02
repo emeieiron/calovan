@@ -18,14 +18,7 @@ struct WelcomeView: View {
   let onExplore: (() -> Void)?
   let onBack: (() -> Void)?
 
-  @Environment(\.accessibilityReduceMotion) private var reduceMotion
-  @State private var ignition: FlareIgnitionController
-  @State private var glideProgress: CGFloat
-  @State private var afterglowStrength: Double
-  @State private var revealProgress: Double
   @State private var showPhrasePicker = false
-
-  private let heroMarkSize: CGFloat = 96
 
   init(
     venue: VenueDescriptor,
@@ -42,7 +35,7 @@ struct WelcomeView: View {
     onImport: @escaping () -> Void,
     onOpenVenueSwitcher: (() -> Void)? = nil,
     onExplore: (() -> Void)? = nil,
-    onBack: (() -> Void)?
+    onBack: (() -> Void)? = nil
   ) {
     self.venue = venue
     self.venueStatus = venueStatus
@@ -59,175 +52,219 @@ struct WelcomeView: View {
     self.onOpenVenueSwitcher = onOpenVenueSwitcher
     self.onExplore = onExplore
     self.onBack = onBack
-    let initial = intro ? 0.0 : 1.0
-    _ignition = State(
-      initialValue: FlareIgnitionController(initial: intro ? 0 : FlareMarkMetrics.ignitionRest))
-    _glideProgress = State(initialValue: CGFloat(initial))
-    _afterglowStrength = State(initialValue: initial)
-    _revealProgress = State(initialValue: initial)
+  }
+
+  private var isVenueTargeted: Bool {
+    onBack != nil && !isMultichainWalletSetup
+  }
+
+  private var eyebrowText: String {
+    if isVenueTargeted {
+      return "SELF-CUSTODY · \(venue.displayName.uppercased())"
+    }
+    return "SELF-CUSTODY WALLET"
   }
 
   private var subtitle: String {
-    if onBack == nil || isMultichainWalletSetup {
-      return "Trade perps, spot, and predictions across venues\nfrom a wallet only you control."
-    } else if venue.setup.openTradingAccount {
+    if isVenueTargeted {
       return
-        "Trade \(venue.displayName) perps and spot with a\nsmart trading account only you control."
-    } else if venue.capabilities.predictions {
-      return
-        "Trade \(venue.displayName) perps, spot, and predictions\nfrom a wallet only you control."
-    } else {
-      return "Trade \(venue.displayName) perps and spot\nfrom a wallet only you control."
+        "One recovery phrase unlocks Decibel, Hyperliquid, and Jupiter — starting with \(venue.displayName)."
     }
+    return
+      "One recovery phrase generated on your device unlocks trading across every venue in Flare."
   }
 
   private var hasReusableSources: Bool {
     !reusablePhraseSources.isEmpty && onReusePhrase != nil
   }
 
-  private var venueDotColor: Color {
-    switch venueStatus {
-    case .ready: FlareColors.positive
-    case .awaitingFunds, .needsSetup: FlareColors.warning
-    case .notConfigured: FlareColors.textTertiary
-    }
+  private var venueRows: [(id: String, name: String, detail: String, accent: Color)] {
+    [
+      (
+        id: "decibel", name: "Decibel", detail: "Aptos · Perps & Spot", accent: FlareColors.positive
+      ),
+      (
+        id: "hyperliquid", name: "Hyperliquid", detail: "HyperCore · Perps & Spot",
+        accent: FlareColors.indicatorCyan
+      ),
+      (
+        id: "jupiter", name: "Jupiter", detail: "Solana · Perps & Predictions",
+        accent: FlareColors.indicatorOrange
+      ),
+    ]
   }
 
   var body: some View {
-    ZStack {
-      FlareColors.canvas.ignoresSafeArea()
+    VStack(spacing: 0) {
+      // Dedicated security modal header: quiet brand mark left, circular close button right.
+      HStack {
+        FlareMarkView(glow: { _ in FlareMarkMetrics.ignitionRest })
+          .frame(width: 24, height: 24)
+        Spacer()
+        if let onBack {
+          Button(action: onBack) {
+            Image(systemName: "xmark")
+              .font(.system(size: 13, weight: .semibold))
+              .foregroundStyle(FlareColors.textSecondary)
+              .frame(width: 32, height: 32)
+              .background(FlareColors.elevated, in: Circle())
+          }
+          .buttonStyle(.flarePress)
+          .disabled(busy)
+          .accessibilityLabel("Close")
+        }
+      }
+      .padding(.horizontal, 24)
+      .frame(height: 56)
 
       ScrollView(showsIndicators: false) {
         VStack(alignment: .leading, spacing: 0) {
-          HStack(spacing: 4) {
-            if let onBack {
-              Button(action: onBack) {
-                Image(systemName: "chevron.left")
-                  .font(.system(size: 18, weight: .medium))
-                  .foregroundStyle(FlareColors.textPrimary)
-                  .frame(width: 40, height: 40)
-              }
-              .buttonStyle(.flarePress)
-              .accessibilityLabel("Back")
-            }
-            Text("flare")
-              .font(FlareTypography.headlineSmall)
-              .foregroundStyle(FlareColors.textPrimary)
-            Spacer()
+          HStack(spacing: 6) {
+            Image(systemName: "lock.shield")
+              .font(.system(size: 12, weight: .semibold))
+              .foregroundStyle(FlareColors.positive)
+            Text(eyebrowText)
+              .font(FlareTypography.labelSmall)
+              .tracking(0.8)
+              .foregroundStyle(FlareColors.textTertiary)
           }
-          .frame(minHeight: 48)
-          .revealed(progress: revealProgress, order: 0)
+          .padding(.top, 16)
 
-          ZStack {
-            FlareAfterglowView(strength: afterglowStrength)
-              .frame(width: heroMarkSize * 2.8, height: heroMarkSize * 2.8)
-            let currentSize =
-              FlareMarkMetrics.splashMarkSize + (heroMarkSize - FlareMarkMetrics.splashMarkSize)
-              * glideProgress
-            FlareMarkView(glow: { ignition.levels[$0] })
-              .frame(width: currentSize, height: currentSize)
-          }
-          .frame(maxWidth: .infinity, minHeight: heroMarkSize * 2.4)
-
-          Text("A clearer way\nto trade.")
-            .font(FlareTypography.displaySmall)
+          Text("One wallet.\nEvery venue.")
+            .font(FlareTypography.headlineLarge)
             .foregroundStyle(FlareColors.textPrimary)
-            .revealed(progress: revealProgress, order: 1)
+            .padding(.top, 10)
 
           Text(subtitle)
-            .font(FlareTypography.bodyLarge)
+            .font(FlareTypography.bodyMedium)
             .foregroundStyle(FlareColors.textSecondary)
-            .padding(.top, 16)
-            .revealed(progress: revealProgress, order: 2)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.top, 10)
 
-          if onBack == nil, hasMultipleVenues, let onOpenVenueSwitcher {
-            Button {
-              FlareHaptics.impact(.light)
-              onOpenVenueSwitcher()
-            } label: {
-              HStack(spacing: 6) {
+          // Multichain coverage summary card — makes clear what one local key unlocks.
+          VStack(spacing: 0) {
+            ForEach(Array(venueRows.enumerated()), id: \.element.id) { index, row in
+              let highlighted =
+                isVenueTargeted && row.id.caseInsensitiveCompare(venue.id) == .orderedSame
+              HStack(spacing: 12) {
                 Circle()
-                  .fill(venueDotColor)
-                  .frame(width: 6, height: 6)
-                Text(venue.displayName)
-                  .font(FlareTypography.labelLarge)
+                  .fill(row.accent)
+                  .frame(width: 7, height: 7)
+
+                Text(row.name)
+                  .font(FlareTypography.titleSmall)
                   .foregroundStyle(FlareColors.textPrimary)
-                Image(systemName: "chevron.up.chevron.down")
-                  .font(.system(size: 10, weight: .semibold))
+
+                if highlighted {
+                  Text("Next")
+                    .font(FlareTypography.labelSmall)
+                    .foregroundStyle(FlareColors.positive)
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 2)
+                    .background(FlareColors.positiveMuted, in: Capsule())
+                }
+
+                Spacer(minLength: 8)
+
+                Text(row.detail)
+                  .font(FlareTypography.labelSmall)
                   .foregroundStyle(FlareColors.textSecondary)
+                  .lineLimit(1)
               }
-              .padding(.vertical, 8)
-              .contentShape(Rectangle())
+              .padding(.horizontal, 16)
+              .padding(.vertical, 15)
+
+              if index < venueRows.count - 1 {
+                Rectangle()
+                  .fill(FlareColors.borderSubtle)
+                  .frame(height: 1)
+                  .padding(.leading, 35)
+              }
             }
-            .buttonStyle(.flarePress)
-            .padding(.top, 6)
-            .revealed(progress: revealProgress, order: 2)
-            .accessibilityLabel("Venue \(venue.displayName)")
-            .accessibilityHint("Opens the venue switcher")
           }
+          .background(
+            FlareColors.surface,
+            in: RoundedRectangle(cornerRadius: 16, style: .continuous)
+          )
+          .overlay(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+              .stroke(FlareColors.borderSubtle, lineWidth: 1)
+          )
+          .padding(.top, 28)
+
+          HStack(alignment: .top, spacing: 8) {
+            Image(systemName: "checkmark.shield")
+              .font(.system(size: 13, weight: .medium))
+              .foregroundStyle(FlareColors.textTertiary)
+              .padding(.top, 1)
+            Text(
+              "Generated locally on this device. Only you hold your keys — Flare never sees your recovery phrase."
+            )
+            .font(FlareTypography.labelSmall)
+            .foregroundStyle(FlareColors.textTertiary)
+            .fixedSize(horizontal: false, vertical: true)
+          }
+          .padding(.top, 16)
 
           if let error, !error.isEmpty {
             ActionNoticeView(message: error, tone: .alert)
               .padding(.top, 16)
           }
-
-          Spacer(minLength: 32)
-
-          if hasReusableSources, let onReusePhrase {
-            let reuseLabel =
-              reusablePhraseSources.count == 1
-              ? "Use \(reusablePhraseSources[0].venueDisplayName) recovery phrase"
-              : "Use existing Flare phrase"
-            FlareButton(
-              text: reuseLabel,
-              action: {
-                if reusablePhraseSources.count == 1 {
-                  onReusePhrase(reusablePhraseSources[0])
-                } else {
-                  showPhrasePicker = true
-                }
-              },
-              enabled: !busy
-            )
-            .revealed(progress: revealProgress, order: 3)
-            .padding(.bottom, 12)
-          }
-
-          FlareButton(
-            text: "Create account",
-            action: onCreate,
-            style: hasReusableSources ? .outline : .primary,
-            enabled: !busy
-          )
-          .revealed(progress: revealProgress, order: 3)
-
-          FlareButton(
-            text: "Import account",
-            action: onImport,
-            style: .outline,
-            enabled: !busy
-          )
-          .padding(.top, 12)
-          .revealed(progress: revealProgress, order: 4)
-
-          if let onExplore {
-            Button(action: onExplore) {
-              Text("Explore markets")
-                .font(FlareTypography.labelLarge)
-                .foregroundStyle(FlareColors.textSecondary)
-                .frame(maxWidth: .infinity, minHeight: 44)
-            }
-            .buttonStyle(.flarePress)
-            .disabled(busy)
-            .padding(.top, 8)
-            .revealed(progress: revealProgress, order: 4)
-          }
         }
         .padding(.horizontal, 24)
-        .padding(.vertical, 16)
-        .frame(minHeight: UIScreen.main.bounds.height * 0.85, alignment: .bottom)
+        .padding(.bottom, 24)
       }
+
+      // Pinned bottom action dock for calm, thumb-friendly wallet creation or import.
+      VStack(spacing: 12) {
+        if hasReusableSources, let onReusePhrase {
+          let reuseLabel =
+            reusablePhraseSources.count == 1
+            ? "Use \(reusablePhraseSources[0].venueDisplayName) recovery phrase"
+            : "Use existing Flare phrase"
+          FlareButton(
+            text: reuseLabel,
+            action: {
+              if reusablePhraseSources.count == 1 {
+                onReusePhrase(reusablePhraseSources[0])
+              } else {
+                showPhrasePicker = true
+              }
+            },
+            enabled: !busy
+          )
+        }
+
+        FlareButton(
+          text: "Create wallet",
+          action: onCreate,
+          style: hasReusableSources ? .outline : .primary,
+          enabled: !busy
+        )
+
+        FlareButton(
+          text: "Import recovery phrase or key",
+          action: onImport,
+          style: .outline,
+          enabled: !busy
+        )
+
+        if let onExplore {
+          Button(action: onExplore) {
+            Text("Explore markets")
+              .font(FlareTypography.labelLarge)
+              .foregroundStyle(FlareColors.textSecondary)
+              .frame(maxWidth: .infinity, minHeight: 40)
+          }
+          .buttonStyle(.flarePress)
+          .disabled(busy)
+        }
+      }
+      .padding(.horizontal, 24)
+      .padding(.top, 12)
+      .padding(.bottom, 20)
     }
+    .background(FlareColors.canvas.ignoresSafeArea())
     .sheet(isPresented: $showPhrasePicker) {
       if let onReusePhrase {
         FlareSheetContainer(title: "Choose recovery phrase") {
@@ -281,63 +318,8 @@ struct WelcomeView: View {
         .presentationBackground(FlareColors.surface)
       }
     }
-    .task {
+    .onAppear {
       onIntroShown()
-      let play = intro && !reduceMotion
-      guard play else {
-        glideProgress = 1
-        ignition.snapTo(FlareMarkMetrics.ignitionRest)
-        afterglowStrength = 1
-        revealProgress = 1
-        return
-      }
-      await withTaskGroup(of: Void.self) { group in
-        group.addTask { @MainActor in
-          try? await Task.sleep(for: .milliseconds(120))
-          withAnimation(.timingCurve(0.05, 0.7, 0.1, 1.0, duration: 0.64)) {
-            glideProgress = 1
-          }
-        }
-        group.addTask { @MainActor in
-          try? await Task.sleep(for: .milliseconds(320))
-          await ignition.ignite(reduceMotion: false)
-        }
-        group.addTask { @MainActor in
-          try? await Task.sleep(for: .milliseconds(460))
-          withAnimation(.easeOut(duration: 0.90)) {
-            afterglowStrength = 1
-          }
-        }
-        group.addTask { @MainActor in
-          try? await Task.sleep(for: .milliseconds(560))
-          withAnimation(.linear(duration: 0.76)) {
-            revealProgress = 1
-          }
-        }
-      }
     }
-  }
-}
-
-private struct RevealedModifier: ViewModifier {
-  let progress: Double
-  let order: Int
-
-  private var eased: Double {
-    let start = Double(order) * 0.1
-    let local = max(0, min(1, (progress - start) / 0.5))
-    return 1 - pow(1 - local, 3)
-  }
-
-  func body(content: Content) -> some View {
-    content
-      .opacity(eased)
-      .offset(y: (1 - eased) * 14)
-  }
-}
-
-extension View {
-  fileprivate func revealed(progress: Double, order: Int) -> some View {
-    modifier(RevealedModifier(progress: progress, order: order))
   }
 }

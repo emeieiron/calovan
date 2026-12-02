@@ -72,21 +72,37 @@ val LocalCredentialParser =
   staticCompositionLocalOf<CredentialParser> { error("No CredentialParser provided") }
 
 @Composable
-internal fun ImportStep(state: OnboardingUiState, onIntent: (OnboardingIntent) -> Unit) {
+internal fun ImportStep(
+  state: OnboardingUiState,
+  onIntent: (OnboardingIntent) -> Unit,
+  recoveryPhraseOnly: Boolean = false,
+  topAccessory: (@Composable () -> Unit)? = null,
+) {
   ProtectFromScreenCapture()
+  val venue = LocalVenue.current
   val credentials = LocalCredentialParser.current
   val format = remember(state.input, credentials) { credentials.detect(state.input) }
   val words =
     remember(state.input) { state.input.trim().split(Whitespace).count(String::isNotEmpty) }
   val phraseAsTradingKey = state.apiImport && format == CredentialFormat.RECOVERY_PHRASE
+  val keyInPhraseOnlyMode = recoveryPhraseOnly && format == CredentialFormat.PRIVATE_KEY
   val ready =
-    format != CredentialFormat.UNKNOWN &&
-      !phraseAsTradingKey &&
-      (!state.apiImport || state.tradingAccountInput.isNotBlank()) &&
-      (!state.apiImport || state.tradingAccountCheck.usable)
+    if (recoveryPhraseOnly) {
+      format == CredentialFormat.RECOVERY_PHRASE
+    } else {
+      format != CredentialFormat.UNKNOWN &&
+        !phraseAsTradingKey &&
+        (!state.apiImport || state.tradingAccountInput.isNotBlank()) &&
+        (!state.apiImport || state.tradingAccountCheck.usable)
+    }
   StepLayout(
-    title = "Import your account",
-    subtitle = "Enter the recovery phrase or private key of the account you want to use.",
+    title = if (recoveryPhraseOnly) "Import recovery phrase" else "Import your account",
+    subtitle =
+      if (recoveryPhraseOnly) {
+        "Enter a 12 or 24-word recovery phrase to unlock Jupiter, Decibel, and Hyperliquid."
+      } else {
+        "Enter the recovery phrase or private key of the ${venue.displayName} account you want to use."
+      },
     actions = {
       SetupActions(state, onIntent) {
         FlareButton(
@@ -99,6 +115,9 @@ internal fun ImportStep(state: OnboardingUiState, onIntent: (OnboardingIntent) -
       }
     },
   ) {
+    if (topAccessory != null) {
+      Column(Modifier.padding(bottom = 16.dp)) { topAccessory() }
+    }
     val submit =
       KeyboardActions(
         onDone = { if (ready && !state.busy) onIntent(OnboardingIntent.ImportCredential) },
@@ -106,7 +125,10 @@ internal fun ImportStep(state: OnboardingUiState, onIntent: (OnboardingIntent) -
     SecretField(
       value = state.input,
       onValueChange = { onIntent(OnboardingIntent.ChangeInput(it)) },
-      recognized = format != CredentialFormat.UNKNOWN && !phraseAsTradingKey,
+      recognized =
+        if (recoveryPhraseOnly) format == CredentialFormat.RECOVERY_PHRASE
+        else format != CredentialFormat.UNKNOWN && !phraseAsTradingKey,
+      recoveryPhraseOnly = recoveryPhraseOnly,
       enabled = !state.busy,
       imeAction = if (state.apiImport) ImeAction.Next else ImeAction.Done,
       keyboardActions = submit,
@@ -114,16 +136,34 @@ internal fun ImportStep(state: OnboardingUiState, onIntent: (OnboardingIntent) -
     CredentialHint(
       when {
         state.input.isBlank() -> null
+        keyInPhraseOnlyMode ->
+          Hint(
+            "Switch to Venue key above to import a single-chain private key.",
+            HintTone.ALERT,
+          )
         phraseAsTradingKey ->
           Hint("A trading key is a private key, not a recovery phrase.", HintTone.ALERT)
         format == CredentialFormat.RECOVERY_PHRASE ->
-          Hint("$words-word recovery phrase", HintTone.RECOGNIZED)
+          Hint(
+            if (recoveryPhraseOnly) "$words-word recovery phrase · All 3 venues"
+            else "$words-word recovery phrase",
+            HintTone.RECOGNIZED,
+          )
         format == CredentialFormat.PRIVATE_KEY -> Hint("Private key", HintTone.RECOGNIZED)
-        else -> Hint("Enter 12 or 24 words, or a private key.", HintTone.NEUTRAL)
+        else ->
+          Hint(
+            if (recoveryPhraseOnly) "Enter your 12 or 24-word recovery phrase."
+            else "Enter 12 or 24 words, or a private key.",
+            HintTone.NEUTRAL,
+          )
       },
     )
-    val tradingKeys = LocalVenue.current.setup.enableTrading
-    AnimatedVisibility(tradingKeys && (format == CredentialFormat.PRIVATE_KEY || state.apiImport)) {
+    val tradingKeys = venue.setup.enableTrading
+    AnimatedVisibility(
+      !recoveryPhraseOnly &&
+        tradingKeys &&
+        (format == CredentialFormat.PRIVATE_KEY || state.apiImport),
+    ) {
       Column(Modifier.padding(top = 20.dp)) {
         FlareSegmentedControl(
           listOf(false, true),
@@ -191,6 +231,7 @@ private fun SecretField(
   value: String,
   onValueChange: (String) -> Unit,
   recognized: Boolean,
+  recoveryPhraseOnly: Boolean,
   enabled: Boolean,
   imeAction: ImeAction,
   keyboardActions: KeyboardActions,
@@ -246,7 +287,7 @@ private fun SecretField(
           verticalAlignment = Alignment.CenterVertically,
         ) {
           Text(
-            "Recovery phrase or private key",
+            if (recoveryPhraseOnly) "Recovery phrase" else "Recovery phrase or private key",
             Modifier.weight(1f),
             style = MaterialTheme.typography.labelSmall,
             color = FlareColors.TextTertiary,
@@ -286,7 +327,7 @@ private fun SecretField(
         Box {
           if (value.isEmpty()) {
             Text(
-              "12 or 24 words, or a private key",
+              if (recoveryPhraseOnly) "12 or 24 words" else "12 or 24 words, or a private key",
               style = style,
               color = FlareColors.TextDisabled,
             )

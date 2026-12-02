@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
@@ -78,9 +79,13 @@ import xyz.mcxross.flare.venue.VenueChain
 fun OnboardingRoute(
   onCompleted: () -> Unit,
   onBack: (() -> Unit)? = null,
+  onClose: (() -> Unit)? = null,
   initialMode: String? = null,
   profileId: String? = null,
   onExplore: (() -> Unit)? = null,
+  recoveryPhraseOnly: Boolean = false,
+  applySafeDrawingPadding: Boolean = true,
+  importTopAccessory: (@Composable () -> Unit)? = null,
   modifier: Modifier = Modifier,
   viewModel: OnboardingViewModel = koinViewModel(),
 ) {
@@ -108,8 +113,12 @@ fun OnboardingRoute(
     state = state,
     onIntent = viewModel::onIntent,
     onBack = onBack,
+    onClose = onClose,
     initialMode = initialMode,
     onExplore = onExplore,
+    recoveryPhraseOnly = recoveryPhraseOnly,
+    applySafeDrawingPadding = applySafeDrawingPadding,
+    importTopAccessory = importTopAccessory,
     modifier = modifier,
   )
 }
@@ -119,8 +128,12 @@ fun OnboardingScreen(
   state: OnboardingUiState,
   onIntent: (OnboardingIntent) -> Unit,
   onBack: (() -> Unit)? = null,
+  onClose: (() -> Unit)? = null,
   initialMode: String? = null,
   onExplore: (() -> Unit)? = null,
+  recoveryPhraseOnly: Boolean = false,
+  applySafeDrawingPadding: Boolean = true,
+  importTopAccessory: (@Composable () -> Unit)? = null,
   modifier: Modifier = Modifier,
 ) {
   // The welcome intro plays once per launch, not again when someone steps back to it.
@@ -154,7 +167,7 @@ fun OnboardingScreen(
         busy = state.busy,
         onCreate = { onIntent(OnboardingIntent.CreateOwner) },
         onImport = { onIntent(OnboardingIntent.ShowImport) },
-        onBack = onBack,
+        onBack = onClose ?: onBack,
         isMultichainWalletSetup = initialMode == WALLET_ONLY,
         reusablePhraseSources = state.reusablePhraseSources,
         onReusePhrase = { onIntent(OnboardingIntent.ReuseExistingPhrase(it)) },
@@ -162,7 +175,22 @@ fun OnboardingScreen(
         error = state.error,
       )
     } else {
-      SetupFlow(state, onIntent, goBack)
+      val closeAction = onClose ?: onBack
+      SetupFlow(
+        state = state,
+        onIntent = onIntent,
+        goBack = goBack,
+        onClose =
+          closeAction?.let { action ->
+            {
+              onIntent(OnboardingIntent.ClearSensitiveState)
+              action()
+            }
+          },
+        recoveryPhraseOnly = recoveryPhraseOnly,
+        applySafeDrawingPadding = applySafeDrawingPadding,
+        importTopAccessory = importTopAccessory,
+      )
     }
   }
 }
@@ -172,8 +200,16 @@ private fun SetupFlow(
   state: OnboardingUiState,
   onIntent: (OnboardingIntent) -> Unit,
   goBack: () -> Unit,
+  onClose: (() -> Unit)? = null,
+  recoveryPhraseOnly: Boolean = false,
+  applySafeDrawingPadding: Boolean = true,
+  importTopAccessory: (@Composable () -> Unit)? = null,
 ) {
-  Column(Modifier.fillMaxSize().background(FlareColors.Canvas).safeDrawingPadding()) {
+  val containerModifier =
+    Modifier.fillMaxSize().background(FlareColors.Canvas).let {
+      if (applySafeDrawingPadding) it.safeDrawingPadding() else it
+    }
+  Column(containerModifier) {
     Box(Modifier.fillMaxWidth().height(56.dp)) {
       val canGoBack = !state.busy && !state.pastReturn
       IconButton(
@@ -190,6 +226,25 @@ private fun SetupFlow(
         )
       }
       SetupProgress(state.stage, Modifier.align(Alignment.Center).size(28.dp))
+      if (onClose != null && canGoBack) {
+        Box(
+          Modifier.align(Alignment.CenterEnd)
+            .padding(end = 16.dp)
+            .size(32.dp)
+            .clip(CircleShape)
+            .background(FlareColors.Elevated)
+            .clickable(role = Role.Button, onClickLabel = "Close", onClick = onClose)
+            .semantics { contentDescription = "Close" },
+          contentAlignment = Alignment.Center,
+        ) {
+          Icon(
+            FlareIcons.Close,
+            contentDescription = null,
+            modifier = Modifier.size(16.dp),
+            tint = FlareColors.TextSecondary,
+          )
+        }
+      }
     }
     FlarePageTransition(state.step, depth = { it.order }, modifier = Modifier.weight(1f)) { step ->
       when (step) {
@@ -198,7 +253,13 @@ private fun SetupFlow(
           Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
           }
-        OnboardingStep.IMPORT -> ImportStep(state, onIntent)
+        OnboardingStep.IMPORT ->
+          ImportStep(
+            state = state,
+            onIntent = onIntent,
+            recoveryPhraseOnly = recoveryPhraseOnly,
+            topAccessory = importTopAccessory,
+          )
         OnboardingStep.SHOW_BACKUP -> BackupStep(state, onIntent)
         OnboardingStep.CONFIRM_BACKUP -> ConfirmBackupStep(state, onIntent)
         OnboardingStep.SUBACCOUNT -> SubaccountStep(state, onIntent)

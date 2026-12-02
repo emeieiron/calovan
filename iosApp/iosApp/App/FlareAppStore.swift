@@ -18,6 +18,11 @@ final class FlareAppStore {
   var introPlayedThisSession: Bool = false
   var selectedTab: FlareTab = .markets
   var paths: [FlareTab: [FlareRoute]] = [:]
+  /// Active full-height security modal for wallet creation, import, or venue activation.
+  var presentedAccountSetup: AccountSetupPresentation? = nil
+  /// True while Portfolio is driving an inline wallet setup/backup/activation step, so the
+  /// floating portal dock steps aside cleanly without overlapping primary buttons or secrets.
+  var isPortfolioInlineSetupActive: Bool = false
   var pendingInvite: RoomInvite? = nil
   var guestRoomInvite: RoomInvite? = nil
   var guestMarketAddress: String? = nil
@@ -66,7 +71,12 @@ final class FlareAppStore {
         hasOwnerWallet: false,
         accountValueUsd: nil,
         ownerAddress: nil,
-        selectedSubaccount: nil
+        selectedSubaccount: nil,
+        ownerBackupConfirmed: true,
+        tradingAccountOpened: false,
+        activeProfileId: nil,
+        createdInApp: false,
+        ownerIsRecoveryPhrase: nil
       )
     }
   }
@@ -269,7 +279,15 @@ final class FlareAppStore {
   func openAccountSetup(venueId: String? = nil, mode: String, profileId: String? = nil) {
     let targetVenue = venueId ?? defaultVenueId
     _ = focusVenue(targetVenue)
-    navigationPath.append(.accountSetup(venueId: targetVenue, mode: mode, profileId: profileId))
+    presentedAccountSetup = AccountSetupPresentation(
+      venueId: targetVenue,
+      mode: mode,
+      profileId: profileId
+    )
+  }
+
+  func dismissAccountSetup() {
+    presentedAccountSetup = nil
   }
 
   /// Intelligent context-aware setup router:
@@ -281,6 +299,20 @@ final class FlareAppStore {
   ///   and jumps straight to `targetVenue`'s activation step (e.g. Decibel "Open trading account").
   /// - Waiting for funds (`AWAITING_FUNDS`): opens Receive directly for `targetVenue`.
   func openSetupForVenue(_ venueId: String? = nil) {
+    // If a locally created wallet still has an unverified backup, resume it instead of creating a
+    // second wallet profile.
+    let hasConfirmedWallet = resolvedVenueSummaries.contains { $0.hasWallet && !$0.backupPending }
+    if !hasConfirmedWallet,
+      let pending = resolvedVenueSummaries.first(where: { $0.backupPending }),
+      let pendingProfileId = pending.activeProfileId
+    {
+      openAccountSetup(
+        venueId: pending.venueId,
+        mode: OnboardingContractKt.CONTINUE,
+        profileId: pendingProfileId
+      )
+      return
+    }
     let targetVenue = venueId ?? defaultVenueId
     let summary = venueSummary(for: targetVenue)
     let targetRuntime = runtimeFor(venueId: targetVenue)
@@ -288,7 +320,8 @@ final class FlareAppStore {
     case .notConfigured, nil:
       openAccountSetup(venueId: targetVenue, mode: OnboardingContractKt.SETUP)
     case .needsSetup:
-      if let profileId = targetRuntime.shellState.value.activeProfileId {
+      if let profileId = summary?.activeProfileId ?? targetRuntime.shellState.value.activeProfileId
+      {
         openAccountSetup(
           venueId: targetVenue,
           mode: OnboardingContractKt.CONTINUE,
