@@ -87,6 +87,7 @@ class FlareApplication :
     appScope.launch {
       isForeground.collectLatest { active ->
         if (active) {
+          launch { host.warmAssetCatalog() }
           runCatching { host.unifiedMarketsRepository.refresh() }
           host.unifiedMarketsRepository.connectLive()
         }

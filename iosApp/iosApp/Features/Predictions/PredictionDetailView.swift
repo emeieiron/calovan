@@ -6,24 +6,28 @@ struct PredictionDetailView: View {
   let eventId: String
   let marketId: String?
   let onBack: () -> Void
+  let onOpenSetup: () -> Void
   let onFinishSetup: (SetupNeed) -> Void
 
   @StateObject private var holder: ScopedViewModelHolder<PredictionDetailViewModel>
   @State private var state: PredictionDetailUiState
   @State private var rulesExpanded = false
   @State private var showAllOutcomes = false
+  @State private var pendingAfterSheet: (() -> Void)? = nil
 
   init(
     runtime: IosFlareRuntime,
     eventId: String,
     marketId: String?,
     onBack: @escaping () -> Void,
+    onOpenSetup: @escaping () -> Void,
     onFinishSetup: @escaping (SetupNeed) -> Void
   ) {
     self.runtime = runtime
     self.eventId = eventId
     self.marketId = marketId
     self.onBack = onBack
+    self.onOpenSetup = onOpenSetup
     self.onFinishSetup = onFinishSetup
     _holder = StateObject(
       wrappedValue: ScopedViewModelHolder(runtime: runtime) { owner in
@@ -42,6 +46,7 @@ struct PredictionDetailView: View {
         error: nil,
         capabilities: VenueCapabilities.companion.All,
         setupNeed: nil,
+        hasWallet: true,
         availableUsd: 0,
         balanceKnown: false,
         sheetOpen: false,
@@ -123,12 +128,19 @@ struct PredictionDetailView: View {
             holder.viewModel.onIntent(intent: PredictionDetailIntentCloseTradeSheet.shared)
           }
         }
-      )
+      ),
+      onDismiss: {
+        if let action = pendingAfterSheet {
+          pendingAfterSheet = nil
+          action()
+        }
+      }
     ) {
       PredictionTradeSheetView(
         state: state,
         onIntent: holder.viewModel.onIntent,
-        onFinishSetup: onFinishSetup
+        onOpenSetup: { pendingAfterSheet = onOpenSetup },
+        onFinishSetup: { need in pendingAfterSheet = { onFinishSetup(need) } }
       )
       .presentationDetents([.medium, .large])
     }

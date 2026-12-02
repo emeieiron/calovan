@@ -24,6 +24,8 @@ data class FlareAppState(
   /** Global maximum market-order slippage in basis points synced across all venues. */
   val globalSlippageBps: Int = DEFAULT_GLOBAL_SLIPPAGE_BPS,
   val browsingAllowed: Boolean = false,
+  /** True after the first-install motion intro has revealed Markets once on this device. */
+  val hasSeenIntro: Boolean = false,
   val jevKeyConfigured: Boolean = false,
   val useJevConfluence: Boolean = false,
 ) {
@@ -76,6 +78,7 @@ class AppStatePreferences(private val dataStore: DataStore<Preferences>) {
           favoriteCanonicalIds = favorites,
           globalSlippageBps = slippage,
           browsingAllowed = preferences[BrowsingAllowedKey] ?: false,
+          hasSeenIntro = preferences[HasSeenIntroKey] ?: false,
           jevKeyConfigured = preferences[JevKeyConfiguredKey] ?: false,
           useJevConfluence = preferences[UseJevConfluenceKey] ?: false,
         )
@@ -177,6 +180,10 @@ class AppStatePreferences(private val dataStore: DataStore<Preferences>) {
     dataStore.edit { it[BrowsingAllowedKey] = allowed }
   }
 
+  suspend fun setHasSeenIntro(seen: Boolean) {
+    dataStore.edit { it[HasSeenIntroKey] = seen }
+  }
+
   suspend fun setJevKeyConfigured(configured: Boolean) {
     dataStore.edit {
       it[JevKeyConfiguredKey] = configured
@@ -207,6 +214,7 @@ class AppStatePreferences(private val dataStore: DataStore<Preferences>) {
     val FavoriteCanonicalIdsKey = stringPreferencesKey("favorite_canonical_ids")
     val GlobalSlippageBpsKey = intPreferencesKey("global_slippage_bps")
     val BrowsingAllowedKey = booleanPreferencesKey("browsing_allowed")
+    val HasSeenIntroKey = booleanPreferencesKey("has_seen_intro")
     val JevKeyConfiguredKey = booleanPreferencesKey("jev_key_configured")
     val UseJevConfluenceKey = booleanPreferencesKey("use_jev_confluence")
     val CachedUnifiedMarketsKey = stringPreferencesKey("cached_unified_markets_v1")

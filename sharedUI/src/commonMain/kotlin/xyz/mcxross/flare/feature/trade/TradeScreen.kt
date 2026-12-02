@@ -848,9 +848,10 @@ fun TradeScreen(
           state.capabilities.unavailableReason(ActionKind.TWAP)?.takeIf {
             state.orderType == OrderType.TWAP && stage == TradeStage.EDIT
           }
-        // A wallet that left setup for later is shown the way to finish it instead of a ticket.
-        val setupNeed =
-          state.setupNeed?.takeIf { stage == TradeStage.MARKET && actionsUnavailable == it.reason }
+        // A wallet that isn't ready for this venue lets the user compose freely, then routes to
+        // intelligent venue setup the moment they tap "Review order".
+        val setupNeed = state.setupNeed?.takeIf { actionsUnavailable == it.reason }
+        val needsAccountSetup = setupNeed != null || state.tradingKeyAddress == null
         val finishSetup = LocalFinishSetup.current
         val enabled =
           if (stage == TradeStage.REVIEW && state.orderFeesNeedRetry)
@@ -859,8 +860,20 @@ fun TradeScreen(
             when (stage) {
               TradeStage.MARKET ->
                 if (isGuestMode) true
-                else !state.orderBusy && (actionsUnavailable == null || setupNeed != null)
+                else needsAccountSetup || (!state.orderBusy && actionsUnavailable == null)
               TradeStage.RESULT -> !state.orderBusy
+              TradeStage.EDIT ->
+                if (needsAccountSetup) {
+                  !state.orderBusy && twapUnavailable == null
+                } else {
+                  state.tradingEnabled &&
+                    inputError == null &&
+                    state.sizeInput.isNotBlank() &&
+                    twapUnavailable == null &&
+                    !state.orderBusy &&
+                    !state.feeReviewLoading &&
+                    (state.orderType != OrderType.LIMIT || state.limitPriceInput.isNotBlank())
+                }
               else ->
                 state.tradingEnabled &&
                   inputError == null &&
@@ -871,7 +884,7 @@ fun TradeScreen(
                   (state.orderType != OrderType.LIMIT || state.limitPriceInput.isNotBlank())
             }
         // Once the order settles its fee is reviewed quietly, so the review opens with it ready.
-        val prefetch = stage == TradeStage.EDIT && enabled
+        val prefetch = stage == TradeStage.EDIT && enabled && !needsAccountSetup
         LaunchedEffect(
           prefetch,
           side,
@@ -893,7 +906,9 @@ fun TradeScreen(
           HorizontalDivider(color = FlareColors.BorderSubtle)
           val notice =
             if (isGuestMode && stage == TradeStage.MARKET) null
-            else if (stage == TradeStage.MARKET) actionsUnavailable else twapUnavailable
+            else if (stage == TradeStage.MARKET) {
+              if (needsAccountSetup) null else actionsUnavailable
+            } else twapUnavailable
           if (notice != null) {
             Text(
               notice,
@@ -907,7 +922,7 @@ fun TradeScreen(
               TradeStage.MARKET ->
                 when {
                   isGuestMode -> "Set up wallet to trade"
-                  else -> setupNeed?.actionLabel ?: "Trade ${quote.market.symbol}"
+                  else -> "Trade ${quote.market.symbol}"
                 }
               TradeStage.EDIT -> "Review order"
               TradeStage.REVIEW ->
@@ -925,13 +940,17 @@ fun TradeScreen(
               TradeStage.MARKET ->
                 when {
                   isGuestMode -> onOpenSetup()
-                  setupNeed != null -> finishSetup(setupNeed)
-                  state.tradingKeyAddress == null -> onOpenSetup()
                   else -> trading = true
                 }
               TradeStage.EDIT -> {
-                reviewing = true
-                onIntent(TradeIntent.PrepareOrderFees(side))
+                if (setupNeed != null) {
+                  finishSetup(setupNeed)
+                } else if (state.tradingKeyAddress == null) {
+                  onOpenSetup()
+                } else {
+                  reviewing = true
+                  onIntent(TradeIntent.PrepareOrderFees(side))
+                }
               }
               TradeStage.REVIEW ->
                 onIntent(

@@ -8,6 +8,7 @@ import UIKit
 struct PredictionBetSheet: View {
   let runtime: IosFlareRuntime
   let target: PredictionBetTarget
+  let onOpenSetup: () -> Void
   let onFinishSetup: (SetupNeed) -> Void
   let onClose: () -> Void
   var onPlaced: ((Double) -> Void)? = nil
@@ -102,7 +103,7 @@ struct PredictionBetSheet: View {
 
     Spacer(minLength: 14)
 
-    if let notice = notice(state: state, market: market) {
+    if !state.needsSetup, let notice = notice(state: state, market: market) {
       Text(notice.text)
         .font(FlareTypography.bodySmall)
         .foregroundStyle(notice.alert ? FlareColors.negative : FlareColors.textSecondary)
@@ -111,21 +112,23 @@ struct PredictionBetSheet: View {
         .padding(.bottom, 10)
     }
 
-    if let need = state.setupNeed {
-      FlareButton(text: need.actionLabel, action: { onFinishSetup(need) })
-    } else {
-      SlideToConfirm(
-        label: "Slide to buy \(isYes ? "Yes" : "No")",
-        tint: tint,
-        onTint: isYes ? Color.black : Color.white,
-        enabled: state.canSubmit,
-        working: state.submitting,
-        onConfirm: {
-          stakeFocused = false
+    SlideToConfirm(
+      label: "Slide to buy \(isYes ? "Yes" : "No")",
+      tint: tint,
+      onTint: isYes ? Color.black : Color.white,
+      enabled: state.needsSetup ? (!state.submitting && state.canTradeSelectedMarket) : state.canSubmit,
+      working: state.submitting,
+      onConfirm: {
+        stakeFocused = false
+        if let need = state.setupNeed {
+          onFinishSetup(need)
+        } else if !state.hasWallet {
+          onOpenSetup()
+        } else {
           vm?.onIntent(intent: PredictionDetailIntentSubmitOrder.shared)
         }
-      )
-    }
+      }
+    )
 
     Text(
       "\(PredictionModelsKt.formatPredictionCents(priceUsd: state.sharePriceUsd)) a share · each pays $1 if \(isYes ? "Yes" : "No")"

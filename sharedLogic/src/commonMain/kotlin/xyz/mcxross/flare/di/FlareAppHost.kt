@@ -17,11 +17,13 @@ import xyz.mcxross.flare.core.FlareRuntimeConfig
 import xyz.mcxross.flare.core.runSuspendCatching
 import xyz.mcxross.flare.data.AccountRepository
 import xyz.mcxross.flare.data.AccountSnapshot
+import xyz.mcxross.flare.data.AssetCatalogRepository
 import xyz.mcxross.flare.data.MarketQuote
 import xyz.mcxross.flare.data.MarketsRepository
 import xyz.mcxross.flare.data.PriceAlertMonitor
 import xyz.mcxross.flare.data.UnifiedMarketsClient
 import xyz.mcxross.flare.data.UnifiedMarketsRepository
+import xyz.mcxross.flare.data.WalletRepository
 import xyz.mcxross.flare.feature.auto.AutoTradingRuntime
 import xyz.mcxross.flare.feature.trade.ActiveRoomController
 import xyz.mcxross.flare.feature.trade.RoomMetaDto
@@ -89,6 +91,12 @@ class FlareAppHost(
 
       override suspend fun readPhrase(source: ReusablePhraseSource, prompt: VaultPrompt): String =
         readReusablePhrase(source, prompt)
+
+      override suspend fun provisionSiblingVenues(
+        sourceVenueId: String,
+        phrase: String,
+        createdInApp: Boolean,
+      ) = provisionMultichainSiblingWallets(sourceVenueId, phrase, createdInApp)
     }
 
   val registry: VenueContainerRegistry =
@@ -197,6 +205,14 @@ class FlareAppHost(
     appStatePreferences?.setGlobalSlippageBps(slippageBps)
     for (venue in venues) {
       runSuspendCatching { venuePreferences(venue).setSlippageBps(slippageBps) }
+    }
+  }
+
+  /** Silently refreshes the shared full-color asset icon catalog on the primary venue container. */
+  suspend fun warmAssetCatalog() {
+    val primary = venues.firstOrNull() ?: return
+    runSuspendCatching {
+      containerFor(primary).koinApplication.koin.getOrNull<AssetCatalogRepository>()?.refresh()
     }
   }
 
@@ -424,6 +440,56 @@ class FlareAppHost(
       }
     }
     return result
+  }
+
+  private suspend fun provisionMultichainSiblingWallets(
+    sourceVenueId: String,
+    phrase: String,
+    createdInApp: Boolean,
+  ) {
+    val cleanPhrase = phrase.trim()
+    if (!isLikelyRecoveryPhrase(cleanPhrase)) return
+
+    for (sibling in venues) {
+      if (sibling.descriptor.id.equals(sourceVenueId, ignoreCase = true)) continue
+      runSuspendCatching {
+        val prefs = venuePreferences(sibling)
+        val existing = prefs.values.first()
+        if (existing.profiles.any { it.ownerAddress != null }) return@runSuspendCatching
+
+        val container = peekContainer(sibling)
+        val wallets = container.koinApplication.koin.get<WalletRepository>()
+        val address =
+          wallets.importOwner(
+            phrase = cleanPhrase,
+            prompt =
+              VaultPrompt(
+                title = "Set up ${sibling.descriptor.displayName}",
+                subtitle = "Confirm your identity",
+                requireFreshAuthorization = false,
+              ),
+          )
+        if (createdInApp) {
+          prefs.setCreatedInApp(true)
+        }
+        val setup = sibling.descriptor.setup
+        when {
+          !setup.openTradingAccount && !setup.enableTrading && !setup.tradingAccounts -> {
+            // Direct-sign chains (e.g. Solana/Jupiter) are immediately ready once derived.
+            prefs.setSelectedSubaccount(address)
+            prefs.setOnboardingComplete(true)
+          }
+          setup.enableTrading && !setup.openTradingAccount && !setup.tradingAccounts -> {
+            // Deposit-gated chains (e.g. Hyperliquid) await first deposit before ApproveAgent.
+            prefs.setSelectedSubaccount(address)
+            prefs.deferSetup()
+          }
+          else -> {
+            // Smart trading-account chains (e.g. Decibel) stay NEEDS_SETUP until traded on.
+          }
+        }
+      }
+    }
   }
 
   private suspend fun readReusablePhrase(

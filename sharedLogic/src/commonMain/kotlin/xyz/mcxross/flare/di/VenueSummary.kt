@@ -44,11 +44,22 @@ data class ReusablePhraseSource(
   val ownerAddress: String,
 )
 
-/** Cross-venue provider bound in each venue's Koin container for opt-in phrase reuse. */
+/** Cross-venue provider bound in each venue's Koin container for opt-in phrase reuse & sync. */
 interface ReusablePhraseProvider {
   suspend fun sourcesFor(targetVenueId: String): List<ReusablePhraseSource>
 
   suspend fun readPhrase(source: ReusablePhraseSource, prompt: VaultPrompt): String
+
+  /**
+   * Provisions a newly created or imported BIP-39 recovery phrase across all unconfigured sibling
+   * venues so one Flare wallet derives Aptos (Decibel), HyperCore (Hyperliquid), and Solana
+   * (Jupiter) keys atomically — without running sibling on-chain activation until traded on.
+   */
+  suspend fun provisionSiblingVenues(
+    sourceVenueId: String,
+    phrase: String,
+    createdInApp: Boolean,
+  ) = Unit
 }
 
 internal fun isLikelyRecoveryPhrase(raw: String): Boolean {

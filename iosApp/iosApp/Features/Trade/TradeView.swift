@@ -704,9 +704,10 @@ struct TradeView: View {
       ? state.capabilities.unavailableReason(kind: .twap)
       : nil
     let setupNeed =
-      (stage == .market && actionsUnavailable == state.setupNeed?.reason)
+      (actionsUnavailable == state.setupNeed?.reason)
       ? state.setupNeed
       : nil
+    let needsAccountSetup = setupNeed != nil || state.tradingKeyAddress == nil
 
     let enabled: Bool = {
       if stage == .review && state.orderFeesNeedRetry {
@@ -714,10 +715,17 @@ struct TradeView: View {
       }
       switch stage {
       case .market:
-        return isGuestMode || (!state.orderBusy && (actionsUnavailable == nil || setupNeed != nil))
+        return isGuestMode || needsAccountSetup || (!state.orderBusy && actionsUnavailable == nil)
       case .result:
         return !state.orderBusy
-      case .edit, .review, .failure:
+      case .edit:
+        if needsAccountSetup {
+          return !state.orderBusy && twapUnavailable == nil
+        }
+        return state.tradingEnabled && inputError == nil && !state.sizeInput.isEmpty
+          && twapUnavailable == nil && !state.orderBusy && !state.feeReviewLoading
+          && (state.orderType != .limit || !state.limitPriceInput.isEmpty)
+      case .review, .failure:
         return state.tradingEnabled && inputError == nil && !state.sizeInput.isEmpty
           && twapUnavailable == nil && !state.orderBusy && !state.feeReviewLoading
           && (state.orderType != .limit || !state.limitPriceInput.isEmpty)
@@ -728,7 +736,7 @@ struct TradeView: View {
       switch stage {
       case .market:
         if isGuestMode { return "Set up wallet to trade" }
-        return setupNeed?.actionLabel ?? "Trade \(quote.market.symbol)"
+        return "Trade \(quote.market.symbol)"
       case .edit:
         return "Review order"
       case .review:
@@ -742,13 +750,14 @@ struct TradeView: View {
       }
     }()
 
-    let notice =
-      (isGuestMode && stage == .market)
-      ? nil
-      : (stage == .market ? actionsUnavailable : twapUnavailable)
+    let notice: String? = {
+      if isGuestMode && stage == .market { return nil }
+      if stage == .market { return needsAccountSetup ? nil : actionsUnavailable }
+      return twapUnavailable
+    }()
 
     let prefetchKey =
-      "\(stage == .edit && enabled)|\(side)|\(state.sizeInput)|\(state.limitPriceInput)|\(state.orderType)|\(state.leverage)|\(state.takeProfitInput)|\(state.stopLossInput)|\(state.twapDurationMinutesInput)|\(state.twapFrequencyMinutesInput)"
+      "\(stage == .edit && enabled && !needsAccountSetup)|\(side)|\(state.sizeInput)|\(state.limitPriceInput)|\(state.orderType)|\(state.leverage)|\(state.takeProfitInput)|\(state.stopLossInput)|\(state.twapDurationMinutesInput)|\(state.twapFrequencyMinutesInput)"
 
     VStack(spacing: 0) {
       Divider().overlay(FlareColors.borderSubtle)
@@ -766,16 +775,19 @@ struct TradeView: View {
         case .market:
           if isGuestMode {
             onOpenSetup(activeVenueId)
-          } else if let setupNeed {
+          } else {
+            // Let users explore the order composer freely; intelligent setup triggers on order review.
+            trading = true
+          }
+        case .edit:
+          if let setupNeed {
             onFinishSetup(activeVenueId, setupNeed)
           } else if state.tradingKeyAddress == nil {
             onOpenSetup(activeVenueId)
           } else {
-            trading = true
+            reviewing = true
+            onIntent(TradeIntentPrepareOrderFees(side: side))
           }
-        case .edit:
-          reviewing = true
-          onIntent(TradeIntentPrepareOrderFees(side: side))
         case .review:
           if !state.feeReviewPrepared || state.orderFeesNeedRetry {
             onIntent(TradeIntentPrepareOrderFees(side: side))
@@ -813,7 +825,7 @@ struct TradeView: View {
     }
     .background(FlareColors.canvas)
     .task(id: prefetchKey) {
-      guard stage == .edit && enabled else { return }
+      guard stage == .edit && enabled && !needsAccountSetup else { return }
       try? await Task.sleep(for: .milliseconds(500))
       guard !Task.isCancelled else { return }
       onIntent(TradeIntentPrefetchOrderFees(side: side))

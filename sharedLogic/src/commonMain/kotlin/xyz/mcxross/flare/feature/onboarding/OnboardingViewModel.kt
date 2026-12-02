@@ -83,7 +83,10 @@ class OnboardingViewModel(
       onCreatedProfile = { createdProfileId = it },
       launchAction = ::launchAction,
       reusablePhrases = reusablePhrases,
+      venueId = venue.id,
       venueDisplayName = venue.displayName,
+      isWalletOnly = { subflowMode.equals(WALLET_ONLY, ignoreCase = true) },
+      onFinishWalletOnly = { finishWalletOnlyInternal(wallets) },
     )
 
   init {
@@ -224,7 +227,8 @@ class OnboardingViewModel(
         when (mode.uppercase()) {
           "CREATE" -> backupController.createOwner()
           "IMPORT" -> show(OnboardingStep.IMPORT)
-          "SETUP" -> {
+          "SETUP",
+          WALLET_ONLY -> {
             show(OnboardingStep.WELCOME)
             local.value = local.value.copy(startedOver = true)
           }
@@ -255,7 +259,9 @@ class OnboardingViewModel(
         )
     } else if (subflowMode != null) {
       val returnToWelcome =
-        subflowMode.equals(SETUP, ignoreCase = true) && local.value.step != OnboardingStep.WELCOME
+        (subflowMode.equals(SETUP, ignoreCase = true) ||
+          subflowMode.equals(WALLET_ONLY, ignoreCase = true)) &&
+          local.value.step != OnboardingStep.WELCOME
       val toClean = createdProfileId
       if (returnToWelcome) createdProfileId = null
       viewModelScope.launch {
@@ -325,6 +331,31 @@ class OnboardingViewModel(
   private suspend fun finishSetupInternal() {
     createdProfileId = null
     preferences.setOnboardingComplete(true)
+    clearSensitiveState()
+    effectChannel.send(OnboardingEffect.Completed)
+  }
+
+  /**
+   * Completes venue-neutral multichain wallet creation without forcing an on-chain trading-account
+   * activation flow until the user actually trades on that venue.
+   */
+  private suspend fun finishWalletOnlyInternal(wallets: WalletRepository) {
+    val owner = wallets.profile.first().ownerAddress
+    val setup = venue.setup
+    createdProfileId = null
+    when {
+      !setup.openTradingAccount && !setup.enableTrading && !setup.tradingAccounts -> {
+        if (owner != null) preferences.setSelectedSubaccount(owner)
+        preferences.setOnboardingComplete(true)
+      }
+      setup.enableTrading && !setup.openTradingAccount && !setup.tradingAccounts -> {
+        if (owner != null) preferences.setSelectedSubaccount(owner)
+        preferences.deferSetup()
+      }
+      else -> {
+        // Smart trading-account venues (e.g. Decibel) stay NEEDS_SETUP until traded on.
+      }
+    }
     clearSensitiveState()
     effectChannel.send(OnboardingEffect.Completed)
   }

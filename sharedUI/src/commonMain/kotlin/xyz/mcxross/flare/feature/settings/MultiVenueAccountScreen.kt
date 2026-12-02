@@ -197,7 +197,21 @@ private fun VenueCustodyCard(
             color = FlareColors.TextPrimary,
           )
         }
-        if (descriptor.capabilities.inAppDeposit) {
+        if (summary.setupStatus == VenueSetupStatus.NEEDS_SETUP) {
+          Box(
+            modifier =
+              Modifier.clip(RoundedCornerShape(999.dp))
+                .background(FlareColors.Positive.copy(alpha = 0.14f))
+                .clickable(onClick = onSetup)
+                .padding(horizontal = 12.dp, vertical = 7.dp),
+          ) {
+            Text(
+              "Finish setup",
+              style = MaterialTheme.typography.labelMedium,
+              color = FlareColors.Positive,
+            )
+          }
+        } else if (descriptor.capabilities.inAppDeposit) {
           Box(
             modifier =
               Modifier.clip(RoundedCornerShape(999.dp))

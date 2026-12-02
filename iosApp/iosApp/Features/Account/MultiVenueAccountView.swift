@@ -138,7 +138,19 @@ struct MultiVenueAccountView: View {
           }
           .buttonStyle(.flarePress)
 
-          if descriptor.capabilities.inAppDeposit {
+          if summary.setupStatus == .needsSetup {
+            Button {
+              onSetupVenue(summary.venueId)
+            } label: {
+              Text("Finish setup")
+                .font(FlareTypography.labelMedium)
+                .foregroundStyle(FlareColors.positive)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 7)
+                .background(FlareColors.positive.opacity(0.14), in: Capsule())
+            }
+            .buttonStyle(.flarePress)
+          } else if descriptor.capabilities.inAppDeposit {
             Button {
               onTopUpTradingAccount(summary.venueId)
             } label: {

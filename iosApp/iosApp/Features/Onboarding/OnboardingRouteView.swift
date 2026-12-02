@@ -118,6 +118,7 @@ struct OnboardingRouteView: View {
           venue: venue,
           venueStatus: venueStatus,
           hasMultipleVenues: hasMultipleVenues,
+          isMultichainWalletSetup: initialMode == OnboardingContractKt.WALLET_ONLY,
           intro: introPending,
           onIntroShown: { introPending = false },
           busy: state.busy,

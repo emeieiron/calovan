@@ -242,11 +242,9 @@ struct OrderEditorView: View {
             if let orderError = state.orderError {
               ActionNoticeView(message: orderError, tone: .alert)
             }
-            if !state.tradingEnabled {
+            if !state.tradingEnabled && state.tradingKeyAddress != nil {
               ActionNoticeView(
-                message: state.tradingKeyAddress == nil
-                  ? "Enable trading access before submitting orders."
-                  : "Waiting for live market depth before placing an order.",
+                message: "Waiting for live market depth before placing an order.",
                 tone: .info
               )
             }

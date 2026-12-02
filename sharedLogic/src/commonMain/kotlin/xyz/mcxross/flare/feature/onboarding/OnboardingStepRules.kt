@@ -12,7 +12,10 @@ private const val SHOWN_FEE_DECIMALS = 4
  */
 fun OnboardingUiState.showsWelcome(initialMode: String?): Boolean =
   step == OnboardingStep.WELCOME &&
-    (initialMode == null || initialMode.equals(SETUP, ignoreCase = true) || startedOver)
+    (initialMode == null ||
+      initialMode.equals(SETUP, ignoreCase = true) ||
+      initialMode.equals(WALLET_ONLY, ignoreCase = true) ||
+      startedOver)
 
 /** A fee to four decimals, rounded up so it's never understated. */
 fun VenueChain.roundedFee(units: ULong): String {

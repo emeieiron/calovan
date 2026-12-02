@@ -22,6 +22,7 @@ data class PredictionDetailUiState(
   val error: String? = null,
   val capabilities: VenueCapabilities = VenueCapabilities.All,
   val setupNeed: SetupNeed? = null,
+  val hasWallet: Boolean = true,
   val availableUsd: Double = 0.0,
   /** Whether [availableUsd] has been read from the account yet, rather than defaulting to zero. */
   val balanceKnown: Boolean = false,
@@ -70,6 +71,9 @@ data class PredictionDetailUiState(
 
   val actionsUnavailable: String?
     get() = setupNeed?.reason ?: capabilities.unavailableReason(ActionKind.TRADING)
+
+  val needsSetup: Boolean
+    get() = setupNeed != null || !hasWallet
 
   val belowMinimumStake: Boolean
     get() = isBuy && parsedStakeUsd > 0.0 && parsedStakeUsd < MIN_BUY_STAKE_USD

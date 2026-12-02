@@ -4,6 +4,7 @@ import SwiftUI
 struct PredictionTradeSheetView: View {
   let state: PredictionDetailUiState
   let onIntent: (PredictionDetailIntent) -> Void
+  let onOpenSetup: () -> Void
   let onFinishSetup: (SetupNeed) -> Void
 
   var body: some View {
@@ -120,32 +121,31 @@ struct PredictionTradeSheetView: View {
         ActionNoticeView(message: tradeError, tone: .alert)
       }
 
-      if let need = state.setupNeed {
-        FlareButton(
-          text: "Complete wallet setup",
-          action: {
+      let actionLabel =
+        state.submitting
+        ? "Submitting…"
+        : "\(state.isBuy ? "Buy" : "Sell") \(state.selectedSide.label)"
+      let buttonStyle: FlareButtonStyleKind = {
+        if !state.isBuy { return .primary }
+        return state.selectedSide == .yes ? .buy : .sell
+      }()
+      FlareButton(
+        text: actionLabel,
+        action: {
+          if let need = state.setupNeed {
             onIntent(PredictionDetailIntentCloseTradeSheet.shared)
             onFinishSetup(need)
-          },
-          style: .outline
-        )
-      } else {
-        let actionLabel =
-          state.submitting
-          ? "Submitting…"
-          : "\(state.isBuy ? "Buy" : "Sell") \(state.selectedSide.label)"
-        let buttonStyle: FlareButtonStyleKind = {
-          if !state.isBuy { return .primary }
-          return state.selectedSide == .yes ? .buy : .sell
-        }()
-        FlareButton(
-          text: actionLabel,
-          action: { onIntent(PredictionDetailIntentSubmitOrder.shared) },
-          style: buttonStyle,
-          enabled: state.canSubmit,
-          working: state.submitting
-        )
-      }
+          } else if !state.hasWallet {
+            onIntent(PredictionDetailIntentCloseTradeSheet.shared)
+            onOpenSetup()
+          } else {
+            onIntent(PredictionDetailIntentSubmitOrder.shared)
+          }
+        },
+        style: buttonStyle,
+        enabled: state.needsSetup ? (!state.submitting && state.canTradeSelectedMarket) : state.canSubmit,
+        working: state.submitting
+      )
     }
   }
 }

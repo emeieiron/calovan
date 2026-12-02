@@ -124,10 +124,13 @@ import xyz.mcxross.flare.di.VenueSummary
 import xyz.mcxross.flare.feature.auto.AutoTradingRuntime
 import xyz.mcxross.flare.feature.markets.MarketsRoute
 import xyz.mcxross.flare.feature.markets.MarketsViewModel
+import xyz.mcxross.flare.feature.onboarding.CONTINUE
+import xyz.mcxross.flare.feature.onboarding.FlareMotionIntroOverlay
 import xyz.mcxross.flare.feature.onboarding.LocalCredentialParser
 import xyz.mcxross.flare.feature.onboarding.OnboardingRoute
 import xyz.mcxross.flare.feature.onboarding.RESUME
 import xyz.mcxross.flare.feature.onboarding.SETUP
+import xyz.mcxross.flare.feature.onboarding.WALLET_ONLY
 import xyz.mcxross.flare.feature.orders.OrdersRoute
 import xyz.mcxross.flare.feature.orders.UnifiedOrdersScreen
 import xyz.mcxross.flare.feature.orders.UnifiedOrdersViewModel
@@ -284,6 +287,8 @@ fun App(
   multiVenueStatus: MultiVenueProfileStatus? = null,
   browsingAllowed: Boolean = false,
   onAllowBrowsing: () -> Unit = {},
+  showFirstInstallIntro: Boolean = false,
+  onIntroFinished: () -> Unit = {},
   isForeground: StateFlow<Boolean>? = null,
   configureImageLoader: Boolean = true,
   pendingRoomInvite: StateFlow<RoomInvite?>? = null,
@@ -295,6 +300,8 @@ fun App(
       ?: venues.first()
   val container = remember(host, activeVenue.descriptor.id) { host.containerFor(activeVenue) }
   var initialLaunchSettled by rememberSaveable { mutableStateOf(false) }
+  var introDismissed by rememberSaveable { mutableStateOf(false) }
+  val showingIntro = showFirstInstallIntro && !introDismissed
 
   // Route cross-venue room invites to the room's venue before the venue shell consumes them.
   val incomingInvite by
@@ -358,13 +365,21 @@ fun App(
             multiVenueStatus = multiVenueStatus,
             browsingAllowed = browsingAllowed,
             onAllowBrowsing = onAllowBrowsing,
-            skipInitialCurtain = initialLaunchSettled,
+            skipInitialCurtain = initialLaunchSettled || showingIntro,
             onInitialLaunchSettled = { initialLaunchSettled = true },
             externalForeground = isForeground,
             pendingRoomInvite = pendingRoomInvite,
             onConsumeRoomInvite = onConsumeRoomInvite,
           )
         }
+      }
+      if (showingIntro) {
+        FlareMotionIntroOverlay(
+          onRevealComplete = {
+            introDismissed = true
+            onIntroFinished()
+          },
+        )
       }
     }
   }
@@ -820,9 +835,15 @@ private fun LaunchCurtain(
   var celebrated by rememberSaveable { mutableStateOf(false) }
   val opacity = remember { Animatable(if (covering) 1f else 0f) }
   val celebrating = finishedSetup && !celebrated
-  LaunchedEffect(stage, celebrating) {
+  LaunchedEffect(stage, celebrating, skipInitialCurtain) {
     when (stage) {
-      LaunchStage.LOADING,
+      LaunchStage.LOADING -> {
+        if (!skipInitialCurtain) {
+          ignition.snapTo(0f)
+          opacity.snapTo(1f)
+          covering = true
+        }
+      }
       LaunchStage.LOCKED -> {
         ignition.snapTo(0f)
         opacity.snapTo(1f)
@@ -1120,8 +1141,73 @@ private fun FlareShell(
           prefs.profiles.firstOrNull { it.id == prefs.activeProfileId }?.id
         },
     )
+  fun activeProfileIdForVenue(targetVenueId: String): String? {
+    val target = host.venueById(targetVenueId) ?: return null
+    val prefs = host.peekContainer(target).koinApplication.koin.getOrNull<AppPreferences>()
+    val values = prefs?.latestValues ?: return null
+    return values.profiles.firstOrNull { it.id == values.activeProfileId }?.id
+      ?: values.profiles.firstOrNull()?.id
+  }
+
+  /**
+   * Intelligent venue-aware setup routing:
+   * - No wallet on this venue -> multichain wallet setup (derives all 3 chains, then continues
+   *   only into what this venue needs).
+   * - Wallet exists (`NEEDS_SETUP`) -> jump directly to venue account completion (e.g. Decibel
+   *   trading account + trading key).
+   * - Wallet awaiting funds (`AWAITING_FUNDS`) -> open venue receive/deposit sheet.
+   * - Ready -> open venue account details.
+   */
+  fun openSetupForVenue(targetVenueId: String) {
+    val summary =
+      venueSummaries.firstOrNull { it.venueId.equals(targetVenueId, ignoreCase = true) }
+    val status = summary?.setupStatus ?: VenueSetupStatus.NOT_CONFIGURED
+    when (status) {
+      VenueSetupStatus.READY -> {
+        navController.navigate(VenueAccountDestination(targetVenueId, openReceive = false)) {
+          launchSingleTop = true
+        }
+      }
+      VenueSetupStatus.AWAITING_FUNDS -> {
+        navController.navigate(VenueAccountDestination(targetVenueId, openReceive = true)) {
+          launchSingleTop = true
+        }
+      }
+      VenueSetupStatus.NEEDS_SETUP -> {
+        val profileId = activeProfileIdForVenue(targetVenueId)
+        if (profileId != null) {
+          navController.navigate(
+            AccountSetupDestination(CONTINUE, profileId = profileId, venueId = targetVenueId),
+          ) {
+            launchSingleTop = true
+          }
+        } else {
+          navController.navigate(AccountSetupDestination(SETUP, venueId = targetVenueId)) {
+            launchSingleTop = true
+          }
+        }
+      }
+      VenueSetupStatus.NOT_CONFIGURED -> {
+        navController.navigate(AccountSetupDestination(SETUP, venueId = targetVenueId)) {
+          launchSingleTop = true
+        }
+      }
+    }
+  }
+
+  fun openWalletOnlySetup() {
+    val walletHostVenueId =
+      venues.firstOrNull { it.descriptor.id.equals("jupiter", ignoreCase = true) }?.descriptor?.id
+        ?: unifiedSettingsState.defaultVenueId
+    navController.navigate(AccountSetupDestination(WALLET_ONLY, venueId = walletHostVenueId)) {
+      launchSingleTop = true
+    }
+  }
+
   val onOpenSetup = {
-    if (activeProfileId == null) {
+    if (isMultiVenue) {
+      openSetupForVenue(venueId)
+    } else if (activeProfileId == null) {
       navController.navigate(AccountSetupDestination(SETUP)) { launchSingleTop = true }
     } else {
       navigateTo(ACCOUNT_TAB)
@@ -1129,8 +1215,9 @@ private fun FlareShell(
   }
   var receiveRequested by remember { mutableStateOf(false) }
   var depositToTradingRequested by remember { mutableStateOf(false) }
-  val currentFinishSetup =
-    rememberUpdatedState<(SetupNeed) -> Unit> { need ->
+
+  fun finishSetupForVenue(targetVenueId: String): (SetupNeed) -> Unit = { need ->
+    if (!isMultiVenue) {
       when (need) {
         SetupNeed.FUNDS -> {
           receiveRequested = true
@@ -1138,10 +1225,33 @@ private fun FlareShell(
         }
         SetupNeed.TRADING ->
           activeProfileId?.let {
-            navController.navigate(AccountSetupDestination("CONTINUE", it))
+            navController.navigate(AccountSetupDestination(CONTINUE, it))
+          } ?: navController.navigate(AccountSetupDestination(SETUP)) { launchSingleTop = true }
+      }
+    } else {
+      when (need) {
+        SetupNeed.FUNDS -> {
+          navController.navigate(VenueAccountDestination(targetVenueId, openReceive = true)) {
+            launchSingleTop = true
           }
+        }
+        SetupNeed.TRADING -> {
+          val profileId = activeProfileIdForVenue(targetVenueId)
+          if (profileId != null) {
+            navController.navigate(
+              AccountSetupDestination(CONTINUE, profileId = profileId, venueId = targetVenueId),
+            ) {
+              launchSingleTop = true
+            }
+          } else {
+            openSetupForVenue(targetVenueId)
+          }
+        }
       }
     }
+  }
+
+  val currentFinishSetup = rememberUpdatedState(finishSetupForVenue(venueId))
   val finishSetup: (SetupNeed) -> Unit = remember { { need -> currentFinishSetup.value(need) } }
 
   CompositionLocalProvider(LocalFinishSetup provides finishSetup) {
@@ -1191,7 +1301,6 @@ private fun FlareShell(
             if (isMultiVenue) {
               UnifiedPortfolioScreen(
                 viewModel = unifiedPortfolioViewModel,
-                defaultVenueId = unifiedSettingsState.defaultVenueId,
                 onOpenVenuePortfolio = { targetVenue, openDeposit ->
                   navController.navigate(VenuePortfolioDestination(targetVenue, openDeposit)) {
                     launchSingleTop = true
@@ -1202,11 +1311,8 @@ private fun FlareShell(
                     launchSingleTop = true
                   }
                 },
-                onOpenVenueSetup = { targetVenue ->
-                  navController.navigate(AccountSetupDestination(SETUP, venueId = targetVenue)) {
-                    launchSingleTop = true
-                  }
-                },
+                onOpenVenueSetup = { targetVenue -> openSetupForVenue(targetVenue) },
+                onOpenWalletSetup = { openWalletOnlySetup() },
                 onOpenPosition = { targetVenue, marketId ->
                   navController.navigate(PositionDestination(marketId, targetVenue)) {
                     launchSingleTop = true
@@ -1249,6 +1355,7 @@ private fun FlareShell(
                   remember(targetVenue) { TransactionExplorer(targetVenue.descriptor.explorer) },
                 LocalVenue provides targetVenue.descriptor,
                 LocalCredentialParser provides koinInject<CredentialParser>(),
+                LocalFinishSetup provides finishSetupForVenue(dest.venueId),
               ) {
                 Column(Modifier.fillMaxSize()) {
                   BackBar(
@@ -1256,13 +1363,7 @@ private fun FlareShell(
                     onBack = { navController.popBackStack() },
                   )
                   PortfolioRoute(
-                    onOpenSetup = {
-                      navController.navigate(
-                        AccountSetupDestination(SETUP, venueId = dest.venueId),
-                      ) {
-                        launchSingleTop = true
-                      }
-                    },
+                    onOpenSetup = { openSetupForVenue(dest.venueId) },
                     onMarketClick = { marketAddress ->
                       navigateToCanonicalTrade(marketAddress, preferredVenueId = dest.venueId)
                     },
@@ -1294,6 +1395,7 @@ private fun FlareShell(
                   remember(targetVenue) { TransactionExplorer(targetVenue.descriptor.explorer) },
                 LocalVenue provides targetVenue.descriptor,
                 LocalCredentialParser provides koinInject<CredentialParser>(),
+                LocalFinishSetup provides finishSetupForVenue(targetVenueId),
               ) {
                 PositionRoute(
                   market = dest.market,
@@ -1330,18 +1432,13 @@ private fun FlareShell(
                   remember(jupiterVenue) { TransactionExplorer(jupiterVenue.descriptor.explorer) },
                 LocalVenue provides jupiterVenue.descriptor,
                 LocalCredentialParser provides koinInject<CredentialParser>(),
+                LocalFinishSetup provides finishSetupForVenue(jupiterVenue.descriptor.id),
               ) {
                 PredictionDetailRoute(
                   eventId = dest.eventId,
                   marketId = dest.marketId,
                   onBack = { navController.popBackStack() },
-                  onOpenSetup = {
-                    navController.navigate(
-                      AccountSetupDestination(SETUP, venueId = jupiterVenue.descriptor.id),
-                    ) {
-                      launchSingleTop = true
-                    }
-                  },
+                  onOpenSetup = { openSetupForVenue(jupiterVenue.descriptor.id) },
                 )
               }
             }
@@ -1409,6 +1506,7 @@ private fun FlareShell(
                     remember(targetVenue) { TransactionExplorer(targetVenue.descriptor.explorer) },
                   LocalVenue provides targetVenue.descriptor,
                   LocalCredentialParser provides koinInject<CredentialParser>(),
+                  LocalFinishSetup provides finishSetupForVenue(activeTradeVenueId),
                 ) {
                   TradeRoute(
                     onOpenActivity = {
@@ -1418,13 +1516,7 @@ private fun FlareShell(
                     marketAddress = activeTradeMarketId,
                     roomId = dest.roomId,
                     onBack = { navController.popBackStack() },
-                    onOpenSetup = {
-                      navController.navigate(
-                        AccountSetupDestination(SETUP, venueId = activeTradeVenueId),
-                      ) {
-                        launchSingleTop = true
-                      }
-                    },
+                    onOpenSetup = { openSetupForVenue(activeTradeVenueId) },
                     venueOptions = venueOptions,
                     activeVenueStatus = tradeVenueStatus,
                     onSwitchVenue = { option ->
@@ -1475,11 +1567,7 @@ private fun FlareShell(
                     launchSingleTop = true
                   }
                 },
-                onSetupVenue = { targetVenue ->
-                  navController.navigate(AccountSetupDestination(SETUP, venueId = targetVenue)) {
-                    launchSingleTop = true
-                  }
-                },
+                onSetupVenue = { targetVenue -> openSetupForVenue(targetVenue) },
               )
             } else {
               AccountRoute(
@@ -1515,6 +1603,7 @@ private fun FlareShell(
                   remember(targetVenue) { TransactionExplorer(targetVenue.descriptor.explorer) },
                 LocalVenue provides targetVenue.descriptor,
                 LocalCredentialParser provides koinInject<CredentialParser>(),
+                LocalFinishSetup provides finishSetupForVenue(dest.venueId),
               ) {
                 Column(Modifier.fillMaxSize()) {
                   BackBar(
@@ -1576,6 +1665,7 @@ private fun FlareShell(
                   remember(targetVenue) { TransactionExplorer(targetVenue.descriptor.explorer) },
                 LocalVenue provides targetVenue.descriptor,
                 LocalCredentialParser provides koinInject<CredentialParser>(),
+                LocalFinishSetup provides finishSetupForVenue(targetVenueId),
               ) {
                 OnboardingRoute(
                   initialMode = setup.mode,

@@ -139,34 +139,31 @@ internal fun PredictionTradeSheet(
           state.tradeError?.let { ActionNotice(it, tone = NoticeTone.ALERT) }
       }
 
-      if (state.setupNeed != null) {
-        FlareButton(
-          text = "Complete wallet setup",
-          onClick = {
+      val actionLabel =
+        if (state.submitting) "Submitting…"
+        else "${if (state.isBuy) "Buy" else "Sell"} ${state.selectedSide.label}"
+      val buttonStyle =
+        when {
+          !state.isBuy -> FlareButtonStyle.PRIMARY
+          state.selectedSide == PredictionOutcomeSide.YES -> FlareButtonStyle.BUY
+          else -> FlareButtonStyle.SELL
+        }
+      FlareButton(
+        text = actionLabel,
+        onClick = {
+          if (state.needsSetup) {
             onIntent(PredictionDetailIntent.CloseTradeSheet)
             onOpenSetup()
-          },
-          modifier = Modifier.fillMaxWidth(),
-          style = FlareButtonStyle.OUTLINE,
-        )
-      } else {
-        val actionLabel =
-          if (state.submitting) "Submitting…"
-          else "${if (state.isBuy) "Buy" else "Sell"} ${state.selectedSide.label}"
-        val buttonStyle =
-          when {
-            !state.isBuy -> FlareButtonStyle.PRIMARY
-            state.selectedSide == PredictionOutcomeSide.YES -> FlareButtonStyle.BUY
-            else -> FlareButtonStyle.SELL
+          } else {
+            onIntent(PredictionDetailIntent.SubmitOrder)
           }
-        FlareButton(
-          text = actionLabel,
-          onClick = { onIntent(PredictionDetailIntent.SubmitOrder) },
-          enabled = state.canSubmit,
-          style = buttonStyle,
-          modifier = Modifier.fillMaxWidth(),
-        )
-      }
+        },
+        enabled =
+          if (state.needsSetup) !state.submitting && state.canTradeSelectedMarket
+          else state.canSubmit,
+        style = buttonStyle,
+        modifier = Modifier.fillMaxWidth(),
+      )
       Spacer(Modifier.height(4.dp))
     }
   }

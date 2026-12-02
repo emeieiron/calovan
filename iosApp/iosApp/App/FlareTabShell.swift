@@ -62,6 +62,7 @@ private struct FlareTabRoot: View {
           store.openVenueAccount(venueId: venueId, receive: receive)
         },
         onOpenVenueSetup: { venueId in store.openSetupForVenue(venueId) },
+        onOpenWalletSetup: { store.openWalletOnlySetup() },
         onOpenPosition: { venueId, marketId in
           store.openPosition(venueId: venueId, market: marketId)
         },
@@ -102,6 +103,7 @@ private struct FlareRouteDestination: View {
         eventId: eventId,
         marketId: marketId,
         onBack: pop,
+        onOpenSetup: { store.openSetupForVenue("jupiter") },
         onFinishSetup: { store.finishSetup(venueId: "jupiter", $0) }
       )
     case .position(let venueId, let market):
@@ -164,7 +166,7 @@ private struct FlareRouteDestination: View {
           onReceiveVenue: { venueId in store.openVenueAccount(venueId: venueId, receive: true) },
           onTopUpTradingAccount: { venueId in store.openTopUpTradingAccount(venueId: venueId) },
           onSetupVenue: { venueId in
-            store.openAccountSetup(venueId: venueId, mode: OnboardingContractKt.SETUP)
+            store.openSetupForVenue(venueId)
           }
         )
       }

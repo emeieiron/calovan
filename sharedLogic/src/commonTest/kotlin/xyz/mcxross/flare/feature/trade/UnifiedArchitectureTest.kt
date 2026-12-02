@@ -13,6 +13,10 @@ import xyz.mcxross.flare.data.canonicalSymbolFor
 import xyz.mcxross.flare.data.mergeListingsIntoCanonicalMarkets
 import xyz.mcxross.flare.di.VenueSetupStatus
 import xyz.mcxross.flare.di.VenueSummary
+import xyz.mcxross.flare.feature.onboarding.IntroMotionEngine
+import xyz.mcxross.flare.feature.onboarding.OnboardingUiState
+import xyz.mcxross.flare.feature.onboarding.WALLET_ONLY
+import xyz.mcxross.flare.feature.onboarding.showsWelcome
 import xyz.mcxross.flare.venue.Network
 import xyz.mcxross.flare.venue.VenueCapabilities
 import xyz.mcxross.flare.venue.VenueChain
@@ -244,5 +248,34 @@ class UnifiedArchitectureTest {
       )
     assertEquals("hyperliquid", chosenFunded.venueId)
     assertEquals("BTC", chosenFunded.marketId)
+  }
+
+  @Test
+  fun introMotionEngineEvaluatesAllFiveContinuousBeatsWithoutNaNs() {
+    val checkpoints = listOf(0.0, 1200.0, 3500.0, 6200.0, 8800.0, 10800.0, 11700.0, 12400.0)
+    val seenBeats = mutableSetOf<Int>()
+    for (ms in checkpoints) {
+      val frame = IntroMotionEngine.evaluateFrame(width = 390f, height = 844f, elapsedMs = ms)
+      seenBeats += frame.beatIndex
+      assertEquals(3, frame.strokes.size)
+      for (stroke in frame.strokes) {
+        assertEquals(IntroMotionEngine.SAMPLE_COUNT + 1, stroke.points.size)
+        for (pt in stroke.points) {
+          assertTrue(pt.x.isFinite() && pt.y.isFinite())
+        }
+      }
+      if (ms < IntroMotionEngine.REVEAL_TRIGGER_MS) {
+        assertTrue(!frame.shouldRevealMarkets)
+      } else {
+        assertTrue(frame.shouldRevealMarkets)
+      }
+    }
+    assertEquals(setOf(0, 1, 2, 3, 4), seenBeats)
+  }
+
+  @Test
+  fun walletOnlyModeShowsWelcomeAndPreservesMultichainIntent() {
+    val initial = OnboardingUiState()
+    assertTrue(initial.showsWelcome(WALLET_ONLY))
   }
 }

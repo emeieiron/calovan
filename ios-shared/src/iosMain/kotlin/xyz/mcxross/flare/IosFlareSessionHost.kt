@@ -102,6 +102,21 @@ internal constructor(
   val venueSnapshots: StateFlow<Map<String, AccountSnapshot>> =
     host.observeVenueAccountSnapshots(venues).stateIn(scope, SharingStarted.Eagerly, emptyMap())
 
+  /**
+   * Whether the first-install motion intro has already been shown (or skipped because a wallet
+   * already exists). `null` briefly while preferences hydrate on cold start.
+   */
+  val showFirstInstallIntro: StateFlow<Boolean?> =
+    kotlinx.coroutines.flow
+      .combine(
+        appStatePreferences.values.map { it.hasSeenIntro }.distinctUntilChanged(),
+        host.observeMultiVenueProfileStatus(),
+      ) { seen, status ->
+        !seen && !status.anyVenueHasProfiles
+      }
+      .distinctUntilChanged()
+      .stateIn(scope, SharingStarted.Eagerly, null)
+
   private val runtimes = mutableMapOf<String, IosFlareRuntime>()
   private val mutableForeground = MutableStateFlow(true)
   private var primaryRuntime: IosFlareRuntime =
@@ -151,10 +166,11 @@ internal constructor(
         }
     }
     scope.launch {
-      // One multiplexed edge WebSocket stream for all venues while foregrounded.
+      // One multiplexed edge WebSocket stream + asset icons preloading silently from frame 0.
       mutableForeground.collectLatest { active ->
         if (active) {
           withContext(Dispatchers.Default) {
+            launch { runCatching { primaryRuntime.assetCatalog.refresh() } }
             runCatching { host.unifiedMarketsRepository.refresh() }
             host.unifiedMarketsRepository.connectLive()
           }
@@ -217,6 +233,10 @@ internal constructor(
 
   fun allowBrowsing() {
     primaryRuntime.allowBrowsing()
+  }
+
+  fun markIntroSeen() {
+    scope.launch { appStatePreferences.setHasSeenIntro(true) }
   }
 
   fun setForeground(active: Boolean) {

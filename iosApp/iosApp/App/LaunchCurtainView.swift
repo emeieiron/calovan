@@ -5,15 +5,34 @@ struct LaunchCurtainView: View {
   let stage: LaunchStage
   let finishedSetup: Bool
   let locked: Bool
+  let skipInitialCurtain: Bool
   let onUnlock: () -> Void
 
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @State private var ignition = FlareIgnitionController(initial: 0)
-  @State private var covering = true
+  @State private var covering: Bool
   @State private var celebrated = false
-  @State private var opacity: Double = 1.0
+  @State private var opacity: Double
   /// The ignition plays once per launch; unlocking again just lifts the curtain.
-  @State private var ignited = false
+  @State private var ignited: Bool
+
+  init(
+    stage: LaunchStage,
+    finishedSetup: Bool,
+    locked: Bool,
+    skipInitialCurtain: Bool = false,
+    onUnlock: @escaping () -> Void
+  ) {
+    self.stage = stage
+    self.finishedSetup = finishedSetup
+    self.locked = locked
+    self.skipInitialCurtain = skipInitialCurtain
+    self.onUnlock = onUnlock
+    let shouldCover = !skipInitialCurtain || stage == .locked
+    _covering = State(initialValue: shouldCover)
+    _opacity = State(initialValue: shouldCover ? 1.0 : 0.0)
+    _ignited = State(initialValue: skipInitialCurtain)
+  }
 
   private var celebrating: Bool {
     finishedSetup && !celebrated
@@ -61,7 +80,7 @@ struct LaunchCurtainView: View {
       }
     }
     .onChange(of: stage) { _, next in
-      if next == .locked || next == .loading {
+      if next == .locked || (next == .loading && !skipInitialCurtain) {
         ignition.snapTo(0)
         opacity = 1
         covering = true

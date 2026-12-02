@@ -5,6 +5,7 @@ struct WelcomeView: View {
   let venue: VenueDescriptor
   let venueStatus: VenueSetupStatus
   let hasMultipleVenues: Bool
+  let isMultichainWalletSetup: Bool
   let intro: Bool
   let onIntroShown: () -> Void
   let busy: Bool
@@ -30,6 +31,7 @@ struct WelcomeView: View {
     venue: VenueDescriptor,
     venueStatus: VenueSetupStatus = .notConfigured,
     hasMultipleVenues: Bool = false,
+    isMultichainWalletSetup: Bool = false,
     intro: Bool,
     onIntroShown: @escaping () -> Void,
     busy: Bool,
@@ -45,6 +47,7 @@ struct WelcomeView: View {
     self.venue = venue
     self.venueStatus = venueStatus
     self.hasMultipleVenues = hasMultipleVenues
+    self.isMultichainWalletSetup = isMultichainWalletSetup
     self.intro = intro
     self.onIntroShown = onIntroShown
     self.busy = busy
@@ -65,7 +68,7 @@ struct WelcomeView: View {
   }
 
   private var subtitle: String {
-    if onBack == nil {
+    if onBack == nil || isMultichainWalletSetup {
       return "Trade perps, spot, and predictions across venues\nfrom a wallet only you control."
     } else if venue.setup.openTradingAccount {
       return

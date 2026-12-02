@@ -19,12 +19,20 @@ struct FlareRootView: View {
         EmptyView()
       }
 
-      LaunchCurtainView(
-        stage: store.shellState.stage,
-        finishedSetup: store.shellState.finishedSetup,
-        locked: store.shellState.unlockError != nil,
-        onUnlock: store.retryUnlock
-      )
+      if store.showFirstInstallIntro == true {
+        FlareMotionIntroView {
+          store.markIntroSeen()
+        }
+        .zIndex(50)
+      } else if store.showFirstInstallIntro == false || store.shellState.stage == .locked {
+        LaunchCurtainView(
+          stage: store.shellState.stage,
+          finishedSetup: store.shellState.finishedSetup,
+          locked: store.shellState.unlockError != nil,
+          skipInitialCurtain: store.introPlayedThisSession,
+          onUnlock: store.retryUnlock
+        )
+      }
     }
     .preferredColorScheme(.dark)
     .task {

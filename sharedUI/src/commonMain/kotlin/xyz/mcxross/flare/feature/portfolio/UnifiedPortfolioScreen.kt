@@ -45,10 +45,10 @@ import xyz.mcxross.flare.di.VenueSetupStatus
 @Composable
 fun UnifiedPortfolioScreen(
   viewModel: UnifiedPortfolioViewModel,
-  defaultVenueId: String,
   onOpenVenuePortfolio: (venueId: String, openDeposit: Boolean) -> Unit,
   onOpenVenueAccount: (venueId: String, receive: Boolean) -> Unit,
   onOpenVenueSetup: (venueId: String) -> Unit,
+  onOpenWalletSetup: () -> Unit,
   onOpenPosition: (venueId: String, marketId: String) -> Unit,
   modifier: Modifier = Modifier,
 ) {
@@ -128,7 +128,7 @@ fun UnifiedPortfolioScreen(
         )
         FlareButton(
           text = "Set up wallet",
-          onClick = { onOpenVenueSetup(defaultVenueId) },
+          onClick = onOpenWalletSetup,
           modifier = Modifier.fillMaxWidth(),
         )
       }
@@ -222,7 +222,13 @@ private fun VenuePortfolioCardView(
         .clip(shape)
         .background(FlareColors.Surface)
         .border(BorderStroke(1.dp, FlareColors.BorderSubtle), shape)
-        .clickable { if (card.hasWallet) onOpenPortfolio(false) else onSetup() }
+        .clickable {
+          if (card.hasWallet && card.setupStatus != VenueSetupStatus.NEEDS_SETUP) {
+            onOpenPortfolio(false)
+          } else {
+            onSetup()
+          }
+        }
         .padding(14.dp),
     verticalArrangement = Arrangement.spacedBy(10.dp),
   ) {
@@ -279,7 +285,7 @@ private fun VenuePortfolioCardView(
               .background(FlareColors.Positive.copy(alpha = 0.14f))
               .clickable {
                 when {
-                  !card.hasWallet -> onSetup()
+                  !card.hasWallet || card.setupStatus == VenueSetupStatus.NEEDS_SETUP -> onSetup()
                   card.descriptor.capabilities.inAppDeposit &&
                     card.setupStatus == VenueSetupStatus.READY -> onOpenPortfolio(true)
                   card.setupStatus == VenueSetupStatus.AWAITING_FUNDS -> onOpenAccount(true)

@@ -231,13 +231,17 @@ struct IntentTradeSheet: View {
 
     Spacer(minLength: 20)
 
+    let needsAccountSetup = setupNeed != nil || state.tradingKeyAddress == nil
+    let canSlide = needsAccountSetup ? !state.orderBusy : canPlace
+
     if amountFocused {
       amountShortcutRow(state: state)
         .padding(.bottom, 10)
         .transition(.opacity)
-    } else if let notice = inputError ?? (setupNeed == nil ? unavailable : nil)
-      ?? state.feeReviewError ?? state.orderError
-      ?? (balanceKnown || state.tradingKeyAddress == nil ? nil : "Checking your balance…")
+    } else if !needsAccountSetup,
+      let notice = inputError ?? (setupNeed == nil ? unavailable : nil)
+        ?? state.feeReviewError ?? state.orderError
+        ?? (balanceKnown || state.tradingKeyAddress == nil ? nil : "Checking your balance…")
     {
       Text(notice)
         .font(FlareTypography.bodySmall)
@@ -247,23 +251,23 @@ struct IntentTradeSheet: View {
         .padding(.bottom, 10)
     }
 
-    if let setupNeed {
-      FlareButton(text: setupNeed.actionLabel, action: { onFinishSetup(activeVenueId, setupNeed) })
-    } else if state.tradingKeyAddress == nil {
-      FlareButton(
-        text: "Set up \(runtime.venue.descriptor.displayName)",
-        action: { onOpenSetup(activeVenueId) }
-      )
-    } else {
-      SlideToConfirm(
-        label: slideLabel(isSpot: isSpot),
-        tint: side == .buy ? FlareColors.positive : FlareColors.negative,
-        onTint: side == .buy ? Color.black : Color.white,
-        enabled: canPlace,
-        working: submitPending || state.orderBusy,
-        onConfirm: place
-      )
-    }
+    SlideToConfirm(
+      label: slideLabel(isSpot: isSpot),
+      tint: side == .buy ? FlareColors.positive : FlareColors.negative,
+      onTint: side == .buy ? Color.black : Color.white,
+      enabled: canSlide,
+      working: submitPending || state.orderBusy,
+      onConfirm: {
+        amountFocused = false
+        if let setupNeed {
+          onFinishSetup(activeVenueId, setupNeed)
+        } else if state.tradingKeyAddress == nil {
+          onOpenSetup(activeVenueId)
+        } else {
+          place()
+        }
+      }
+    )
 
     footer(state: state, quote: quote, isSpot: isSpot)
       .padding(.top, 12)

@@ -10,6 +10,7 @@ struct UnifiedPortfolioView: View {
   let onOpenVenuePortfolio: (_ venueId: String, _ openDeposit: Bool) -> Void
   let onOpenVenueAccount: (_ venueId: String, _ receive: Bool) -> Void
   let onOpenVenueSetup: (_ venueId: String) -> Void
+  var onOpenWalletSetup: (() -> Void)? = nil
   let onOpenPosition: (_ venueId: String, _ marketId: String) -> Void
   let onOpenTrade: (_ canonicalId: String?, _ venueId: String, _ marketId: String) -> Void
 
@@ -124,7 +125,11 @@ struct UnifiedPortfolioView: View {
       .foregroundStyle(FlareColors.textSecondary)
 
       FlareButton(text: "Set up wallet") {
-        onOpenVenueSetup(sessionHost.defaultVenueId.value)
+        if let onOpenWalletSetup {
+          onOpenWalletSetup()
+        } else {
+          onOpenVenueSetup(sessionHost.defaultVenueId.value)
+        }
       }
     }
     .padding(16)
@@ -223,7 +228,7 @@ struct UnifiedPortfolioView: View {
       if let hint = card.actionHint {
         HStack(spacing: 8) {
           Button {
-            if !card.hasWallet {
+            if !card.hasWallet || card.setupStatus == .needsSetup {
               onOpenVenueSetup(card.venueId)
             } else if card.descriptor.capabilities.inAppDeposit && card.setupStatus == .ready {
               onOpenVenuePortfolio(card.venueId, true)

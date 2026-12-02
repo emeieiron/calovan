@@ -187,8 +187,14 @@ const val RESUME = "RESUME"
 /** Setting up a venue wallet from inside the app starting on the welcome choice step. */
 const val SETUP = "SETUP"
 
+/**
+ * Creating or importing the universal multichain Flare wallet from a venue-neutral entry point
+ * (e.g. Portfolio) without forcing any venue's on-chain account opening until traded on.
+ */
+const val WALLET_ONLY = "WALLET_ONLY"
+
 /** Finishing, from inside the app, a setup that was left for later. */
-internal const val CONTINUE = "CONTINUE"
+const val CONTINUE = "CONTINUE"
 
 internal val OpenAccountPrompt = VaultPrompt("Open trading account", "Confirm your identity")
 internal val EnableTradingPrompt = VaultPrompt("Enable trading", "Confirm your identity")

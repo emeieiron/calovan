@@ -211,7 +211,9 @@ class IosFlareRuntime(
       if (host.venues.isNotEmpty()) host.latestMultiVenueStatus else MultiVenueProfileStatus(),
     )
   private val browsingAllowed =
-    MutableStateFlow(host.appStatePreferences?.latestValues?.browsingAllowed == true)
+    MutableStateFlow(
+      host.venues.isNotEmpty() || host.appStatePreferences?.latestValues?.browsingAllowed == true,
+    )
 
   private val mutableShellState =
     MutableStateFlow(
@@ -334,7 +336,7 @@ class IosFlareRuntime(
           .map { it.browsingAllowed }
           .distinctUntilChanged()
           .collect { allowed ->
-            browsingAllowed.value = allowed
+            browsingAllowed.value = host.venues.isNotEmpty() || allowed
           }
       }
     }

@@ -11,6 +11,11 @@ final class FlareAppStore {
   var defaultVenueId: String
   var venueSummaries: [VenueSummary]
   var shellState: IosShellState
+  /// `nil` while DataStore hydrates, `true` on clean first install, `false` once intro has played.
+  var showFirstInstallIntro: Bool? = nil
+  /// Set once the first-install motion intro has taken over this launch so `LaunchCurtainView`
+  /// never replays its splash fade-in on top of the already-revealed Markets screen.
+  var introPlayedThisSession: Bool = false
   var selectedTab: FlareTab = .markets
   var paths: [FlareTab: [FlareRoute]] = [:]
   var pendingInvite: RoomInvite? = nil
@@ -38,6 +43,9 @@ final class FlareAppStore {
     self.defaultVenueId = sessionHost.defaultVenueId.value
     self.venueSummaries = sessionHost.venueSummaries.value
     self.shellState = runtime.shellState.value
+    let initialIntro = sessionHost.showFirstInstallIntro.value?.boolValue
+    self.showFirstInstallIntro = initialIntro
+    self.introPlayedThisSession = initialIntro == true
     self.accountValue =
       sessionHost.combinedAccountValue.value?.doubleValue ?? runtime.accountValue.value?.doubleValue
   }
@@ -101,6 +109,16 @@ final class FlareAppStore {
         }
       }
       group.addTask { @MainActor in
+        for await showIntro in self.sessionHost.showFirstInstallIntro {
+          guard !Task.isCancelled else { return }
+          let value = showIntro?.boolValue
+          if value == true {
+            self.introPlayedThisSession = true
+          }
+          self.showFirstInstallIntro = value
+        }
+      }
+      group.addTask { @MainActor in
         for await invite in IosRoomInviteBridge.shared.pendingInvite {
           guard !Task.isCancelled else { return }
           self.pendingInvite = invite
@@ -125,6 +143,12 @@ final class FlareAppStore {
 
   func allowBrowsing() {
     sessionHost.allowBrowsing()
+  }
+
+  func markIntroSeen() {
+    introPlayedThisSession = true
+    showFirstInstallIntro = false
+    sessionHost.markIntroSeen()
   }
 
   func setForeground(_ active: Bool) {
@@ -248,27 +272,65 @@ final class FlareAppStore {
     navigationPath.append(.accountSetup(venueId: targetVenue, mode: mode, profileId: profileId))
   }
 
+  /// Intelligent context-aware setup router:
+  /// - No wallet yet on device (or on `venueId`): launches multichain wallet setup on `targetVenue`,
+  ///   automatically deriving Aptos, HyperCore, and Solana keys from 1 phrase and continuing ONLY
+  ///   into what `targetVenue` needs (Decibel trading account, Hyperliquid activation, or instant
+  ///   return on Jupiter/Predictions).
+  /// - Multichain wallet ALREADY exists on `targetVenue` (`NEEDS_SETUP`): skips wallet creation
+  ///   and jumps straight to `targetVenue`'s activation step (e.g. Decibel "Open trading account").
+  /// - Waiting for funds (`AWAITING_FUNDS`): opens Receive directly for `targetVenue`.
   func openSetupForVenue(_ venueId: String? = nil) {
     let targetVenue = venueId ?? defaultVenueId
     let summary = venueSummary(for: targetVenue)
-    if summary?.hasWallet != true {
+    let targetRuntime = runtimeFor(venueId: targetVenue)
+    switch summary?.setupStatus {
+    case .notConfigured, nil:
       openAccountSetup(venueId: targetVenue, mode: OnboardingContractKt.SETUP)
-    } else {
+    case .needsSetup:
+      if let profileId = targetRuntime.shellState.value.activeProfileId {
+        openAccountSetup(
+          venueId: targetVenue,
+          mode: OnboardingContractKt.CONTINUE,
+          profileId: profileId
+        )
+      } else {
+        openAccountSetup(venueId: targetVenue, mode: OnboardingContractKt.SETUP)
+      }
+    case .awaitingFunds:
+      openVenueAccount(venueId: targetVenue, receive: true)
+    case .ready:
       openVenueAccount(venueId: targetVenue, receive: false)
     }
   }
 
+  /// Venue-neutral universal multichain wallet setup (e.g. from Portfolio "Set up wallet") that
+  /// derives Aptos, HyperCore, and Solana keys from one recovery phrase without forcing Decibel's
+  /// on-chain account opening until the user places an order on Decibel.
+  func openWalletOnlySetup() {
+    openAccountSetup(venueId: "jupiter", mode: OnboardingContractKt.WALLET_ONLY)
+  }
+
   func finishSetup(venueId: String? = nil, _ need: SetupNeed) {
     let targetVenue = venueId ?? activeVenueId
+    let summary = venueSummary(for: targetVenue)
+    if summary?.hasWallet != true {
+      openSetupForVenue(targetVenue)
+      return
+    }
     let targetRuntime = runtimeFor(venueId: targetVenue)
     switch need {
     case .funds:
       openVenueAccount(venueId: targetVenue, receive: true)
     case .trading:
       if let profileId = targetRuntime.shellState.value.activeProfileId {
-        openAccountSetup(venueId: targetVenue, mode: "CONTINUE", profileId: profileId)
+        openAccountSetup(
+          venueId: targetVenue,
+          mode: OnboardingContractKt.CONTINUE,
+          profileId: profileId
+        )
       } else {
-        openVenueAccount(venueId: targetVenue, receive: false)
+        openSetupForVenue(targetVenue)
       }
     }
   }

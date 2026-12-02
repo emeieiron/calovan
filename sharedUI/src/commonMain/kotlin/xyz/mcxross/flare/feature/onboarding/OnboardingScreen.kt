@@ -155,6 +155,7 @@ fun OnboardingScreen(
         onCreate = { onIntent(OnboardingIntent.CreateOwner) },
         onImport = { onIntent(OnboardingIntent.ShowImport) },
         onBack = onBack,
+        isMultichainWalletSetup = initialMode == WALLET_ONLY,
         reusablePhraseSources = state.reusablePhraseSources,
         onReusePhrase = { onIntent(OnboardingIntent.ReuseExistingPhrase(it)) },
         onExplore = onExplore,

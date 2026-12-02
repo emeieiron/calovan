@@ -89,6 +89,7 @@ internal fun WelcomeScreen(
   onImport: () -> Unit,
   onBack: (() -> Unit)?,
   modifier: Modifier = Modifier,
+  isMultichainWalletSetup: Boolean = false,
   reusablePhraseSources: List<ReusablePhraseSource> = emptyList(),
   onReusePhrase: ((ReusablePhraseSource) -> Unit)? = null,
   onExplore: (() -> Unit)? = null,
@@ -181,7 +182,7 @@ internal fun WelcomeScreen(
       )
       val subtitle =
         when {
-          onBack == null ->
+          onBack == null || isMultichainWalletSetup ->
             "Trade perps, spot, and predictions across venues\nfrom a wallet only you control."
           venue.setup.openTradingAccount ->
             "Trade ${venue.displayName} perps and spot with a\nsmart trading account only you control."

@@ -291,6 +291,10 @@ struct MarketsView: View {
       PredictionBetSheet(
         runtime: sessionHost.runtimeFor(venueId: "jupiter"),
         target: target,
+        onOpenSetup: {
+          afterIntent = { onOpenSetup("jupiter") }
+          betTarget = nil
+        },
         onFinishSetup: { need in
           afterIntent = { onFinishSetup("jupiter", need) }
           betTarget = nil

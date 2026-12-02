@@ -35,20 +35,23 @@ enum FlareMarkMetrics {
   ) {
     let stroke = barStroke(in: size)
 
-    for bar in 0...2 {
-      let level = glow(bar)
-      guard level > 0 else { continue }
-      let haloColor = barColor(bar).opacity(min(1.0, haloAlpha * level))
-      for layer in 1...haloLayers {
-        let reach = CGFloat(layer) / CGFloat(haloLayers)
-        let width = stroke * (1 + haloSpread * reach * reach)
+    // Real GPU optical Gaussian bloom replaces the 14 stacked concentric halo tubes (zero stepping
+    // and zero hard clipping box when drawn with an extended canvas).
+    var glowCtx = context
+    glowCtx.blendMode = .plusLighter
+    glowCtx.drawLayer { layer in
+      layer.blendMode = .plusLighter
+      layer.addFilter(.blur(radius: stroke * 1.45))
+      for bar in 0...2 {
+        let level = glow(bar)
+        guard level > 0 else { continue }
         var path = Path()
         path.move(to: barStart(bar, in: size))
         path.addLine(to: barEnd(bar, in: size))
-        context.stroke(
+        layer.stroke(
           path,
-          with: .color(haloColor),
-          style: StrokeStyle(lineWidth: width, lineCap: .round)
+          with: .color(barColor(bar).opacity(min(0.85, 0.42 * level))),
+          style: StrokeStyle(lineWidth: stroke * 1.35, lineCap: .round)
         )
       }
     }
@@ -93,13 +96,22 @@ struct FlareMarkView: View {
   var glow: (Int) -> Double = { _ in 0 }
 
   var body: some View {
-    Canvas { context, size in
-      FlareMarkMetrics.drawLitMark(
-        in: context,
-        size: size,
-        barColor: barColor ?? { _ in color },
-        glow: glow
-      )
+    GeometryReader { geo in
+      let pad = max(geo.size.width, geo.size.height) * 0.55
+      Canvas(opaque: false, colorMode: .extendedLinear, rendersAsynchronously: false) {
+        context, _ in
+        var translated = context
+        translated.translateBy(x: pad, y: pad)
+        FlareMarkMetrics.drawLitMark(
+          in: translated,
+          size: geo.size,
+          barColor: barColor ?? { _ in color },
+          glow: glow
+        )
+      }
+      .frame(width: geo.size.width + pad * 2, height: geo.size.height + pad * 2)
+      .position(x: geo.size.width * 0.5, y: geo.size.height * 0.5)
+      .allowsHitTesting(false)
     }
   }
 }
@@ -179,22 +191,33 @@ final class FlareIgnitionController {
 
 struct FlareAfterglowView: View {
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @Environment(\.displayScale) private var displayScale
   var strength: Double = 1.0
   @State private var breathing = false
 
   var body: some View {
     let factor = reduceMotion ? 1.0 : (breathing ? 1.0 : 0.78)
-    GeometryReader { geo in
-      let radius = max(geo.size.width, geo.size.height) * 0.65
-      RadialGradient(
-        stops: [
-          .init(color: FlareColors.positive.opacity(0.15 * strength * factor), location: 0.0),
-          .init(color: FlareColors.positive.opacity(0.055 * strength * factor), location: 0.4),
-          .init(color: .clear, location: 1.0),
-        ],
-        center: .center,
-        startRadius: 0,
-        endRadius: radius
+    Canvas(opaque: true, colorMode: .extendedLinear, rendersAsynchronously: false) { ctx, size in
+      ctx.fill(Path(CGRect(origin: .zero, size: size)), with: .color(.black))
+      let minSide = min(size.width, size.height)
+      let blobR = minSide * 0.20
+      let center = CGPoint(x: size.width * 0.5, y: size.height * 0.5)
+      var glowCtx = ctx
+      glowCtx.blendMode = .plusLighter
+      glowCtx.drawLayer { layer in
+        layer.addFilter(.blur(radius: minSide * 0.19))
+        layer.fill(
+          Path(
+            ellipseIn: CGRect(
+              x: center.x - blobR, y: center.y - blobR, width: blobR * 2, height: blobR * 2)),
+          with: .color(FlareColors.positive.opacity(0.22 * strength * factor))
+        )
+      }
+      FlareDitherTexture.applyOverlayDither(
+        in: &ctx,
+        size: size,
+        displayScale: displayScale,
+        opacity: 0.045
       )
     }
     .onAppear {

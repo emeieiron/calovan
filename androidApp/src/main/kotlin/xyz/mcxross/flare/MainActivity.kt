@@ -55,6 +55,8 @@ class MainActivity : FragmentActivity() {
       if (resolvedAppState == null || resolvedMultiVenueStatus == null) {
         FlareTheme { FlareSplashScreen() }
       } else {
+        val showFirstInstallIntro =
+          !resolvedAppState.hasSeenIntro && !resolvedMultiVenueStatus.anyVenueHasProfiles
         App(
           host = app.host,
           venues = app.venues,
@@ -64,9 +66,13 @@ class MainActivity : FragmentActivity() {
           },
           venueSummaries = venueSummaries,
           multiVenueStatus = resolvedMultiVenueStatus,
-          browsingAllowed = resolvedAppState.browsingAllowed,
+          browsingAllowed = true,
           onAllowBrowsing = {
             scope.launch { app.appStatePreferences.setBrowsingAllowed(true) }
+          },
+          showFirstInstallIntro = showFirstInstallIntro,
+          onIntroFinished = {
+            scope.launch { app.appStatePreferences.setHasSeenIntro(true) }
           },
           isForeground = app.isForeground,
           configureImageLoader = false,

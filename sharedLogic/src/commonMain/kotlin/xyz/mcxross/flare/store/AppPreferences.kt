@@ -468,6 +468,10 @@ class AppPreferences(private val dataStore: DataStore<Preferences>) {
     it.copy(ownerBackupConfirmed = confirmed)
   }
 
+  suspend fun setCreatedInApp(createdInApp: Boolean) = updateActiveProfile {
+    it.copy(createdInApp = createdInApp)
+  }
+
   suspend fun setApiWallet(address: String?) = updateActiveProfile {
     it.copy(apiWalletAddress = address)
   }

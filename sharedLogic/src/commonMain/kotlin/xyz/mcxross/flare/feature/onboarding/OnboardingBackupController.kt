@@ -7,6 +7,7 @@ import xyz.mcxross.flare.data.OwnerBackup
 import xyz.mcxross.flare.data.WalletRepository
 import xyz.mcxross.flare.di.ReusablePhraseProvider
 import xyz.mcxross.flare.di.ReusablePhraseSource
+import xyz.mcxross.flare.di.isLikelyRecoveryPhrase
 import xyz.mcxross.flare.security.VaultPrompt
 import xyz.mcxross.flare.store.AccountProfile
 import xyz.mcxross.flare.venue.VenueSetup
@@ -20,7 +21,10 @@ internal class OnboardingBackupController(
   private val onCreatedProfile: (String) -> Unit,
   private val launchAction: (String, suspend () -> Unit) -> Unit,
   private val reusablePhrases: ReusablePhraseProvider? = null,
+  private val venueId: String = "",
   private val venueDisplayName: String = "",
+  private val isWalletOnly: () -> Boolean = { false },
+  private val onFinishWalletOnly: suspend () -> Unit = {},
 ) {
   fun createOwner() =
     launchAction("Your account wasn’t created.") {
@@ -34,14 +38,26 @@ internal class OnboardingBackupController(
 
   fun importOwner() =
     launchAction("That recovery phrase wasn’t imported.") {
+      val rawCredential = local.value.input.trim()
       val address =
         wallets.importOwner(
-          phrase = local.value.input.trim(),
+          phrase = rawCredential,
           prompt = VaultPrompt(title = "Import account", subtitle = "Confirm your identity"),
         )
       onCreatedProfile("owner_$address")
+      if (isLikelyRecoveryPhrase(rawCredential)) {
+        reusablePhrases?.provisionSiblingVenues(
+          sourceVenueId = venueId,
+          phrase = rawCredential,
+          createdInApp = false,
+        )
+      }
       local.value = local.value.copy(input = "")
-      chooseTradingAccount(true)
+      if (isWalletOnly()) {
+        onFinishWalletOnly()
+      } else {
+        chooseTradingAccount(true)
+      }
     }
 
   /**
@@ -84,7 +100,13 @@ internal class OnboardingBackupController(
           state.confirmations[index]?.trim()?.lowercase() == state.backupWords[index].lowercase()
         }
       require(matches) { "The confirmation words do not match the recovery phrase" }
+      val phrase = state.backupWords.joinToString(" ")
       wallets.confirmOwnerBackup()
+      reusablePhrases?.provisionSiblingVenues(
+        sourceVenueId = venueId,
+        phrase = phrase,
+        createdInApp = true,
+      )
       val cleared =
         state.copy(
           backupWords = emptyList(),
@@ -92,8 +114,11 @@ internal class OnboardingBackupController(
           confirmationOptions = emptyMap(),
           confirmations = emptyMap(),
         )
-      // A wallet made here has nothing to look up: it goes straight to opening its trading account.
-      if (activeProfile()?.createdInApp == true && setup.openTradingAccount) {
+      if (isWalletOnly()) {
+        local.value = cleared
+        onFinishWalletOnly()
+      } else if (activeProfile()?.createdInApp == true && setup.openTradingAccount) {
+        // A wallet made here has nothing to look up: it goes straight to opening its trading account.
         local.value = cleared.copy(step = OnboardingStep.OPEN_ACCOUNT, accountOpened = false)
       } else {
         local.value = cleared
