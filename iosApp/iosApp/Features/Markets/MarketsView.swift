@@ -226,11 +226,17 @@ struct MarketsView: View {
       } else {
         MarketsModeHeader(
           instruments: instruments,
+          selectedIndex: selectedPageIndex,
           pager: pager,
+          categoryOptions: categoryOptions,
+          selectedCategories: categories,
           onSelect: { index in
             withAnimation(FlareMotion.move) {
               selectedPageIndex = index
             }
+          },
+          onSelectCategory: { category, instrument in
+            selectCategory(category, for: instrument)
           },
           onJoinRoom: {
             joinRoomError = nil
@@ -420,14 +426,6 @@ struct MarketsView: View {
   private func pageView(for instrument: MarketInstrumentFilter) -> some View {
     let options = categoryOptions(instrument)
     let category = categories[instrument]
-    // One category is no choice at all, so the filter appears only where it narrows something.
-    let menu =
-      options.count >= 2
-      ? MarketCategoryMenu(
-        options: options,
-        selected: category,
-        onSelect: { selectCategory($0, for: instrument) }
-      ) : nil
 
     if instrument == .predictions {
       PredictionFeedView(
@@ -444,7 +442,6 @@ struct MarketsView: View {
         offline: state.error != nil,
         // A mode with a single category would repeat it on every row.
         showsKind: category == nil && options.count >= 2,
-        categoryMenu: menu,
         favoriteOverrides: pendingFavorites,
         movingMarket: movingMarket,
         onToggleFavorite: { row in
@@ -571,7 +568,6 @@ private struct MarketQuotesPageView: View {
   let offline: Bool
   /// Off once a category is chosen, where every row would repeat it.
   let showsKind: Bool
-  let categoryMenu: MarketCategoryMenu?
   let favoriteOverrides: [String: Bool]
   let movingMarket: String?
   let onToggleFavorite: (MarketRowItem) -> Void
@@ -594,30 +590,20 @@ private struct MarketQuotesPageView: View {
 
     if loading && rows.isEmpty {
       VStack(alignment: .leading, spacing: 0) {
-        categoryMenu
         MarketListSkeletonView()
         Spacer()
       }
       .padding(.horizontal, 24)
     } else if rows.isEmpty {
-      VStack(alignment: .leading, spacing: 0) {
-        categoryMenu.padding(.horizontal, 24)
-        EmptyStateView(
-          title: offline ? "Market data unavailable" : "No markets here yet",
-          message: offline ? "" : "Swipe to see other markets."
-        )
-      }
+      EmptyStateView(
+        title: offline ? "Market data unavailable" : "No markets here yet",
+        message: offline ? "" : "Swipe to see other markets."
+      )
     } else {
       // A List, not a stack: it builds only the rows on screen and recycles them, and it moves a
       // row to its new place when the order changes. A lazy stack replaces a moved row instead,
       // and a plain stack lays out every market at once whenever a page appears.
       List {
-        if let categoryMenu {
-          categoryMenu
-            .listRowInsets(rowInsets)
-            .listRowSeparator(.hidden)
-            .listRowBackground(Color.clear)
-        }
         // One list, so starring a market moves its row rather than removing and re-adding it.
         ForEach(items) { item in
           Group {
@@ -640,7 +626,7 @@ private struct MarketQuotesPageView: View {
       .scrollContentBackground(.hidden)
       .scrollIndicators(.hidden)
       .environment(\.defaultMinListRowHeight, 0)
-      .contentMargins(.top, categoryMenu == nil ? 4 : 0, for: .scrollContent)
+      .contentMargins(.top, 4, for: .scrollContent)
       // A starred market slides up into the pinned group instead of jumping there.
       .animation(FlareMotion.move, value: pinned.map(\.id))
     }
@@ -763,11 +749,17 @@ final class PagerProgress {
 }
 
 /// The modes as plain type: the active one at full white, the others at 35%. Brightness follows
-/// the pager, so a swipe hands it from one word to the next.
+/// the pager, so a swipe hands it from one word to the next. A mode with multiple categories
+/// (such as Perps) embeds its category dropdown directly in the active mode title rather than
+/// taking a separate filter row beneath the header.
 private struct MarketsModeHeader: View {
   let instruments: [MarketInstrumentFilter]
+  let selectedIndex: Int
   let pager: PagerProgress
+  let categoryOptions: (MarketInstrumentFilter) -> [String]
+  let selectedCategories: [MarketInstrumentFilter: String]
   let onSelect: (Int) -> Void
+  let onSelectCategory: (String?, MarketInstrumentFilter) -> Void
   let onJoinRoom: () -> Void
   let onSearch: () -> Void
 
@@ -779,6 +771,8 @@ private struct MarketsModeHeader: View {
         tabs(size: 26)
         tabs(size: 24)
         tabs(size: 22)
+        tabs(size: 20)
+        tabs(size: 18)
       }
       Spacer(minLength: 8)
       iconButton("person.2.wave.2", label: "Join live room", action: onJoinRoom)
@@ -791,23 +785,88 @@ private struct MarketsModeHeader: View {
   }
 
   private func tabs(size: CGFloat) -> some View {
-    HStack(alignment: .firstTextBaseline, spacing: size * 0.6) {
+    HStack(alignment: .center, spacing: size * 0.56) {
       ForEach(Array(instruments.enumerated()), id: \.offset) { index, instrument in
         let emphasis = max(0, 1 - abs(pager.position - CGFloat(index)))
-        Button {
-          onSelect(index)
-        } label: {
-          Text(Self.title(instrument))
-            .font(FlareTypography.interFont(size: size, weight: .medium))
-            .foregroundStyle(FlareColors.textPrimary)
-            .opacity(0.35 + 0.65 * emphasis)
-            .fixedSize()
-            .contentShape(Rectangle())
+        let options = instrument == .predictions ? [] : categoryOptions(instrument)
+        let hasFilter = options.count >= 2
+        let isActive = index == selectedIndex
+        let selectedCategory = selectedCategories[instrument]
+        let labelText =
+          (isActive && selectedCategory != nil)
+          ? Self.categoryLabel(selectedCategory!)
+          : Self.title(instrument)
+
+        if isActive && hasFilter {
+          Menu {
+            Picker(
+              "Category",
+              selection: Binding(
+                get: { selectedCategory ?? "" },
+                set: { onSelectCategory($0.isEmpty ? nil : $0, instrument) }
+              )
+            ) {
+              Text("All \(Self.title(instrument))").tag("")
+              ForEach(options, id: \.self) { option in
+                Text(Self.categoryLabel(option)).tag(option)
+              }
+            }
+          } label: {
+            tabLabel(
+              text: labelText,
+              size: size,
+              emphasis: emphasis,
+              showsChevron: true,
+              filtered: selectedCategory != nil
+            )
+          }
+          .menuIndicator(.hidden)
+          .sensoryFeedback(.selection, trigger: selectedCategory)
+          .accessibilityLabel("\(labelText), filter categories")
+          .accessibilityAddTraits(.isSelected)
+        } else {
+          Button {
+            onSelect(index)
+          } label: {
+            tabLabel(
+              text: labelText,
+              size: size,
+              emphasis: emphasis,
+              showsChevron: hasFilter,
+              filtered: false
+            )
+          }
+          .buttonStyle(.flarePress)
+          .accessibilityAddTraits(emphasis > 0.5 ? .isSelected : [])
         }
-        .buttonStyle(.flarePress)
-        .accessibilityAddTraits(emphasis > 0.5 ? .isSelected : [])
       }
     }
+  }
+
+  private func tabLabel(
+    text: String,
+    size: CGFloat,
+    emphasis: CGFloat,
+    showsChevron: Bool,
+    filtered: Bool
+  ) -> some View {
+    HStack(alignment: .center, spacing: 4) {
+      Text(text)
+        .font(FlareTypography.interFont(size: size, weight: .medium))
+        .foregroundStyle(FlareColors.textPrimary)
+        .opacity(0.35 + 0.65 * emphasis)
+        .contentTransition(.identity)
+      if showsChevron {
+        Image(systemName: "chevron.down")
+          .font(.system(size: max(11, size * 0.42), weight: .semibold))
+          .foregroundStyle(filtered ? FlareColors.positive : FlareColors.textSecondary)
+          .opacity(0.35 + 0.65 * emphasis)
+          .offset(y: 1)
+      }
+    }
+    .fixedSize()
+    .transaction { $0.animation = nil }
+    .contentShape(Rectangle())
   }
 
   private func iconButton(_ symbol: String, label: String, action: @escaping () -> Void)
@@ -831,48 +890,8 @@ private struct MarketsModeHeader: View {
     case .predictions: "Predictions"
     }
   }
-}
 
-/// The category filter as quiet text, "All ⌄", opening the system menu.
-private struct MarketCategoryMenu: View {
-  let options: [String]
-  let selected: String?
-  let onSelect: (String?) -> Void
-
-  var body: some View {
-    Menu {
-      Picker(
-        "Category",
-        selection: Binding(
-          get: { selected ?? "" },
-          set: { onSelect($0.isEmpty ? nil : $0) }
-        )
-      ) {
-        Text("All").tag("")
-        ForEach(options, id: \.self) { option in
-          Text(Self.label(option)).tag(option)
-        }
-      }
-    } label: {
-      HStack(spacing: 4) {
-        Text(selected.map(Self.label) ?? "All")
-          .font(FlareTypography.labelLarge)
-          .contentTransition(.identity)
-        Image(systemName: "chevron.down")
-          .font(.system(size: 11, weight: .semibold))
-      }
-      .foregroundStyle(FlareColors.textSecondary)
-      // Sized to its text, and changed without animation, so a new word never shows clipped.
-      .fixedSize()
-      .transaction { $0.animation = nil }
-      .padding(.vertical, 10)
-      .contentShape(Rectangle())
-    }
-    .menuIndicator(.hidden)
-    .sensoryFeedback(.selection, trigger: selected)
-  }
-
-  private static func label(_ category: String) -> String {
+  private static func categoryLabel(_ category: String) -> String {
     MarketsViewModelKt.marketCategoryLabel(category: category)
   }
 }

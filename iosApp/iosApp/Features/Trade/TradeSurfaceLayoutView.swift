@@ -21,9 +21,9 @@ struct TradeSurfaceLayoutView<Context: View, Body: View, ActionBar: View>: View 
   @State private var pullOffset: CGFloat = 0
 
   private let minContextHeight: CGFloat = 120
-  private let maxMarketContextHeight: CGFloat = 440
-  private let marketFraction: CGFloat = 0.62
-  private let compactFraction: CGFloat = 0.34
+  private let maxMarketContextHeight: CGFloat = 380
+  private let marketFraction: CGFloat = 0.54
+  private let compactFraction: CGFloat = 0.30
   private let pullReturnThreshold: CGFloat = 84
 
   var body: some View {
@@ -43,7 +43,7 @@ struct TradeSurfaceLayoutView<Context: View, Body: View, ActionBar: View>: View 
         context()
           .frame(height: baseContextHeight + pullExtra)
           .clipped()
-          .gesture(
+          .simultaneousGesture(
             DragGesture(minimumDistance: 12)
               .onChanged { value in
                 guard pullEnabled, value.translation.height > 0 else { return }
@@ -88,11 +88,7 @@ struct TradeSurfaceLayoutView<Context: View, Body: View, ActionBar: View>: View 
 }
 
 struct TradeMarketContextView<RoomOverlay: View>: View {
-  @Environment(\.accessibilityReduceMotion) private var reduceMotion
   let state: TradeUiState
-  /// The market's asset details, resolved once by the caller. A whole asset map here would be
-  /// compared on every live tick to decide whether this view changed.
-  let asset: AssetMetadata?
   let stage: TradeStage
   let window: TradeChartWindow
   let draftOverlay: DraftOrderOverlay?
@@ -110,41 +106,13 @@ struct TradeMarketContextView<RoomOverlay: View>: View {
   var body: some View {
     if let quote = state.quote {
       GeometryReader { geo in
-        let expanded = stage == .market && geo.size.height >= 260
-        let identity = AssetIdentityKt.resolveAssetIdentity(
-          symbol: quote.market.symbol,
-          fallbackName: quote.market.displayName,
-          metadata: asset
-        )
+        let expanded = stage == .market && geo.size.height >= 220
         let quoteAgeMs = state.quoteUpdatedAtMs.map { max(0, nowMs - $0.int64Value) }
-        let showStale = state.stale || (quoteAgeMs ?? 0) >= 15_000
+        // Only surface a quiet delayed indicator after 30s or explicit disconnect so calm books
+        // don't flash noise beside the live delta.
+        let showStale = state.stale || (quoteAgeMs ?? 0) >= 30_000
 
         VStack(alignment: .leading, spacing: 0) {
-          if expanded {
-            HStack(spacing: 12) {
-              FlareAssetIconView(
-                symbol: identity.symbol,
-                iconUrl: identity.iconUrl,
-                iconSha256: identity.iconSha256,
-                size: 42
-              )
-              VStack(alignment: .leading, spacing: 2) {
-                Text(identity.name)
-                  .font(FlareTypography.titleLarge)
-                  .foregroundStyle(FlareColors.textPrimary)
-                  .lineLimit(1)
-                Text(identity.symbol)
-                  .font(FlareTypography.labelMedium)
-                  .foregroundStyle(FlareColors.textSecondary)
-              }
-              Spacer()
-              InstrumentBadge(text: quote.market.kind == .spot ? "SPOT" : "PERP")
-            }
-            .padding(.horizontal, 24)
-            .frame(height: 62)
-            .transition(.flareSlide(.top, reduceMotion: reduceMotion))
-          }
-
           HStack(alignment: .center, spacing: 8) {
             Text(MarketsRepositoryKt.formatPrice(value: quote.markPrice))
               .font(FlareTypography.interFont(size: expanded ? 36 : 24, weight: .medium))
@@ -153,29 +121,31 @@ struct TradeMarketContextView<RoomOverlay: View>: View {
               .lineLimit(1)
             Spacer()
 
-            if showStale {
-              let staleLabel: String = {
-                guard let quoteAgeMs else { return "Reconnecting" }
-                if quoteAgeMs < 60_000 { return "Stale · \(quoteAgeMs / 1000)s" }
-                return "Stale · \(quoteAgeMs / 60_000)m"
-              }()
-              Text(staleLabel)
-                .font(FlareTypography.labelSmall)
-                .foregroundStyle(FlareColors.indicatorOrange)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 3)
-                .background(FlareColors.elevated)
-                .clipShape(Capsule())
-                .overlay(Capsule().stroke(FlareColors.borderDefault, lineWidth: 1))
+            VStack(alignment: .trailing, spacing: 2) {
+              DeltaLabel(
+                text: MarketsRepositoryKt.formatPercent(value: quote.changePercent24h),
+                positive: quote.changePercent24h >= 0
+              )
+              if showStale {
+                let staleLabel: String = {
+                  guard let quoteAgeMs else { return "Reconnecting" }
+                  if quoteAgeMs < 60_000 { return "Delayed \(quoteAgeMs / 1000)s" }
+                  return "Delayed \(quoteAgeMs / 60_000)m"
+                }()
+                HStack(spacing: 4) {
+                  Circle()
+                    .fill(FlareColors.indicatorOrange)
+                    .frame(width: 5, height: 5)
+                  Text(staleLabel)
+                    .font(FlareTypography.labelSmall)
+                    .foregroundStyle(FlareColors.textTertiary)
+                }
+              }
             }
-
-            DeltaLabel(
-              text: MarketsRepositoryKt.formatPercent(value: quote.changePercent24h),
-              positive: quote.changePercent24h >= 0
-            )
           }
           .padding(.horizontal, 24)
-          .padding(.vertical, 4)
+          .padding(.top, 4)
+          .padding(.bottom, 4)
 
           ZStack {
             if state.chartLoading {

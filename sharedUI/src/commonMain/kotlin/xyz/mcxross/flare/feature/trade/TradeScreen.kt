@@ -51,6 +51,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -67,13 +68,14 @@ import org.koin.compose.viewmodel.koinViewModel
 import xyz.mcxross.flare.core.FlareRuntimeConfig
 import xyz.mcxross.flare.data.AssetCatalogRepository
 import xyz.mcxross.flare.data.PriceAlertMonitor
+import xyz.mcxross.flare.data.assetKey
 import xyz.mcxross.flare.data.formatCompact
 import xyz.mcxross.flare.data.formatPrice
 import xyz.mcxross.flare.data.formatQuantity
 import xyz.mcxross.flare.data.formatSignedBalance
 import xyz.mcxross.flare.design.ActionNotice
 import xyz.mcxross.flare.design.ActionRow
-import xyz.mcxross.flare.design.BackBar
+import xyz.mcxross.flare.design.AssetIcon
 import xyz.mcxross.flare.design.DetailRow
 import xyz.mcxross.flare.design.EmptyState
 import xyz.mcxross.flare.design.FlareButton
@@ -89,6 +91,7 @@ import xyz.mcxross.flare.design.TradeScreenSkeleton
 import xyz.mcxross.flare.design.TradeVenueHeaderChip
 import xyz.mcxross.flare.design.TradeVenuePickerSheet
 import xyz.mcxross.flare.design.rememberPlatformSharer
+import xyz.mcxross.flare.design.resolveMarketIdentity
 import xyz.mcxross.flare.di.VenueSetupStatus
 import xyz.mcxross.flare.feature.auto.AutoTradingRoute
 import xyz.mcxross.flare.feature.strategies.StrategiesRoute
@@ -312,103 +315,167 @@ fun TradeScreen(
   val marketScroll = rememberScrollState()
   val editorScroll = rememberScrollState()
   val reviewScroll = rememberScrollState()
+  LaunchedEffect(quote?.market?.id, currentVenueId) { marketScroll.scrollTo(0) }
   LaunchedEffect(stage, state.orderError) {
     if (stage != TradeStage.MARKET && stage != TradeStage.EDIT) reviewScroll.scrollTo(0)
   }
+  val identity = quote?.let { resolveMarketIdentity(it.market, assets[assetKey(it.market.symbol)]) }
+  val kindLabel = if (quote?.market?.kind == MarketKind.SPOT) "Spot" else "Perp"
   Column(modifier.fillMaxSize().background(FlareColors.Canvas).imePadding()) {
-    BackBar(
-      when (stage) {
-        TradeStage.MARKET -> quote?.market?.symbol ?: "Market"
-        TradeStage.EDIT -> "Trade ${quote?.market?.symbol.orEmpty()}"
-        TradeStage.REVIEW -> if (state.orderBusy) "Submitting order" else "Review order"
-        TradeStage.RESULT,
-        TradeStage.FAILURE -> "Trade ${quote?.market?.symbol.orEmpty()}"
-      },
-      back,
-      Modifier.padding(horizontal = 8.dp),
-      backEnabled = !state.orderBusy,
-      action = {
-        val activeRoom = state.room
-        when {
-          stage == TradeStage.REVIEW && !state.orderBusy -> {
-            Row(
-              verticalAlignment = Alignment.CenterVertically,
-              horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-              if (activeRoom != null) {
-                CompactMicButton(
-                  muted = activeRoom.micMuted,
-                  onClick = { onIntent(TradeIntent.ToggleRoomMic) },
-                )
-              }
-              TextButton({
-                clearFocus()
-                reviewing = false
-              }) {
-                Text("Edit")
-              }
-            }
+    // Static asset identity right of the chevron with the venue switcher left of the room icon,
+    // keeping one unbroken surface as the chart collapses/expands for order placement.
+    Row(
+      Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = 8.dp, end = 12.dp),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+      IconButton(
+        onClick = back,
+        Modifier.semantics { contentDescription = "Back" },
+        enabled = !state.orderBusy,
+      ) {
+        Icon(
+          FlareIcons.ArrowBack,
+          null,
+          tint = if (!state.orderBusy) FlareColors.TextPrimary else FlareColors.TextDisabled,
+        )
+      }
+
+      if (stage == TradeStage.REVIEW) {
+        Text(
+          if (state.orderBusy) "Submitting order" else "Review order",
+          Modifier.weight(1f),
+          style = MaterialTheme.typography.titleMedium,
+          color = FlareColors.TextPrimary,
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
+        )
+      } else if (identity != null) {
+        Row(
+          Modifier.weight(1f),
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+          AssetIcon(identity, 32.dp)
+          Column(Modifier.weight(1f)) {
+            Text(
+              identity.name,
+              style = MaterialTheme.typography.titleMedium,
+              color = FlareColors.TextPrimary,
+              maxLines = 1,
+              overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+              "${identity.symbol} · $kindLabel",
+              style = MaterialTheme.typography.labelSmall,
+              color = FlareColors.TextSecondary,
+              maxLines = 1,
+            )
           }
-          stage != TradeStage.MARKET && activeRoom != null -> {
+        }
+      } else {
+        Text(
+          "Market",
+          Modifier.weight(1f),
+          style = MaterialTheme.typography.titleMedium,
+          color = FlareColors.TextPrimary,
+          maxLines = 1,
+        )
+      }
+
+      val activeRoom = state.room
+      val activeElsewhere = state.activeRoomElsewhere
+      if (stage == TradeStage.REVIEW && !state.orderBusy) {
+        Row(
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+          if (activeRoom != null) {
             CompactMicButton(
               muted = activeRoom.micMuted,
               onClick = { onIntent(TradeIntent.ToggleRoomMic) },
-              modifier = Modifier.padding(end = 6.dp),
             )
           }
-          stage == TradeStage.MARKET && activeRoom != null -> {
-            val participants =
-              activeRoom.participants.ifEmpty {
-                listOf(
-                  RoomParticipant(activeRoom.participantId, activeRoom.participantId.hashCode()),
+          TextButton({
+            clearFocus()
+            reviewing = false
+          }) {
+            Text("Edit")
+          }
+        }
+      } else if (stage != TradeStage.REVIEW) {
+        Row(
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+          if (quote != null && (venueOptions.isNotEmpty() || onSwitchVenue != null)) {
+            TradeVenueHeaderChip(
+              venueName = currentVenue.displayName,
+              status = activeVenueStatus,
+              canSwitch = venueOptions.size > 1 && onSwitchVenue != null,
+              onClick = { showVenuePicker = true },
+            )
+          }
+
+          when {
+            stage == TradeStage.MARKET && activeRoom != null -> {
+              val participants =
+                activeRoom.participants.ifEmpty {
+                  listOf(
+                    RoomParticipant(activeRoom.participantId, activeRoom.participantId.hashCode()),
+                  )
+                }
+              Row(
+                Modifier.heightIn(min = 44.dp)
+                  .clip(CircleShape)
+                  .clickable { showRoomSheet = true }
+                  .padding(horizontal = 6.dp, vertical = 8.dp)
+                  .semantics { contentDescription = "Manage live room" },
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+              ) {
+                RoomLiveDot(activeRoom.connected)
+                RoomAvatarStack(participants, activeSpeakerId = activeRoom.activeSpeakerId)
+              }
+            }
+            stage == TradeStage.MARKET && activeElsewhere != null -> {
+              Row(
+                Modifier.heightIn(min = 40.dp)
+                  .clip(CircleShape)
+                  .clickable { showRoomSheet = true }
+                  .padding(horizontal = 8.dp, vertical = 6.dp)
+                  .semantics { contentDescription = "Manage live room" },
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+              ) {
+                RoomLiveDot(activeElsewhere.connected)
+                Text(
+                  activeElsewhere.marketSymbol ?: "Live room",
+                  style = MaterialTheme.typography.labelSmall,
+                  color = FlareColors.TextPrimary,
+                  maxLines = 1,
                 )
               }
-            Box(
-              Modifier.heightIn(min = 48.dp)
-                .padding(end = 8.dp)
-                .clip(CircleShape)
-                .clickable { showRoomSheet = true }
-                .padding(horizontal = 8.dp, vertical = 10.dp)
-                .semantics { contentDescription = "Manage live room" },
-              contentAlignment = Alignment.Center,
-            ) {
-              RoomAvatarStack(participants, activeSpeakerId = activeRoom.activeSpeakerId)
             }
-          }
-          stage == TradeStage.MARKET -> {
-            IconButton(
-              onClick = { showRoomSheet = true },
-              modifier =
-                Modifier.size(48.dp).semantics { contentDescription = "Start or join live room" },
-            ) {
-              Icon(FlareIcons.Room, null, tint = FlareColors.TextPrimary)
+            stage != TradeStage.MARKET && activeRoom != null -> {
+              CompactMicButton(
+                muted = activeRoom.micMuted,
+                onClick = { onIntent(TradeIntent.ToggleRoomMic) },
+              )
+            }
+            else -> {
+              IconButton(
+                onClick = { showRoomSheet = true },
+                modifier =
+                  Modifier.size(44.dp).semantics { contentDescription = "Start or join live room" },
+              ) {
+                Icon(FlareIcons.Room, null, tint = FlareColors.TextPrimary)
+              }
             }
           }
         }
-      },
-      titleDecoration =
-        if (stage == TradeStage.MARKET) {
-          {
-            Row(
-              verticalAlignment = Alignment.CenterVertically,
-              horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-              if (state.room != null || state.activeRoomElsewhere != null) {
-                val liveRoom = state.room ?: state.activeRoomElsewhere!!
-                RoomLiveDot(liveRoom.connected)
-              }
-              if (venueOptions.isNotEmpty() && onSwitchVenue != null) {
-                TradeVenueHeaderChip(
-                  venueName = currentVenue.displayName,
-                  status = activeVenueStatus,
-                  canSwitch = venueOptions.size > 1,
-                  onClick = { showVenuePicker = true },
-                )
-              }
-            }
-          }
-        } else null,
-    )
+      }
+    }
     if (quote == null) {
       if (state.error != null) EmptyState("Market data unavailable", "")
       else
@@ -456,7 +523,6 @@ fun TradeScreen(
             } else null
           MarketContext(
             state = state,
-            assets = assets,
             stage = stage,
             window = chartWindow,
             draftOverlay = draftOverlay,

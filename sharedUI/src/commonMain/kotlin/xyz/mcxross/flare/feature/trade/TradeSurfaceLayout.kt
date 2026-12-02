@@ -32,7 +32,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
@@ -47,29 +46,26 @@ import kotlin.time.Clock
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filterNotNull
-import xyz.mcxross.flare.data.AssetMetadata
-import xyz.mcxross.flare.data.assetKey
 import xyz.mcxross.flare.data.formatPercent
 import xyz.mcxross.flare.data.formatPrice
-import xyz.mcxross.flare.design.AssetIcon
 import xyz.mcxross.flare.design.DeltaLabel
 import xyz.mcxross.flare.design.FlareColors
-import xyz.mcxross.flare.design.InstrumentBadge
 import xyz.mcxross.flare.design.PriceChartSkeleton
-import xyz.mcxross.flare.design.resolveMarketIdentity
-import xyz.mcxross.flare.venue.model.MarketKind
 
 /** The chart never shrinks below this, so the price and its trend stay readable. */
 private val MinContext = 120.dp
 
 /** The chart in market mode, and the most it may take while trading. */
-private val MarketContextLimit = 440.dp
-private const val MARKET_CONTEXT_FRACTION = 0.62f
+private val MarketContextLimit = 380.dp
+private const val MARKET_CONTEXT_FRACTION = 0.54f
 
 /**
  * Measure the action first; in market mode the chart takes a fixed share of what remains. In the
  * trading stages the body is anchored to the action at its natural height and the chart takes the
  * rest, between [MinContext] and the market-mode height.
+ *
+ * One persistent tree spans every stage so tapping Trade smoothly collapses the exact same live
+ * chart in place and pulling down expands it right back.
  */
 @Composable
 internal fun TradeSurfaceLayout(
@@ -147,7 +143,6 @@ internal fun TradeSurfaceLayout(
 @Composable
 internal fun MarketContext(
   state: TradeUiState,
-  assets: Map<String, AssetMetadata>,
   stage: TradeStage,
   window: ChartWindow,
   draftOverlay: DraftOrderOverlay? = null,
@@ -181,32 +176,11 @@ internal fun MarketContext(
     val contextHeight = maxHeight
     val expansion by
       animateFloatAsState(
-        if (stage == TradeStage.MARKET && contextHeight >= 280.dp) 1f else 0f,
+        if (stage == TradeStage.MARKET && contextHeight >= 220.dp) 1f else 0f,
         tween(240),
-        label = "assetHeaderExpansion",
+        label = "priceScaleExpansion",
       )
-    val identity = resolveMarketIdentity(quote.market, assets[assetKey(quote.market.symbol)])
     Column(Modifier.fillMaxSize()) {
-      Row(
-        Modifier.fillMaxWidth()
-          .padding(horizontal = 24.dp)
-          .height((72 * expansion).dp)
-          .clipToBounds()
-          .graphicsLayer { alpha = expansion },
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-      ) {
-        AssetIcon(identity, 44.dp)
-        Column(Modifier.weight(1f)) {
-          Text(identity.name, style = MaterialTheme.typography.titleLarge, maxLines = 1)
-          Text(
-            identity.symbol,
-            color = FlareColors.TextSecondary,
-            style = MaterialTheme.typography.labelMedium,
-          )
-        }
-        InstrumentBadge(if (quote.market.kind == MarketKind.SPOT) "SPOT" else "PERP")
-      }
       Row(
         Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -216,7 +190,7 @@ internal fun MarketContext(
           formatPrice(quote.markPrice),
           modifier = Modifier.weight(1f),
           style = MaterialTheme.typography.titleLarge,
-          fontSize = (24 + 16 * expansion).sp,
+          fontSize = (24 + 12 * expansion).sp,
           maxLines = 1,
         )
         var nowMs by remember { mutableStateOf(Clock.System.now().toEpochMilliseconds()) }
@@ -227,33 +201,34 @@ internal fun MarketContext(
           }
         }
         val quoteAgeMs = state.quoteUpdatedAtMs?.let { (nowMs - it).coerceAtLeast(0L) }
-        val showStale = state.stale || (quoteAgeMs != null && quoteAgeMs >= 15_000L)
-        Row(
-          verticalAlignment = Alignment.CenterVertically,
-          horizontalArrangement = Arrangement.spacedBy(8.dp),
+        // Only surface a quiet delayed indicator after 30s or explicit disconnect so calm books
+        // don't flash noise beside the live delta.
+        val showStale = state.stale || (quoteAgeMs != null && quoteAgeMs >= 30_000L)
+        Column(
+          horizontalAlignment = Alignment.End,
+          verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
+          DeltaLabel(formatPercent(quote.changePercent24h), positive = quote.changePercent24h >= 0)
           if (showStale) {
             val staleLabel =
               when {
                 quoteAgeMs == null -> "Reconnecting"
-                quoteAgeMs < 60_000L -> "Stale · ${quoteAgeMs / 1_000L}s"
-                else -> "Stale · ${quoteAgeMs / 60_000L}m"
+                quoteAgeMs < 60_000L -> "Delayed ${quoteAgeMs / 1_000L}s"
+                else -> "Delayed ${quoteAgeMs / 60_000L}m"
               }
-            Box(
-              Modifier.clip(CircleShape)
-                .background(FlareColors.Elevated)
-                .border(1.dp, FlareColors.BorderDefault, CircleShape)
-                .padding(horizontal = 8.dp, vertical = 3.dp),
+            Row(
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
+              Box(Modifier.size(5.dp).clip(CircleShape).background(FlareColors.IndicatorOrange))
               Text(
                 staleLabel,
                 style = MaterialTheme.typography.labelSmall,
-                color = FlareColors.IndicatorOrange,
+                color = FlareColors.TextTertiary,
                 maxLines = 1,
               )
             }
           }
-          DeltaLabel(formatPercent(quote.changePercent24h), positive = quote.changePercent24h >= 0)
         }
       }
       var selectedDrawingId by remember { mutableStateOf<String?>(null) }

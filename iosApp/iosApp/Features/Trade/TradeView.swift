@@ -178,7 +178,6 @@ struct TradeView: View {
 
               TradeMarketContextView(
                 state: state,
-                asset: asset,
                 stage: stage,
                 window: chartWindow,
                 draftOverlay: draftOverlay,
@@ -382,31 +381,62 @@ struct TradeView: View {
     stage: TradeStage,
     onIntent: @escaping (TradeIntent) -> Void
   ) -> some View {
-    let symbol = state.quote?.market.symbol ?? "Market"
-    let title: String = {
-      switch stage {
-      case .market: return symbol
-      case .edit, .result, .failure: return "Trade \(symbol)"
-      case .review: return state.orderBusy ? "Submitting order" : "Review order"
-      }
-    }()
+    let identity = state.quote.map { quote in
+      AssetIdentityKt.resolveAssetIdentity(
+        symbol: quote.market.symbol,
+        fallbackName: quote.market.displayName,
+        metadata: asset
+      )
+    }
+    let kindLabel = state.quote?.market.kind == .spot ? "Spot" : "Perp"
 
-    HStack(spacing: FlareSpacing.xs) {
-      BackBar(title: title) {
+    HStack(spacing: 6) {
+      Button {
         handleBack(state: state, stage: stage, onIntent: onIntent)
+      } label: {
+        Image(systemName: "chevron.left")
+          .font(.system(size: 18, weight: .medium))
+          .foregroundStyle(FlareColors.textPrimary)
+          .frame(width: 36, height: 40)
       }
+      .buttonStyle(.flarePress)
+      .accessibilityLabel("Back")
       .disabled(state.orderBusy)
 
-      if stage == .market {
-        TradeVenueHeaderPill(
-          venueName: runtime.venue.descriptor.displayName,
-          status: activeVenueStatus,
-          canSwitch: venueOptions.count > 1,
-          action: { showVenuePicker = true }
-        )
+      if stage == .review {
+        Text(state.orderBusy ? "Submitting order" : "Review order")
+          .font(FlareTypography.titleLarge)
+          .foregroundStyle(FlareColors.textPrimary)
+          .lineLimit(1)
+          .transition(.opacity)
+      } else if let identity {
+        HStack(alignment: .center, spacing: 10) {
+          FlareAssetIconView(
+            symbol: identity.symbol,
+            iconUrl: identity.iconUrl,
+            iconSha256: identity.iconSha256,
+            size: 32
+          )
+          VStack(alignment: .leading, spacing: 1) {
+            Text(identity.name)
+              .font(FlareTypography.titleMedium)
+              .foregroundStyle(FlareColors.textPrimary)
+              .lineLimit(1)
+            Text("\(identity.symbol) · \(kindLabel)")
+              .font(FlareTypography.labelSmall)
+              .foregroundStyle(FlareColors.textSecondary)
+              .lineLimit(1)
+          }
+        }
+        .layoutPriority(0)
+      } else {
+        Text("Market")
+          .font(FlareTypography.titleLarge)
+          .foregroundStyle(FlareColors.textPrimary)
+          .lineLimit(1)
       }
 
-      Spacer()
+      Spacer(minLength: 8)
 
       if stage == .review && !state.orderBusy {
         HStack(spacing: 8) {
@@ -420,65 +450,91 @@ struct TradeView: View {
           }
           .font(FlareTypography.labelLarge)
           .foregroundStyle(FlareColors.positive)
-          .padding(.trailing, 16)
+          .padding(.trailing, 4)
         }
-      } else if stage == .market {
-        HStack(spacing: 4) {
-          if let room = state.room, room.canEditDrawings {
-            Button {
-              selectedDrawingId = nil
-              onIntent(TradeIntentToggleRoomDrawingEdit.shared)
-            } label: {
-              Image(systemName: room.editingDrawings ? "pencil.circle.fill" : "pencil.circle")
-                .font(.system(size: 19, weight: .medium))
-                .foregroundStyle(
-                  room.editingDrawings ? FlareColors.indicatorCyan : FlareColors.textSecondary
-                )
-                .frame(minWidth: 38, minHeight: 44)
-            }
-            .buttonStyle(.flarePress)
-            .accessibilityLabel(room.editingDrawings ? "Exit drawing mode" : "Draw on chart")
+      } else if stage != .review {
+        HStack(spacing: 6) {
+          if state.quote != nil {
+            TradeVenueHeaderPill(
+              venueName: runtime.venue.descriptor.displayName,
+              status: activeVenueStatus,
+              canSwitch: venueOptions.count > 1,
+              action: { showVenuePicker = true }
+            )
+            .layoutPriority(1)
           }
 
-          Button {
-            hadRoomOnSheetOpen = (state.room != nil)
-            showRoomSheet = true
-          } label: {
-            HStack(spacing: 6) {
-              if let room = state.room {
-                RoomLiveDotView(connected: room.connected)
-                RoomAvatarStackView(
-                  participants: room.participants,
-                  activeSpeakerId: room.activeSpeakerId
-                )
-              } else if let other = state.activeRoomElsewhere {
-                Circle()
-                  .fill(other.connected ? FlareColors.positive : FlareColors.warning)
-                  .frame(width: 7, height: 7)
-                Text(other.marketSymbol ?? "Live room")
-                  .font(FlareTypography.labelSmall)
-                  .foregroundStyle(FlareColors.textPrimary)
-                  .lineLimit(1)
-              } else {
-                Image(systemName: "person.2")
-                  .font(.system(size: 16, weight: .medium))
-                  .foregroundStyle(FlareColors.textPrimary)
+          if stage == .market {
+            if let room = state.room, room.canEditDrawings {
+              Button {
+                selectedDrawingId = nil
+                onIntent(TradeIntentToggleRoomDrawingEdit.shared)
+              } label: {
+                Image(systemName: room.editingDrawings ? "pencil.circle.fill" : "pencil.circle")
+                  .font(.system(size: 19, weight: .medium))
+                  .foregroundStyle(
+                    room.editingDrawings ? FlareColors.indicatorCyan : FlareColors.textSecondary
+                  )
+                  .frame(minWidth: 36, minHeight: 40)
               }
+              .buttonStyle(.flarePress)
+              .accessibilityLabel(room.editingDrawings ? "Exit drawing mode" : "Draw on chart")
             }
-            .frame(minWidth: 44, minHeight: 44)
-            .padding(.horizontal, state.activeRoomElsewhere != nil && state.room == nil ? 8 : 4)
-            .padding(.trailing, 8)
+
+            Button {
+              hadRoomOnSheetOpen = (state.room != nil)
+              showRoomSheet = true
+            } label: {
+              HStack(spacing: 6) {
+                if let room = state.room {
+                  RoomLiveDotView(connected: room.connected)
+                  RoomAvatarStackView(
+                    participants: room.participants,
+                    activeSpeakerId: room.activeSpeakerId
+                  )
+                } else if let other = state.activeRoomElsewhere {
+                  Circle()
+                    .fill(other.connected ? FlareColors.positive : FlareColors.warning)
+                    .frame(width: 7, height: 7)
+                  Text(other.marketSymbol ?? "Live room")
+                    .font(FlareTypography.labelSmall)
+                    .foregroundStyle(FlareColors.textPrimary)
+                    .lineLimit(1)
+                } else {
+                  Image(systemName: "person.2")
+                    .font(.system(size: 17, weight: .medium))
+                    .foregroundStyle(FlareColors.textPrimary)
+                }
+              }
+              .frame(minWidth: 38, minHeight: 40)
+              .padding(.horizontal, state.activeRoomElsewhere != nil && state.room == nil ? 6 : 0)
+            }
+            .buttonStyle(.flarePress)
+            .accessibilityLabel(state.room != nil ? "Manage live room" : "Start or join live room")
+          } else if let room = state.room {
+            CompactMicButtonView(muted: room.micMuted) {
+              onIntent(TradeIntentToggleRoomMic.shared)
+            }
+          } else {
+            Button {
+              hadRoomOnSheetOpen = false
+              showRoomSheet = true
+            } label: {
+              Image(systemName: "person.2")
+                .font(.system(size: 17, weight: .medium))
+                .foregroundStyle(FlareColors.textPrimary)
+                .frame(minWidth: 38, minHeight: 40)
+            }
+            .buttonStyle(.flarePress)
+            .accessibilityLabel("Start or join live room")
           }
-          .buttonStyle(.flarePress)
-          .accessibilityLabel(state.room != nil ? "Manage live room" : "Start or join live room")
         }
-      } else if let room = state.room {
-        CompactMicButtonView(muted: room.micMuted) {
-          onIntent(TradeIntentToggleRoomMic.shared)
-        }
-        .padding(.trailing, 8)
       }
     }
+    .padding(.leading, FlareSpacing.md)
+    .padding(.trailing, FlareSpacing.lg)
+    .padding(.vertical, FlareSpacing.sm)
+    .animation(FlareMotion.enter(0.2), value: stage)
   }
 
   @ViewBuilder
@@ -490,60 +546,72 @@ struct TradeView: View {
   ) -> some View {
     GeometryReader { geo in
       let editorMinHeight = max(120, geo.size.height - 24)
-      ScrollView(showsIndicators: false) {
-        VStack(alignment: .leading, spacing: 0) {
-          switch stage {
-          case .market:
-            marketBodyContent(state: state, quote: quote, onIntent: onIntent)
-          case .edit:
-            OrderEditorView(
-              state: state,
-              side: side,
-              onSideChange: { side = $0 },
-              onIntent: onIntent,
-              exitsOpen: $exitsOpen
-            )
-            .frame(minHeight: editorMinHeight, alignment: .topLeading)
-          case .review:
-            OrderReviewStatusView(
-              state: state,
-              side: side,
-              venue: runtime.venue.descriptor,
-              minHeight: editorMinHeight
-            )
-          case .failure:
-            OrderFailureView(state: state, side: side, minHeight: editorMinHeight) {
-              reviewing = false
-            }
-          case .result:
-            let committed = state.transaction as? ActionStateCommitted
-            OrderResultView(
-              state: state,
-              side: side,
-              venue: runtime.venue.descriptor,
-              minHeight: editorMinHeight,
-              onShareRecap: committed == nil
-                ? nil
-                : {
-                  shareCommittedOrderRecap(state: state, quote: quote)
-                },
-              onOpenActivity: onOpenActivity.map { open in
-                {
-                  returnToMarket(state: state, onIntent: onIntent)
-                  open()
+      ScrollViewReader { proxy in
+        ScrollView(showsIndicators: false) {
+          VStack(alignment: .leading, spacing: 0) {
+            Color.clear
+              .frame(height: 0)
+              .id("trade-body-top")
+
+            Group {
+              switch stage {
+              case .market:
+                marketBodyContent(state: state, quote: quote, onIntent: onIntent)
+              case .edit:
+                OrderEditorView(
+                  state: state,
+                  side: side,
+                  onSideChange: { side = $0 },
+                  onIntent: onIntent,
+                  exitsOpen: $exitsOpen
+                )
+                .frame(minHeight: editorMinHeight, alignment: .topLeading)
+              case .review:
+                OrderReviewStatusView(
+                  state: state,
+                  side: side,
+                  venue: runtime.venue.descriptor,
+                  minHeight: editorMinHeight
+                )
+              case .failure:
+                OrderFailureView(state: state, side: side, minHeight: editorMinHeight) {
+                  reviewing = false
                 }
-              },
-              onViewTransaction: committed.flatMap { tx in
-                runtime.explorer.url(hash: tx.reference).flatMap(URL.init(string:)).map { url in
-                  { openURL(url) }
-                }
+              case .result:
+                let committed = state.transaction as? ActionStateCommitted
+                OrderResultView(
+                  state: state,
+                  side: side,
+                  venue: runtime.venue.descriptor,
+                  minHeight: editorMinHeight,
+                  onShareRecap: committed == nil
+                    ? nil
+                    : {
+                      shareCommittedOrderRecap(state: state, quote: quote)
+                    },
+                  onOpenActivity: onOpenActivity.map { open in
+                    {
+                      returnToMarket(state: state, onIntent: onIntent)
+                      open()
+                    }
+                  },
+                  onViewTransaction: committed.flatMap { tx in
+                    runtime.explorer.url(hash: tx.reference).flatMap(URL.init(string:)).map { url in
+                      { openURL(url) }
+                    }
+                  }
+                )
               }
-            )
+            }
+            .padding(.horizontal, 24)
+            .padding(.top, stage == .market ? 12 : 0)
+            .padding(.bottom, 24)
+            .animation(FlareMotion.enter(0.18), value: stage)
           }
         }
-        .padding(.horizontal, 24)
-        .padding(.top, stage == .market ? 16 : 0)
-        .padding(.bottom, 24)
+        .onChange(of: stage) { _, _ in
+          proxy.scrollTo("trade-body-top", anchor: .top)
+        }
       }
     }
   }
