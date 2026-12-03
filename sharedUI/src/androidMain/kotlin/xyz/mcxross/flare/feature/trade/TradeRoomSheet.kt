@@ -277,7 +277,7 @@ fun TradeRoomSheet(
         val presenterParticipant = room.participants.firstOrNull { it.id == room.presenterId }
         val presenterLabel =
           if (room.isPresenter) "You are presenting"
-          else "${participantDisplayLabel(presenterParticipant, room.presenterId)} presenting"
+          else "${roomParticipantDisplayLabel(presenterParticipant, room.presenterId)} presenting"
         Row(
           modifier =
             Modifier.fillMaxWidth()
@@ -449,7 +449,7 @@ fun TradeRoomSheet(
               val isUnmuted =
                 if (isSelf) !room.micMuted else participant.id in room.unmutedParticipantIds
               val isSpeaking = participant.id == room.activeSpeakerId
-              val baseName = participantDisplayLabel(participant, participant.id)
+              val baseName = roomParticipantDisplayLabel(participant, participant.id)
               val venue = participant.venue
               val venueTag =
                 if (
@@ -597,13 +597,6 @@ private fun RoomSwitchRow(
         ),
     )
   }
-}
-
-private fun participantDisplayLabel(participant: RoomParticipant?, fallbackId: String): String {
-  val custom = participant?.displayName?.trim()?.takeIf { it.isNotEmpty() }
-  if (custom != null) return custom
-  val id = (participant?.id ?: fallbackId).substringBefore(':')
-  return if (id.length <= 14) id else "${id.take(6)}…${id.takeLast(4)}"
 }
 
 @Composable

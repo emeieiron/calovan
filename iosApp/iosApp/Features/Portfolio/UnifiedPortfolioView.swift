@@ -303,7 +303,7 @@ struct UnifiedPortfolioView: View {
       }
 
       VStack(spacing: 10) {
-        ForEach(orderedPortfolioVenueCards(state.venueCards), id: \.venueId) { card in
+        ForEach(state.venueCards, id: \.venueId) { card in
           venueCardView(card)
         }
       }

@@ -72,30 +72,6 @@ struct FlareButton: View {
   }
 }
 
-struct CompactActionButton: View {
-  let text: String
-  var fillColor: Color = FlareColors.positive
-  var contentColor: Color = .black
-  var enabled: Bool = true
-  var working: Bool = false
-  let action: () -> Void
-
-  var body: some View {
-    Button(action: action) {
-      Text(text)
-        .font(FlareTypography.labelMedium)
-        .foregroundStyle((enabled || working) ? contentColor : FlareColors.textDisabled)
-        .frame(minHeight: 40)
-        .padding(.horizontal, 16)
-        .background((enabled || working) ? fillColor : FlareColors.surface)
-        .clipShape(Capsule())
-        .flareShimmer(active: working)
-    }
-    .buttonStyle(.flarePress)
-    .disabled(!enabled || working)
-  }
-}
-
 struct QuantitySelector: View {
   let value: String
   var enabled: Bool = true
@@ -123,30 +99,6 @@ struct QuantitySelector: View {
     }
     .buttonStyle(.flarePress)
     .disabled(!enabled)
-  }
-}
-
-struct BottomTradeDock: View {
-  let quantity: String
-  var enabled: Bool = true
-  let onBuy: () -> Void
-  let onSell: () -> Void
-  let onQuantity: () -> Void
-
-  var body: some View {
-    HStack(spacing: FlareSpacing.sm) {
-      QuantitySelector(value: quantity, enabled: enabled, action: onQuantity)
-      FlareButton(text: "Sell", action: onSell, style: .sell, enabled: enabled)
-      FlareButton(text: "Buy", action: onBuy, style: .buy, enabled: enabled)
-    }
-    .padding(.horizontal, FlareSpacing.lg)
-    .padding(.vertical, FlareSpacing.md)
-    .background(FlareColors.canvas)
-    .overlay(alignment: .top) {
-      Rectangle()
-        .fill(FlareColors.borderSubtle)
-        .frame(height: 1)
-    }
   }
 }
 

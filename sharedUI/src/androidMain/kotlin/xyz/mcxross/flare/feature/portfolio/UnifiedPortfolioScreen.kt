@@ -319,7 +319,7 @@ private fun LivePortfolioContent(
           }
         }
       }
-      orderedPortfolioVenueCards(state.venueCards).forEach { card ->
+      state.venueCards.forEach { card ->
         VenuePortfolioCardView(
           card = card,
           onOpenFunding = { onOpenVenueFunding(card.venueId) },

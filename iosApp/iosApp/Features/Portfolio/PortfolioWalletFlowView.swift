@@ -10,20 +10,6 @@ enum PortfolioInlineFlow: Equatable {
   case venueActivation(venueId: String, profileId: String?)
 }
 
-/// Ordered venue cards so immediately tradeable venues lead ("what can I trade right now?"),
-/// followed by 1-step free activation (Decibel), followed by deposit-gated activation (Hyperliquid).
-func orderedPortfolioVenueCards(_ cards: [VenuePortfolioCard]) -> [VenuePortfolioCard] {
-  func priority(_ card: VenuePortfolioCard) -> Int {
-    switch card.venueId.lowercased() {
-    case "jupiter": 0
-    case "decibel": 1
-    case "hyperliquid": 2
-    default: 3
-    }
-  }
-  return cards.sorted { priority($0) < priority($1) }
-}
-
 private func venueAccentDot(_ venueId: String) -> Color {
   switch venueId.lowercased() {
   case "jupiter": FlareColors.positive
@@ -42,7 +28,7 @@ struct PortfolioNoWalletView: View {
   let onImportWallet: () -> Void
 
   private var rows: [WalletIntroVenueRow] {
-    orderedPortfolioVenueCards(venueCards).map { card in
+    venueCards.map { card in
       WalletIntroVenueRow(
         id: card.venueId,
         name: card.displayName,
@@ -354,9 +340,7 @@ struct PortfolioVenueReadinessView: View {
   let onRetryMissingVenues: () -> Void
   let onDone: () -> Void
 
-  private var orderedCards: [VenuePortfolioCard] {
-    orderedPortfolioVenueCards(state.venueCards)
-  }
+  private var orderedCards: [VenuePortfolioCard] { state.venueCards }
 
   private var nextSetupVenue: VenuePortfolioCard? {
     orderedCards.first { $0.setupStatus == .needsSetup }

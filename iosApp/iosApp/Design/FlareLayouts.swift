@@ -58,28 +58,6 @@ struct BackBar: View {
   }
 }
 
-struct FlareTopBar: View {
-  let title: String
-  var subtitle: String? = nil
-
-  var body: some View {
-    VStack(alignment: .leading, spacing: 2) {
-      Text(title)
-        .font(FlareTypography.headlineMedium)
-        .foregroundStyle(FlareColors.textPrimary)
-      if let subtitle {
-        Text(subtitle)
-          .font(FlareTypography.bodySmall)
-          .foregroundStyle(FlareColors.textSecondary)
-      }
-    }
-    .frame(maxWidth: .infinity, alignment: .leading)
-    .padding(.horizontal, FlareSpacing.xxl)
-    .padding(.top, FlareSpacing.lg)
-    .padding(.bottom, FlareSpacing.md)
-  }
-}
-
 struct DetailRow: View {
   let label: String
   let value: String
@@ -198,39 +176,6 @@ struct EmptyStateView: View {
     }
     .frame(maxWidth: .infinity)
     .padding(.horizontal, FlareSpacing.xxl)
-  }
-}
-
-struct AssetHeaderView: View {
-  let identity: AssetIdentity
-  var badgeText: String? = nil
-  var iconSize: CGFloat = 36
-
-  var body: some View {
-    HStack(spacing: FlareSpacing.md) {
-      FlareAssetIconView(
-        symbol: identity.symbol,
-        iconUrl: identity.iconUrl,
-        iconSha256: identity.iconSha256,
-        size: iconSize
-      )
-      VStack(alignment: .leading, spacing: 2) {
-        HStack(spacing: 6) {
-          Text(identity.symbol)
-            .font(FlareTypography.titleLarge)
-            .foregroundStyle(FlareColors.textPrimary)
-          if let badgeText {
-            InstrumentBadge(text: badgeText)
-          }
-        }
-        if !identity.name.isEmpty {
-          Text(identity.name)
-            .font(FlareTypography.bodySmall)
-            .foregroundStyle(FlareColors.textSecondary)
-            .lineLimit(1)
-        }
-      }
-    }
   }
 }
 

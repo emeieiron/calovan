@@ -87,16 +87,6 @@ internal sealed interface PortfolioInlineFlow {
   data class VenueActivation(val venueId: String, val profileId: String?) : PortfolioInlineFlow
 }
 
-internal fun orderedPortfolioVenueCards(cards: List<VenuePortfolioCard>): List<VenuePortfolioCard> =
-  cards.sortedBy { card ->
-    when (card.venueId.lowercase()) {
-      "jupiter" -> 0
-      "decibel" -> 1
-      "hyperliquid" -> 2
-      else -> 3
-    }
-  }
-
 private fun venueAccentDot(venueId: String): Color =
   when (venueId.lowercase()) {
     "jupiter" -> FlareColors.Positive
@@ -162,7 +152,7 @@ internal fun PortfolioNoWalletContent(
 ) {
   val rows =
     remember(venueCards) {
-      orderedPortfolioVenueCards(venueCards).map { card ->
+      venueCards.map { card ->
         WalletIntroVenueRow(
           id = card.venueId,
           name = card.displayName,
@@ -515,7 +505,7 @@ internal fun PortfolioVenueReadinessContent(
   onRetryMissingVenues: () -> Unit,
   onDone: () -> Unit,
 ) {
-  val orderedCards = remember(state.venueCards) { orderedPortfolioVenueCards(state.venueCards) }
+  val orderedCards = state.venueCards
   val nextSetupVenue =
     remember(orderedCards) {
       orderedCards.firstOrNull { it.setupStatus == VenueSetupStatus.NEEDS_SETUP }

@@ -389,32 +389,3 @@ fun TradeScreenSkeleton(
     }
   }
 }
-
-/** Clean startup skeleton displayed on cold launch before preferences/profile resolve. */
-@Composable
-fun AppStartupSkeleton(modifier: Modifier = Modifier) {
-  val shimmer = rememberFlareShimmer()
-  Column(
-    modifier =
-      modifier
-        .fillMaxSize()
-        .background(FlareColors.Canvas)
-        .padding(horizontal = 24.dp)
-        .shimmer(shimmer),
-  ) {
-    Spacer(Modifier.height(24.dp))
-    FlareSkeletonBox(Modifier.height(36.dp).width(130.dp), RoundedCornerShape(6.dp))
-    Spacer(Modifier.height(20.dp))
-    FlareSkeletonBox(Modifier.fillMaxWidth().height(52.dp), RoundedCornerShape(12.dp))
-    Spacer(Modifier.height(16.dp))
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-      repeat(4) {
-        FlareSkeletonBox(Modifier.height(36.dp).width(76.dp), CircleShape)
-      }
-    }
-    Spacer(Modifier.height(16.dp))
-    repeat(7) {
-      MarketListRowSkeleton()
-    }
-  }
-}

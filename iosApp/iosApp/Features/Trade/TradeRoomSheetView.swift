@@ -328,7 +328,7 @@ struct TradeRoomSheetView: View {
     let label =
       room.isPresenter
       ? "You are presenting"
-      : "\(participantDisplayLabel(presenter, fallbackId: room.presenterId)) presenting"
+      : "\(TradeRoomPresentationKt.roomParticipantDisplayLabel(participant: presenter, fallbackId: room.presenterId)) presenting"
 
     return HStack(spacing: 10) {
       Image(systemName: "person.wave.2")
@@ -515,7 +515,8 @@ struct TradeRoomSheetView: View {
     let isPresenting = participant.id == room.presenterId
     let isUnmuted = isSelf ? !room.micMuted : room.unmutedParticipantIds.contains(participant.id)
     let isSpeaking = participant.id == room.activeSpeakerId
-    let baseName = participantDisplayLabel(participant, fallbackId: participant.id)
+    let baseName = TradeRoomPresentationKt.roomParticipantDisplayLabel(
+      participant: participant, fallbackId: participant.id)
     let venueTag: String? = {
       guard !isSelf,
         let venue = participant.venue,
@@ -584,21 +585,5 @@ struct TradeRoomSheetView: View {
         .accessibilityLabel("Remove participant")
       }
     }
-  }
-
-  private func participantDisplayLabel(_ participant: RoomParticipant?, fallbackId: String)
-    -> String
-  {
-    if let custom = participant?.displayName?.trimmingCharacters(in: .whitespacesAndNewlines),
-      !custom.isEmpty
-    {
-      return custom
-    }
-    let raw = participant?.id ?? fallbackId
-    let id = String(
-      raw.split(separator: ":", maxSplits: 1, omittingEmptySubsequences: false).first
-        ?? Substring(raw))
-    if id.count <= 14 { return id }
-    return "\(id.prefix(6))…\(id.suffix(4))"
   }
 }

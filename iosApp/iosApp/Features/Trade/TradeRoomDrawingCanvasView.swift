@@ -583,53 +583,17 @@ struct TradeRoomDrawingCanvasView: View {
     ForEach(locks, id: \.key) { drawingId, peerId in
       if let peer = room.participants.first(where: { $0.id == peerId }),
         let drawing = room.drawings.first(where: { $0.id == drawingId }),
-        let anchor = drawingBadgeAnchor(drawing: drawing)
+        let anchor = TradeRoomPresentationKt.roomDrawingBadgeAnchor(
+          drawing: drawing, metrics: metrics)
       {
-        if anchor.x >= CGFloat(metrics.left) && anchor.x <= CGFloat(metrics.right)
-          && anchor.y >= CGFloat(metrics.top) && anchor.y <= CGFloat(metrics.bottom)
+        if anchor.x >= metrics.left && anchor.x <= metrics.right
+          && anchor.y >= metrics.top && anchor.y <= metrics.bottom
         {
           RoomAvatarView(participant: peer, size: 16, ringColor: FlareColors.indicatorCyan)
-            .offset(x: anchor.x - 8, y: max(4, anchor.y - 20))
+            .offset(x: CGFloat(anchor.x) - 8, y: max(4, CGFloat(anchor.y) - 20))
         }
       }
     }
-  }
-
-  private func drawingBadgeAnchor(drawing: SyncedChartDrawing) -> CGPoint? {
-    if let level = drawing as? SyncedChartDrawingHorizontalLevel {
-      return CGPoint(
-        x: CGFloat(metrics.right) - 64, y: CGFloat(metrics.priceToY(price: level.price)))
-    } else if let setup = drawing as? SyncedChartDrawingPositionSetup {
-      let x = max(
-        CGFloat(metrics.timeToX(timeMs: setup.startTimeMs)),
-        CGFloat(metrics.timeToX(timeMs: setup.endTimeMs)))
-      let y = CGFloat(
-        metrics.priceToY(price: max(setup.entryPrice, max(setup.targetPrice, setup.stopPrice))))
-      return CGPoint(x: x, y: y)
-    } else if let trend = drawing as? SyncedChartDrawingTrendLine {
-      return CGPoint(
-        x: CGFloat(metrics.timeToX(timeMs: trend.endTimeMs)),
-        y: CGFloat(metrics.priceToY(price: trend.endPrice)))
-    } else if let rect = drawing as? SyncedChartDrawingRectangle {
-      let x = max(
-        CGFloat(metrics.timeToX(timeMs: rect.startTimeMs)),
-        CGFloat(metrics.timeToX(timeMs: rect.endTimeMs)))
-      let y = CGFloat(metrics.priceToY(price: max(rect.startPrice, rect.endPrice)))
-      return CGPoint(x: x, y: y)
-    } else if let fib = drawing as? SyncedChartDrawingFibRetracement {
-      let x = max(
-        CGFloat(metrics.timeToX(timeMs: fib.startTimeMs)),
-        CGFloat(metrics.timeToX(timeMs: fib.endTimeMs)))
-      let y = CGFloat(metrics.priceToY(price: max(fib.startPrice, fib.endPrice)))
-      return CGPoint(x: x, y: y)
-    } else if let range = drawing as? SyncedChartDrawingPriceRange {
-      let x = max(
-        CGFloat(metrics.timeToX(timeMs: range.startTimeMs)),
-        CGFloat(metrics.timeToX(timeMs: range.endTimeMs)))
-      let y = CGFloat(metrics.priceToY(price: max(range.startPrice, range.endPrice)))
-      return CGPoint(x: x, y: y)
-    }
-    return nil
   }
 
   private func strokeSegment(

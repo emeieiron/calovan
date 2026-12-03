@@ -271,66 +271,69 @@ class UnifiedPortfolioViewModel(
     val hasMissingSiblings =
       hasConfirmed && hasConfirmedRecoveryPhrase && summaries.any { !it.hasWallet }
 
-    val cards = summaries.map { summary ->
-      val snap = snapshots[summary.venueId]
-      val overview = snap?.overview
-      val equity = overview?.totalValue() ?: summary.accountValueUsd
-      val available = overview?.availableToTrade
-      val awaitsDeposit = deposits[summary.venueId]
-      val readyToEnable =
-        summary.setupStatus == VenueSetupStatus.AWAITING_FUNDS && awaitsDeposit == false
-      val setup = summary.descriptor.setup
-      val statusSummary =
-        when {
-          !summary.hasWallet ->
+    val cards =
+      summaries
+        .map { summary ->
+          val snap = snapshots[summary.venueId]
+          val overview = snap?.overview
+          val equity = overview?.totalValue() ?: summary.accountValueUsd
+          val available = overview?.availableToTrade
+          val awaitsDeposit = deposits[summary.venueId]
+          val readyToEnable =
+            summary.setupStatus == VenueSetupStatus.AWAITING_FUNDS && awaitsDeposit == false
+          val setup = summary.descriptor.setup
+          val statusSummary =
             when {
-              setup.openTradingAccount -> "Free 1-step setup"
-              setup.enableTrading -> "Deposit USDC to activate"
-              else -> "Ready right away"
+              !summary.hasWallet ->
+                when {
+                  setup.openTradingAccount -> "Free 1-step setup"
+                  setup.enableTrading -> "Deposit USDC to activate"
+                  else -> "Ready right away"
+                }
+              summary.backupPending -> "Finish wallet backup"
+              summary.setupStatus == VenueSetupStatus.READY -> "Ready to trade"
+              readyToEnable -> "Deposit received · Ready to enable"
+              summary.setupStatus == VenueSetupStatus.AWAITING_FUNDS ->
+                if (summary.venueId == "hyperliquid") "Deposit USDC on HyperCore to unlock trading"
+                else "Deposit funds to unlock trading"
+              summary.setupStatus == VenueSetupStatus.NEEDS_SETUP ->
+                if (summary.tradingAccountOpened) "Account open · 1 step left"
+                else "1-step setup · Free (gas covered)"
+              else -> "Not configured"
             }
-          summary.backupPending -> "Finish wallet backup"
-          summary.setupStatus == VenueSetupStatus.READY -> "Ready to trade"
-          readyToEnable -> "Deposit received · Ready to enable"
-          summary.setupStatus == VenueSetupStatus.AWAITING_FUNDS ->
-            if (summary.venueId == "hyperliquid") "Deposit USDC on HyperCore to unlock trading"
-            else "Deposit funds to unlock trading"
-          summary.setupStatus == VenueSetupStatus.NEEDS_SETUP ->
-            if (summary.tradingAccountOpened) "Account open · 1 step left"
-            else "1-step setup · Free (gas covered)"
-          else -> "Not configured"
+          val actionHint =
+            when {
+              !summary.hasWallet ->
+                if (hasConfirmed) "Set up ${summary.descriptor.displayName}" else null
+              summary.backupPending -> "Resume backup"
+              readyToEnable -> "Enable trading"
+              summary.setupStatus == VenueSetupStatus.AWAITING_FUNDS ->
+                if (summary.venueId == "hyperliquid") "Deposit USDC" else "Fund account"
+              summary.setupStatus == VenueSetupStatus.NEEDS_SETUP ->
+                if (summary.tradingAccountOpened) "Enable trading"
+                else "Set up ${summary.descriptor.displayName}"
+              summary.descriptor.capabilities.inAppDeposit && (equity ?: 0.0) <= 0.0 ->
+                "Top up trading account"
+              else -> null
+            }
+          VenuePortfolioCard(
+            descriptor = summary.descriptor,
+            setupStatus = summary.setupStatus,
+            hasWallet = summary.hasWallet && !summary.backupPending,
+            ownerAddress = if (summary.backupPending) null else summary.ownerAddress,
+            selectedSubaccount = if (summary.backupPending) null else summary.selectedSubaccount,
+            equityUsd = if (summary.backupPending) null else equity,
+            availableToTradeUsd = if (summary.backupPending) null else available,
+            openPositionCount = if (summary.backupPending) 0 else snap?.positions?.size ?: 0,
+            actionHint = actionHint,
+            activeProfileId = summary.activeProfileId,
+            tradingAccountOpened = summary.tradingAccountOpened,
+            awaitsFirstDeposit = awaitsDeposit,
+            readyToEnableTrading = readyToEnable,
+            statusSummary = statusSummary,
+          )
         }
-      val actionHint =
-        when {
-          !summary.hasWallet ->
-            if (hasConfirmed) "Set up ${summary.descriptor.displayName}" else null
-          summary.backupPending -> "Resume backup"
-          readyToEnable -> "Enable trading"
-          summary.setupStatus == VenueSetupStatus.AWAITING_FUNDS ->
-            if (summary.venueId == "hyperliquid") "Deposit USDC" else "Fund account"
-          summary.setupStatus == VenueSetupStatus.NEEDS_SETUP ->
-            if (summary.tradingAccountOpened) "Enable trading"
-            else "Set up ${summary.descriptor.displayName}"
-          summary.descriptor.capabilities.inAppDeposit && (equity ?: 0.0) <= 0.0 ->
-            "Top up trading account"
-          else -> null
-        }
-      VenuePortfolioCard(
-        descriptor = summary.descriptor,
-        setupStatus = summary.setupStatus,
-        hasWallet = summary.hasWallet && !summary.backupPending,
-        ownerAddress = if (summary.backupPending) null else summary.ownerAddress,
-        selectedSubaccount = if (summary.backupPending) null else summary.selectedSubaccount,
-        equityUsd = if (summary.backupPending) null else equity,
-        availableToTradeUsd = if (summary.backupPending) null else available,
-        openPositionCount = if (summary.backupPending) 0 else snap?.positions?.size ?: 0,
-        actionHint = actionHint,
-        activeProfileId = summary.activeProfileId,
-        tradingAccountOpened = summary.tradingAccountOpened,
-        awaitsFirstDeposit = awaitsDeposit,
-        readyToEnableTrading = readyToEnable,
-        statusSummary = statusSummary,
-      )
-    }
+        .sortedBy { portfolioVenuePriority(it.venueId) }
 
     val loadedEquities = cards.mapNotNull { it.equityUsd }
     val totalEquity = if (loadedEquities.isEmpty()) null else loadedEquities.sum()
@@ -404,4 +407,12 @@ class UnifiedPortfolioViewModel(
       spotBalances = sortedSpots,
     )
   }
+
+  private fun portfolioVenuePriority(venueId: String): Int =
+    when (venueId.lowercase()) {
+      "jupiter" -> 0
+      "decibel" -> 1
+      "hyperliquid" -> 2
+      else -> 3
+    }
 }

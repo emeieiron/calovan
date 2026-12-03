@@ -206,35 +206,6 @@ struct SlidingThumbItemStyle: ButtonStyle {
   }
 }
 
-struct TimeRangeSelector<Option: Hashable>: View {
-  let options: [Option]
-  let selected: Option
-  let label: (Option) -> String
-  let onSelect: (Option) -> Void
-
-  var body: some View {
-    ScrollView(.horizontal, showsIndicators: false) {
-      HStack(spacing: 4) {
-        ForEach(options, id: \.self) { option in
-          let isSelected = option == selected
-          Button {
-            onSelect(option)
-          } label: {
-            Text(label(option))
-              .font(FlareTypography.labelSmall)
-              .foregroundStyle(isSelected ? FlareColors.textPrimary : FlareColors.textTertiary)
-              .padding(.horizontal, 10)
-              .padding(.vertical, 6)
-              .background(isSelected ? FlareColors.elevated : Color.clear)
-              .clipShape(Capsule())
-          }
-          .buttonStyle(.flarePress)
-        }
-      }
-    }
-  }
-}
-
 struct InstrumentBadge: View {
   let text: String
 

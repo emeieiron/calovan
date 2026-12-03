@@ -43,7 +43,7 @@ struct RoomAvatarView: View {
 
   var body: some View {
     let palette = RoomIdenticon.palette(seed: participant.avatarSeed)
-    let pattern = RoomIdenticon.bits(seed: participant.avatarSeed)
+    let pattern = TradeRoomPresentationKt.roomIdenticonBits(seed: participant.avatarSeed)
     let effectiveRing = speaking ? FlareColors.positive : ringColor
 
     ZStack {
@@ -315,25 +315,14 @@ private enum RoomIdenticon {
   ]
 
   static func palette(seed: Int32) -> Palette {
-    let masked = Int(seed & 0x7FFF_FFFF)
-    let accent = accents[masked % accents.count]
+    let index = Int(
+      TradeRoomPresentationKt.roomAvatarAccentIndex(seed: seed, paletteSize: Int32(accents.count)))
+    let accent = accents[index]
     return Palette(
       disc: disc,
       border: border,
       accent: accent,
       softAccent: accent.opacity(0.48)
     )
-  }
-
-  static func bits(seed: Int32) -> Int32 {
-    var h = seed &* -0x61c8_8647
-    h ^= Int32(bitPattern: UInt32(bitPattern: h) >> 16)
-    h = h &* -0x7a14_3595
-    h ^= Int32(bitPattern: UInt32(bitPattern: h) >> 13)
-    var mask = h & 0x7FFF
-    if mask.nonzeroBitCount < 6 {
-      mask |= 0x2AD5
-    }
-    return mask
   }
 }
