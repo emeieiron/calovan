@@ -1,8 +1,5 @@
 package xyz.mcxross.flare.venue.decibel
 
-import androidx.datastore.core.DataStore
-import androidx.datastore.preferences.core.Preferences
-import androidx.datastore.preferences.core.emptyPreferences
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.*
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
@@ -24,6 +21,7 @@ import xyz.mcxross.flare.data.*
 import xyz.mcxross.flare.decibel.*
 import xyz.mcxross.flare.security.VaultPrompt
 import xyz.mcxross.flare.store.*
+import xyz.mcxross.flare.testing.MemoryPreferences
 import xyz.mcxross.flare.venue.model.*
 import xyz.mcxross.kaptos.*
 import xyz.mcxross.kaptos.account.Account
@@ -546,13 +544,7 @@ private class OrderFeeFixture(dispatcher: CoroutineDispatcher) {
   var onSponsor: suspend () -> Unit = {}
   var sessionRestoreDelayMs = 0L
   var sessionRestores = 0
-  private val data =
-    object : DataStore<Preferences> {
-      override val data = MutableStateFlow(emptyPreferences())
-
-      override suspend fun updateData(transform: suspend (Preferences) -> Preferences) =
-        transform(data.value).also { data.value = it }
-    }
+  private val data = MemoryPreferences()
   val preferences = AppPreferences(data)
   val http =
     HttpClient(

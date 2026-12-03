@@ -7,15 +7,12 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotSame
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.koin.core.module.Module
 import org.koin.dsl.module
 import xyz.mcxross.flare.data.AccountRepository
 import xyz.mcxross.flare.data.CredentialParser
-import xyz.mcxross.flare.data.MarketCatalog
 import xyz.mcxross.flare.data.MarketsRepository
 import xyz.mcxross.flare.data.RewardsRepository
 import xyz.mcxross.flare.data.TradingRepository
@@ -34,6 +31,7 @@ import xyz.mcxross.flare.store.VenueStorageNamespace
 import xyz.mcxross.flare.store.VenueStorageProvider
 import xyz.mcxross.flare.strategies.StrategyMarketFeed
 import xyz.mcxross.flare.testVenue
+import xyz.mcxross.flare.testing.FakeMarketsRepository
 import xyz.mcxross.flare.testing.MemoryPreferences
 import xyz.mcxross.flare.testing.SetupAccounts
 import xyz.mcxross.flare.testing.SetupCredentials
@@ -225,17 +223,7 @@ class FlareAppHostTest {
         single<VaultsRepository> { get<TrackingAccountRepository>() }
         single<RewardsRepository> { get<TrackingAccountRepository>() }
         single<WalletRepository> { SetupWallets() }
-        single<MarketsRepository> {
-          object : MarketsRepository {
-            override val catalog: StateFlow<MarketCatalog> = MutableStateFlow(MarketCatalog())
-
-            override suspend fun refresh() = Unit
-
-            override suspend fun connectLive() = Unit
-
-            override suspend fun toggleFavorite(marketAddress: String) = Unit
-          }
-        }
+        single<MarketsRepository> { FakeMarketsRepository(initialLoading = true) }
         single<TradingRepository> { SetupTrading }
         single<CredentialParser> { SetupCredentials }
         single<StrategyMarketFeed> { StrategyMarketFeed { error("Unused") } }

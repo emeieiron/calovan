@@ -1,8 +1,5 @@
 package xyz.mcxross.flare.security
 
-import androidx.datastore.core.DataStore
-import androidx.datastore.preferences.core.Preferences
-import androidx.datastore.preferences.core.emptyPreferences
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -12,18 +9,18 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import xyz.mcxross.flare.store.AppPreferences
 import xyz.mcxross.flare.store.AppStatePreferences
+import xyz.mcxross.flare.testing.MemoryPreferences
 
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 class JevCredentialsTest {
   @Test
   fun savesOnlyPresenceAndExplicitEnablementInPreferences() = runTest {
-    val store = MetadataStore()
+    val store = MemoryPreferences()
     val preferences = AppPreferences(store)
     val platform = SecretVault()
     val credentials = JevCredentials(ForegroundWalletVault(platform), preferences)
@@ -46,7 +43,7 @@ class JevCredentialsTest {
 
   @Test
   fun optionalCorruptKeyDoesNotLockWalletAndClearsConfiguredMetadata() = runTest {
-    val preferences = AppPreferences(MetadataStore())
+    val preferences = AppPreferences(MemoryPreferences())
     preferences.setJevKeyConfigured(true)
     preferences.setUseJevConfluence(true)
     val vault = ForegroundWalletVault(SecretVault())
@@ -60,7 +57,7 @@ class JevCredentialsTest {
 
   @Test
   fun preloadRecoversConfiguredKeyWithoutRepeatedPlatformReads() = runTest {
-    val preferences = AppPreferences(MetadataStore())
+    val preferences = AppPreferences(MemoryPreferences())
     val platform = SecretVault()
     val vault = ForegroundWalletVault(platform)
     val credentials = JevCredentials(vault, preferences)
@@ -76,7 +73,7 @@ class JevCredentialsTest {
 
   @Test
   fun exploringRestoresSavedKeyOnlyOnExplicitEvaluation() = runTest {
-    val preferences = AppPreferences(MetadataStore())
+    val preferences = AppPreferences(MemoryPreferences())
     val platform = SecretVault()
     val vault = ForegroundWalletVault(platform)
     val credentials = JevCredentials(vault, preferences)
@@ -94,7 +91,7 @@ class JevCredentialsTest {
 
   @Test
   fun exploringRecoversMissingStoredKeyWithoutRetainingEnabledFlag() = runTest {
-    val preferences = AppPreferences(MetadataStore())
+    val preferences = AppPreferences(MemoryPreferences())
     preferences.setJevKeyConfigured(true)
     preferences.setUseJevConfluence(true)
     val credentials = JevCredentials(ForegroundWalletVault(SecretVault()), preferences)
@@ -107,7 +104,7 @@ class JevCredentialsTest {
   fun backgroundReplacementRemovalAndDisableCancelRequests() = runTest {
     for (change in 0..3) {
       val vault = ForegroundWalletVault(SecretVault())
-      val credentials = JevCredentials(vault, AppPreferences(MetadataStore()))
+      val credentials = JevCredentials(vault, AppPreferences(MemoryPreferences()))
       credentials.store("original-key")
       credentials.setEnabled(true)
       var cleaned = false
@@ -136,7 +133,7 @@ class JevCredentialsTest {
   fun optionalLoadCompletingAfterBackgroundCannotReopenVisit() = runTest {
     val platform = SecretVault()
     val vault = ForegroundWalletVault(platform)
-    val credentials = JevCredentials(vault, AppPreferences(MetadataStore()))
+    val credentials = JevCredentials(vault, AppPreferences(MemoryPreferences()))
     credentials.store("stored-key")
     credentials.setEnabled(true)
     vault.lock()
@@ -157,7 +154,7 @@ class JevCredentialsTest {
     for (corrupted in listOf(false, true)) {
       val platform = SecretVault()
       val vault = ForegroundWalletVault(platform)
-      val credentials = JevCredentials(vault, AppPreferences(MetadataStore()))
+      val credentials = JevCredentials(vault, AppPreferences(MemoryPreferences()))
       credentials.store("stored-key")
       credentials.setEnabled(true)
       vault.lock()
@@ -182,7 +179,7 @@ class JevCredentialsTest {
   fun revokedExploreRestoreCannotClearMetadataOnLateCorruption() = runTest {
     val platform = SecretVault()
     val vault = ForegroundWalletVault(platform)
-    val credentials = JevCredentials(vault, AppPreferences(MetadataStore()))
+    val credentials = JevCredentials(vault, AppPreferences(MemoryPreferences()))
     credentials.store("stored-key")
     credentials.setEnabled(true)
     vault.lock()
@@ -203,7 +200,7 @@ class JevCredentialsTest {
   fun invalidInputIsRejectedBeforeStorage() = runTest {
     val platform = SecretVault()
     val credentials =
-      JevCredentials(ForegroundWalletVault(platform), AppPreferences(MetadataStore()))
+      JevCredentials(ForegroundWalletVault(platform), AppPreferences(MemoryPreferences()))
     for (key in listOf("", "key\nvalue", "key value", "x".repeat(4097))) {
       assertFailsWith<IllegalArgumentException> { credentials.store(key) }
     }
@@ -214,9 +211,9 @@ class JevCredentialsTest {
   fun sharedAppStateKeepsJevMetadataConsistentAcrossVenues() = runTest {
     val platform = SecretVault()
     val vault = ForegroundWalletVault(platform)
-    val appState = AppStatePreferences(MetadataStore())
-    val decibelJev = JevCredentials(vault, AppPreferences(MetadataStore()), appState)
-    val hyperliquidJev = JevCredentials(vault, AppPreferences(MetadataStore()), appState)
+    val appState = AppStatePreferences(MemoryPreferences())
+    val decibelJev = JevCredentials(vault, AppPreferences(MemoryPreferences()), appState)
+    val hyperliquidJev = JevCredentials(vault, AppPreferences(MemoryPreferences()), appState)
 
     decibelJev.store("shared-jev-key")
     decibelJev.setEnabled(true)
@@ -228,14 +225,6 @@ class JevCredentialsTest {
     hyperliquidJev.remove()
     assertFalse(decibelJev.metadata.first().configured)
     assertFalse(decibelJev.metadata.first().enabled)
-  }
-
-  private class MetadataStore : DataStore<Preferences> {
-    override val data = MutableStateFlow(emptyPreferences())
-
-    override suspend fun updateData(transform: suspend (Preferences) -> Preferences): Preferences {
-      return transform(data.value).also { data.value = it }
-    }
   }
 
   private class SecretVault : WalletVault {

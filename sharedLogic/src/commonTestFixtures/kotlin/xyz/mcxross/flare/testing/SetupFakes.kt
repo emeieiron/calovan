@@ -1,8 +1,5 @@
 package xyz.mcxross.flare.testing
 
-import androidx.datastore.core.DataStore
-import androidx.datastore.preferences.core.Preferences
-import androidx.datastore.preferences.core.emptyPreferences
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -43,19 +40,15 @@ const val SETUP_OWNER = "0xowner"
 const val SETUP_PHRASE = "abandon abandon about"
 val SetupBackupWords = listOf("alpha", "bravo", "charlie", "delta", "echo", "foxtrot")
 
-class MemoryPreferences(initial: Preferences = emptyPreferences()) : DataStore<Preferences> {
-  override val data = MutableStateFlow(initial)
-
-  override suspend fun updateData(transform: suspend (Preferences) -> Preferences): Preferences =
-    transform(data.value).also { data.value = it }
-}
-
 /**
- * Keys held by the device for setup tests. With [preferences] it saves each wallet's profile, as
- * the venues' wallet repositories do.
+ * Keys held by the device for tests. With [preferences] it saves each wallet's profile, as the
+ * venues' wallet repositories do.
  */
-class SetupWallets(private val preferences: AppPreferences? = null) : WalletRepository {
-  override val profile = MutableStateFlow(WalletProfile())
+open class SetupWallets(
+  private val preferences: AppPreferences? = null,
+  initialProfile: WalletProfile = WalletProfile(),
+) : WalletRepository {
+  override val profile = MutableStateFlow(initialProfile)
   override val authorizationGeneration: Long = 0L
 
   override fun requireAuthorization(generation: Long) {}
@@ -118,21 +111,25 @@ object SetupCredentials : CredentialParser {
 }
 
 /**
- * The account side of setup, recording what it was asked in [events]. [awaitingDeposit] stands for
+ * The account side of tests, recording what it was asked in [events]. [awaitingDeposit] stands for
  * an exchange that enables trading only once the account is funded; [depositCheckGate], when set,
  * holds the deposit check until it completes. With [preferences] it saves the selected account.
  */
-open class SetupAccounts(private val preferences: AppPreferences? = null) :
-  AccountRepository, VaultsRepository, RewardsRepository {
+open class SetupAccounts(
+  private val preferences: AppPreferences? = null,
+  initialSnapshot: AccountSnapshot = AccountSnapshot(),
+  initialHistory: AccountHistorySnapshot = AccountHistorySnapshot(),
+) : AccountRepository, VaultsRepository, RewardsRepository {
   val events = mutableListOf<String>()
   val listed =
     listOf(
       TradingAccount("0xa1", SETUP_OWNER, primary = true),
       TradingAccount("0xa2", SETUP_OWNER),
     )
-  override val snapshot: StateFlow<AccountSnapshot> = MutableStateFlow(AccountSnapshot())
-  override val history: StateFlow<AccountHistorySnapshot> =
-    MutableStateFlow(AccountHistorySnapshot())
+  val mutableSnapshot = MutableStateFlow(initialSnapshot)
+  val mutableHistory = MutableStateFlow(initialHistory)
+  override val snapshot: StateFlow<AccountSnapshot> = mutableSnapshot
+  override val history: StateFlow<AccountHistorySnapshot> = mutableHistory
 
   var awaitingDeposit = false
   var approveResult: ActionState = ActionState.Committed("0x")
@@ -142,7 +139,8 @@ open class SetupAccounts(private val preferences: AppPreferences? = null) :
 
   override suspend fun delegations(): List<TradingKey> = emptyList()
 
-  override suspend fun revokeDelegation(address: String, prompt: VaultPrompt) = error("Not used")
+  override suspend fun revokeDelegation(address: String, prompt: VaultPrompt): ActionState =
+    error("Not used")
 
   override suspend fun restoreTrading() {}
 
@@ -168,8 +166,10 @@ open class SetupAccounts(private val preferences: AppPreferences? = null) :
     return "0xa1"
   }
 
-  override suspend fun delegateApiWallet(prompt: VaultPrompt, feePayment: FeePayment) =
-    error("Not used")
+  override suspend fun delegateApiWallet(
+    prompt: VaultPrompt,
+    feePayment: FeePayment,
+  ): ActionState = error("Not used")
 
   override suspend fun prepareTradingWallet(prompt: VaultPrompt, feePayment: FeePayment) {
     events += "prepare"
@@ -208,7 +208,7 @@ open class SetupAccounts(private val preferences: AppPreferences? = null) :
     prompt: VaultPrompt,
     feePayment: FeePayment,
     product: MarketKind,
-  ) = error("Not used")
+  ): ActionState = error("Not used")
 
   override suspend fun portfolioChart(range: PortfolioChartRange, metric: PortfolioMetric) =
     emptyList<SeriesPoint>()

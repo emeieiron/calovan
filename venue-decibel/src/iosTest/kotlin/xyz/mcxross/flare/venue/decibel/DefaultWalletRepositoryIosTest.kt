@@ -1,6 +1,5 @@
 package xyz.mcxross.flare.venue.decibel
 
-import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -9,13 +8,11 @@ import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
-import platform.Foundation.NSTemporaryDirectory
 import xyz.mcxross.flare.security.ForegroundWalletVault
 import xyz.mcxross.flare.security.VaultPrompt
-import xyz.mcxross.flare.security.WalletSecretSlot
-import xyz.mcxross.flare.security.WalletVault
 import xyz.mcxross.flare.store.AppPreferences
-import xyz.mcxross.flare.store.createPreferencesDataStore
+import xyz.mcxross.flare.testing.MemoryWalletVault
+import xyz.mcxross.flare.testing.memoryAppPreferences
 
 class DefaultWalletRepositoryIosTest {
   @Test
@@ -165,37 +162,10 @@ class DefaultWalletRepositoryIosTest {
 
     repository.lock()
 
-    assertEquals(1, platform.lockCount)
+    assertEquals(1, platform.lockCalls)
   }
 }
 
-internal fun testPreferences(): AppPreferences {
-  val path = "${NSTemporaryDirectory()}flare-${Random.nextLong()}.preferences_pb"
-  return AppPreferences(createPreferencesDataStore { path })
-}
+internal fun testPreferences(): AppPreferences = memoryAppPreferences()
 
-internal class IosTestMemoryVault : WalletVault {
-  val entries = mutableMapOf<WalletSecretSlot, ByteArray>()
-  val authenticatePrompts = mutableListOf<VaultPrompt>()
-  val readPrompts = mutableListOf<VaultPrompt>()
-  var lockCount = 0
-
-  override suspend fun authenticate(prompt: VaultPrompt) {
-    authenticatePrompts += prompt
-  }
-
-  override suspend fun store(slot: WalletSecretSlot, secret: ByteArray, prompt: VaultPrompt) {
-    entries[slot] = secret.copyOf()
-  }
-
-  override suspend fun read(slot: WalletSecretSlot, prompt: VaultPrompt): ByteArray =
-    entries[slot]?.copyOf().also { readPrompts += prompt } ?: error("Missing wallet secret")
-
-  override suspend fun remove(slot: WalletSecretSlot, prompt: VaultPrompt) {
-    entries.remove(slot)?.fill(0)
-  }
-
-  override fun lock() {
-    lockCount += 1
-  }
-}
+internal typealias IosTestMemoryVault = MemoryWalletVault

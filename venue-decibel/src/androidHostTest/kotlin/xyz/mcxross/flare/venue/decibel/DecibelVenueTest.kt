@@ -2,7 +2,6 @@ package xyz.mcxross.flare.venue.decibel
 
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
-import androidx.datastore.preferences.core.emptyPreferences
 import io.ktor.client.HttpClient
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -13,7 +12,6 @@ import kotlin.test.assertIs
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.koin.core.Koin
@@ -40,6 +38,7 @@ import xyz.mcxross.flare.store.FlareDatabaseConstructor
 import xyz.mcxross.flare.store.MarketCacheDao
 import xyz.mcxross.flare.store.PendingTransactionEntity
 import xyz.mcxross.flare.store.TransactionJournalDao
+import xyz.mcxross.flare.testing.MemoryPreferences
 import xyz.mcxross.flare.venue.Network
 import xyz.mcxross.kaptos.Aptos
 
@@ -127,13 +126,7 @@ class DecibelVenueTest {
    * opened or sent: resolving only constructs the repositories.
    */
   private fun koinWith(venue: DecibelVenue): Koin {
-    val preferences =
-      object : DataStore<Preferences> {
-        override val data = MutableStateFlow(emptyPreferences())
-
-        override suspend fun updateData(transform: suspend (Preferences) -> Preferences) =
-          transform(data.value).also { data.value = it }
-      }
+    val preferences = MemoryPreferences()
     val common = module {
       single { FlareRuntimeConfig(network = venue.descriptor.network) }
       single { http }

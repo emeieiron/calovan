@@ -1,8 +1,5 @@
 package xyz.mcxross.flare.feature.settings
 
-import androidx.datastore.core.DataStore
-import androidx.datastore.preferences.core.Preferences
-import androidx.datastore.preferences.core.emptyPreferences
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -11,17 +8,14 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import xyz.mcxross.flare.security.ForegroundWalletVault
 import xyz.mcxross.flare.security.JevCredentials
-import xyz.mcxross.flare.security.VaultPrompt
-import xyz.mcxross.flare.security.WalletSecretSlot
-import xyz.mcxross.flare.security.WalletVault
-import xyz.mcxross.flare.store.AppPreferences
+import xyz.mcxross.flare.testing.MemoryWalletVault
+import xyz.mcxross.flare.testing.memoryAppPreferences
 
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 class JevSettingsViewModelTest {
@@ -101,35 +95,9 @@ class JevSettingsViewModelTest {
     assertFalse(vm.uiState.value.sheetOpen)
   }
 
-  private fun viewModel(checker: JevKeyChecker): JevSettingsViewModel {
-    val preferences =
-      AppPreferences(
-        object : DataStore<Preferences> {
-          override val data = MutableStateFlow(emptyPreferences())
-
-          override suspend fun updateData(
-            transform: suspend (Preferences) -> Preferences,
-          ): Preferences = transform(data.value).also { data.value = it }
-        },
-      )
-    val vault =
-      ForegroundWalletVault(
-        object : WalletVault {
-          override suspend fun authenticate(prompt: VaultPrompt) = Unit
-
-          override suspend fun store(
-            slot: WalletSecretSlot,
-            secret: ByteArray,
-            prompt: VaultPrompt,
-          ) = Unit
-
-          override suspend fun read(slot: WalletSecretSlot, prompt: VaultPrompt) = error("Unused")
-
-          override suspend fun remove(slot: WalletSecretSlot, prompt: VaultPrompt) = Unit
-
-          override fun lock() = Unit
-        },
-      )
-    return JevSettingsViewModel(JevCredentials(vault, preferences), checker)
-  }
+  private fun viewModel(checker: JevKeyChecker): JevSettingsViewModel =
+    JevSettingsViewModel(
+      JevCredentials(ForegroundWalletVault(MemoryWalletVault()), memoryAppPreferences()),
+      checker,
+    )
 }

@@ -1,8 +1,5 @@
 package xyz.mcxross.flare.venue.decibel
 
-import androidx.datastore.core.DataStore
-import androidx.datastore.preferences.core.Preferences
-import androidx.datastore.preferences.core.emptyPreferences
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -27,6 +24,7 @@ import xyz.mcxross.flare.security.VaultPrompt
 import xyz.mcxross.flare.security.WalletSecretSlot
 import xyz.mcxross.flare.store.AccountProfile
 import xyz.mcxross.flare.store.AppPreferences
+import xyz.mcxross.flare.testing.MemoryPreferences
 import xyz.mcxross.flare.venue.model.ActionState
 import xyz.mcxross.flare.venue.model.TradeAction
 import xyz.mcxross.kaptos.Aptos
@@ -139,14 +137,7 @@ class WithdrawalFlowTest {
 }
 
 private suspend fun fixture(block: suspend (WithdrawalFixture) -> Unit) {
-  val data =
-    object : DataStore<Preferences> {
-      override val data = MutableStateFlow(emptyPreferences())
-
-      override suspend fun updateData(transform: suspend (Preferences) -> Preferences) =
-        transform(data.value).also { data.value = it }
-    }
-  val preferences = AppPreferences(data)
+  val preferences = AppPreferences(MemoryPreferences())
   preferences.registerProfile(
     AccountProfile("owner", ownerAddress = "0x1", selectedSubaccount = "0x2"),
   )

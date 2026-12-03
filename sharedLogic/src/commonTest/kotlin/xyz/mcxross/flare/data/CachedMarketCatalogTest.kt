@@ -6,14 +6,13 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import xyz.mcxross.flare.store.AppPreferences
-import xyz.mcxross.flare.store.CandleEntity
 import xyz.mcxross.flare.store.MarketCacheDao
 import xyz.mcxross.flare.store.MarketEntity
 import xyz.mcxross.flare.testing.AcceptingOrderRules
+import xyz.mcxross.flare.testing.MemoryMarketCacheDao
 import xyz.mcxross.flare.testing.MemoryPreferences
 import xyz.mcxross.flare.venue.model.Market
 import xyz.mcxross.flare.venue.model.MarketKind
@@ -22,7 +21,7 @@ class CachedMarketCatalogTest {
   @Test
   fun cachesLiveSnapshotFallsBackToStaleOnFailureAndTogglesFavorites() = runTest {
     val preferences = AppPreferences(MemoryPreferences())
-    val dao = InMemoryMarketCacheDao()
+    val dao = MemoryMarketCacheDao()
     var clock = 1_000L
     val store = newStore(preferences, dao) { clock }
 
@@ -59,7 +58,7 @@ class CachedMarketCatalogTest {
   @Test
   fun backfillSkipsFreshSnapshotsAndRefreshesStaleOnes() = runTest {
     val preferences = AppPreferences(MemoryPreferences())
-    val dao = InMemoryMarketCacheDao()
+    val dao = MemoryMarketCacheDao()
     var clock = 10_000L
     var fetches = 0
     val store = newStore(preferences, dao) { clock }
@@ -89,7 +88,7 @@ class CachedMarketCatalogTest {
   @Test
   fun updateQuotesPreservesUntouchedQuoteReferencesAndReplaceMarketsIsAtomic() = runTest {
     val preferences = AppPreferences(MemoryPreferences())
-    val dao = InMemoryMarketCacheDao()
+    val dao = MemoryMarketCacheDao()
     val store = newStore(preferences, dao) { 1_000L }
 
     store.refresh {
@@ -161,40 +160,4 @@ class CachedMarketCatalogTest {
       volume24h = 1_000.0,
       openInterest = 1_000.0,
     )
-
-  private class InMemoryMarketCacheDao : MarketCacheDao {
-    private val storedMarkets = MutableStateFlow<List<MarketEntity>>(emptyList())
-    var replaceCalls = 0
-      private set
-
-    override suspend fun replaceMarkets(markets: List<MarketEntity>) {
-      replaceCalls += 1
-      super.replaceMarkets(markets)
-    }
-
-    override suspend fun markets(): List<MarketEntity> = storedMarkets.value
-
-    override suspend fun upsertMarkets(markets: List<MarketEntity>) {
-      val byId = storedMarkets.value.associateByTo(linkedMapOf()) { it.marketAddress }
-      markets.forEach { byId[it.marketAddress] = it }
-      storedMarkets.value = byId.values.sortedBy { it.marketAddress }
-    }
-
-    override suspend fun clearMarkets() {
-      storedMarkets.value = emptyList()
-    }
-
-    override suspend fun candles(
-      market: String,
-      interval: String,
-      startTimeMs: Long,
-      endTimeMs: Long,
-    ): List<CandleEntity> = emptyList()
-
-    override suspend fun upsertCandles(candles: List<CandleEntity>) {}
-
-    override suspend fun deleteCandlesBefore(cutoffMs: Long) {}
-
-    override suspend fun clearCandles() {}
-  }
 }

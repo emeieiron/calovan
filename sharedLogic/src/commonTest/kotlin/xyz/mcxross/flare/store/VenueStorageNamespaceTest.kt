@@ -11,7 +11,7 @@ import xyz.mcxross.flare.security.ForegroundWalletVault
 import xyz.mcxross.flare.security.VaultPrompt
 import xyz.mcxross.flare.security.VenueWalletVault
 import xyz.mcxross.flare.security.WalletSecretSlot
-import xyz.mcxross.flare.security.WalletVault
+import xyz.mcxross.flare.testing.MemoryWalletVault
 
 class VenueStorageNamespaceTest {
   @Test
@@ -40,7 +40,7 @@ class VenueStorageNamespaceTest {
 
   @Test
   fun venueWalletVaultIsolatesSecretsBetweenVenuesAndLocksCleanly() = runTest {
-    val native = MemoryVault()
+    val native = MemoryWalletVault()
     val foreground = ForegroundWalletVault(native)
     val decibelVault = VenueWalletVault(foreground, VenueStorageNamespace.Namespaced("decibel"))
     val hyperliquidVault =
@@ -74,24 +74,5 @@ class VenueStorageNamespaceTest {
     assertFailsWith<IllegalStateException> {
       hyperliquidVault.read(WalletSecretSlot.OWNER_MNEMONIC, "owner_0x1", prompt)
     }
-  }
-
-  private class MemoryVault : WalletVault {
-    val entries = mutableMapOf<WalletSecretSlot, ByteArray>()
-
-    override suspend fun authenticate(prompt: VaultPrompt) = Unit
-
-    override suspend fun store(slot: WalletSecretSlot, secret: ByteArray, prompt: VaultPrompt) {
-      entries[slot] = secret.copyOf()
-    }
-
-    override suspend fun read(slot: WalletSecretSlot, prompt: VaultPrompt): ByteArray =
-      entries[slot]?.copyOf() ?: error("Missing $slot")
-
-    override suspend fun remove(slot: WalletSecretSlot, prompt: VaultPrompt) {
-      entries.remove(slot)?.fill(0)
-    }
-
-    override fun lock() {}
   }
 }

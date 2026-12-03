@@ -13,16 +13,14 @@ import io.ktor.serialization.kotlinx.json.json
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
 import xyz.mcxross.flare.core.FlareRuntimeConfig
 import xyz.mcxross.flare.data.SessionRepository
 import xyz.mcxross.flare.data.SessionRole
 import xyz.mcxross.flare.data.SessionStatus
-import xyz.mcxross.flare.security.VaultPrompt
+import xyz.mcxross.flare.testing.FakeSessionRepository
 import xyz.mcxross.kaptos.model.AptosResult
 
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
@@ -445,24 +443,5 @@ class WorkerGasSponsorshipRepositoryTest {
   }
 }
 
-private object TestSessionRepository : SessionRepository {
-  override val status: StateFlow<SessionStatus?> =
-    MutableStateFlow(SessionStatus(role = SessionRole.ANONYMOUS, expiresAt = Long.MAX_VALUE))
-
-  override fun <T> bind(status: SessionStatus, operation: Flow<T>): Flow<T> = operation
-
-  override suspend fun ensureTrading(subaccount: String, prompt: VaultPrompt): SessionStatus =
-    error("Not used")
-
-  override suspend fun accessToken(): String = "test-token"
-
-  override suspend fun authenticateOwner(subaccount: String?, prompt: VaultPrompt): SessionStatus =
-    error("Not used")
-
-  override suspend fun authenticateApi(subaccount: String, prompt: VaultPrompt): SessionStatus =
-    error("Not used")
-
-  override suspend fun useAnonymous(): SessionStatus = status.value ?: error("Missing test session")
-
-  override suspend fun invalidate() = Unit
-}
+private val TestSessionRepository =
+  FakeSessionRepository(SessionStatus(role = SessionRole.ANONYMOUS, expiresAt = Long.MAX_VALUE))

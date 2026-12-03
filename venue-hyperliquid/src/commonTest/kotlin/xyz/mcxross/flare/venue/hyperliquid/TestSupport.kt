@@ -1,8 +1,5 @@
 package xyz.mcxross.flare.venue.hyperliquid
 
-import androidx.datastore.core.DataStore
-import androidx.datastore.preferences.core.Preferences
-import androidx.datastore.preferences.core.emptyPreferences
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -12,10 +9,8 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.content.TextContent
 import io.ktor.http.headersOf
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.update
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
@@ -33,11 +28,9 @@ import xyz.mcxross.flare.hyperliquid.signing.EvmSigner
 import xyz.mcxross.flare.security.VaultPrompt
 import xyz.mcxross.flare.store.AccountProfile
 import xyz.mcxross.flare.store.AppPreferences
-import xyz.mcxross.flare.store.CandleEntity
-import xyz.mcxross.flare.store.MarketCacheDao
-import xyz.mcxross.flare.store.MarketEntity
-import xyz.mcxross.flare.store.PendingTransactionEntity
-import xyz.mcxross.flare.store.TransactionJournalDao
+import xyz.mcxross.flare.testing.MemoryMarketCacheDao
+import xyz.mcxross.flare.testing.MemoryPreferences
+import xyz.mcxross.flare.testing.MemoryTransactionJournalDao
 
 /** A client whose `/info` answers each request `type` from [responses]; anything else fails. */
 internal fun testClient(responses: Map<String, String>): HyperliquidClient {
@@ -60,51 +53,7 @@ internal val MarketResponses =
 
 internal fun memoryPreferences() = AppPreferences(MemoryPreferences())
 
-private class MemoryPreferences : DataStore<Preferences> {
-  override val data = MutableStateFlow(emptyPreferences())
-
-  override suspend fun updateData(transform: suspend (Preferences) -> Preferences): Preferences =
-    transform(data.value).also { data.value = it }
-}
-
-internal class MemoryMarketCache : MarketCacheDao {
-  val markets = mutableMapOf<String, MarketEntity>()
-  val candles = mutableListOf<CandleEntity>()
-
-  override suspend fun markets(): List<MarketEntity> = markets.values.sortedBy { it.marketAddress }
-
-  override suspend fun upsertMarkets(markets: List<MarketEntity>) {
-    markets.forEach { this.markets[it.marketAddress] = it }
-  }
-
-  override suspend fun clearMarkets() = markets.clear()
-
-  override suspend fun candles(
-    market: String,
-    interval: String,
-    startTimeMs: Long,
-    endTimeMs: Long,
-  ): List<CandleEntity> = candles.filter {
-    it.marketAddress == market && it.interval == interval && it.openTimeMs in startTimeMs..endTimeMs
-  }
-
-  override suspend fun upsertCandles(candles: List<CandleEntity>) {
-    this.candles.removeAll { old ->
-      candles.any {
-        it.marketAddress == old.marketAddress &&
-          it.interval == old.interval &&
-          it.openTimeMs == old.openTimeMs
-      }
-    }
-    this.candles += candles
-  }
-
-  override suspend fun deleteCandlesBefore(cutoffMs: Long) {
-    candles.removeAll { it.closeTimeMs < cutoffMs }
-  }
-
-  override suspend fun clearCandles() = candles.clear()
-}
+internal typealias MemoryMarketCache = MemoryMarketCacheDao
 
 /** A client whose `/info` answers come from [answer], given the request's `type` and body. */
 internal fun dynamicClient(answer: (type: String, body: JsonObject) -> String?): HyperliquidClient {
@@ -119,63 +68,7 @@ internal fun dynamicClient(answer: (type: String, body: JsonObject) -> String?):
   return HyperliquidClient(HttpClient(engine))
 }
 
-internal class MemoryJournal : TransactionJournalDao {
-  val entries = MutableStateFlow<Map<String, PendingTransactionEntity>>(emptyMap())
-
-  override suspend fun upsert(transaction: PendingTransactionEntity) = entries.update {
-    it + (transaction.hash to transaction)
-  }
-
-  override fun observePending(): Flow<List<PendingTransactionEntity>> = entries.map { all ->
-    all.values.sortedBy { it.createdAtMs }
-  }
-
-  override fun observePending(
-    network: String,
-    profileId: String,
-  ): Flow<List<PendingTransactionEntity>> = entries.map { all ->
-    all.values
-      .filter { it.network == network && it.profileId == profileId }
-      .sortedBy { it.createdAtMs }
-  }
-
-  override suspend fun pending(): List<PendingTransactionEntity> =
-    entries.value.values.sortedBy { it.createdAtMs }
-
-  override suspend fun pending(network: String, profileId: String): List<PendingTransactionEntity> =
-    entries.value.values
-      .filter { it.network == network && it.profileId == profileId }
-      .sortedBy { it.createdAtMs }
-
-  override suspend fun find(hash: String): PendingTransactionEntity? = entries.value[hash]
-
-  override suspend fun updateState(hash: String, state: String, updatedAtMs: Long): Int {
-    val existing = entries.value[hash] ?: return 0
-    entries.update {
-      it + (hash to existing.copy(state = state, updatedAtMs = updatedAtMs))
-    }
-    return 1
-  }
-
-  override suspend fun replaceHash(
-    oldHash: String,
-    newHash: String,
-    state: String,
-    updatedAtMs: Long,
-  ): Int {
-    val old = entries.value[oldHash] ?: return 0
-    entries.update {
-      it - oldHash + (newHash to old.copy(hash = newHash, state = state, updatedAtMs = updatedAtMs))
-    }
-    return 1
-  }
-
-  override suspend fun remove(hash: String) = entries.update { it - hash }
-
-  override suspend fun deleteOtherNetworks(network: String) = entries.update { all ->
-    all.filterValues { it.network == network }
-  }
-}
+internal typealias MemoryJournal = MemoryTransactionJournalDao
 
 /** Host tests can't load FastKrypto, so these signers only carry an address. */
 internal class AddressOnlySigner(override val address: String) : EvmSigner {

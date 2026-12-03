@@ -1,8 +1,5 @@
 package xyz.mcxross.flare.venue.jupiter
 
-import androidx.datastore.core.DataStore
-import androidx.datastore.preferences.core.Preferences
-import androidx.datastore.preferences.core.emptyPreferences
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -15,8 +12,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
 import xyz.mcxross.flare.jupiter.JupiterClient
 import xyz.mcxross.flare.jupiter.JupiterConfig
@@ -24,11 +19,11 @@ import xyz.mcxross.flare.jupiter.solana.SolanaProgramIds
 import xyz.mcxross.flare.security.ForegroundWalletVault
 import xyz.mcxross.flare.security.VaultPrompt
 import xyz.mcxross.flare.security.VenueWalletVault
-import xyz.mcxross.flare.security.WalletSecretSlot
-import xyz.mcxross.flare.security.WalletVault
 import xyz.mcxross.flare.store.AppPreferences
 import xyz.mcxross.flare.store.PredictionFeedDao
 import xyz.mcxross.flare.store.PredictionFeedEntity
+import xyz.mcxross.flare.testing.MemoryPreferences
+import xyz.mcxross.flare.testing.MemoryWalletVault
 import xyz.mcxross.flare.venue.model.PredictionCategory
 import xyz.mcxross.flare.venue.model.PredictionOrderRequest
 import xyz.mcxross.flare.venue.model.PredictionOutcomeSide
@@ -52,10 +47,10 @@ class JupiterPredictionsRepositoryTest {
         )
       }
     }
-    val prefs = AppPreferences(FakeDataStore())
+    val prefs = AppPreferences(MemoryPreferences())
     val client = JupiterClient(JupiterConfig.withWorker(), HttpClient(engine))
     val walletRepo =
-      JupiterWalletRepository(VenueWalletVault(ForegroundWalletVault(NoopWalletVault())), prefs)
+      JupiterWalletRepository(VenueWalletVault(ForegroundWalletVault(MemoryWalletVault())), prefs)
     fun repo() =
       JupiterPredictionsRepository(
         client,
@@ -106,10 +101,10 @@ class JupiterPredictionsRepositoryTest {
     }
 
     val prefs =
-      AppPreferences(FakeDataStore()).apply { setOwnerWallet(owner, backupConfirmed = true) }
+      AppPreferences(MemoryPreferences()).apply { setOwnerWallet(owner, backupConfirmed = true) }
     val client = JupiterClient(JupiterConfig.withWorker(), HttpClient(engine))
     val walletRepo =
-      JupiterWalletRepository(VenueWalletVault(ForegroundWalletVault(NoopWalletVault())), prefs)
+      JupiterWalletRepository(VenueWalletVault(ForegroundWalletVault(MemoryWalletVault())), prefs)
     val repo =
       JupiterPredictionsRepository(client, JupiterSolanaExecutor(client, walletRepo), prefs)
 
@@ -160,10 +155,10 @@ class JupiterPredictionsRepositoryTest {
         headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
       )
     }
-    val prefs = AppPreferences(FakeDataStore())
+    val prefs = AppPreferences(MemoryPreferences())
     val client = JupiterClient(JupiterConfig.withWorker(), HttpClient(engine))
     val walletRepo =
-      JupiterWalletRepository(VenueWalletVault(ForegroundWalletVault(NoopWalletVault())), prefs)
+      JupiterWalletRepository(VenueWalletVault(ForegroundWalletVault(MemoryWalletVault())), prefs)
     val repo =
       JupiterPredictionsRepository(client, JupiterSolanaExecutor(client, walletRepo), prefs)
 
@@ -183,27 +178,6 @@ class JupiterPredictionsRepositoryTest {
     assertEquals(1_025_856L, book.yesLevels[1].contracts)
     assertEquals(0.99, book.noLevels.first().priceUsd, 1e-6)
     assertEquals(25_710L, book.noLevels.first().contracts)
-  }
-
-  private class FakeDataStore : DataStore<Preferences> {
-    private val state = MutableStateFlow(emptyPreferences())
-    override val data: Flow<Preferences> = state
-
-    override suspend fun updateData(transform: suspend (Preferences) -> Preferences): Preferences =
-      transform(state.value).also { state.value = it }
-  }
-
-  private class NoopWalletVault : WalletVault {
-    override suspend fun authenticate(prompt: VaultPrompt) = Unit
-
-    override suspend fun store(slot: WalletSecretSlot, secret: ByteArray, prompt: VaultPrompt) =
-      Unit
-
-    override suspend fun read(slot: WalletSecretSlot, prompt: VaultPrompt): ByteArray = ByteArray(0)
-
-    override suspend fun remove(slot: WalletSecretSlot, prompt: VaultPrompt) = Unit
-
-    override fun lock() = Unit
   }
 }
 

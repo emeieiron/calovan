@@ -665,22 +665,7 @@ class TradeFeeReviewTest {
         false,
         rules,
       )
-    val markets =
-      object : MarketsRepository {
-        override val catalog =
-          MutableStateFlow(
-            MarketCatalog(
-              loading = false,
-              quotes = listOf(MarketQuote(market, 70_000.0, 0.0, 0.0, 0.0)),
-            ),
-          )
-
-        override suspend fun refresh() {}
-
-        override suspend fun connectLive() {}
-
-        override suspend fun toggleFavorite(marketAddress: String) {}
-      }
+    val markets = FakeMarketsRepository(listOf(MarketQuote(market, 70_000.0, 0.0, 0.0, 0.0)))
     val charts =
       object : ChartRepository {
         override suspend fun candles(market: String, timeframe: ChartTimeframe) =
@@ -695,14 +680,7 @@ class TradeFeeReviewTest {
         override fun liveCandles(market: String, timeframe: ChartTimeframe) =
           emptyFlow<LiveCandles>()
       }
-    val details =
-      object : MarketDetailsRepository {
-        override val details = MutableStateFlow(MarketDetails(stale = false))
-
-        override suspend fun refresh(market: String) {}
-
-        override suspend fun connectLive(market: String) {}
-      }
+    val details = FakeMarketDetailsRepository(MarketDetails(stale = false))
     val vm =
       TradeViewModel(charts, markets, details, trading, accounts, wallets, preferences, testVenue())
     vm.onIntent(TradeIntent.SetOrderType(OrderType.LIMIT))

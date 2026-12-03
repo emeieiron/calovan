@@ -28,7 +28,6 @@ import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import xyz.mcxross.flare.core.FlareRuntimeConfig
-import xyz.mcxross.flare.data.SessionRepository
 import xyz.mcxross.flare.data.SessionRole
 import xyz.mcxross.flare.data.SessionStatus
 import xyz.mcxross.flare.decibel.DecibelClient
@@ -39,7 +38,7 @@ import xyz.mcxross.flare.decibel.model.OrderSide
 import xyz.mcxross.flare.decibel.model.TimeInForce
 import xyz.mcxross.flare.decibel.model.ValidatedOrder
 import xyz.mcxross.flare.decibel.model.ValidatedTwapOrder
-import xyz.mcxross.flare.security.VaultPrompt
+import xyz.mcxross.flare.testing.FakeSessionRepository
 import xyz.mcxross.flare.venue.model.ActionState
 import xyz.mcxross.kaptos.Aptos
 import xyz.mcxross.kaptos.AptosConfig
@@ -252,28 +251,8 @@ private object Signer : TransactionSigner {
   override fun verifySignature(message: ByteArray, signature: Signature) = true
 }
 
-private object Sessions : SessionRepository {
-  override val status =
-    kotlinx.coroutines.flow.MutableStateFlow<SessionStatus?>(
-      SessionStatus(role = SessionRole.OWNER, expiresAt = Long.MAX_VALUE),
-    )
-
-  override fun <T> bind(status: SessionStatus, operation: kotlinx.coroutines.flow.Flow<T>) =
-    operation
-
-  override suspend fun ensureTrading(subaccount: String, prompt: VaultPrompt) = error("Not used")
-
-  override suspend fun accessToken() = "test-token"
-
-  override suspend fun authenticateOwner(subaccount: String?, prompt: VaultPrompt) =
-    error("Not used")
-
-  override suspend fun authenticateApi(subaccount: String, prompt: VaultPrompt) = error("Not used")
-
-  override suspend fun useAnonymous() = error("Not used")
-
-  override suspend fun invalidate() = Unit
-}
+private val Sessions =
+  FakeSessionRepository(SessionStatus(role = SessionRole.OWNER, expiresAt = Long.MAX_VALUE))
 
 private const val OWNER = "owner"
 private const val TRADING = "trading"

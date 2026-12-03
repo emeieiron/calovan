@@ -22,14 +22,13 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 import xyz.mcxross.flare.data.AccountSnapshot
-import xyz.mcxross.flare.data.MarketCatalog
 import xyz.mcxross.flare.data.MarketQuote
-import xyz.mcxross.flare.data.MarketsRepository
 import xyz.mcxross.flare.store.AppPreferences
 import xyz.mcxross.flare.store.SessionRecapDao
 import xyz.mcxross.flare.store.SessionRecapEntity
 import xyz.mcxross.flare.testVenue
 import xyz.mcxross.flare.testing.AcceptingOrderRules
+import xyz.mcxross.flare.testing.FakeMarketsRepository
 import xyz.mcxross.flare.testing.MemoryPreferences
 import xyz.mcxross.flare.testing.SetupAccounts
 import xyz.mcxross.flare.testing.SetupWallets
@@ -99,22 +98,7 @@ class ActiveRoomControllerTest {
         false,
         AcceptingOrderRules,
       )
-    val markets =
-      object : MarketsRepository {
-        override val catalog =
-          MutableStateFlow(
-            MarketCatalog(
-              loading = false,
-              quotes = listOf(MarketQuote(market, 71.5, 2.0, 1_000.0, 500.0)),
-            ),
-          )
-
-        override suspend fun refresh() {}
-
-        override suspend fun connectLive() {}
-
-        override suspend fun toggleFavorite(marketAddress: String) {}
-      }
+    val markets = FakeMarketsRepository(listOf(MarketQuote(market, 71.5, 2.0, 1_000.0, 500.0)))
     val snapshot = MutableStateFlow(AccountSnapshot(account = "acc-1", stale = false))
     val accounts =
       object : SetupAccounts() {

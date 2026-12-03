@@ -25,6 +25,7 @@ kotlin {
   }
 
   sourceSets {
+    commonTest.get().kotlin.srcDir("../sharedLogic/src/commonTestFixtures/kotlin")
     commonMain.dependencies {
       api(project(":sharedLogic"))
       implementation(project(":strategies"))

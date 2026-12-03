@@ -1,8 +1,5 @@
 package xyz.mcxross.flare.venue.decibel
 
-import androidx.datastore.core.DataStore
-import androidx.datastore.preferences.core.Preferences
-import androidx.datastore.preferences.core.emptyPreferences
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.MockEngineConfig
@@ -26,9 +23,11 @@ import xyz.mcxross.flare.core.FlareRuntimeConfig
 import xyz.mcxross.flare.data.*
 import xyz.mcxross.flare.security.VaultPrompt
 import xyz.mcxross.flare.store.*
+import xyz.mcxross.flare.testing.MemoryPreferences
+import xyz.mcxross.flare.testing.MemoryTransactionJournalDao
+import xyz.mcxross.flare.testing.SetupTrading
 import xyz.mcxross.flare.venue.Network as VenueNetwork
 import xyz.mcxross.flare.venue.model.ActionState
-import xyz.mcxross.flare.venue.model.TradeAction
 import xyz.mcxross.kaptos.*
 import xyz.mcxross.kaptos.account.Account
 import xyz.mcxross.kaptos.core.crypto.*
@@ -262,13 +261,7 @@ private class SwapFixture(dispatcher: CoroutineDispatcher) {
   var restoreDelayMs = 0L
   var sponsorFailure: AptosError? = null
   var sponsorshipAvailable = true
-  private val data =
-    object : DataStore<Preferences> {
-      override val data = MutableStateFlow(emptyPreferences())
-
-      override suspend fun updateData(transform: suspend (Preferences) -> Preferences) =
-        transform(data.value).also { data.value = it }
-    }
+  private val data = MemoryPreferences()
   val preferences = AppPreferences(data)
   val store = PreferencesSwapOperationStore(data)
   val journal = SwapTestJournal()
@@ -508,71 +501,10 @@ internal class SwapTestWallet(private val events: MutableList<String>) : AptosSi
   override fun lock() = Unit
 }
 
-private class SwapTestTrading : TradingRepository {
+private class SwapTestTrading : TradingRepository by SetupTrading {
   var statusResult: ActionState = ActionState.Pending("unknown")
-  override val pendingTransactions = flowOf(emptyList<PendingTransaction>())
-
-  override fun execute(
-    action: TradeAction,
-    prompt: VaultPrompt,
-    feePayment: FeePayment,
-    onPrepared: suspend (String) -> Unit,
-  ): Flow<ActionState> = error("Not used")
 
   override suspend fun transactionStatus(reference: String) = statusResult
-
-  override suspend fun tradingKeyFeeBalance() = 0uL
-
-  override fun topUpTradingKey(amount: ULong, prompt: VaultPrompt): Flow<ActionState> =
-    error("Not used")
-
-  override suspend fun reconcilePending() = ReconciliationResult(0, 0)
 }
 
-internal class SwapTestJournal : TransactionJournalDao {
-  private val rows = MutableStateFlow<List<PendingTransactionEntity>>(emptyList())
-
-  override suspend fun upsert(transaction: PendingTransactionEntity) {
-    rows.value = rows.value.filterNot { it.hash == transaction.hash } + transaction
-  }
-
-  override fun observePending(): Flow<List<PendingTransactionEntity>> = rows
-
-  override fun observePending(
-    network: String,
-    profileId: String,
-  ): Flow<List<PendingTransactionEntity>> = rows
-
-  override suspend fun pending() = rows.value
-
-  override suspend fun pending(network: String, profileId: String) =
-    rows.value.filter { it.network == network && it.profileId == profileId }
-
-  override suspend fun find(hash: String) = rows.value.firstOrNull { it.hash == hash }
-
-  override suspend fun updateState(hash: String, state: String, updatedAtMs: Long): Int {
-    val existing = find(hash) ?: return 0
-    upsert(existing.copy(state = state, updatedAtMs = updatedAtMs))
-    return 1
-  }
-
-  override suspend fun remove(hash: String) {
-    rows.value = rows.value.filterNot { it.hash == hash }
-  }
-
-  override suspend fun deleteOtherNetworks(network: String) {
-    rows.value = rows.value.filter { it.network == network }
-  }
-
-  override suspend fun replaceHash(
-    oldHash: String,
-    newHash: String,
-    state: String,
-    updatedAtMs: Long,
-  ): Int {
-    val old = find(oldHash) ?: return 0
-    remove(oldHash)
-    upsert(old.copy(hash = newHash, state = state, updatedAtMs = updatedAtMs))
-    return 1
-  }
-}
+internal typealias SwapTestJournal = MemoryTransactionJournalDao

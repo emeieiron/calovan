@@ -1,8 +1,5 @@
 package xyz.mcxross.flare.venue.jupiter
 
-import androidx.datastore.core.DataStore
-import androidx.datastore.preferences.core.Preferences
-import androidx.datastore.preferences.core.emptyPreferences
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -13,21 +10,16 @@ import io.ktor.http.headersOf
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
 import xyz.mcxross.flare.jupiter.JupiterClient
 import xyz.mcxross.flare.jupiter.JupiterConfig
 import xyz.mcxross.flare.jupiter.solana.SolanaProgramIds
 import xyz.mcxross.flare.security.ForegroundWalletVault
-import xyz.mcxross.flare.security.VaultPrompt
 import xyz.mcxross.flare.security.VenueWalletVault
-import xyz.mcxross.flare.security.WalletSecretSlot
-import xyz.mcxross.flare.security.WalletVault
 import xyz.mcxross.flare.store.AppPreferences
-import xyz.mcxross.flare.store.CandleEntity
-import xyz.mcxross.flare.store.MarketCacheDao
-import xyz.mcxross.flare.store.MarketEntity
+import xyz.mcxross.flare.testing.MemoryMarketCacheDao
+import xyz.mcxross.flare.testing.MemoryPreferences
+import xyz.mcxross.flare.testing.MemoryWalletVault
 import xyz.mcxross.flare.venue.model.MarketKind
 
 class JupiterMarketsAndAccountTest {
@@ -69,8 +61,8 @@ class JupiterMarketsAndAccountTest {
     }
 
     val client = JupiterClient(JupiterConfig.withWorker(), HttpClient(engine))
-    val dao = FakeMarketCacheDao()
-    val repo = JupiterMarketsRepository(client, AppPreferences(FakeDataStore()), dao)
+    val dao = MemoryMarketCacheDao()
+    val repo = JupiterMarketsRepository(client, AppPreferences(MemoryPreferences()), dao)
 
     repo.refresh()
 
@@ -226,10 +218,10 @@ class JupiterMarketsAndAccountTest {
     assertEquals("745.27", book.bestAsk)
 
     val prefs =
-      AppPreferences(FakeDataStore()).apply { setOwnerWallet(owner, backupConfirmed = true) }
+      AppPreferences(MemoryPreferences()).apply { setOwnerWallet(owner, backupConfirmed = true) }
     val wallets =
       JupiterWalletRepository(
-        VenueWalletVault(ForegroundWalletVault(NoopWalletVault())),
+        VenueWalletVault(ForegroundWalletVault(MemoryWalletVault())),
         prefs,
       )
     val accountRepo =
@@ -256,53 +248,5 @@ class JupiterMarketsAndAccountTest {
     assertEquals(130.0, jlpTp.triggerPrice ?: 0.0, 1e-4)
     val gumOrd = snap.openOrders.first { it.orderId == "gumOrd1" }
     assertEquals("ZEC-PERP", gumOrd.marketId)
-  }
-
-  private class FakeDataStore : DataStore<Preferences> {
-    private val state = MutableStateFlow(emptyPreferences())
-    override val data: Flow<Preferences> = state
-
-    override suspend fun updateData(transform: suspend (Preferences) -> Preferences): Preferences =
-      transform(state.value).also { state.value = it }
-  }
-
-  private class FakeMarketCacheDao : MarketCacheDao {
-    private val rows = mutableListOf<MarketEntity>()
-
-    override suspend fun markets(): List<MarketEntity> = rows.toList()
-
-    override suspend fun upsertMarkets(markets: List<MarketEntity>) {
-      rows += markets
-    }
-
-    override suspend fun clearMarkets() {
-      rows.clear()
-    }
-
-    override suspend fun candles(
-      market: String,
-      interval: String,
-      startTimeMs: Long,
-      endTimeMs: Long,
-    ): List<CandleEntity> = emptyList()
-
-    override suspend fun upsertCandles(candles: List<CandleEntity>) = Unit
-
-    override suspend fun deleteCandlesBefore(cutoffMs: Long) = Unit
-
-    override suspend fun clearCandles() = Unit
-  }
-
-  private class NoopWalletVault : WalletVault {
-    override suspend fun authenticate(prompt: VaultPrompt) = Unit
-
-    override suspend fun store(slot: WalletSecretSlot, secret: ByteArray, prompt: VaultPrompt) =
-      Unit
-
-    override suspend fun read(slot: WalletSecretSlot, prompt: VaultPrompt): ByteArray = ByteArray(0)
-
-    override suspend fun remove(slot: WalletSecretSlot, prompt: VaultPrompt) = Unit
-
-    override fun lock() = Unit
   }
 }

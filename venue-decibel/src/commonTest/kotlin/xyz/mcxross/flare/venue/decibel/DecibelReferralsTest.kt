@@ -1,8 +1,5 @@
 package xyz.mcxross.flare.venue.decibel
 
-import androidx.datastore.core.DataStore
-import androidx.datastore.preferences.core.Preferences
-import androidx.datastore.preferences.core.emptyPreferences
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.MockEngineConfig
@@ -46,6 +43,7 @@ import xyz.mcxross.flare.feature.referrals.ReferralIntentStore
 import xyz.mcxross.flare.security.VaultPrompt
 import xyz.mcxross.flare.store.AccountProfile
 import xyz.mcxross.flare.store.AppPreferences
+import xyz.mcxross.flare.testing.MemoryPreferences
 import xyz.mcxross.kaptos.account.Account
 
 class DecibelReferralsTest {
@@ -317,15 +315,7 @@ class DecibelReferralsTest {
 
 @OptIn(ExperimentalCoroutinesApi::class)
 private suspend fun TestScope.fixture(block: suspend (ReferralFixture) -> Unit) {
-  val data =
-    object : DataStore<Preferences> {
-      override val data = MutableStateFlow(emptyPreferences())
-
-      override suspend fun updateData(
-        transform: suspend (Preferences) -> Preferences,
-      ): Preferences = transform(data.value).also { data.value = it }
-    }
-  val preferences = AppPreferences(data)
+  val preferences = AppPreferences(MemoryPreferences())
   preferences.registerProfile(AccountProfile("owner", ownerAddress = "0x1"))
   val sessions = ReferralSessions()
   val wallets = ReferralWallets()

@@ -10,44 +10,26 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
-import xyz.mcxross.flare.data.AccountHistoryKind
-import xyz.mcxross.flare.data.AccountHistorySnapshot
-import xyz.mcxross.flare.data.AccountRepository
 import xyz.mcxross.flare.data.AccountSnapshot
-import xyz.mcxross.flare.data.FeePayment
-import xyz.mcxross.flare.data.PredictionAccountSnapshot
 import xyz.mcxross.flare.data.PredictionCatalogSnapshot
-import xyz.mcxross.flare.data.PredictionsRepository
-import xyz.mcxross.flare.security.VaultPrompt
 import xyz.mcxross.flare.security.WalletVaultException
 import xyz.mcxross.flare.testVenue
+import xyz.mcxross.flare.testing.FakePredictionsRepository
+import xyz.mcxross.flare.testing.SetupAccounts
 import xyz.mcxross.flare.venue.VenueCapabilities
 import xyz.mcxross.flare.venue.model.AccountOverview
-import xyz.mcxross.flare.venue.model.ActionState
 import xyz.mcxross.flare.venue.model.Balances
-import xyz.mcxross.flare.venue.model.MarketKind
-import xyz.mcxross.flare.venue.model.PortfolioChartRange
-import xyz.mcxross.flare.venue.model.PortfolioMetric
 import xyz.mcxross.flare.venue.model.PredictionCategory
 import xyz.mcxross.flare.venue.model.PredictionEvent
 import xyz.mcxross.flare.venue.model.PredictionMarketOption
 import xyz.mcxross.flare.venue.model.PredictionOrderReceipt
-import xyz.mcxross.flare.venue.model.PredictionOrderRequest
 import xyz.mcxross.flare.venue.model.PredictionOrderbook
 import xyz.mcxross.flare.venue.model.PredictionOrderbookLevel
 import xyz.mcxross.flare.venue.model.PredictionOutcomeSide
-import xyz.mcxross.flare.venue.model.SeriesPoint
-import xyz.mcxross.flare.venue.model.TradingAccount
-import xyz.mcxross.flare.venue.model.TradingKey
-import xyz.mcxross.flare.venue.model.TwapOrder
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class PredictionDetailViewModelTest {
@@ -65,16 +47,7 @@ class PredictionDetailViewModelTest {
 
   @Test
   fun enforcesMinimumStakeBalanceLimitAndSubmitsOrder() = runTest {
-    val repo = FakeDetailPredictionsRepository()
-    val accounts = FakeAccountsRepository(withdrawableUsd = 50.0)
-    val vm =
-      PredictionDetailViewModel(
-        eventId = "evt-1",
-        initialMarketId = "mkt-1",
-        predictions = repo,
-        accounts = accounts,
-        venue = testVenue(capabilities = VenueCapabilities.All.copy(predictions = true)),
-      )
+    val vm = createViewModel(withdrawableUsd = 50.0)
 
     assertNotNull(vm.uiState.value.event)
     assertNotNull(vm.uiState.value.orderbook)
@@ -82,17 +55,14 @@ class PredictionDetailViewModelTest {
     vm.onIntent(PredictionDetailIntent.OpenTradeSheet(PredictionOutcomeSide.YES, isBuy = true))
     assertTrue(vm.uiState.value.sheetOpen)
 
-    // Below $5 minimum
     vm.onIntent(PredictionDetailIntent.ChangeStake("3.50"))
     assertTrue(vm.uiState.value.belowMinimumStake)
     assertFalse(vm.uiState.value.canSubmit)
 
-    // Exceeds $50 available balance
     vm.onIntent(PredictionDetailIntent.PresetStake(100.0))
     assertTrue(vm.uiState.value.exceedsBalance)
     assertFalse(vm.uiState.value.canSubmit)
 
-    // Valid $25 order -> 50 shares at $0.50
     vm.onIntent(PredictionDetailIntent.PresetStake(25.0))
     assertTrue(vm.uiState.value.canSubmit)
     assertEquals(50.0, vm.uiState.value.estimatedContracts, 1e-6)
@@ -108,14 +78,7 @@ class PredictionDetailViewModelTest {
 
   @Test
   fun emptyWalletCannotSubmitBuy() = runTest {
-    val vm =
-      PredictionDetailViewModel(
-        eventId = "evt-1",
-        initialMarketId = "mkt-1",
-        predictions = FakeDetailPredictionsRepository(),
-        accounts = FakeAccountsRepository(withdrawableUsd = 0.0),
-        venue = testVenue(capabilities = VenueCapabilities.All.copy(predictions = true)),
-      )
+    val vm = createViewModel(withdrawableUsd = 0.0)
 
     vm.onIntent(PredictionDetailIntent.OpenTradeSheet(PredictionOutcomeSide.YES, isBuy = true))
     vm.onIntent(PredictionDetailIntent.PresetStake(10.0))
@@ -127,15 +90,7 @@ class PredictionDetailViewModelTest {
 
   @Test
   fun authorizationCancellationClosesBusyWithoutErrorBanner() = runTest {
-    val repo = FakeDetailPredictionsRepository(cancelAuth = true)
-    val accounts = FakeAccountsRepository(withdrawableUsd = 100.0)
-    val vm =
-      PredictionDetailViewModel(
-        eventId = "evt-1",
-        predictions = repo,
-        accounts = accounts,
-        venue = testVenue(capabilities = VenueCapabilities.All.copy(predictions = true)),
-      )
+    val vm = createViewModel(withdrawableUsd = 100.0, cancelAuth = true, initialMarketId = null)
 
     vm.onIntent(PredictionDetailIntent.OpenTradeSheet(PredictionOutcomeSide.NO, isBuy = true))
     vm.onIntent(PredictionDetailIntent.PresetStake(10.0))
@@ -145,10 +100,12 @@ class PredictionDetailViewModelTest {
     assertNull(vm.uiState.value.tradeError)
   }
 
-  private class FakeDetailPredictionsRepository(
-    private val cancelAuth: Boolean = false,
-  ) : PredictionsRepository {
-    private val sampleEvent =
+  private fun createViewModel(
+    withdrawableUsd: Double,
+    cancelAuth: Boolean = false,
+    initialMarketId: String? = "mkt-1",
+  ): PredictionDetailViewModel {
+    val sampleEvent =
       PredictionEvent(
         eventId = "evt-1",
         title = "Will SOL exceed $250 this year?",
@@ -163,147 +120,55 @@ class PredictionDetailViewModelTest {
             ),
           ),
       )
-    override val catalog = MutableStateFlow(PredictionCatalogSnapshot(events = listOf(sampleEvent)))
-    override val account = MutableStateFlow(PredictionAccountSnapshot())
-
-    override suspend fun refreshEvents(category: PredictionCategory, query: String) = Unit
-
-    override suspend fun loadEventDetail(eventId: String): PredictionEvent = sampleEvent
-
-    override suspend fun loadOrderbook(marketId: String): PredictionOrderbook =
-      PredictionOrderbook(
-        marketId = marketId,
-        yesLevels = listOf(PredictionOrderbookLevel(0.49, 200)),
-        noLevels = listOf(PredictionOrderbookLevel(0.49, 200)),
+    val repo =
+      FakePredictionsRepository(
+          initialCatalog = PredictionCatalogSnapshot(events = listOf(sampleEvent)),
+        )
+        .apply {
+          onLoadOrderbook = { marketId ->
+            PredictionOrderbook(
+              marketId = marketId,
+              yesLevels = listOf(PredictionOrderbookLevel(0.49, 200)),
+              noLevels = listOf(PredictionOrderbookLevel(0.49, 200)),
+            )
+          }
+          onPlaceOrder = { request, _ ->
+            if (cancelAuth) throw WalletVaultException.Cancelled()
+            PredictionOrderReceipt(
+              orderId = "ord-1",
+              marketId = request.marketId,
+              side = request.side,
+              isBuy = request.isBuy,
+              estimatedContracts = (request.stakeUsd ?: 0.0) / (request.limitPriceUsd ?: 0.5),
+              orderCostUsd = request.stakeUsd ?: 0.0,
+              estimatedFeeUsd = 0.05,
+              status = "confirmed",
+            )
+          }
+        }
+    val accounts =
+      SetupAccounts(
+        initialSnapshot =
+          AccountSnapshot(
+            account = "wallet1",
+            overview =
+              AccountOverview(
+                equity = withdrawableUsd,
+                unrealizedPnl = 0.0,
+                marginRatio = 0.0,
+                availableToTrade = withdrawableUsd,
+                withdrawable = withdrawableUsd,
+                balances = Balances(collateral = withdrawableUsd),
+              ),
+            stale = false,
+          ),
       )
-
-    override suspend fun refreshPositions() = Unit
-
-    override suspend fun refreshHistory() = Unit
-
-    override suspend fun placeOrder(
-      request: PredictionOrderRequest,
-      prompt: VaultPrompt,
-    ): PredictionOrderReceipt {
-      if (cancelAuth) throw WalletVaultException.Cancelled()
-      return PredictionOrderReceipt(
-        orderId = "ord-1",
-        marketId = request.marketId,
-        side = request.side,
-        isBuy = request.isBuy,
-        estimatedContracts = (request.stakeUsd ?: 0.0) / (request.limitPriceUsd ?: 0.5),
-        orderCostUsd = request.stakeUsd ?: 0.0,
-        estimatedFeeUsd = 0.05,
-        status = "confirmed",
-      )
-    }
-
-    override suspend fun closePosition(
-      positionId: String,
-      minSellPriceUsd: Double?,
-      prompt: VaultPrompt,
-    ): PredictionOrderReceipt = error("Unused")
-
-    override suspend fun claimPosition(
-      positionId: String,
-      prompt: VaultPrompt,
-    ): PredictionOrderReceipt = error("Unused")
-  }
-
-  private class FakeAccountsRepository(withdrawableUsd: Double) : AccountRepository {
-    override val snapshot: StateFlow<AccountSnapshot> =
-      MutableStateFlow(
-        AccountSnapshot(
-          account = "wallet1",
-          overview =
-            AccountOverview(
-              equity = withdrawableUsd,
-              unrealizedPnl = 0.0,
-              marginRatio = 0.0,
-              availableToTrade = withdrawableUsd,
-              withdrawable = withdrawableUsd,
-              balances = Balances(collateral = withdrawableUsd),
-            ),
-          stale = false,
-        ),
-      )
-    override val history: StateFlow<AccountHistorySnapshot> =
-      MutableStateFlow(AccountHistorySnapshot())
-
-    override suspend fun delegations(): List<TradingKey> = emptyList()
-
-    override suspend fun revokeDelegation(address: String, prompt: VaultPrompt): ActionState =
-      ActionState.Committed("sig")
-
-    override suspend fun restoreTrading() = Unit
-
-    override suspend fun importTradingKey(key: String, subaccount: String, prompt: VaultPrompt) =
-      Unit
-
-    override suspend fun discoverOwnerSubaccounts(prompt: VaultPrompt): List<TradingAccount> =
-      emptyList()
-
-    override suspend fun subaccounts(owner: String): List<TradingAccount> = emptyList()
-
-    override suspend fun selectTradingAccount(subaccount: String, prompt: VaultPrompt) = Unit
-
-    override suspend fun createSubaccount(
-      prompt: VaultPrompt,
-      feePayment: FeePayment,
-    ): ActionState = ActionState.Committed("sig")
-
-    override suspend fun openTradingAccount(prompt: VaultPrompt): String = "wallet1"
-
-    override suspend fun delegateApiWallet(
-      prompt: VaultPrompt,
-      feePayment: FeePayment,
-    ): ActionState = ActionState.Committed("sig")
-
-    override suspend fun prepareTradingWallet(prompt: VaultPrompt, feePayment: FeePayment) = Unit
-
-    override fun depositUsdc(
-      amount: String,
-      prompt: VaultPrompt,
-      feePayment: FeePayment,
-    ): Flow<ActionState> = emptyFlow()
-
-    override fun withdrawUsdc(
-      amount: String,
-      destination: String?,
-      prompt: VaultPrompt,
-      feePayment: FeePayment,
-    ): Flow<ActionState> = emptyFlow()
-
-    override suspend fun approveBuilderFee(
-      builderAddress: String,
-      feeBps: UInt,
-      prompt: VaultPrompt,
-      feePayment: FeePayment,
-      product: MarketKind,
-    ): ActionState = ActionState.Committed("sig")
-
-    override suspend fun revokeBuilderFee(
-      builderAddress: String,
-      prompt: VaultPrompt,
-      feePayment: FeePayment,
-      product: MarketKind,
-    ): ActionState = ActionState.Committed("sig")
-
-    override suspend fun refresh() = Unit
-
-    override suspend fun refreshHistory() = Unit
-
-    override suspend fun loadMoreHistory(kind: AccountHistoryKind) = Unit
-
-    override suspend fun portfolioChart(
-      range: PortfolioChartRange,
-      metric: PortfolioMetric,
-    ): List<SeriesPoint> = emptyList()
-
-    override suspend fun activeTwaps(): List<TwapOrder> = emptyList()
-
-    override suspend fun twapHistory(limit: Int): List<TwapOrder> = emptyList()
-
-    override fun startLive() = Unit
+    return PredictionDetailViewModel(
+      eventId = "evt-1",
+      initialMarketId = initialMarketId,
+      predictions = repo,
+      accounts = accounts,
+      venue = testVenue(capabilities = VenueCapabilities.All.copy(predictions = true)),
+    )
   }
 }

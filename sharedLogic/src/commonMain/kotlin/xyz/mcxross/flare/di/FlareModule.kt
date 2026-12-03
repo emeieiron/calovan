@@ -160,6 +160,7 @@ fun flareVenueModule(
   includes(
     venueStorageAndFeatureModule(
       databaseBuilder = storage.databaseBuilder,
+      databaseOverride = storage.databaseOverride,
       preferences = storage.preferences,
       resolveSharedAssetCatalog = resolveSharedAssetCatalog,
     ),
@@ -168,13 +169,17 @@ fun flareVenueModule(
 }
 
 private fun venueStorageAndFeatureModule(
-  databaseBuilder: RoomDatabase.Builder<FlareDatabase>,
+  databaseBuilder: RoomDatabase.Builder<FlareDatabase>?,
   preferences: DataStore<Preferences>,
+  databaseOverride: FlareDatabase? = null,
   resolveSharedAssetCatalog: ((() -> DefaultAssetCatalogRepository) -> AssetCatalogRepository)? =
     null,
 ) = module {
   single { VenueWalletVault(get(), get()) }
-  single { buildFlareDatabase(databaseBuilder) } onClose { it?.close() }
+  single {
+    databaseOverride
+      ?: buildFlareDatabase(requireNotNull(databaseBuilder) { "Missing databaseBuilder" })
+  } onClose { db -> if (databaseOverride == null) db?.close() }
   single { get<FlareDatabase>().marketCacheDao() }
   single { get<FlareDatabase>().predictionFeedDao() }
   single { get<FlareDatabase>().assetCatalogDao() }

@@ -1,12 +1,12 @@
 package xyz.mcxross.flare.data
 
-import androidx.datastore.core.DataStore
-import androidx.datastore.preferences.core.Preferences
-import androidx.datastore.preferences.core.emptyPreferences
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.MockRequestHandleScope
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.client.request.HttpRequestData
+import io.ktor.client.request.HttpResponseData
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
@@ -20,12 +20,9 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
@@ -33,67 +30,34 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import xyz.mcxross.flare.BareCapabilities
 import xyz.mcxross.flare.core.FlareRuntimeConfig
 import xyz.mcxross.flare.design.PlatformNotifier
 import xyz.mcxross.flare.store.AppPreferences
-import xyz.mcxross.flare.store.PriceAlertDao
 import xyz.mcxross.flare.store.PriceAlertEntity
-import xyz.mcxross.flare.testing.AcceptingOrderRules
-import xyz.mcxross.flare.venue.Network
-import xyz.mcxross.flare.venue.VenueCapabilities
+import xyz.mcxross.flare.testVenue
+import xyz.mcxross.flare.testing.FakeAssetCatalogRepository
+import xyz.mcxross.flare.testing.FakeMarketsRepository
+import xyz.mcxross.flare.testing.MemoryPriceAlertDao
+import xyz.mcxross.flare.testing.memoryAppPreferences
+import xyz.mcxross.flare.testing.testMarket
+import xyz.mcxross.flare.testing.testQuote
 import xyz.mcxross.flare.venue.VenueChain
-import xyz.mcxross.flare.venue.VenueDescriptor
 import xyz.mcxross.flare.venue.VenueExplorer
-import xyz.mcxross.flare.venue.model.Market
-import xyz.mcxross.flare.venue.model.MarketKind
 
 class PriceAlertMonitorTest {
+  private val solMarket = testMarket(symbol = "SOL", id = "SOL-PERP", displayName = "SOL-USD")
+
   @Test
   fun triggersAboveAndBelowAlertsOnceAndNotifiesRoomWhenEnabled() = runTest {
-    val dao = FakePriceAlertDao()
-    val market =
-      Market(
-        id = "SOL-PERP",
-        symbol = "SOL",
-        displayName = "SOL-USD",
-        kind = MarketKind.PERP,
-        category = "crypto",
-        priceDecimals = 2,
-        sizeDecimals = 2,
-        maxLeverage = 20,
-        isolatedOnly = false,
-        rules = AcceptingOrderRules,
-      )
-    val catalog = MutableStateFlow(MarketCatalog(loading = false, quotes = emptyList()))
-    val markets =
-      object : MarketsRepository {
-        override val catalog: StateFlow<MarketCatalog> = catalog.asStateFlow()
-
-        override suspend fun refresh() = Unit
-
-        override suspend fun connectLive() = Unit
-
-        override suspend fun toggleFavorite(marketAddress: String) = Unit
-      }
-    val notifications = mutableListOf<Triple<String, String, String>>()
+    val dao = MemoryPriceAlertDao()
+    val notifier = RecordingNotifier()
     val roomHits = mutableListOf<Triple<String, Double, String>>()
     val monitor =
       PriceAlertMonitor(
         alerts = dao,
-        markets = markets,
-        notifier =
-          object : PlatformNotifier {
-            override fun notifyPriceAlert(
-              id: String,
-              title: String,
-              body: String,
-              symbol: String?,
-              iconUrl: String?,
-              iconSha256: String?,
-            ) {
-              notifications += Triple(id, title, body)
-            }
-          },
+        markets = FakeMarketsRepository(),
+        notifier = notifier,
         onRoomAlertHit = { symbol, price, dir -> roomHits += Triple(symbol, price, dir) },
       )
 
@@ -102,167 +66,49 @@ class PriceAlertMonitorTest {
     assertTrue(shouldTriggerPriceAlert("BELOW", 95.0, 94.9))
 
     val alert =
-      (monitor.createAlert(
-          marketId = "SOL-PERP",
-          symbol = "SOL",
-          targetPrice = 110.0,
-          currentMarkPrice = 100.0,
-          notifyRoom = true,
-          roomId = "ABCDEF",
-        ) as CreatePriceAlertResult.Created)
+      (monitor.createAlert("SOL-PERP", "SOL", 110.0, 100.0, notifyRoom = true, roomId = "ABCDEF")
+          as CreatePriceAlertResult.Created)
         .alert
     assertEquals("ABOVE", alert.direction)
 
-    // Tick below target -> nothing fires.
-    monitor.evaluateQuotes(
-      listOf(
-        MarketQuote(
-          market,
-          markPrice = 105.0,
-          changePercent24h = 0.0,
-          volume24h = 0.0,
-          openInterest = 0.0,
-        ),
-      ),
-    )
-    assertTrue(notifications.isEmpty())
+    monitor.evaluateQuotes(listOf(testQuote(solMarket, markPrice = 105.0)))
+    assertTrue(notifier.sent.isEmpty())
     assertNull(monitor.latestBanner.value)
 
-    // Tick crosses target -> fires once, marks disabled in DAO, notifies room.
-    monitor.evaluateQuotes(
-      listOf(
-        MarketQuote(
-          market,
-          markPrice = 111.0,
-          changePercent24h = 0.0,
-          volume24h = 0.0,
-          openInterest = 0.0,
-        ),
-      ),
-    )
-    assertEquals(1, notifications.size)
+    monitor.evaluateQuotes(listOf(testQuote(solMarket, markPrice = 111.0)))
+    assertEquals(1, notifier.sent.size)
     assertEquals(1, roomHits.size)
     assertEquals("above", roomHits.single().third)
     assertNotNull(monitor.latestBanner.value)
     assertTrue(dao.activeAlerts().isEmpty())
 
-    // Duplicate tick does not re-fire.
-    monitor.evaluateQuotes(
-      listOf(
-        MarketQuote(
-          market,
-          markPrice = 112.0,
-          changePercent24h = 0.0,
-          volume24h = 0.0,
-          openInterest = 0.0,
-        ),
-      ),
-    )
-    assertEquals(1, notifications.size)
+    monitor.evaluateQuotes(listOf(testQuote(solMarket, markPrice = 112.0)))
+    assertEquals(1, notifier.sent.size)
   }
 
   @Test
   fun skipsDuplicateNotificationWhenAlreadyDeliveredInBackground() = runTest {
-    val dao = FakePriceAlertDao()
-    val market =
-      Market(
-        id = "SOL-PERP",
-        symbol = "SOL",
-        displayName = "SOL-USD",
-        kind = MarketKind.PERP,
-        category = "crypto",
-        priceDecimals = 2,
-        sizeDecimals = 2,
-        maxLeverage = 20,
-        isolatedOnly = false,
-        rules = AcceptingOrderRules,
-      )
-    val markets =
-      object : MarketsRepository {
-        override val catalog: StateFlow<MarketCatalog> =
-          MutableStateFlow(MarketCatalog(loading = false, quotes = emptyList())).asStateFlow()
-
-        override suspend fun refresh() = Unit
-
-        override suspend fun connectLive() = Unit
-
-        override suspend fun toggleFavorite(marketAddress: String) = Unit
-      }
-    val notifications = mutableListOf<Triple<String, String, String>>()
+    val dao = MemoryPriceAlertDao()
+    val notifier = RecordingNotifier(delivered = true)
     val monitor =
       PriceAlertMonitor(
         alerts = dao,
-        markets = markets,
-        notifier =
-          object : PlatformNotifier {
-            override fun notifyPriceAlert(
-              id: String,
-              title: String,
-              body: String,
-              symbol: String?,
-              iconUrl: String?,
-              iconSha256: String?,
-            ) {
-              notifications += Triple(id, title, body)
-            }
-
-            override fun wasDelivered(id: String): Boolean = true
-          },
+        markets = FakeMarketsRepository(),
+        notifier = notifier,
         venueDisplayName = "Jupiter",
       )
 
-    monitor.createAlert(
-      marketId = "SOL-PERP",
-      symbol = "SOL",
-      targetPrice = 70.87,
-      currentMarkPrice = 70.0,
-      notifyRoom = false,
-      roomId = null,
-    )
-    monitor.evaluateQuotes(
-      listOf(
-        MarketQuote(
-          market,
-          markPrice = 71.0,
-          changePercent24h = 0.0,
-          volume24h = 0.0,
-          openInterest = 0.0,
-        ),
-      ),
-    )
+    monitor.createAlert("SOL-PERP", "SOL", 70.87, 70.0, notifyRoom = false, roomId = null)
+    monitor.evaluateQuotes(listOf(testQuote(solMarket, markPrice = 71.0)))
 
-    assertTrue(notifications.isEmpty())
+    assertTrue(notifier.sent.isEmpty())
     assertTrue(dao.activeAlerts().isEmpty())
     assertNotNull(monitor.latestBanner.value)
   }
 
   @Test
   fun syncsRemoteAlertsOnCreateDeleteAndTriggerAndSendsExpectedWorkerPayloads() = runTest {
-    val dao = FakePriceAlertDao()
-    val market =
-      Market(
-        id = "SOL-PERP",
-        symbol = "SOL",
-        displayName = "SOL-USD",
-        kind = MarketKind.PERP,
-        category = "crypto",
-        priceDecimals = 2,
-        sizeDecimals = 2,
-        maxLeverage = 20,
-        isolatedOnly = false,
-        rules = AcceptingOrderRules,
-      )
-    val markets =
-      object : MarketsRepository {
-        override val catalog: StateFlow<MarketCatalog> =
-          MutableStateFlow(MarketCatalog(loading = false, quotes = emptyList())).asStateFlow()
-
-        override suspend fun refresh() = Unit
-
-        override suspend fun connectLive() = Unit
-
-        override suspend fun toggleFavorite(marketAddress: String) = Unit
-      }
+    val dao = MemoryPriceAlertDao()
     val synced = mutableListOf<String>()
     val deleted = mutableListOf<String>()
     val fakeRemote =
@@ -284,124 +130,42 @@ class PriceAlertMonitorTest {
     val monitor =
       PriceAlertMonitor(
         alerts = dao,
-        markets = markets,
-        notifier =
-          object : PlatformNotifier {
-            override fun notifyPriceAlert(
-              id: String,
-              title: String,
-              body: String,
-              symbol: String?,
-              iconUrl: String?,
-              iconSha256: String?,
-            ) = Unit
-          },
+        markets = FakeMarketsRepository(),
+        notifier = RecordingNotifier(),
         remoteSync = fakeRemote,
         dispatcher = StandardTestDispatcher(testScheduler),
       )
 
     val created =
-      (monitor.createAlert(
-          marketId = "SOL-PERP",
-          symbol = "SOL",
-          targetPrice = 150.0,
-          currentMarkPrice = 140.0,
-          notifyRoom = false,
-          roomId = null,
-        ) as CreatePriceAlertResult.Created)
+      (monitor.createAlert("SOL-PERP", "SOL", 150.0, 140.0, false, null)
+          as CreatePriceAlertResult.Created)
         .alert
     advanceUntilIdle()
     assertEquals(listOf(created.id), synced)
 
-    monitor.evaluateQuotes(
-      listOf(
-        MarketQuote(
-          market,
-          markPrice = 151.0,
-          changePercent24h = 0.0,
-          volume24h = 0.0,
-          openInterest = 0.0,
-        ),
-      ),
-    )
+    monitor.evaluateQuotes(listOf(testQuote(solMarket, markPrice = 151.0)))
     advanceUntilIdle()
     assertEquals(listOf(created.id), deleted)
 
     val second =
-      (monitor.createAlert(
-          marketId = "SOL-PERP",
-          symbol = "SOL",
-          targetPrice = 130.0,
-          currentMarkPrice = 140.0,
-          notifyRoom = false,
-          roomId = null,
-        ) as CreatePriceAlertResult.Created)
+      (monitor.createAlert("SOL-PERP", "SOL", 130.0, 140.0, false, null)
+          as CreatePriceAlertResult.Created)
         .alert
     advanceUntilIdle()
     monitor.deleteAlert(second.id)
     advanceUntilIdle()
     assertEquals(listOf(created.id, second.id), deleted)
 
-    // Verify WorkerPriceAlertRemoteSync HTTP payloads and X-Flare-Device-Secret header.
     val captured = mutableListOf<Triple<HttpMethod, String, String?>>()
-    val client =
-      HttpClient(
-        MockEngine { request ->
-          val bodyText =
-            (request.body as? OutgoingContent.ByteArrayContent)?.bytes()?.decodeToString()
-          captured += Triple(request.method, request.url.toString(), bodyText)
-          assertTrue(
-            (request.headers[WorkerPriceAlertRemoteSync.DEVICE_SECRET_HEADER]?.length ?: 0) >= 16,
-          )
-          respond(
-            content = """{"ok":true}""",
-            status = HttpStatusCode.OK,
-            headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
-          )
-        },
-      ) {
-        install(ContentNegotiation) {
-          json(
-            Json {
-              ignoreUnknownKeys = true
-              explicitNulls = false
-            },
-          )
-        }
-      }
-    val tokenState = MutableStateFlow<String?>("fcm-token-1234567890")
-    val tokenProvider =
-      object : PushTokenProvider {
-        override val token: StateFlow<String?> = tokenState.asStateFlow()
-
-        override suspend fun refreshToken(): String? = tokenState.value
-      }
-    val remoteSync =
-      WorkerPriceAlertRemoteSync(
-        http = client,
-        runtime = FlareRuntimeConfig(roomBaseUrl = "https://live.mcxross.xyz"),
-        venue =
-          VenueDescriptor(
-            id = "jupiter",
-            displayName = "Jupiter",
-            network = Network.MAINNET,
-            chain = VenueChain(name = "Solana", feeToken = "SOL", feeTokenDecimals = 9),
-            capabilities =
-              VenueCapabilities(
-                spot = false,
-                twap = false,
-                subaccounts = false,
-                inAppDeposit = false,
-              ),
-            explorer =
-              VenueExplorer(
-                name = "Solscan",
-                transactionUrlTemplate = "https://example.com/{reference}",
-              ),
-          ),
-        preferences = AppPreferences(InMemoryPreferences()),
-        tokenProvider = tokenProvider,
+    val client = mockJsonClient { request ->
+      val bodyText = (request.body as? OutgoingContent.ByteArrayContent)?.bytes()?.decodeToString()
+      captured += Triple(request.method, request.url.toString(), bodyText)
+      assertTrue(
+        (request.headers[WorkerPriceAlertRemoteSync.DEVICE_SECRET_HEADER]?.length ?: 0) >= 16,
       )
+      jsonOk("""{"ok":true}""")
+    }
+    val remoteSync = workerRemoteSync(client, memoryAppPreferences())
 
     remoteSync.syncAlert(created)
     remoteSync.deleteAlert(created.id)
@@ -420,46 +184,26 @@ class PriceAlertMonitorTest {
 
     assertEquals(HttpMethod.Post, captured[2].first)
     assertTrue(captured[2].second.endsWith("/alerts/v1/sync"))
-    val syncJson = Json.parseToJsonElement(captured[2].third!!).jsonObject
-    assertEquals(1, syncJson["alerts"]?.jsonArray?.size)
+    assertEquals(
+      1,
+      Json.parseToJsonElement(captured[2].third!!).jsonObject["alerts"]?.jsonArray?.size,
+    )
   }
 
   @Test
   fun enforcesConfigurableActiveAlertLimitNearDuplicateAndServerRollback() = runTest {
-    val dao = FakePriceAlertDao()
-    val markets =
-      object : MarketsRepository {
-        override val catalog: StateFlow<MarketCatalog> =
-          MutableStateFlow(MarketCatalog(loading = false, quotes = emptyList())).asStateFlow()
-
-        override suspend fun refresh() = Unit
-
-        override suspend fun connectLive() = Unit
-
-        override suspend fun toggleFavorite(marketAddress: String) = Unit
-      }
-    val prefs = AppPreferences(InMemoryPreferences())
+    val dao = MemoryPriceAlertDao()
+    val prefs = memoryAppPreferences()
     val monitor =
       PriceAlertMonitor(
         alerts = dao,
-        markets = markets,
-        notifier =
-          object : PlatformNotifier {
-            override fun notifyPriceAlert(
-              id: String,
-              title: String,
-              body: String,
-              symbol: String?,
-              iconUrl: String?,
-              iconSha256: String?,
-            ) = Unit
-          },
+        markets = FakeMarketsRepository(),
+        notifier = RecordingNotifier(),
         preferences = prefs,
         initialLimits = AlertPolicyLimits(maxActiveAlerts = 4, duplicateToleranceBps = 10),
         dispatcher = StandardTestDispatcher(testScheduler),
       )
 
-    // Create 4 alerts across markets.
     val first =
       (monitor.createAlert("SOL-PERP", "SOL", 100.0, 90.0, false, null)
           as CreatePriceAlertResult.Created)
@@ -468,7 +212,6 @@ class PriceAlertMonitorTest {
       monitor.createAlert("SOL-PERP", "SOL", 120.0, 90.0, false, null)
         is CreatePriceAlertResult.Created,
     )
-    // Near duplicate within 10 bps of 100.0 (100.05) is rejected locally.
     assertTrue(
       monitor.createAlert("SOL-PERP", "SOL", 100.05, 90.0, false, null)
         is CreatePriceAlertResult.Duplicate,
@@ -482,108 +225,40 @@ class PriceAlertMonitorTest {
         is CreatePriceAlertResult.Created,
     )
 
-    // 5th alert is blocked cleanly across markets.
     val blocked = monitor.createAlert("ZEC-PERP", "ZEC", 800.0, 750.0, false, null)
     assertTrue(blocked is CreatePriceAlertResult.LimitReached)
     assertEquals(4, blocked.maxActiveAlerts)
     assertEquals(4, dao.activeAlerts().size)
 
-    // Deleting one frees a slot.
     monitor.deleteAlert(first.id)
     assertTrue(
       monitor.createAlert("ZEC-PERP", "ZEC", 800.0, 750.0, false, null)
         is CreatePriceAlertResult.Created,
     )
 
-    // Verify dynamic fetchLimits() & server 429 ALERT_LIMIT_REACHED rollback with MockEngine.
-    val client =
-      HttpClient(
-        MockEngine { request ->
-          when {
-            request.url.encodedPath.endsWith("/config") ->
-              respond(
-                content =
-                  """{"maxActiveAlerts":4,"maxCreatesPerHour":20,"maxPushesPerHour":12,"duplicateToleranceBps":10}""",
-                status = HttpStatusCode.OK,
-                headers =
-                  headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
-              )
-            request.url.encodedPath.endsWith("/register") ->
-              respond(
-                content =
-                  """{"code":"ALERT_LIMIT_REACHED","maxActiveAlerts":2,"message":"You can keep up to 2 active alerts at a time."}""",
-                status = HttpStatusCode.TooManyRequests,
-                headers =
-                  headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
-              )
-            else ->
-              respond(
-                content = """{"ok":true}""",
-                status = HttpStatusCode.OK,
-                headers =
-                  headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
-              )
-          }
-        },
-      ) {
-        install(ContentNegotiation) {
-          json(
-            Json {
-              ignoreUnknownKeys = true
-              explicitNulls = false
-            },
+    val client = mockJsonClient { request ->
+      when {
+        request.url.encodedPath.endsWith("/config") ->
+          jsonOk(
+            """{"maxActiveAlerts":4,"maxCreatesPerHour":20,"maxPushesPerHour":12,"duplicateToleranceBps":10}""",
           )
-        }
+        request.url.encodedPath.endsWith("/register") ->
+          respond(
+            content =
+              """{"code":"ALERT_LIMIT_REACHED","maxActiveAlerts":2,"message":"You can keep up to 2 active alerts at a time."}""",
+            status = HttpStatusCode.TooManyRequests,
+            headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+          )
+        else -> jsonOk("""{"ok":true}""")
       }
-    val remoteSync =
-      WorkerPriceAlertRemoteSync(
-        http = client,
-        runtime = FlareRuntimeConfig(roomBaseUrl = "https://live.mcxross.xyz"),
-        venue =
-          VenueDescriptor(
-            id = "jupiter",
-            displayName = "Jupiter",
-            network = Network.MAINNET,
-            chain = VenueChain(name = "Solana", feeToken = "SOL", feeTokenDecimals = 9),
-            capabilities =
-              VenueCapabilities(
-                spot = false,
-                twap = false,
-                subaccounts = false,
-                inAppDeposit = false,
-              ),
-            explorer =
-              VenueExplorer(
-                name = "Solscan",
-                transactionUrlTemplate = "https://example.com/{reference}",
-              ),
-          ),
-        preferences = prefs,
-        tokenProvider =
-          object : PushTokenProvider {
-            override val token: StateFlow<String?> =
-              MutableStateFlow<String?>("fcm-token-1234567890").asStateFlow()
-
-            override suspend fun refreshToken(): String? = "fcm-token-1234567890"
-          },
-      )
-    val serverDao = FakePriceAlertDao()
+    }
+    val serverDao = MemoryPriceAlertDao()
     val serverMonitor =
       PriceAlertMonitor(
         alerts = serverDao,
-        markets = markets,
-        notifier =
-          object : PlatformNotifier {
-            override fun notifyPriceAlert(
-              id: String,
-              title: String,
-              body: String,
-              symbol: String?,
-              iconUrl: String?,
-              iconSha256: String?,
-            ) = Unit
-          },
-        remoteSync = remoteSync,
+        markets = FakeMarketsRepository(),
+        notifier = RecordingNotifier(),
+        remoteSync = workerRemoteSync(client, prefs),
         preferences = prefs,
         initialLimits = AlertPolicyLimits(maxActiveAlerts = 4),
         dispatcher = StandardTestDispatcher(testScheduler),
@@ -602,31 +277,6 @@ class PriceAlertMonitorTest {
 
   @Test
   fun cachesAssetIconOnCreateAndForwardsMetadataOnTrigger() = runTest {
-    val dao = FakePriceAlertDao()
-    val market =
-      Market(
-        id = "SOL-PERP",
-        symbol = "SOL",
-        displayName = "SOL-USD",
-        kind = MarketKind.PERP,
-        category = "crypto",
-        priceDecimals = 2,
-        sizeDecimals = 2,
-        maxLeverage = 20,
-        isolatedOnly = false,
-        rules = AcceptingOrderRules,
-      )
-    val markets =
-      object : MarketsRepository {
-        override val catalog: StateFlow<MarketCatalog> =
-          MutableStateFlow(MarketCatalog(loading = false, quotes = emptyList())).asStateFlow()
-
-        override suspend fun refresh() = Unit
-
-        override suspend fun connectLive() = Unit
-
-        override suspend fun toggleFavorite(marketAddress: String) = Unit
-      }
     val solMeta =
       AssetMetadata(
         symbol = "SOL",
@@ -635,105 +285,97 @@ class PriceAlertMonitorTest {
         iconUrl = "https://flare.mcxross.xyz/assets/sol.svg",
         sha256 = "d2705580344ee8561cd3be3d6cd484368e0f70a86455faeb4167976dc960ab04",
       )
-    val assetCatalog =
-      object : AssetCatalogRepository {
-        override val assets: StateFlow<Map<String, AssetMetadata>> =
-          MutableStateFlow(mapOf("SOL" to solMeta)).asStateFlow()
-
-        override suspend fun refresh() = Unit
-      }
-    val cachedIcons = mutableMapOf<String, Pair<String, String?>>()
-    var capturedSymbol: String? = null
-    var capturedIconUrl: String? = null
-    var capturedSha256: String? = null
+    val notifier = RecordingNotifier()
     val monitor =
       PriceAlertMonitor(
-        alerts = dao,
-        markets = markets,
-        notifier =
-          object : PlatformNotifier {
-            override fun notifyPriceAlert(
-              id: String,
-              title: String,
-              body: String,
-              symbol: String?,
-              iconUrl: String?,
-              iconSha256: String?,
-            ) {
-              capturedSymbol = symbol
-              capturedIconUrl = iconUrl
-              capturedSha256 = iconSha256
-            }
-
-            override fun cacheAssetIcons(icons: Map<String, Pair<String, String?>>) {
-              cachedIcons.putAll(icons)
-            }
-          },
-        assetCatalog = assetCatalog,
+        alerts = MemoryPriceAlertDao(),
+        markets = FakeMarketsRepository(),
+        notifier = notifier,
+        assetCatalog = FakeAssetCatalogRepository(mapOf("SOL" to solMeta)),
         dispatcher = StandardTestDispatcher(testScheduler),
       )
 
-    monitor.createAlert(
-      marketId = "SOL-PERP",
-      symbol = "SOL",
-      targetPrice = 150.0,
-      currentMarkPrice = 140.0,
-      notifyRoom = false,
-      roomId = null,
-    )
-    assertEquals(solMeta.iconUrl, cachedIcons["SOL"]?.first)
-    assertEquals(solMeta.sha256, cachedIcons["SOL"]?.second)
+    monitor.createAlert("SOL-PERP", "SOL", 150.0, 140.0, false, null)
+    assertEquals(solMeta.iconUrl, notifier.cachedIcons["SOL"]?.first)
+    assertEquals(solMeta.sha256, notifier.cachedIcons["SOL"]?.second)
 
-    monitor.evaluateQuotes(
-      listOf(
-        MarketQuote(
-          market,
-          markPrice = 151.0,
-          changePercent24h = 0.0,
-          volume24h = 0.0,
-          openInterest = 0.0,
-        ),
-      ),
-    )
-    assertEquals("SOL", capturedSymbol)
-    assertEquals(solMeta.iconUrl, capturedIconUrl)
-    assertEquals(solMeta.sha256, capturedSha256)
+    monitor.evaluateQuotes(listOf(testQuote(solMarket, markPrice = 151.0)))
+    assertEquals("SOL", notifier.lastSymbol)
+    assertEquals(solMeta.iconUrl, notifier.lastIconUrl)
+    assertEquals(solMeta.sha256, notifier.lastSha256)
   }
 
-  private class InMemoryPreferences : DataStore<Preferences> {
-    private val state = MutableStateFlow(emptyPreferences())
-    override val data: Flow<Preferences> = state
-
-    override suspend fun updateData(
-      transform: suspend (t: Preferences) -> Preferences,
-    ): Preferences = state.updateAndGet { current -> transform(current) }
-  }
-
-  private class FakePriceAlertDao : PriceAlertDao {
-    private val rows = MutableStateFlow<List<PriceAlertEntity>>(emptyList())
-
-    override fun observeAll(): Flow<List<PriceAlertEntity>> = rows
-
-    override fun observeForMarket(marketId: String): Flow<List<PriceAlertEntity>> =
-      rows.map { list ->
-        list.filter { it.marketId == marketId }
+  private fun mockJsonClient(
+    handler: suspend MockRequestHandleScope.(HttpRequestData) -> HttpResponseData,
+  ): HttpClient =
+    HttpClient(MockEngine { handler(it) }) {
+      install(ContentNegotiation) {
+        json(
+          Json {
+            ignoreUnknownKeys = true
+            explicitNulls = false
+          },
+        )
       }
-
-    override suspend fun activeAlerts(): List<PriceAlertEntity> = rows.value.filter { it.enabled }
-
-    override suspend fun upsert(alert: PriceAlertEntity) {
-      rows.value = rows.value.filterNot { it.id == alert.id } + alert
     }
 
-    override suspend fun markTriggered(id: String, triggeredAtMs: Long) {
-      rows.value =
-        rows.value.map {
-          if (it.id == id) it.copy(enabled = false, triggeredAtMs = triggeredAtMs) else it
-        }
+  private fun MockRequestHandleScope.jsonOk(body: String): HttpResponseData =
+    respond(
+      content = body,
+      status = HttpStatusCode.OK,
+      headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+    )
+
+  private fun workerRemoteSync(
+    client: HttpClient,
+    preferences: AppPreferences,
+  ): WorkerPriceAlertRemoteSync =
+    WorkerPriceAlertRemoteSync(
+      http = client,
+      runtime = FlareRuntimeConfig(roomBaseUrl = "https://live.mcxross.xyz"),
+      venue =
+        testVenue(capabilities = BareCapabilities, builderFee = null)
+          .copy(
+            id = "jupiter",
+            displayName = "Jupiter",
+            chain = VenueChain(name = "Solana", feeToken = "SOL", feeTokenDecimals = 9),
+            explorer = VenueExplorer("Solscan", "https://example.com/{reference}"),
+          ),
+      preferences = preferences,
+      tokenProvider =
+        object : PushTokenProvider {
+          override val token: StateFlow<String?> =
+            MutableStateFlow<String?>("fcm-token-1234567890").asStateFlow()
+
+          override suspend fun refreshToken(): String = "fcm-token-1234567890"
+        },
+    )
+
+  private class RecordingNotifier(private val delivered: Boolean = false) : PlatformNotifier {
+    val sent = mutableListOf<Triple<String, String, String>>()
+    val cachedIcons = mutableMapOf<String, Pair<String, String?>>()
+    var lastSymbol: String? = null
+    var lastIconUrl: String? = null
+    var lastSha256: String? = null
+
+    override fun notifyPriceAlert(
+      id: String,
+      title: String,
+      body: String,
+      symbol: String?,
+      iconUrl: String?,
+      iconSha256: String?,
+    ) {
+      sent += Triple(id, title, body)
+      lastSymbol = symbol
+      lastIconUrl = iconUrl
+      lastSha256 = iconSha256
     }
 
-    override suspend fun delete(id: String) {
-      rows.value = rows.value.filterNot { it.id == id }
+    override fun wasDelivered(id: String): Boolean = delivered
+
+    override fun cacheAssetIcons(icons: Map<String, Pair<String, String?>>) {
+      cachedIcons.putAll(icons)
     }
   }
 }

@@ -1,8 +1,5 @@
 package xyz.mcxross.flare.venue.decibel
 
-import androidx.datastore.core.DataStore
-import androidx.datastore.preferences.core.Preferences
-import androidx.datastore.preferences.core.emptyPreferences
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.*
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
@@ -23,6 +20,7 @@ import xyz.mcxross.flare.decibel.api.DecibelCommand
 import xyz.mcxross.flare.security.ForegroundWalletVault
 import xyz.mcxross.flare.security.VaultPrompt
 import xyz.mcxross.flare.store.AppPreferences
+import xyz.mcxross.flare.testing.MemoryPreferences
 import xyz.mcxross.flare.venue.Network
 import xyz.mcxross.flare.venue.model.*
 import xyz.mcxross.kaptos.Aptos
@@ -123,15 +121,7 @@ class AccountSessionScopeIosTest {
   }
 
   private suspend fun fixture(block: suspend (ScopeFixture) -> Unit) {
-    val data =
-      object : DataStore<Preferences> {
-        private val state = MutableStateFlow(emptyPreferences())
-        override val data: Flow<Preferences> = state
-
-        override suspend fun updateData(transform: suspend (Preferences) -> Preferences) =
-          transform(state.value).also { state.value = it }
-      }
-    val preferences = AppPreferences(data)
+    val preferences = AppPreferences(MemoryPreferences())
     val wallets = DefaultWalletRepository(ForegroundWalletVault(IosTestMemoryVault()), preferences)
     val owner =
       wallets.importOwner(

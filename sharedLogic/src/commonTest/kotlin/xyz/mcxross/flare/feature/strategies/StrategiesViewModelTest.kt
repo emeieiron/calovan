@@ -12,6 +12,7 @@ import xyz.mcxross.flare.security.*
 import xyz.mcxross.flare.store.AppPreferences
 import xyz.mcxross.flare.strategies.*
 import xyz.mcxross.flare.testing.MemoryPreferences
+import xyz.mcxross.flare.testing.MemoryWalletVault
 import xyz.mcxross.flare.testing.SetupWallets
 import xyz.mcxross.flare.venue.*
 
@@ -38,31 +39,13 @@ class StrategiesViewModelTest {
       },
     )
 
-  private class Secrets : WalletVault {
-    private var value = byteArrayOf()
-
-    override suspend fun authenticate(prompt: VaultPrompt) = Unit
-
-    override suspend fun store(slot: WalletSecretSlot, secret: ByteArray, prompt: VaultPrompt) {
-      value = secret.copyOf()
-    }
-
-    override suspend fun read(slot: WalletSecretSlot, prompt: VaultPrompt) = value.copyOf()
-
-    override suspend fun remove(slot: WalletSecretSlot, prompt: VaultPrompt) {
-      value = byteArrayOf()
-    }
-
-    override fun lock() = Unit
-  }
-
   @Test
   fun optionalModelOffNeedsNoKeyAndProviderFailureRetainsBaseline() = runTest {
     Dispatchers.setMain(StandardTestDispatcher(testScheduler))
     val store = ViewModelStore()
     try {
       val preferences = AppPreferences(MemoryPreferences())
-      val credentials = JevCredentials(ForegroundWalletVault(Secrets()), preferences)
+      val credentials = JevCredentials(ForegroundWalletVault(MemoryWalletVault()), preferences)
       var calls = 0
       val vm =
         StrategiesViewModel(
@@ -107,7 +90,7 @@ class StrategiesViewModelTest {
       for (change in 0..5) {
         val store = ViewModelStore()
         val preferences = AppPreferences(MemoryPreferences())
-        val credentials = JevCredentials(ForegroundWalletVault(Secrets()), preferences)
+        val credentials = JevCredentials(ForegroundWalletVault(MemoryWalletVault()), preferences)
         val wallets = SetupWallets()
         val pending = CompletableDeferred<Unit>()
         val vm =
@@ -155,7 +138,7 @@ class StrategiesViewModelTest {
     val store = ViewModelStore()
     try {
       val preferences = AppPreferences(MemoryPreferences())
-      val credentials = JevCredentials(ForegroundWalletVault(Secrets()), preferences)
+      val credentials = JevCredentials(ForegroundWalletVault(MemoryWalletVault()), preferences)
       var mismatch = false
       val vm =
         StrategiesViewModel(

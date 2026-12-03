@@ -11,16 +11,16 @@ import kotlinx.coroutines.test.runTest
 import xyz.mcxross.flare.security.ForegroundWalletVault
 import xyz.mcxross.flare.security.VaultPrompt
 import xyz.mcxross.flare.security.WalletSecretSlot
-import xyz.mcxross.flare.security.WalletVault
 import xyz.mcxross.flare.store.AppPreferences
 import xyz.mcxross.flare.testing.MemoryPreferences
+import xyz.mcxross.flare.testing.MemoryWalletVault
 
 class VaultWalletRepositoryTest {
   private val prompt = VaultPrompt("Test", "Confirm")
 
   @Test
   fun ownerCreationBackupConfirmationImportAndRemovalUpdateProfileAndVault() = runTest {
-    val platform = InMemoryVault()
+    val platform = MemoryWalletVault()
     val preferences = AppPreferences(MemoryPreferences())
     val repository = FakeVaultWalletRepository(ForegroundWalletVault(platform), preferences)
 
@@ -51,7 +51,7 @@ class VaultWalletRepositoryTest {
 
   @Test
   fun apiWalletSaveExportConfirmIdentityAndRemoveWorkAcrossSlots() = runTest {
-    val platform = InMemoryVault()
+    val platform = MemoryWalletVault()
     val preferences = AppPreferences(MemoryPreferences())
     val vault = ForegroundWalletVault(platform)
     val repository = FakeVaultWalletRepository(vault, preferences)
@@ -107,31 +107,5 @@ class VaultWalletRepositoryTest {
 
     override suspend fun exportApiWallet(prompt: VaultPrompt): String =
       exportValidated(WalletSecretSlot.API_PRIVATE_KEY, prompt) {}
-  }
-
-  private class InMemoryVault : WalletVault {
-    val entries = mutableMapOf<WalletSecretSlot, ByteArray>()
-    val authenticatePrompts = mutableListOf<VaultPrompt>()
-    val readPrompts = mutableListOf<VaultPrompt>()
-    var lockCalls = 0
-
-    override suspend fun authenticate(prompt: VaultPrompt) {
-      authenticatePrompts += prompt
-    }
-
-    override suspend fun store(slot: WalletSecretSlot, secret: ByteArray, prompt: VaultPrompt) {
-      entries[slot] = secret.copyOf()
-    }
-
-    override suspend fun read(slot: WalletSecretSlot, prompt: VaultPrompt): ByteArray =
-      entries[slot]?.copyOf().also { readPrompts += prompt } ?: error("Missing secret $slot")
-
-    override suspend fun remove(slot: WalletSecretSlot, prompt: VaultPrompt) {
-      entries.remove(slot)?.fill(0)
-    }
-
-    override fun lock() {
-      lockCalls += 1
-    }
   }
 }

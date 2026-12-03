@@ -7,13 +7,11 @@ import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
-import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 import kotlinx.coroutines.test.runTest
-import platform.Foundation.NSTemporaryDirectory
 import xyz.mcxross.flare.jupiter.JupiterClient
 import xyz.mcxross.flare.jupiter.JupiterConfig
 import xyz.mcxross.flare.jupiter.solana.FastKryptoSolanaSigner
@@ -25,16 +23,14 @@ import xyz.mcxross.flare.jupiter.solana.SolanaTransactionCodec
 import xyz.mcxross.flare.security.ForegroundWalletVault
 import xyz.mcxross.flare.security.VaultPrompt
 import xyz.mcxross.flare.security.VenueWalletVault
-import xyz.mcxross.flare.security.WalletSecretSlot
-import xyz.mcxross.flare.security.WalletVault
 import xyz.mcxross.flare.store.AppPreferences
-import xyz.mcxross.flare.store.createPreferencesDataStore
+import xyz.mcxross.flare.testing.MemoryPreferences
+import xyz.mcxross.flare.testing.MemoryWalletVault
 
 class JupiterWalletIosTest {
   @Test
   fun createsImportsAndSignsSolanaTransactionsWithVaultAndFailsClosedOnRogueProgram() = runTest {
-    val path = "${NSTemporaryDirectory()}flare-jup-${Random.nextLong()}.preferences_pb"
-    val prefs = AppPreferences(createPreferencesDataStore { path })
+    val prefs = AppPreferences(MemoryPreferences())
     val vault = MemoryWalletVault()
     val repo = JupiterWalletRepository(VenueWalletVault(ForegroundWalletVault(vault)), prefs)
     val prompt = VaultPrompt("Unlock Solana", "Confirm")
@@ -81,24 +77,5 @@ class JupiterWalletIosTest {
         prompt = prompt,
       )
     }
-  }
-
-  private class MemoryWalletVault : WalletVault {
-    private val map = mutableMapOf<WalletSecretSlot, ByteArray>()
-
-    override suspend fun authenticate(prompt: VaultPrompt) = Unit
-
-    override suspend fun store(slot: WalletSecretSlot, secret: ByteArray, prompt: VaultPrompt) {
-      map[slot] = secret.copyOf()
-    }
-
-    override suspend fun read(slot: WalletSecretSlot, prompt: VaultPrompt): ByteArray =
-      map[slot]?.copyOf() ?: error("Missing $slot")
-
-    override suspend fun remove(slot: WalletSecretSlot, prompt: VaultPrompt) {
-      map.remove(slot)?.fill(0)
-    }
-
-    override fun lock() = Unit
   }
 }

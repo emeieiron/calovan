@@ -65,6 +65,7 @@ kotlin {
       implementation(libs.ktor.client.websockets)
       implementation(libs.ktor.serialization.kotlinx.json)
     }
+    commonTest.get().kotlin.srcDir("src/commonTestFixtures/kotlin")
     commonTest.dependencies {
       implementation(libs.kotlin.test)
       implementation(libs.kotlinx.coroutines.test)

@@ -47,9 +47,10 @@ sealed interface VenueStorageNamespace {
 }
 
 data class VenueStorage(
-  val databaseBuilder: RoomDatabase.Builder<FlareDatabase>,
+  val databaseBuilder: RoomDatabase.Builder<FlareDatabase>? = null,
   val preferences: DataStore<Preferences>,
   val namespace: VenueStorageNamespace,
+  val databaseOverride: FlareDatabase? = null,
 )
 
 fun interface VenueStorageProvider {

@@ -1,8 +1,5 @@
 package xyz.mcxross.flare.feature.settings
 
-import androidx.datastore.core.DataStore
-import androidx.datastore.preferences.core.Preferences
-import androidx.datastore.preferences.core.emptyPreferences
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -15,8 +12,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
@@ -30,19 +25,11 @@ import kotlinx.coroutines.withContext
 import xyz.mcxross.flare.BareCapabilities
 import xyz.mcxross.flare.core.ReadOperation
 import xyz.mcxross.flare.core.ReadRecoveryDiagnostics
-import xyz.mcxross.flare.data.AccountHistoryKind
-import xyz.mcxross.flare.data.AccountHistorySnapshot
 import xyz.mcxross.flare.data.AccountRepository
-import xyz.mcxross.flare.data.AccountSnapshot
 import xyz.mcxross.flare.data.CredentialFormat
 import xyz.mcxross.flare.data.CredentialParser
 import xyz.mcxross.flare.data.FeePayment
-import xyz.mcxross.flare.data.OwnerBackup
-import xyz.mcxross.flare.data.RewardsRepository
 import xyz.mcxross.flare.data.SessionRepository
-import xyz.mcxross.flare.data.SessionRole
-import xyz.mcxross.flare.data.SessionStatus
-import xyz.mcxross.flare.data.VaultsRepository
 import xyz.mcxross.flare.data.WalletBalanceRepository
 import xyz.mcxross.flare.data.WalletProfile
 import xyz.mcxross.flare.data.WalletRepository
@@ -51,21 +38,18 @@ import xyz.mcxross.flare.security.VaultPrompt
 import xyz.mcxross.flare.store.AccountProfile
 import xyz.mcxross.flare.store.AppPreferences
 import xyz.mcxross.flare.testVenue
+import xyz.mcxross.flare.testing.FakeSessionRepository
+import xyz.mcxross.flare.testing.MemoryPreferences
+import xyz.mcxross.flare.testing.SetupAccounts
+import xyz.mcxross.flare.testing.SetupWallets
 import xyz.mcxross.flare.venue.WithdrawalTerms
 import xyz.mcxross.flare.venue.model.ActionState
 import xyz.mcxross.flare.venue.model.MarketKind
 import xyz.mcxross.flare.venue.model.NetworkFee
-import xyz.mcxross.flare.venue.model.PortfolioChartRange
-import xyz.mcxross.flare.venue.model.PortfolioMetric
 import xyz.mcxross.flare.venue.model.RewardPoints
 import xyz.mcxross.flare.venue.model.Rewards
 import xyz.mcxross.flare.venue.model.SelfPayOffer
-import xyz.mcxross.flare.venue.model.SeriesPoint
 import xyz.mcxross.flare.venue.model.TradingAccount
-import xyz.mcxross.flare.venue.model.TradingKey
-import xyz.mcxross.flare.venue.model.TwapOrder
-import xyz.mcxross.flare.venue.model.VaultPosition
-import xyz.mcxross.flare.venue.model.VaultSummary
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SettingsViewModelTest {
@@ -82,44 +66,15 @@ class SettingsViewModelTest {
     Dispatchers.resetMain()
   }
 
-  private class MemoryPreferences(initial: Preferences = emptyPreferences()) :
-    DataStore<Preferences> {
-    override val data = MutableStateFlow(initial)
-    var failWrites = false
-
-    override suspend fun updateData(transform: suspend (Preferences) -> Preferences): Preferences {
-      check(!failWrites) { "Storage unavailable" }
-      return transform(data.value).also { data.value = it }
-    }
-  }
-
-  private class FakeWalletRepository : WalletRepository {
-    override val profile: Flow<WalletProfile> =
-      MutableStateFlow(WalletProfile(ownerAddress = "0xowner", apiWalletAddress = "0xapi"))
-    override val authorizationGeneration: Long = 0L
-
-    override fun requireAuthorization(generation: Long) {}
-
-    override suspend fun createOwner(prompt: VaultPrompt): OwnerBackup =
-      OwnerBackup("0xowner", emptyList())
-
-    override suspend fun importOwner(phrase: String, prompt: VaultPrompt): String = "0xowner"
-
-    override suspend fun confirmOwnerBackup() {}
-
-    override suspend fun createApiWallet(prompt: VaultPrompt): String = "0xapi"
-
-    override suspend fun importApiWallet(
-      key: String,
-      prompt: VaultPrompt,
-      verify: suspend (address: String) -> Unit,
-    ): String = "0xapi"
+  private class FakeWalletRepository :
+    SetupWallets(
+      initialProfile = WalletProfile(ownerAddress = "0xowner", apiWalletAddress = "0xapi"),
+    ) {
+    val removed = mutableListOf<String>()
 
     override suspend fun exportOwnerMnemonic(prompt: VaultPrompt): String = "word1 word2"
 
     override suspend fun exportApiWallet(prompt: VaultPrompt): String = "key"
-
-    val removed = mutableListOf<String>()
 
     override suspend fun removeOwner(prompt: VaultPrompt) {
       removed += "owner"
@@ -128,42 +83,9 @@ class SettingsViewModelTest {
     override suspend fun removeApiWallet(prompt: VaultPrompt) {
       removed += "api"
     }
-
-    override fun lock() {}
   }
 
-  private class FakeSessionRepository : SessionRepository {
-    override val status: StateFlow<SessionStatus?> = MutableStateFlow(null)
-
-    override fun <T> bind(status: SessionStatus, operation: Flow<T>): Flow<T> = operation
-
-    override suspend fun accessToken(): String = "token"
-
-    override suspend fun authenticateOwner(
-      subaccount: String?,
-      prompt: VaultPrompt,
-    ): SessionStatus = SessionStatus(SessionRole.OWNER, "0xowner", subaccount, 1_000_000L)
-
-    override suspend fun authenticateApi(subaccount: String, prompt: VaultPrompt): SessionStatus =
-      SessionStatus(SessionRole.API, "0xapi", subaccount, 1_000_000L)
-
-    override suspend fun ensureTrading(subaccount: String, prompt: VaultPrompt): SessionStatus =
-      SessionStatus(SessionRole.API, "0xapi", subaccount, 1_000_000L)
-
-    override suspend fun useAnonymous(): SessionStatus =
-      SessionStatus(SessionRole.ANONYMOUS, null, null, 1_000_000L)
-
-    var invalidations = 0
-
-    override suspend fun invalidate() {
-      invalidations++
-    }
-  }
-
-  private class FakeAccountRepository : AccountRepository, VaultsRepository, RewardsRepository {
-    override val snapshot: StateFlow<AccountSnapshot> = MutableStateFlow(AccountSnapshot())
-    override val history: StateFlow<AccountHistorySnapshot> =
-      MutableStateFlow(AccountHistorySnapshot())
+  private class FakeAccountRepository : SetupAccounts() {
     var withdrawCallCount = 0
     var lastWithdrawAmount = ""
     var lastWithdrawDestination: String? = null
@@ -172,22 +94,22 @@ class SettingsViewModelTest {
     var selections = 0
     var restores = 0
     var tradingAccounts: List<TradingAccount> = emptyList()
-
-    override suspend fun delegations(): List<TradingKey> = emptyList()
-
-    override suspend fun revokeDelegation(address: String, prompt: VaultPrompt): ActionState =
-      ActionState.Committed("0x")
+    var subaccountsError: Exception? = null
+    val selected = mutableListOf<String>()
+    var createdAddress: String? = null
+    var prepares = 0
+    var prepareError: Exception? = null
+    var confirmedSetups = 0
+    val approvedProducts = mutableListOf<MarketKind>()
+    val transfers = mutableListOf<Pair<String, String>>()
+    var onApprove: suspend () -> Unit = {}
+    lateinit var preferences: AppPreferences
+    val approvals = mutableListOf<FeePayment>()
+    var onApproveResult: (FeePayment) -> ActionState = { ActionState.Committed("0x") }
 
     override suspend fun restoreTrading() {
       restores++
     }
-
-    override suspend fun importTradingKey(key: String, subaccount: String, prompt: VaultPrompt) {}
-
-    override suspend fun discoverOwnerSubaccounts(prompt: VaultPrompt): List<TradingAccount> =
-      emptyList()
-
-    var subaccountsError: Exception? = null
 
     override suspend fun subaccounts(owner: String): List<TradingAccount> {
       subaccountReads++
@@ -200,13 +122,6 @@ class SettingsViewModelTest {
       selected += subaccount
     }
 
-    val selected = mutableListOf<String>()
-    var createdAddress: String? = null
-    var prepares = 0
-    var prepareError: Exception? = null
-    var confirmedSetups = 0
-    val approvedProducts = mutableListOf<MarketKind>()
-
     override suspend fun createSubaccount(
       prompt: VaultPrompt,
       feePayment: FeePayment,
@@ -218,8 +133,6 @@ class SettingsViewModelTest {
       confirmedSetups++
       return block()
     }
-
-    override suspend fun openTradingAccount(prompt: VaultPrompt): String = "0xsub"
 
     override suspend fun delegateApiWallet(
       prompt: VaultPrompt,
@@ -249,8 +162,6 @@ class SettingsViewModelTest {
       return flowOf(ActionState.Committed("0xwithdraw_hash_123"))
     }
 
-    val transfers = mutableListOf<Pair<String, String>>()
-
     override fun transferUsdc(
       amount: String,
       destination: String,
@@ -270,32 +181,8 @@ class SettingsViewModelTest {
       approvals += feePayment
       approvedProducts += product
       onApprove()
-      return approveResult(feePayment)
+      return onApproveResult(feePayment)
     }
-
-    var onApprove: suspend () -> Unit = {}
-    lateinit var preferences: AppPreferences
-
-    val approvals = mutableListOf<FeePayment>()
-    var approveResult: (FeePayment) -> ActionState = { ActionState.Committed("0x") }
-
-    override suspend fun revokeBuilderFee(
-      builderAddress: String,
-      prompt: VaultPrompt,
-      feePayment: FeePayment,
-      product: MarketKind,
-    ): ActionState = ActionState.Committed("0x")
-
-    override suspend fun refresh() {}
-
-    override suspend fun refreshHistory() {}
-
-    override suspend fun loadMoreHistory(kind: AccountHistoryKind) {}
-
-    override suspend fun portfolioChart(
-      range: PortfolioChartRange,
-      metric: PortfolioMetric,
-    ): List<SeriesPoint> = emptyList()
 
     override suspend fun rewards(): Rewards {
       rewardReads++
@@ -303,14 +190,6 @@ class SettingsViewModelTest {
     }
 
     override suspend fun redeemReferralCode(code: String): Boolean = true
-
-    override suspend fun activeTwaps(): List<TwapOrder> = emptyList()
-
-    override suspend fun twapHistory(limit: Int): List<TwapOrder> = emptyList()
-
-    override suspend fun vaults(limit: Int): List<VaultSummary> = emptyList()
-
-    override suspend fun vaultPositions(): List<VaultPosition> = emptyList()
 
     override fun contribute(
       vaultAddress: String,
@@ -325,8 +204,6 @@ class SettingsViewModelTest {
       prompt: VaultPrompt,
       feePayment: FeePayment,
     ): Flow<ActionState> = flowOf(ActionState.Committed("0xvault"))
-
-    override fun startLive() {}
   }
 
   @Test
@@ -425,7 +302,7 @@ class SettingsViewModelTest {
     vm.onIntent(SettingsIntent.RemoveOwner)
 
     assertEquals(listOf("api", "owner"), wallets.removed)
-    assertEquals(2, sessions.invalidations)
+    assertEquals(2, sessions.invalidateCalls)
     assertNull(vm.uiState.value.error)
   }
 
@@ -645,7 +522,7 @@ class SettingsViewModelTest {
   @Test
   fun anUnsponsoredBuilderApprovalWaitsForTheWalletToPay() = runTest {
     val accounts = FakeAccountRepository()
-    accounts.approveResult = { feePayment ->
+    accounts.onApproveResult = { feePayment ->
       if (feePayment == FeePayment.SPONSORED)
         ActionState.Failed(
           "Fee sponsorship is unavailable. You can choose to pay fees with APT.",
@@ -683,7 +560,7 @@ class SettingsViewModelTest {
   @Test
   fun anAbortedBuilderApprovalExplainsItselfWithoutOfferingSelfPay() = runTest {
     val accounts = FakeAccountRepository()
-    accounts.approveResult = {
+    accounts.onApproveResult = {
       ActionState.Failed(
         "Flare’s builder account isn’t set up on the exchange yet.",
         definitelyNotSubmitted = false,

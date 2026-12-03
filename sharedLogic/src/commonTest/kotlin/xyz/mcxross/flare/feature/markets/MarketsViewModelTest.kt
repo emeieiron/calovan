@@ -10,7 +10,6 @@ import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -18,26 +17,20 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
-import xyz.mcxross.flare.data.AssetCatalogRepository
 import xyz.mcxross.flare.data.AssetMetadata
-import xyz.mcxross.flare.data.MarketCatalog
 import xyz.mcxross.flare.data.MarketQuote
-import xyz.mcxross.flare.data.MarketsRepository
-import xyz.mcxross.flare.data.PredictionAccountSnapshot
 import xyz.mcxross.flare.data.PredictionCatalogSnapshot
-import xyz.mcxross.flare.data.PredictionsRepository
-import xyz.mcxross.flare.security.VaultPrompt
 import xyz.mcxross.flare.testVenue
 import xyz.mcxross.flare.testing.AcceptingOrderRules
+import xyz.mcxross.flare.testing.FakeAssetCatalogRepository
+import xyz.mcxross.flare.testing.FakeMarketsRepository
+import xyz.mcxross.flare.testing.FakePredictionsRepository
 import xyz.mcxross.flare.venue.VenueCapabilities
 import xyz.mcxross.flare.venue.model.Market
 import xyz.mcxross.flare.venue.model.MarketKind
 import xyz.mcxross.flare.venue.model.PredictionCategory
 import xyz.mcxross.flare.venue.model.PredictionEvent
 import xyz.mcxross.flare.venue.model.PredictionMarketOption
-import xyz.mcxross.flare.venue.model.PredictionOrderReceipt
-import xyz.mcxross.flare.venue.model.PredictionOrderRequest
-import xyz.mcxross.flare.venue.model.PredictionOrderbook
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class MarketsViewModelTest {
@@ -166,24 +159,6 @@ class MarketsViewModelTest {
           sha256 = null,
         ),
     )
-
-  private class FakeMarketsRepository(initialQuotes: List<MarketQuote>) : MarketsRepository {
-    override val catalog: MutableStateFlow<MarketCatalog> =
-      MutableStateFlow(MarketCatalog(loading = false, quotes = initialQuotes, stale = false))
-
-    override suspend fun refresh() {}
-
-    override suspend fun connectLive() {}
-
-    override suspend fun toggleFavorite(marketAddress: String) {}
-  }
-
-  private class FakeAssetCatalogRepository(assetsMap: Map<String, AssetMetadata>) :
-    AssetCatalogRepository {
-    override val assets: MutableStateFlow<Map<String, AssetMetadata>> = MutableStateFlow(assetsMap)
-
-    override suspend fun refresh() {}
-  }
 
   @Test
   fun perpetualsTabDefaultsToWatchlist() = runTest {
@@ -575,7 +550,10 @@ class MarketsViewModelTest {
             ),
           ),
       )
-    val fakePredictions = FakePredictionsRepository(listOf(predEvent))
+    val fakePredictions =
+      FakePredictionsRepository(
+        PredictionCatalogSnapshot(events = listOf(predEvent), stale = false),
+      )
     val jupVenue =
       testVenue(
         capabilities = VenueCapabilities.All.copy(predictions = true),
@@ -611,54 +589,5 @@ class MarketsViewModelTest {
     jupVm.onIntent(MarketsIntent.Search("ETF"))
     val searched = jupVm.uiState.first { it.searching && it.searchResults.predictions.isNotEmpty() }
     assertEquals("evt-sol-etf", searched.searchResults.predictions.first().eventId)
-  }
-
-  private class FakePredictionsRepository(
-    private val initialEvents: List<PredictionEvent>,
-  ) : PredictionsRepository {
-    override val catalog =
-      MutableStateFlow(PredictionCatalogSnapshot(events = initialEvents, stale = false))
-    override val account = MutableStateFlow(PredictionAccountSnapshot())
-
-    override suspend fun refreshEvents(category: PredictionCategory, query: String) {
-      val filtered = initialEvents.filter {
-        (category == PredictionCategory.ALL || it.category == category) &&
-          (query.isBlank() || it.title.contains(query, ignoreCase = true))
-      }
-      catalog.value =
-        PredictionCatalogSnapshot(
-          events = filtered,
-          category = category,
-          query = query,
-          stale = false,
-        )
-    }
-
-    override suspend fun loadEventDetail(eventId: String): PredictionEvent = initialEvents.first {
-      it.eventId == eventId
-    }
-
-    override suspend fun loadOrderbook(marketId: String): PredictionOrderbook =
-      PredictionOrderbook(marketId)
-
-    override suspend fun refreshPositions() = Unit
-
-    override suspend fun refreshHistory() = Unit
-
-    override suspend fun placeOrder(
-      request: PredictionOrderRequest,
-      prompt: VaultPrompt,
-    ): PredictionOrderReceipt = error("Unused in MarketsViewModelTest")
-
-    override suspend fun closePosition(
-      positionId: String,
-      minSellPriceUsd: Double?,
-      prompt: VaultPrompt,
-    ): PredictionOrderReceipt = error("Unused in MarketsViewModelTest")
-
-    override suspend fun claimPosition(
-      positionId: String,
-      prompt: VaultPrompt,
-    ): PredictionOrderReceipt = error("Unused in MarketsViewModelTest")
   }
 }

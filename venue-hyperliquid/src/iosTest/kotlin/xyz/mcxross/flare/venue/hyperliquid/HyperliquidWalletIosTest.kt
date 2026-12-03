@@ -7,7 +7,6 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.content.TextContent
 import io.ktor.http.headersOf
-import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -21,16 +20,15 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import platform.Foundation.NSTemporaryDirectory
 import xyz.mcxross.flare.data.CredentialFormat
 import xyz.mcxross.flare.hyperliquid.HyperliquidClient
 import xyz.mcxross.flare.hyperliquid.signing.EvmKeys
 import xyz.mcxross.flare.security.ForegroundWalletVault
 import xyz.mcxross.flare.security.VaultPrompt
 import xyz.mcxross.flare.security.WalletSecretSlot
-import xyz.mcxross.flare.security.WalletVault
 import xyz.mcxross.flare.store.AppPreferences
-import xyz.mcxross.flare.store.createPreferencesDataStore
+import xyz.mcxross.flare.testing.MemoryPreferences
+import xyz.mcxross.flare.testing.MemoryWalletVault
 
 /** Runs FastKrypto natively, which Android host tests can't load. */
 class HyperliquidWalletIosTest {
@@ -225,30 +223,6 @@ class HyperliquidWalletIosTest {
   }
 }
 
-private fun testPreferences(): AppPreferences {
-  val path = "${NSTemporaryDirectory()}flare-hl-${Random.nextLong()}.preferences_pb"
-  return AppPreferences(createPreferencesDataStore { path })
-}
+private fun testPreferences(): AppPreferences = AppPreferences(MemoryPreferences())
 
-private class MemoryVault : WalletVault {
-  val entries = mutableMapOf<WalletSecretSlot, ByteArray>()
-  val authenticatePrompts = mutableListOf<VaultPrompt>()
-  val readPrompts = mutableListOf<VaultPrompt>()
-
-  override suspend fun authenticate(prompt: VaultPrompt) {
-    authenticatePrompts += prompt
-  }
-
-  override suspend fun store(slot: WalletSecretSlot, secret: ByteArray, prompt: VaultPrompt) {
-    entries[slot] = secret.copyOf()
-  }
-
-  override suspend fun read(slot: WalletSecretSlot, prompt: VaultPrompt): ByteArray =
-    entries[slot]?.copyOf().also { readPrompts += prompt } ?: error("Missing wallet secret")
-
-  override suspend fun remove(slot: WalletSecretSlot, prompt: VaultPrompt) {
-    entries.remove(slot)?.fill(0)
-  }
-
-  override fun lock() {}
-}
+private typealias MemoryVault = MemoryWalletVault

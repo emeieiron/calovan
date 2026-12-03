@@ -12,8 +12,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
@@ -21,10 +19,9 @@ import xyz.mcxross.flare.core.sha256Hex
 import xyz.mcxross.flare.core.verifySha256
 import xyz.mcxross.flare.design.resolveAssetIdentity
 import xyz.mcxross.flare.design.resolveMarketIdentity
-import xyz.mcxross.flare.store.AssetCatalogDao
-import xyz.mcxross.flare.store.AssetCatalogSyncEntity
 import xyz.mcxross.flare.store.AssetMetadataEntity
 import xyz.mcxross.flare.testing.AcceptingOrderRules
+import xyz.mcxross.flare.testing.MemoryAssetCatalogDao
 import xyz.mcxross.flare.venue.model.Market
 import xyz.mcxross.flare.venue.model.MarketKind
 
@@ -83,7 +80,7 @@ class AssetCatalogTest {
 
   @Test
   fun catalogFailsClosedOnMalformedDigestsOrInsecureCachedRows() = runTest {
-    val dao = InMemoryAssetCatalogDao()
+    val dao = MemoryAssetCatalogDao()
     val abcHash = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
     val client =
       HttpClient(
@@ -101,20 +98,20 @@ class AssetCatalogTest {
     val repository = DefaultAssetCatalogRepository(client, dao)
     try {
       repository.refresh()
-      val btc = dao.entities.value.first { it.symbol == "BTC" }
+      val btc = dao.assetsFlow.value.first { it.symbol == "BTC" }
       assertEquals("https://flare.mcxross.xyz/assets/btc.svg", btc.iconUrl)
       assertEquals(abcHash, btc.sha256)
 
-      val badHash = dao.entities.value.first { it.symbol == "BADHASH" }
+      val badHash = dao.assetsFlow.value.first { it.symbol == "BADHASH" }
       assertNull(badHash.iconUrl)
       assertNull(badHash.sha256)
 
-      val insecure = dao.entities.value.first { it.symbol == "HTTP" }
+      val insecure = dao.assetsFlow.value.first { it.symbol == "HTTP" }
       assertNull(insecure.iconUrl)
       assertNull(insecure.sha256)
 
       // Pre-existing insecure DB rows also fail closed when mapped to domain metadata.
-      dao.entities.value =
+      dao.assetsFlow.value =
         listOf(
           AssetMetadataEntity(
             "LEGACY",
@@ -180,26 +177,5 @@ class AssetCatalogTest {
 
     assertEquals("Hyperliquid", resolveMarketIdentity(spot("@1", "HYPE/USDC", null), hype).name)
     assertEquals("HYPE/TZERO", resolveMarketIdentity(spot("@2", "HYPE/TZERO", "TZERO"), hype).name)
-  }
-}
-
-private class InMemoryAssetCatalogDao : AssetCatalogDao {
-  val entities = MutableStateFlow<List<AssetMetadataEntity>>(emptyList())
-  private var savedRevision: String? = null
-
-  override fun observeAssets(): Flow<List<AssetMetadataEntity>> = entities
-
-  override suspend fun revision(id: Int): String? = savedRevision
-
-  override suspend fun clearAssets() {
-    entities.value = emptyList()
-  }
-
-  override suspend fun upsertAssets(assets: List<AssetMetadataEntity>) {
-    entities.value = assets
-  }
-
-  override suspend fun upsertSync(sync: AssetCatalogSyncEntity) {
-    savedRevision = sync.revision
   }
 }
