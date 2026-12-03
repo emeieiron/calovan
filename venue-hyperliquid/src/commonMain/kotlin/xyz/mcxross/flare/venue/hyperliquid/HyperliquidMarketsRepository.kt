@@ -2,11 +2,8 @@ package xyz.mcxross.flare.venue.hyperliquid
 
 import kotlin.time.Clock
 import kotlinx.coroutines.async
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
@@ -14,6 +11,8 @@ import xyz.mcxross.flare.core.runSuspendCatching
 import xyz.mcxross.flare.data.CachedMarketCatalog
 import xyz.mcxross.flare.data.MarketCatalog
 import xyz.mcxross.flare.data.MarketsRepository
+import xyz.mcxross.flare.data.base.MalformedRecoveryThrottle
+import xyz.mcxross.flare.data.base.withThrottledFlush
 import xyz.mcxross.flare.hyperliquid.HyperliquidClient
 import xyz.mcxross.flare.hyperliquid.api.StreamData
 import xyz.mcxross.flare.hyperliquid.api.StreamEvent
@@ -73,12 +72,11 @@ class HyperliquidMarketsRepository(
     perps.await().toCachedMarkets() + spots.await()?.toCachedMarkets(MIN_SPOT_DAY_VOLUME).orEmpty()
   }
 
-  override suspend fun connectLive() = coroutineScope {
-    var lastRecoveryAtMs = 0L
+  override suspend fun connectLive() {
+    val recovery = MalformedRecoveryThrottle(MALFORMED_RECOVERY_INTERVAL_MS)
     val pendingMutex = Mutex()
     val pendingMids = LinkedHashMap<String, String>()
     var pendingAtMs = 0L
-    val flushSignals = Channel<Unit>(Channel.CONFLATED)
 
     suspend fun flushPending() {
       val batch: Map<String, String>
@@ -92,14 +90,8 @@ class HyperliquidMarketsRepository(
       applyMids(batch, updatedAtMs)
     }
 
-    val flusher = launch {
-      for (signal in flushSignals) {
-        flushPending()
-        delay(LIVE_TICK_THROTTLE_MS)
-      }
-    }
-
-    try {
+    withThrottledFlush(throttleMs = LIVE_TICK_THROTTLE_MS, flush = ::flushPending) { scheduleFlush
+      ->
       client.stream.subscribe(setOf(Subscription.AllMids)).collect { event ->
         when (event) {
           is StreamEvent.Connected -> {
@@ -114,12 +106,11 @@ class HyperliquidMarketsRepository(
                   pendingMids.putAll(data.mids)
                   pendingAtMs = now
                 }
-                flushSignals.trySend(Unit)
+                scheduleFlush()
               }
               is StreamData.Malformed ->
-                if (now - lastRecoveryAtMs >= MALFORMED_RECOVERY_INTERVAL_MS) {
+                recovery.recoverIfDue(now) {
                   flushPending()
-                  lastRecoveryAtMs = now
                   refresh()
                 }
               else -> Unit
@@ -135,9 +126,6 @@ class HyperliquidMarketsRepository(
           }
         }
       }
-    } finally {
-      flushSignals.close()
-      flusher.cancel()
     }
   }
 

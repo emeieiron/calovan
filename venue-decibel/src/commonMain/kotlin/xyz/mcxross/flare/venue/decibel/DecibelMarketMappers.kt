@@ -6,7 +6,6 @@ import xyz.mcxross.flare.decibel.model.CandleInterval
 import xyz.mcxross.flare.decibel.model.Market as DecibelMarket
 import xyz.mcxross.flare.decibel.model.MarketTrade as DecibelMarketTrade
 import xyz.mcxross.flare.decibel.model.OrderBook as DecibelOrderBook
-import xyz.mcxross.flare.store.CandleEntity
 import xyz.mcxross.flare.venue.model.Candle
 import xyz.mcxross.flare.venue.model.ChartTimeframe
 import xyz.mcxross.flare.venue.model.Market
@@ -58,32 +57,6 @@ internal fun chartTimeframeOf(wireInterval: String): ChartTimeframe? =
   ChartTimeframe.entries.firstOrNull { it.toCandleInterval().wireValue == wireInterval }
 
 internal fun DecibelCandle.toCandle(): Candle =
-  Candle(
-    openTimeMs = openTimeMs,
-    closeTimeMs = closeTimeMs,
-    open = open,
-    high = high,
-    low = low,
-    close = close,
-    volume = volume,
-    timeframe = chartTimeframeOf(interval),
-  )
-
-internal fun DecibelCandle.toCandleEntity(market: String, interval: CandleInterval) =
-  CandleEntity(
-    marketAddress = market,
-    interval = interval.wireValue,
-    openTimeMs = openTimeMs,
-    closeTimeMs = closeTimeMs,
-    open = open,
-    high = high,
-    low = low,
-    close = close,
-    volume = volume,
-  )
-
-/** The market cache keeps Decibel's wire interval, as it always has. */
-internal fun CandleEntity.toCandle(): Candle =
   Candle(
     openTimeMs = openTimeMs,
     closeTimeMs = closeTimeMs,

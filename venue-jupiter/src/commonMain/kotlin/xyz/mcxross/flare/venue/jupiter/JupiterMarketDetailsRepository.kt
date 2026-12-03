@@ -2,46 +2,24 @@ package xyz.mcxross.flare.venue.jupiter
 
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import xyz.mcxross.flare.core.runSuspendCatching
-import xyz.mcxross.flare.data.MarketDetails
-import xyz.mcxross.flare.data.MarketDetailsRepository
+import xyz.mcxross.flare.data.base.BaseMarketDetailsRepository
+import xyz.mcxross.flare.data.base.MarketDetailsSnapshot
 import xyz.mcxross.flare.jupiter.JupiterClient
 import xyz.mcxross.flare.venue.model.OrderBook
 import xyz.mcxross.flare.venue.model.OrderBookLevel
 
 class JupiterMarketDetailsRepository(
   private val client: JupiterClient,
-) : MarketDetailsRepository {
-  private val mutableDetails = MutableStateFlow(MarketDetails())
-  private val refreshMutex = Mutex()
-  override val details: StateFlow<MarketDetails> = mutableDetails.asStateFlow()
+) : BaseMarketDetailsRepository() {
+  override val defaultRefreshError: String = "Market quote unavailable"
 
-  override suspend fun refresh(market: String) = refreshMutex.withLock {
-    mutableDetails.update { current ->
-      if (current.market == market) current.copy(loading = true, error = null)
-      else MarketDetails(market = market, loading = true)
-    }
+  override suspend fun fetchSnapshot(market: String): MarketDetailsSnapshot {
     val spec =
       JupiterMarketRegistry.findByIdOrMint(market)
-        ?: run {
-          mutableDetails.value =
-            MarketDetails(
-              market = market,
-              loading = false,
-              stale = true,
-              error = "Unknown Jupiter market",
-            )
-          return@withLock
-        }
-
-    runSuspendCatching {
+        ?: throw IllegalArgumentException("Unknown Jupiter market")
+    val book =
       when (spec.backend) {
         JupiterExecutionBackend.GUM_PERPS -> {
           val ob = client.gum.orderbook(spec.symbol, depth = GUM_ORDERBOOK_DEPTH)
@@ -60,27 +38,7 @@ class JupiterMarketDetailsRepository(
           indicativeOrderBook(market, mark)
         }
       }
-    }
-      .onSuccess { book ->
-        mutableDetails.value =
-          MarketDetails(
-            market = market,
-            orderBook = book,
-            recentTrades = emptyList(),
-            loading = false,
-            stale = false,
-          )
-      }
-      .onFailure { error ->
-        mutableDetails.update {
-          it.copy(
-            loading = false,
-            stale = true,
-            error = error.message ?: "Market quote unavailable",
-          )
-        }
-      }
-    Unit
+    return MarketDetailsSnapshot(orderBook = book)
   }
 
   override suspend fun connectLive(market: String) {

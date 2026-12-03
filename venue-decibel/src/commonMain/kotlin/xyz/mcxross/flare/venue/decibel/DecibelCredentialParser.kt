@@ -2,6 +2,9 @@ package xyz.mcxross.flare.venue.decibel
 
 import xyz.mcxross.flare.data.CredentialFormat
 import xyz.mcxross.flare.data.CredentialParser
+import xyz.mcxross.flare.data.HEX_PRIVATE_KEY_64_REGEX
+import xyz.mcxross.flare.data.looksLikeRecoveryPhrase
+import xyz.mcxross.flare.data.normalizePhraseWhitespace
 import xyz.mcxross.kaptos.core.crypto.Aip80PrivateKey
 import xyz.mcxross.kaptos.core.crypto.MnemonicPhrase
 
@@ -15,9 +18,8 @@ object DecibelCredentialParser : CredentialParser {
     return when {
       value.startsWith("ed25519-priv-") ||
         value.startsWith("secp256k1-priv-") ||
-        value.matches(Regex("(?:0[xX])?[0-9a-fA-F]{64}")) -> CredentialFormat.PRIVATE_KEY
-      value.split(Regex("\\s+")).size in listOf(12, 15, 18, 21, 24) ->
-        CredentialFormat.RECOVERY_PHRASE
+        HEX_PRIVATE_KEY_64_REGEX.matches(value) -> CredentialFormat.PRIVATE_KEY
+      looksLikeRecoveryPhrase(value) -> CredentialFormat.RECOVERY_PHRASE
       else -> CredentialFormat.UNKNOWN
     }
   }
@@ -25,7 +27,7 @@ object DecibelCredentialParser : CredentialParser {
   override fun normalize(input: String): String =
     when (detect(input)) {
       CredentialFormat.RECOVERY_PHRASE ->
-        MnemonicPhrase.parse(input.trim().lowercase().replace(Regex("\\s+"), " ")).reveal()
+        MnemonicPhrase.parse(normalizePhraseWhitespace(input)).reveal()
       CredentialFormat.PRIVATE_KEY -> {
         val value = input.trim()
         val canonical =

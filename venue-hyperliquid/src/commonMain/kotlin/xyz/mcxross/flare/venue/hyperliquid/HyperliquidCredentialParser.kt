@@ -2,6 +2,8 @@ package xyz.mcxross.flare.venue.hyperliquid
 
 import xyz.mcxross.flare.data.CredentialFormat
 import xyz.mcxross.flare.data.CredentialParser
+import xyz.mcxross.flare.data.HEX_PRIVATE_KEY_64_REGEX
+import xyz.mcxross.flare.data.looksLikeRecoveryPhrase
 import xyz.mcxross.flare.hyperliquid.signing.EvmAddress
 import xyz.mcxross.flare.hyperliquid.signing.EvmKeys
 import xyz.mcxross.flare.hyperliquid.signing.decodeHexBytes
@@ -11,15 +13,13 @@ import xyz.mcxross.flare.hyperliquid.signing.decodeHexBytes
  * and secp256k1 private keys written as 64 hex digits, with or without `0x`.
  */
 object HyperliquidCredentialParser : CredentialParser {
-  private val PrivateKeyHex = Regex("(?:0[xX])?[0-9a-fA-F]{64}")
   private val Address = Regex("0[xX][0-9a-fA-F]{40}")
-  private val Whitespace = Regex("\\s+")
 
   override fun detect(input: String): CredentialFormat {
     val value = input.trim()
     return when {
-      PrivateKeyHex.matches(value) -> CredentialFormat.PRIVATE_KEY
-      value.split(Whitespace).size in PhraseLengths -> CredentialFormat.RECOVERY_PHRASE
+      HEX_PRIVATE_KEY_64_REGEX.matches(value) -> CredentialFormat.PRIVATE_KEY
+      looksLikeRecoveryPhrase(value) -> CredentialFormat.RECOVERY_PHRASE
       else -> CredentialFormat.UNKNOWN
     }
   }
@@ -76,6 +76,4 @@ object HyperliquidCredentialParser : CredentialParser {
     } else {
       EvmKeys.derivePrivateKeyBytes(credential)
     }
-
-  private val PhraseLengths = setOf(12, 15, 18, 21, 24)
 }

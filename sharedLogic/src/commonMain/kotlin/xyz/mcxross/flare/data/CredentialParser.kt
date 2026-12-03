@@ -33,3 +33,22 @@ interface CredentialParser {
   /** Whether [input] is an account address on the venue's chain, such as a withdrawal recipient. */
   fun isAddress(input: String): Boolean
 }
+
+/** Standard BIP-39 recovery phrase lengths shared across all venue credential parsers. */
+val BIP39_WORD_COUNTS: Set<Int> = setOf(12, 15, 18, 21, 24)
+
+/** A 64-digit hexadecimal private key with an optional `0x`/`0X` prefix. */
+val HEX_PRIVATE_KEY_64_REGEX: Regex = Regex("(?:0[xX])?[0-9a-fA-F]{64}")
+
+val CREDENTIAL_WHITESPACE_REGEX: Regex = Regex("\\s+")
+
+/** Whether [trimmed] has a valid BIP-39 word count without blank segments. */
+fun looksLikeRecoveryPhrase(trimmed: String): Boolean {
+  if (trimmed.isEmpty()) return false
+  val words = trimmed.split(CREDENTIAL_WHITESPACE_REGEX)
+  return words.size in BIP39_WORD_COUNTS && words.none { it.isBlank() }
+}
+
+/** Collapses surrounding and internal whitespace and lowercases a recovery phrase. */
+fun normalizePhraseWhitespace(input: String): String =
+  input.trim().lowercase().replace(CREDENTIAL_WHITESPACE_REGEX, " ")

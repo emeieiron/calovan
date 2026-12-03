@@ -2,11 +2,8 @@ package xyz.mcxross.flare.venue.decibel
 
 import kotlin.time.Clock
 import kotlinx.coroutines.async
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
@@ -15,6 +12,8 @@ import xyz.mcxross.flare.data.CachedMarketCatalog
 import xyz.mcxross.flare.data.MarketCatalog
 import xyz.mcxross.flare.data.MarketQuote
 import xyz.mcxross.flare.data.MarketsRepository
+import xyz.mcxross.flare.data.base.MalformedRecoveryThrottle
+import xyz.mcxross.flare.data.base.withThrottledFlush
 import xyz.mcxross.flare.decibel.DecibelClient
 import xyz.mcxross.flare.decibel.api.AllMarketPrices
 import xyz.mcxross.flare.decibel.api.AllSpotMids
@@ -120,13 +119,12 @@ class DefaultMarketsRepository(
     }
   }
 
-  override suspend fun connectLive() = coroutineScope {
-    var lastRecoveryAtMs = 0L
+  override suspend fun connectLive() {
+    val recovery = MalformedRecoveryThrottle(MALFORMED_RECOVERY_INTERVAL_MS)
     val pendingMutex = Mutex()
     val pendingPerpPrices = LinkedHashMap<String, MarketPrice>()
     val pendingSpotMids = LinkedHashMap<String, SpotMidPrice>()
     var pendingAtMs = 0L
-    val flushSignals = Channel<Unit>(Channel.CONFLATED)
 
     suspend fun flushPending() {
       val perpBatch: Map<String, MarketPrice>
@@ -156,14 +154,8 @@ class DefaultMarketsRepository(
       }
     }
 
-    val flusher = launch {
-      for (signal in flushSignals) {
-        flushPending()
-        delay(LIVE_TICK_THROTTLE_MS)
-      }
-    }
-
-    try {
+    withThrottledFlush(throttleMs = LIVE_TICK_THROTTLE_MS, flush = ::flushPending) { scheduleFlush
+      ->
       client.stream.subscribe(setOf(AllMarketPrices, AllSpotMids)).collect { event ->
         when (event) {
           is StreamEvent.Connected -> {
@@ -180,20 +172,18 @@ class DefaultMarketsRepository(
                 spotMids?.forEach { pendingSpotMids[it.marketAddress] = it }
                 pendingAtMs = now
               }
-              flushSignals.trySend(Unit)
+              scheduleFlush()
             }
-            if (
-              event.data is DecibelStreamData.Malformed &&
-                now - lastRecoveryAtMs >= MALFORMED_RECOVERY_INTERVAL_MS
-            ) {
-              flushPending()
-              lastRecoveryAtMs = now
-              refresh()
+            if (event.data is DecibelStreamData.Malformed) {
+              recovery.recoverIfDue(now) {
+                flushPending()
+                refresh()
+              }
             }
           }
           is StreamEvent.SequenceGap -> {
             flushPending()
-            lastRecoveryAtMs = Clock.System.now().toEpochMilliseconds()
+            recovery.markRecovered()
             refresh()
           }
           is StreamEvent.Rejected -> {
@@ -206,9 +196,6 @@ class DefaultMarketsRepository(
           }
         }
       }
-    } finally {
-      flushSignals.close()
-      flusher.cancel()
     }
   }
 

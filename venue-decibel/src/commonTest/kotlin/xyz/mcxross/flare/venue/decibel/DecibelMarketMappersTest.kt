@@ -6,6 +6,8 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import xyz.mcxross.flare.data.MarketQuote
+import xyz.mcxross.flare.data.base.toCandle
+import xyz.mcxross.flare.data.base.toCandleEntity
 import xyz.mcxross.flare.decibel.DecibelClient
 import xyz.mcxross.flare.decibel.api.MarketDepthUpdate
 import xyz.mcxross.flare.decibel.model.AssetType
@@ -145,12 +147,15 @@ class DecibelMarketMappersTest {
       json.decodeFromString<DecibelCandle>(
         """{"t":1761588000000,"T":1761591599999,"o":100.0,"h":102.0,"l":98.0,"c":101.0,"v":1000.0,"i":"1mo"}""",
       )
-    val entity = decibel.toCandleEntity("0x1", CandleInterval.ONE_MONTH)
+    val entity = decibel.toCandle().toCandleEntity("0x1", CandleInterval.ONE_MONTH.wireValue)
 
     assertEquals("0x1", entity.marketAddress)
     assertEquals("1mo", entity.interval)
-    assertEquals(decibel.toCandle(), entity.toCandle())
-    assertEquals(ChartTimeframe.ONE_MONTH, entity.toCandle().timeframe)
+    assertEquals(decibel.toCandle(), entity.toCandle(chartTimeframeOf(entity.interval)))
+    assertEquals(
+      ChartTimeframe.ONE_MONTH,
+      entity.toCandle(chartTimeframeOf(entity.interval)).timeframe,
+    )
   }
 
   @Test

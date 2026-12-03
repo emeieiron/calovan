@@ -1,20 +1,15 @@
 package xyz.mcxross.flare.venue.hyperliquid
 
-import kotlin.time.Clock
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.mapNotNull
-import xyz.mcxross.flare.core.runSuspendCatching
-import xyz.mcxross.flare.data.ChartRepository
-import xyz.mcxross.flare.data.ChartSnapshot
 import xyz.mcxross.flare.data.LiveCandles
-import xyz.mcxross.flare.data.candlePage
+import xyz.mcxross.flare.data.base.CachingChartRepository
 import xyz.mcxross.flare.hyperliquid.HyperliquidClient
 import xyz.mcxross.flare.hyperliquid.api.StreamData
 import xyz.mcxross.flare.hyperliquid.api.StreamEvent
 import xyz.mcxross.flare.hyperliquid.api.Subscription
-import xyz.mcxross.flare.store.CandleEntity
 import xyz.mcxross.flare.store.MarketCacheDao
 import xyz.mcxross.flare.venue.model.Candle
 import xyz.mcxross.flare.venue.model.ChartTimeframe
@@ -25,37 +20,20 @@ import xyz.mcxross.flare.venue.model.ChartTimeframe
 class HyperliquidChartRepository(
   private val client: HyperliquidClient,
   private val markets: HyperliquidMarketsRepository,
-  private val cache: MarketCacheDao,
-) : ChartRepository {
-  override suspend fun candles(market: String, timeframe: ChartTimeframe): ChartSnapshot {
-    val now = Clock.System.now().toEpochMilliseconds()
-    val (startTimeMs, endTimeMs) = candlePage(now, timeframe)
-    return runSuspendCatching { fetch(market, timeframe, startTimeMs, endTimeMs) }
-      .fold(
-        onSuccess = { ChartSnapshot(candles = it, stale = false) },
-        onFailure = { error ->
-          val cached =
-            cache
-              .candles(market, timeframe.toCandleInterval().wireValue, startTimeMs, endTimeMs)
-              .map(CandleEntity::toCandle)
-          if (cached.isEmpty()) throw error
-          ChartSnapshot(
-            cached,
-            stale = true,
-            error = error.message ?: "Using cached candle history",
-          )
-        },
-      )
-  }
+  cache: MarketCacheDao,
+) : CachingChartRepository(cache) {
+  override fun intervalKey(timeframe: ChartTimeframe): String =
+    timeframe.toCandleInterval().wireValue
 
-  override suspend fun candlesBefore(
+  override suspend fun fetchRemote(
     market: String,
     timeframe: ChartTimeframe,
-    beforeMs: Long,
-  ): List<Candle> {
-    val (startTimeMs, endTimeMs) = candlePage(beforeMs - 1, timeframe)
-    return fetch(market, timeframe, startTimeMs, endTimeMs).filter { it.openTimeMs < beforeMs }
-  }
+    startTimeMs: Long,
+    endTimeMs: Long,
+  ): List<Candle> =
+    client.info.candles(market, timeframe.toCandleInterval(), startTimeMs, endTimeMs).map {
+      it.toCandle()
+    }
 
   override fun liveCandles(market: String, timeframe: ChartTimeframe): Flow<LiveCandles> = flow {
     if (!markets.isListed(market)) return@flow
@@ -75,24 +53,4 @@ class HyperliquidChartRepository(
       },
     )
   }
-
-  private suspend fun fetch(
-    market: String,
-    timeframe: ChartTimeframe,
-    startTimeMs: Long,
-    endTimeMs: Long,
-  ): List<Candle> {
-    val candles =
-      client.info
-        .candles(market, timeframe.toCandleInterval(), startTimeMs, endTimeMs)
-        .distinctBy { it.openTimeMs }
-        .sortedBy { it.openTimeMs }
-    cache.upsertCandlesAndPrune(
-      candles.map { it.toCandleEntity() },
-      Clock.System.now().toEpochMilliseconds() - CANDLE_RETENTION_MS,
-    )
-    return candles.map { it.toCandle() }
-  }
 }
-
-private const val CANDLE_RETENTION_MS = 5L * 366 * 24 * 60 * 60 * 1_000

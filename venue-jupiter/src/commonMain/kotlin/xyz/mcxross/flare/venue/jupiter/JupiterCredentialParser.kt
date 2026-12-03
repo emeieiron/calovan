@@ -2,6 +2,7 @@ package xyz.mcxross.flare.venue.jupiter
 
 import xyz.mcxross.flare.data.CredentialFormat
 import xyz.mcxross.flare.data.CredentialParser
+import xyz.mcxross.flare.data.looksLikeRecoveryPhrase
 import xyz.mcxross.flare.jupiter.solana.SolanaAddress
 import xyz.mcxross.flare.jupiter.solana.SolanaKeys
 
@@ -10,18 +11,12 @@ import xyz.mcxross.flare.jupiter.solana.SolanaKeys
  * 64-byte keypairs, Base58 32-byte seeds, Solana CLI JSON byte arrays, or `0x` hex).
  */
 object JupiterCredentialParser : CredentialParser {
-  private val Whitespace = Regex("\\s+")
-  private val PhraseLengths = setOf(12, 15, 18, 21, 24)
-
   override fun detect(input: String): CredentialFormat {
     val trimmed = input.trim()
     if (trimmed.isEmpty()) return CredentialFormat.UNKNOWN
     if (trimmed.startsWith("[") && trimmed.endsWith("]")) return CredentialFormat.PRIVATE_KEY
     if (trimmed.startsWith("0x", ignoreCase = true)) return CredentialFormat.PRIVATE_KEY
-    val words = trimmed.split(Whitespace)
-    if (words.size in PhraseLengths && words.none { it.isBlank() }) {
-      return CredentialFormat.RECOVERY_PHRASE
-    }
+    if (looksLikeRecoveryPhrase(trimmed)) return CredentialFormat.RECOVERY_PHRASE
     if (runCatching { SolanaKeys.parsePrivateKeySeed(trimmed) }.isSuccess) {
       return CredentialFormat.PRIVATE_KEY
     }

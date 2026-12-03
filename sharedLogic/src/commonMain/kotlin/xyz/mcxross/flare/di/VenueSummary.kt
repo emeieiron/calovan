@@ -1,5 +1,7 @@
 package xyz.mcxross.flare.di
 
+import xyz.mcxross.flare.data.BIP39_WORD_COUNTS
+import xyz.mcxross.flare.data.CREDENTIAL_WHITESPACE_REGEX
 import xyz.mcxross.flare.security.VaultPrompt
 import xyz.mcxross.flare.venue.VenueDescriptor
 
@@ -77,7 +79,7 @@ interface ReusablePhraseProvider {
 }
 
 internal fun isLikelyRecoveryPhrase(raw: String): Boolean {
-  val words = raw.trim().split(Regex("\\s+")).filter(String::isNotEmpty)
-  return words.size in setOf(12, 15, 18, 21, 24) &&
+  val words = raw.trim().split(CREDENTIAL_WHITESPACE_REGEX).filter(String::isNotEmpty)
+  return words.size in BIP39_WORD_COUNTS &&
     words.all { word -> word.all { it in 'a'..'z' || it in 'A'..'Z' } }
 }

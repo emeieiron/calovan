@@ -10,7 +10,6 @@ import xyz.mcxross.flare.hyperliquid.model.MarketTrade as HyperliquidTrade
 import xyz.mcxross.flare.hyperliquid.model.PerpMetaAndContexts
 import xyz.mcxross.flare.hyperliquid.model.Side
 import xyz.mcxross.flare.hyperliquid.model.SpotMetaAndContexts
-import xyz.mcxross.flare.store.CandleEntity
 import xyz.mcxross.flare.venue.model.Candle
 import xyz.mcxross.flare.venue.model.ChartTimeframe
 import xyz.mcxross.flare.venue.model.Market
@@ -178,31 +177,6 @@ internal fun HyperliquidCandle.toCandle(): Candle =
     low = low.toDoubleOrZero(),
     close = close.toDoubleOrZero(),
     volume = volume.toDoubleOrZero(),
-    timeframe = chartTimeframeOf(interval),
-  )
-
-internal fun HyperliquidCandle.toCandleEntity() =
-  CandleEntity(
-    marketAddress = coin,
-    interval = interval,
-    openTimeMs = openTimeMs,
-    closeTimeMs = closeTimeMs,
-    open = open.toDoubleOrZero(),
-    high = high.toDoubleOrZero(),
-    low = low.toDoubleOrZero(),
-    close = close.toDoubleOrZero(),
-    volume = volume.toDoubleOrZero(),
-  )
-
-internal fun CandleEntity.toCandle(): Candle =
-  Candle(
-    openTimeMs = openTimeMs,
-    closeTimeMs = closeTimeMs,
-    open = open,
-    high = high,
-    low = low,
-    close = close,
-    volume = volume,
     timeframe = chartTimeframeOf(interval),
   )
 
