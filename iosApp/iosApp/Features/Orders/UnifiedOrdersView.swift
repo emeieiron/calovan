@@ -7,19 +7,7 @@ struct UnifiedOrdersView: View {
   let sessionHost: IosFlareSessionHost
   let onOpenTrade: (_ canonicalId: String?, _ venueId: String, _ marketId: String) -> Void
 
-  @State private var state = UnifiedOrdersUiState(
-    loading: false,
-    selectedSection: .open,
-    selectedVenueFilter: nil,
-    availableVenues: [],
-    openOrders: [],
-    orderHistory: [],
-    trades: [],
-    funding: [],
-    transfers: [],
-    cancellingKeys: [],
-    error: nil
-  )
+  @State private var state = UnifiedOrdersUiState.companion.Empty
 
   private let sections: [OrdersSection] = [.open, .orders, .trades, .funding, .transfers]
 

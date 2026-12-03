@@ -100,7 +100,11 @@ data class UnifiedPortfolioUiState(
   val venueCards: List<VenuePortfolioCard> = emptyList(),
   val positions: List<MultiVenuePositionItem> = emptyList(),
   val spotBalances: List<MultiVenueSpotItem> = emptyList(),
-)
+) {
+  companion object {
+    val Empty = UnifiedPortfolioUiState()
+  }
+}
 
 /**
  * Multi-venue portfolio aggregator combining equity, per-venue status cards (preserving Decibel

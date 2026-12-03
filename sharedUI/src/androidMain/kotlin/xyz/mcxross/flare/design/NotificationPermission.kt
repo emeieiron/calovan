@@ -11,7 +11,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 
 @Composable
-actual fun rememberNotificationPermissionRequester(): () -> Unit {
+fun rememberNotificationPermissionRequester(): () -> Unit {
   val context = LocalContext.current
   val launcher =
     rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { _ -> }

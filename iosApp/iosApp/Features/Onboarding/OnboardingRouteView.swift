@@ -5,63 +5,15 @@ struct OnboardingRouteView: View {
   let runtime: IosFlareRuntime
   var initialMode: String? = nil
   var profileId: String? = nil
-  var venueStatus: VenueSetupStatus = .notConfigured
-  var hasMultipleVenues: Bool = false
   var recoveryPhraseOnly: Bool = false
   var importTopAccessory: AnyView? = nil
-  var onOpenVenueSwitcher: (() -> Void)? = nil
   var onExplore: (() -> Void)? = nil
   let onCompleted: () -> Void
   var onBack: (() -> Void)? = nil
   var onClose: (() -> Void)? = nil
 
   @StateObject private var holder: ScopedViewModelHolder<OnboardingViewModel>
-  @State private var state = OnboardingUiState(
-    step: .welcome,
-    profile: WalletProfile(ownerAddress: nil, apiWalletAddress: nil, ownerBackupConfirmed: false),
-    profiles: [],
-    activeProfileId: "legacy",
-    input: "",
-    apiImport: false,
-    tradingAccountInput: "",
-    tradingAccountCheck: .unknown,
-    backupWords: [],
-    backupRevealed: false,
-    confirmationIndices: [],
-    confirmationOptions: [:],
-    confirmations: [:],
-    subaccounts: [],
-    subaccountsLoaded: false,
-    accountLookupError: nil,
-    selectedSubaccount: nil,
-    accountOpened: false,
-    referral: ReferralUiState(
-      profileId: nil,
-      owner: nil,
-      suggestedCode: "",
-      tradingAccount: nil,
-      enabled: false,
-      loading: false,
-      input: "",
-      eligibility: nil,
-      appliedCode: nil,
-      validating: false,
-      valid: false,
-      applying: false,
-      error: nil
-    ),
-    setupTransaction: nil,
-    setupOperation: nil,
-    setupFee: nil,
-    builderOptIn: true,
-    builderNotice: nil,
-    inApp: false,
-    startedOver: false,
-    reusablePhraseSources: [],
-    failedSiblingVenues: [],
-    busy: false,
-    error: nil
-  )
+  @State private var state = OnboardingUiState.companion.Empty
   @State private var introPending = true
   @Environment(\.scenePhase) private var scenePhase
 
@@ -69,11 +21,8 @@ struct OnboardingRouteView: View {
     runtime: IosFlareRuntime,
     initialMode: String? = nil,
     profileId: String? = nil,
-    venueStatus: VenueSetupStatus = .notConfigured,
-    hasMultipleVenues: Bool = false,
     recoveryPhraseOnly: Bool = false,
     importTopAccessory: AnyView? = nil,
-    onOpenVenueSwitcher: (() -> Void)? = nil,
     onExplore: (() -> Void)? = nil,
     onCompleted: @escaping () -> Void,
     onBack: (() -> Void)? = nil,
@@ -82,11 +31,8 @@ struct OnboardingRouteView: View {
     self.runtime = runtime
     self.initialMode = initialMode
     self.profileId = profileId
-    self.venueStatus = venueStatus
-    self.hasMultipleVenues = hasMultipleVenues
     self.recoveryPhraseOnly = recoveryPhraseOnly
     self.importTopAccessory = importTopAccessory
-    self.onOpenVenueSwitcher = onOpenVenueSwitcher
     self.onExplore = onExplore
     self.onCompleted = onCompleted
     self.onBack = onBack
@@ -126,8 +72,6 @@ struct OnboardingRouteView: View {
       if state.showsWelcome(initialMode: initialMode) {
         WelcomeView(
           venue: venue,
-          venueStatus: venueStatus,
-          hasMultipleVenues: hasMultipleVenues,
           isMultichainWalletSetup: initialMode == OnboardingContractKt.WALLET_ONLY,
           intro: introPending,
           onIntroShown: { introPending = false },
@@ -139,7 +83,6 @@ struct OnboardingRouteView: View {
           },
           onCreate: { holder.viewModel.onIntent(intent: OnboardingIntentCreateOwner.shared) },
           onImport: { holder.viewModel.onIntent(intent: OnboardingIntentShowImport.shared) },
-          onOpenVenueSwitcher: onOpenVenueSwitcher,
           onExplore: onExplore,
           onBack: onBack
         )

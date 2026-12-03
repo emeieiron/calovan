@@ -7,8 +7,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.FileProvider
 import java.io.File
 
+interface PlatformSharer {
+  fun share(subject: String, text: String)
+
+  fun shareImage(subject: String, text: String, pngBytes: ByteArray, fileName: String)
+}
+
 @Composable
-actual fun rememberPlatformSharer(): PlatformSharer {
+fun rememberPlatformSharer(): PlatformSharer {
   val context = LocalContext.current
   return remember(context) {
     object : PlatformSharer {

@@ -8,7 +8,7 @@ import android.graphics.RectF
 import android.graphics.Typeface
 import java.io.ByteArrayOutputStream
 
-actual fun renderRecapSnapshotPng(
+fun renderRecapSnapshotPng(
   eyebrow: String,
   symbol: String,
   badge: String,

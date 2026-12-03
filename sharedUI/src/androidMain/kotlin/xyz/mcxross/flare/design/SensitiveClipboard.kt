@@ -13,6 +13,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import java.util.concurrent.atomic.AtomicLong
 
+internal const val DEFAULT_SECRET_CLIPBOARD_TTL_MS = 60_000L
+
+/**
+ * Clipboard helper tailored for secrets: marks copies sensitive/local-only where supported and
+ * clears them after a short TTL without keeping plaintext copies in process memory.
+ */
+interface SensitiveClipboard {
+  fun copy(label: String, secret: String, ttlMs: Long = DEFAULT_SECRET_CLIPBOARD_TTL_MS)
+
+  fun clear()
+}
+
 private const val ANDROID_IS_SENSITIVE_EXTRA = "android.content.extra.IS_SENSITIVE"
 private const val CLIP_TOKEN_KEY = "xyz.mcxross.flare.clipboard_token"
 
@@ -68,7 +80,7 @@ private class AndroidSensitiveClipboard(private val appContext: Context) : Sensi
 }
 
 @Composable
-actual fun rememberSensitiveClipboard(): SensitiveClipboard {
+fun rememberSensitiveClipboard(): SensitiveClipboard {
   val appContext = LocalContext.current.applicationContext
   return remember(appContext) { AndroidSensitiveClipboard(appContext) }
 }

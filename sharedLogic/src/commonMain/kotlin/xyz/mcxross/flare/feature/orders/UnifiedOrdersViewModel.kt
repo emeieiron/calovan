@@ -96,7 +96,11 @@ data class UnifiedOrdersUiState(
   val transfers: List<MultiVenueTransfer> = emptyList(),
   val cancellingKeys: Set<String> = emptySet(),
   val error: String? = null,
-)
+) {
+  companion object {
+    val Empty = UnifiedOrdersUiState()
+  }
+}
 
 /**
  * Multi-venue Orders & Activity aggregator merging open orders, order history, fills, funding, and

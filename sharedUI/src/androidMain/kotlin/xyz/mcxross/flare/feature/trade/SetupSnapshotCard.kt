@@ -8,7 +8,7 @@ import android.graphics.RectF
 import android.graphics.Typeface
 import java.io.ByteArrayOutputStream
 
-actual fun renderSetupSnapshotPng(
+fun renderSetupSnapshotPng(
   symbol: String,
   isLong: Boolean,
   entryPrice: String,

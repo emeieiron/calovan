@@ -127,6 +127,10 @@ data class MarketsUiState(
   /** The chip currently chosen for [instrument], as a stop in the sequence. */
   fun currentKey(instrument: MarketInstrumentFilter): MarketPageKey =
     page(instrument).let { MarketPageKey(instrument, it.favoritesOnly, it.category) }
+
+  companion object {
+    val Empty = MarketsUiState(pageSequence = emptyList())
+  }
 }
 
 sealed interface MarketsIntent {

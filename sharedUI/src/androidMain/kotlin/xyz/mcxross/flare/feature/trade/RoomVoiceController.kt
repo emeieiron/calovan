@@ -29,7 +29,7 @@ import com.cloudflare.realtimekit.self.RtkSelfEventListener
 import kotlinx.coroutines.flow.MutableStateFlow
 
 @Composable
-actual fun rememberRoomVoiceController(): RoomVoiceController {
+fun rememberRoomVoiceController(): RoomVoiceController {
   val context = LocalContext.current
   val holder = remember(context) { mutableListOf<AndroidRoomVoiceController?>() }
   val permissionLauncher =
@@ -57,7 +57,7 @@ actual fun rememberRoomVoiceController(): RoomVoiceController {
 }
 
 @Composable
-actual fun RoomAudioBackgroundEffect(room: TradeRoomState?) {
+fun RoomAudioBackgroundEffect(room: TradeRoomState?) {
   val context = LocalContext.current
   val roomId = room?.roomId
   val symbol = room?.marketSymbol.orEmpty().ifBlank { "Live room" }

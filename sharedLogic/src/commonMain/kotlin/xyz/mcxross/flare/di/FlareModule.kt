@@ -3,14 +3,7 @@ package xyz.mcxross.flare.di
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.room3.RoomDatabase
-import io.ktor.client.HttpClient
-import io.ktor.client.plugins.HttpTimeout
-import io.ktor.client.plugins.HttpTimeoutConfig
-import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
-import io.ktor.client.plugins.websocket.WebSockets
-import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.Dispatchers
-import kotlinx.serialization.json.Json
 import org.koin.core.module.Module
 import org.koin.core.module.dsl.bind
 import org.koin.core.module.dsl.singleOf
@@ -37,8 +30,6 @@ import xyz.mcxross.flare.feature.markets.MarketsViewModel
 import xyz.mcxross.flare.feature.onboarding.OnboardingViewModel
 import xyz.mcxross.flare.feature.portfolio.PortfolioViewModel
 import xyz.mcxross.flare.feature.predictions.PredictionDetailViewModel
-import xyz.mcxross.flare.feature.settings.DirectJevKeyChecker
-import xyz.mcxross.flare.feature.settings.JevKeyChecker
 import xyz.mcxross.flare.feature.settings.JevSettingsViewModel
 import xyz.mcxross.flare.feature.settings.SettingsViewModel
 import xyz.mcxross.flare.feature.strategies.StrategiesViewModel
@@ -46,7 +37,6 @@ import xyz.mcxross.flare.feature.trade.ActiveRoomController
 import xyz.mcxross.flare.feature.trade.TradeRoomClient
 import xyz.mcxross.flare.feature.trade.TradeViewModel
 import xyz.mcxross.flare.jev.JevClient
-import xyz.mcxross.flare.security.ForegroundWalletVault
 import xyz.mcxross.flare.security.JevCredentials
 import xyz.mcxross.flare.security.VenueWalletVault
 import xyz.mcxross.flare.store.AppPreferences
@@ -54,83 +44,10 @@ import xyz.mcxross.flare.store.FlareDatabase
 import xyz.mcxross.flare.store.PreferencesSwapOperationStore
 import xyz.mcxross.flare.store.SwapOperationStore
 import xyz.mcxross.flare.store.VenueStorage
-import xyz.mcxross.flare.store.VenueStorageNamespace
 import xyz.mcxross.flare.store.buildFlareDatabase
 import xyz.mcxross.flare.strategies.DecisionModel
 import xyz.mcxross.flare.venue.Venue
 import xyz.mcxross.flare.venue.VenueDescriptor
-
-/**
- * The bindings every Flare build shares in a single-venue configuration, wrapping root clients and
- * storage alongside [venueModule].
- */
-fun flareModule(
-  venue: Venue,
-  runtime: FlareRuntimeConfig,
-  databaseBuilder: RoomDatabase.Builder<FlareDatabase>,
-  preferences: DataStore<Preferences>,
-  walletVault: ForegroundWalletVault,
-) = module {
-  includes(venue.module())
-  single { venue.descriptor }
-  single { runtime }
-  single {
-    HttpClient {
-      install(ContentNegotiation) {
-        json(
-          Json {
-            ignoreUnknownKeys = true
-            explicitNulls = false
-          },
-        )
-      }
-      install(HttpTimeout) {
-        connectTimeoutMillis = 10_000
-        requestTimeoutMillis = 20_000
-        socketTimeoutMillis = 20_000
-      }
-    }
-  } onClose { it?.close() }
-  single(named("ws")) {
-    HttpClient {
-      install(WebSockets)
-      install(HttpTimeout) {
-        connectTimeoutMillis = 10_000
-        requestTimeoutMillis = HttpTimeoutConfig.INFINITE_TIMEOUT_MS
-        socketTimeoutMillis = HttpTimeoutConfig.INFINITE_TIMEOUT_MS
-      }
-    }
-  } onClose { it?.close() }
-  single(named("jev")) {
-    HttpClient {
-      followRedirects = false
-      install(ContentNegotiation) {
-        json(
-          Json {
-            ignoreUnknownKeys = true
-            explicitNulls = false
-          },
-        )
-      }
-      install(HttpTimeout) {
-        requestTimeoutMillis = 10_000
-        connectTimeoutMillis = 10_000
-        socketTimeoutMillis = 10_000
-      }
-    }
-  } onClose { it?.close() }
-  single { JevClient(get(named("jev"))) } onClose { it?.close() }
-  single<JevKeyChecker> { DirectJevKeyChecker(get(named("jev"))) }
-  single { TradeRoomClient(get(), get(named("ws")), get<FlareRuntimeConfig>()) }
-  single { walletVault }
-  single<VenueStorageNamespace> { VenueStorageNamespace.LegacySingleVenue }
-  includes(
-    venueStorageAndFeatureModule(
-      databaseBuilder = databaseBuilder,
-      preferences = preferences,
-    ),
-  )
-}
 
 /**
  * Isolated per-venue module bridging process-wide [root] clients and foreground vault with

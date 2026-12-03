@@ -6,7 +6,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 
 @Composable
-actual fun rememberReducedMotion(): Boolean {
+fun rememberReducedMotion(): Boolean {
   val context = LocalContext.current
   return remember(context) {
     Settings.Global.getFloat(

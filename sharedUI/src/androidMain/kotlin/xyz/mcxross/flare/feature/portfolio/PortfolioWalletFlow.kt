@@ -69,6 +69,8 @@ import xyz.mcxross.flare.di.VenueSetupStatus
 import xyz.mcxross.flare.feature.onboarding.LocalCredentialParser
 import xyz.mcxross.flare.feature.onboarding.OnboardingRoute
 import xyz.mcxross.flare.feature.onboarding.WALLET_ONLY_IMPORT
+import xyz.mcxross.flare.feature.onboarding.WalletIntroSurface
+import xyz.mcxross.flare.feature.onboarding.WalletIntroVenueRow
 import xyz.mcxross.flare.venue.Venue
 
 internal sealed interface PortfolioInlineFlow {
@@ -158,16 +160,28 @@ internal fun PortfolioNoWalletContent(
   onCreateWallet: () -> Unit,
   onImportWallet: () -> Unit,
 ) {
-  val previewVenues = remember(venueCards) { orderedPortfolioVenueCards(venueCards) }
-  Column(Modifier.fillMaxSize().background(FlareColors.Canvas)) {
-    Column(
-      Modifier.weight(1f)
-        .fillMaxWidth()
-        .verticalScroll(rememberScrollState())
-        .padding(horizontal = 24.dp),
-    ) {
+  val rows =
+    remember(venueCards) {
+      orderedPortfolioVenueCards(venueCards).map { card ->
+        WalletIntroVenueRow(
+          id = card.venueId,
+          name = card.displayName,
+          subtitle = card.descriptor.chainSubtitle,
+          trailing = card.statusSummary,
+          accent = venueAccentDot(card.venueId),
+          trailingIsPill = true,
+          trailingAccent = card.venueId.equals("jupiter", ignoreCase = true),
+        )
+      }
+    }
+  WalletIntroSurface(
+    eyebrow = "SELF-CUSTODY WALLET",
+    eyebrowColor = FlareColors.Positive,
+    subtitle = "Create or import a single recovery phrase to trade across Flare.",
+    venueRows = rows,
+    topBar = {
       Row(
-        Modifier.padding(top = 16.dp),
+        Modifier.padding(start = 24.dp, end = 24.dp, top = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
       ) {
@@ -178,117 +192,15 @@ internal fun PortfolioNoWalletContent(
           color = FlareColors.TextSecondary,
         )
       }
-
-      Row(
-        Modifier.padding(top = 26.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-      ) {
-        Icon(
-          FlareIcons.Shield,
-          contentDescription = null,
-          modifier = Modifier.size(14.dp),
-          tint = FlareColors.Positive,
-        )
-        Text(
-          "SELF-CUSTODY WALLET",
-          style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.8.sp),
-          color = FlareColors.Positive,
-        )
-      }
-
-      Text(
-        "One wallet.\nEvery venue.",
-        Modifier.padding(top = 10.dp),
-        style = MaterialTheme.typography.headlineLarge,
-      )
-      Text(
-        "Create or import a single recovery phrase to trade across Flare.",
-        Modifier.padding(top = 8.dp),
-        style = MaterialTheme.typography.bodyMedium,
-        color = FlareColors.TextSecondary,
-      )
-
-      if (previewVenues.isNotEmpty()) {
-        val cardShape = RoundedCornerShape(16.dp)
-        Column(
-          Modifier.fillMaxWidth()
-            .padding(top = 24.dp)
-            .clip(cardShape)
-            .background(FlareColors.Surface)
-            .border(BorderStroke(1.dp, FlareColors.BorderSubtle), cardShape)
-            .padding(horizontal = 16.dp),
-        ) {
-          previewVenues.forEachIndexed { index, card ->
-            if (index > 0) {
-              HorizontalDivider(color = FlareColors.BorderSubtle)
-            }
-            val immediate = card.venueId.equals("jupiter", ignoreCase = true)
-            Row(
-              Modifier.fillMaxWidth().padding(vertical = 13.dp),
-              verticalAlignment = Alignment.CenterVertically,
-              horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-              Box(
-                Modifier.size(7.dp).clip(CircleShape).background(venueAccentDot(card.venueId)),
-              )
-              Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                Text(card.displayName, style = MaterialTheme.typography.labelLarge)
-                Text(
-                  card.descriptor.chainSubtitle,
-                  style = MaterialTheme.typography.bodySmall,
-                  color = FlareColors.TextTertiary,
-                )
-              }
-              Box(
-                Modifier.clip(RoundedCornerShape(999.dp))
-                  .background(
-                    if (immediate) FlareColors.Positive.copy(alpha = 0.12f)
-                    else FlareColors.Elevated,
-                  )
-                  .padding(horizontal = 8.dp, vertical = 4.dp),
-              ) {
-                Text(
-                  card.statusSummary,
-                  style = MaterialTheme.typography.labelSmall,
-                  color = if (immediate) FlareColors.Positive else FlareColors.TextSecondary,
-                )
-              }
-            }
-          }
-        }
-      }
-
-      Row(
-        Modifier.padding(top = 16.dp, bottom = 20.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-      ) {
-        Icon(
-          FlareIcons.Shield,
-          contentDescription = null,
-          modifier = Modifier.padding(top = 2.dp).size(14.dp),
-          tint = FlareColors.TextTertiary,
-        )
-        Text(
-          "Generated locally on this device. Only you hold your keys — Flare never sees your recovery phrase.",
-          style = MaterialTheme.typography.bodySmall,
-          color = FlareColors.TextTertiary,
-        )
-      }
-    }
-
-    Column(
-      Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 14.dp),
-      verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-      FlareButton("Create wallet", onCreateWallet, Modifier.fillMaxWidth())
-      FlareButton(
-        "Import recovery phrase or key",
-        onImportWallet,
-        Modifier.fillMaxWidth(),
-        style = FlareButtonStyle.OUTLINE,
-      )
-    }
+    },
+  ) {
+    FlareButton("Create wallet", onCreateWallet, Modifier.fillMaxWidth())
+    FlareButton(
+      "Import recovery phrase or key",
+      onImportWallet,
+      Modifier.fillMaxWidth(),
+      style = FlareButtonStyle.OUTLINE,
+    )
   }
 }
 

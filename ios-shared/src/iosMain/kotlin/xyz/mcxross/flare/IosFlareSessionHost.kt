@@ -90,9 +90,6 @@ internal constructor(
     )
   val defaultVenueId: StateFlow<String> = mutableDefaultVenueId.asStateFlow()
 
-  /** Alias retained for observers reading the active default venue id. */
-  val activeVenueId: StateFlow<String> = defaultVenueId
-
   val venueSummaries: StateFlow<List<VenueSummary>> =
     host.observeVenueSummaries(venues).stateIn(scope, SharingStarted.Eagerly, emptyList())
 
@@ -224,11 +221,6 @@ internal constructor(
     val target = venueFor(venueId)
     mutableDefaultVenueId.value = target.descriptor.id
     scope.launch { appStatePreferences.setDefaultVenueId(target.descriptor.id) }
-  }
-
-  fun switchVenue(venueId: String): IosFlareRuntime {
-    setDefaultVenue(venueId)
-    return focusRuntime(venueId)
   }
 
   fun allowBrowsing() {

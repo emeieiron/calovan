@@ -175,7 +175,7 @@ private fun opticalPaints(density: Float): CachedOpticalPaints {
   return CachedOpticalPaints(density).also { cachedPaints = it }
 }
 
-internal actual fun DrawScope.drawDitheredAtmosphere(auras: List<IntroAura>, scale: Float) {
+internal fun DrawScope.drawDitheredAtmosphere(auras: List<IntroAura>, scale: Float) {
   drawIntoCanvas { canvas ->
     val native = canvas.nativeCanvas
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -241,7 +241,7 @@ internal actual fun DrawScope.drawDitheredAtmosphere(auras: List<IntroAura>, sca
   }
 }
 
-internal actual fun DrawScope.drawOpticalRibbonFill(
+internal fun DrawScope.drawOpticalRibbonFill(
   ribbonPath: Path,
   color: Color,
   alpha: Float,
@@ -271,7 +271,7 @@ internal actual fun DrawScope.drawOpticalRibbonFill(
   }
 }
 
-internal actual fun DrawScope.drawOpticalBloomedStroke(
+internal fun DrawScope.drawOpticalBloomedStroke(
   path: Path,
   color: Color,
   strokeWidth: Float,
@@ -302,7 +302,7 @@ internal actual fun DrawScope.drawOpticalBloomedStroke(
   }
 }
 
-internal actual fun DrawScope.drawOpticalOrb(
+internal fun DrawScope.drawOpticalOrb(
   x: Float,
   y: Float,
   radius: Float,
@@ -339,7 +339,7 @@ internal actual fun DrawScope.drawOpticalOrb(
   }
 }
 
-internal actual fun DrawScope.drawOpticalShockwaveRing(
+internal fun DrawScope.drawOpticalShockwaveRing(
   centerX: Float,
   centerY: Float,
   radius: Float,

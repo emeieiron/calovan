@@ -20,32 +20,7 @@ struct MarketsView: View {
 
   private var viewModel: MarketsViewModel { sessionHost.unifiedMarketsViewModel }
   private var runtime: IosFlareRuntime { sessionHost.currentRuntime() }
-  @State private var state = MarketsUiState(
-    loading: true,
-    query: "",
-    favoritesOnly: true,
-    selectedInstrument: .perpetuals,
-    availableInstruments: [.perpetuals, .spot],
-    selectedCategory: nil,
-    categories: VenueKt.DefaultPerpCategories,
-    quotes: [],
-    stale: true,
-    error: nil,
-    assets: [:],
-    searching: false,
-    searchResults: MarketSearchResults(perpetuals: [], spot: [], predictions: []),
-    predictions: PredictionCatalogSnapshot(
-      events: [],
-      category: .all,
-      query: "",
-      loading: false,
-      error: nil,
-      stale: true
-    ),
-    pages: [:],
-    pageSequence: [],
-    pageQuotes: [:]
-  )
+  @State private var state = MarketsUiState.companion.Empty
   @State private var prefs: FlarePreferences? = nil
   @State private var selectedPageIndex: Int = 0
   /// The category each mode is narrowed to; a missing entry means All.

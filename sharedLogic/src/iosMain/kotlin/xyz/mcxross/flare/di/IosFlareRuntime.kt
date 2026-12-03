@@ -41,7 +41,6 @@ import xyz.mcxross.flare.data.assetKey
 import xyz.mcxross.flare.design.TransactionExplorer
 import xyz.mcxross.flare.feature.auto.AutoTradingRuntime
 import xyz.mcxross.flare.feature.auto.AutoTradingViewModel
-import xyz.mcxross.flare.feature.markets.MarketsViewModel
 import xyz.mcxross.flare.feature.onboarding.OnboardingViewModel
 import xyz.mcxross.flare.feature.portfolio.PortfolioViewModel
 import xyz.mcxross.flare.feature.predictions.PredictionDetailViewModel
@@ -119,9 +118,6 @@ class IosViewModelOwner internal constructor(private val koin: Koin) {
       )
     return provider[key, klass]
   }
-
-  fun marketsViewModel(): MarketsViewModel =
-    getOrCreate("markets", MarketsViewModel::class) { koin.get() }
 
   fun portfolioViewModel(): PortfolioViewModel =
     getOrCreate("portfolio", PortfolioViewModel::class) { koin.get() }
@@ -346,40 +342,33 @@ class IosFlareRuntime(
       appPreferences.recoverRealAutoTrading()
     }
 
-    if (connectVenueMarketStream) {
-      scope.launch {
-        combine(mutableForeground, mutableNetworkAdopted) { fg, adopted -> fg && adopted }
-          .distinctUntilChanged()
-          // Polling decodes every market's JSON; doing that on the main thread drops frames.
-          .collectLatest { active ->
-            if (active) withContext(Dispatchers.Default) { markets.connectLive() }
-          }
-      }
-    } else {
-      scope.launch {
-        combine(mutableForeground, mutableNetworkAdopted) { fg, adopted -> fg && adopted }
-          .distinctUntilChanged()
-          .collectLatest { active ->
-            if (active && markets.catalog.value.quotes.isEmpty()) {
-              withContext(Dispatchers.Default) {
-                runCatching {
-                  markets.refresh()
-                  val quotes = markets.catalog.value.quotes
-                  if (quotes.isNotEmpty()) {
-                    host.unifiedMarketsRepository.supplementVenueQuotes(venue.descriptor.id, quotes)
-                  }
-                }
+    val activeForeground =
+      combine(mutableForeground, mutableNetworkAdopted) { fg, adopted -> fg && adopted }
+        .distinctUntilChanged()
+
+    scope.launch {
+      // Polling decodes every market's JSON; doing that on the main thread drops frames.
+      activeForeground.collectLatest { active ->
+        if (!active) return@collectLatest
+        if (connectVenueMarketStream) {
+          withContext(Dispatchers.Default) { markets.connectLive() }
+        } else if (markets.catalog.value.quotes.isEmpty()) {
+          withContext(Dispatchers.Default) {
+            runCatching {
+              markets.refresh()
+              val quotes = markets.catalog.value.quotes
+              if (quotes.isNotEmpty()) {
+                host.unifiedMarketsRepository.supplementVenueQuotes(venue.descriptor.id, quotes)
               }
             }
           }
+        }
       }
     }
 
     if (priceAlertMonitor != null) {
       scope.launch {
-        combine(mutableForeground, mutableNetworkAdopted) { fg, adopted -> fg && adopted }
-          .distinctUntilChanged()
-          .collectLatest { active -> if (active) priceAlertMonitor.observe() }
+        activeForeground.collectLatest { active -> if (active) priceAlertMonitor.observe() }
       }
     }
 

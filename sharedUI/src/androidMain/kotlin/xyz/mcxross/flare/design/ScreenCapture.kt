@@ -9,15 +9,19 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheetProperties
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.window.SecureFlagPolicy
+
+/** Whether screens showing secrets keep out of screen capture; design previews turn it off. */
+val LocalProtectSecrets = staticCompositionLocalOf { true }
 
 // How many shown screens want each window kept secure. Two can overlap while one slides over the
 // other, and the first to leave mustn't unprotect the second.
 private val protectedWindows = mutableMapOf<Window, Int>()
 
 @Composable
-actual fun ProtectFromScreenCapture() {
+fun ProtectFromScreenCapture() {
   if (!LocalProtectSecrets.current) return
   val view = LocalView.current
   DisposableEffect(view) {
@@ -42,7 +46,7 @@ actual fun ProtectFromScreenCapture() {
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
-internal actual fun flareSheetProperties(
+internal fun flareSheetProperties(
   dismissible: Boolean,
   secure: Boolean,
 ): ModalBottomSheetProperties =

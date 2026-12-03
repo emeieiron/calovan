@@ -113,7 +113,11 @@ data class OnboardingUiState(
   val failedSiblingVenues: List<String> = emptyList(),
   val busy: Boolean = false,
   val error: String? = null,
-)
+) {
+  companion object {
+    val Empty = OnboardingUiState()
+  }
+}
 
 sealed interface OnboardingIntent {
   data class ChangeReferralCode(val code: String) : OnboardingIntent

@@ -79,9 +79,6 @@ struct FlareRootView: View {
         initialMode: store.shellState.resumedSetupProfileId != nil
           ? OnboardingContractKt.RESUME : nil,
         profileId: store.shellState.resumedSetupProfileId,
-        venueStatus: store.venueSummary(for: store.defaultVenueId)?.setupStatus ?? .notConfigured,
-        hasMultipleVenues: false,
-        onOpenVenueSwitcher: nil,
         onExplore: { store.allowBrowsing() },
         onCompleted: {},
         onBack: nil
@@ -122,7 +119,6 @@ struct FlareRootView: View {
         runtime: store.runtimeFor(venueId: request.venueId),
         initialMode: request.mode,
         profileId: request.profileId,
-        venueStatus: store.venueSummary(for: request.venueId)?.setupStatus ?? .notConfigured,
         onCompleted: { store.dismissAccountSetup() },
         onBack: { store.dismissAccountSetup() }
       )

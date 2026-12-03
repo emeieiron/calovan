@@ -19,24 +19,7 @@ struct UnifiedPortfolioView: View {
   let onOpenTrade: (_ canonicalId: String?, _ venueId: String, _ marketId: String) -> Void
 
   @State private var inlineFlow: PortfolioInlineFlow = .none
-  @State private var state = UnifiedPortfolioUiState(
-    loading: true,
-    walletStage: .noWallet,
-    anyConfiguredVenue: false,
-    pendingBackupVenueId: nil,
-    pendingBackupProfileId: nil,
-    readyVenueCount: 0,
-    totalVenueCount: 0,
-    hasMissingSiblingVenues: false,
-    workingAction: false,
-    actionError: nil,
-    totalEquityUsd: nil,
-    totalUnrealizedPnlUsd: 0,
-    totalAvailableToTradeUsd: 0,
-    venueCards: [],
-    positions: [],
-    spotBalances: []
-  )
+  @State private var state = UnifiedPortfolioUiState.companion.Empty
 
   private var universalHostVenueId: String {
     sessionHost.venueDescriptors.first(where: {

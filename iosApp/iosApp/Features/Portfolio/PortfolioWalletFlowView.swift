@@ -41,122 +41,45 @@ struct PortfolioNoWalletView: View {
   let onCreateWallet: () -> Void
   let onImportWallet: () -> Void
 
-  private var previewVenues: [VenuePortfolioCard] {
-    orderedPortfolioVenueCards(venueCards)
+  private var rows: [WalletIntroVenueRow] {
+    orderedPortfolioVenueCards(venueCards).map { card in
+      WalletIntroVenueRow(
+        id: card.venueId,
+        name: card.displayName,
+        subtitle: card.descriptor.chainSubtitle,
+        trailing: card.statusSummary,
+        accent: venueAccentDot(card.venueId),
+        trailingIsPill: true,
+        trailingAccent: card.venueId.lowercased() == "jupiter"
+      )
+    }
   }
 
   var body: some View {
-    VStack(spacing: 0) {
-      ScrollView(showsIndicators: false) {
-        VStack(alignment: .leading, spacing: 0) {
-          HStack(spacing: 10) {
-            FlareMarkView(barColor: { _ in FlareColors.positive })
-              .frame(width: 22, height: 22)
-            Text("Portfolio")
-              .font(FlareTypography.labelLarge)
-              .foregroundStyle(FlareColors.textSecondary)
-          }
-          .padding(.top, 16)
-
-          HStack(spacing: 6) {
-            Image(systemName: "shield.lefthalf.filled")
-              .font(.system(size: 12, weight: .semibold))
-              .foregroundStyle(FlareColors.positive)
-            Text("SELF-CUSTODY WALLET")
-              .font(FlareTypography.labelSmall)
-              .tracking(0.8)
-              .foregroundStyle(FlareColors.positive)
-          }
-          .padding(.top, 26)
-
-          Text("One wallet.\nEvery venue.")
-            .font(FlareTypography.headlineLarge)
-            .foregroundStyle(FlareColors.textPrimary)
-            .padding(.top, 10)
-
-          Text("Create or import a single recovery phrase to trade across Flare.")
-            .font(FlareTypography.bodyMedium)
-            .foregroundStyle(FlareColors.textSecondary)
-            .padding(.top, 8)
-
-          if !previewVenues.isEmpty {
-            VStack(spacing: 0) {
-              ForEach(Array(previewVenues.enumerated()), id: \.element.venueId) { index, card in
-                if index > 0 {
-                  Divider().overlay(FlareColors.borderSubtle)
-                }
-                HStack(spacing: 10) {
-                  Circle()
-                    .fill(venueAccentDot(card.venueId))
-                    .frame(width: 7, height: 7)
-                  VStack(alignment: .leading, spacing: 1) {
-                    Text(card.displayName)
-                      .font(FlareTypography.labelLarge)
-                      .foregroundStyle(FlareColors.textPrimary)
-                    Text(card.descriptor.chainSubtitle)
-                      .font(FlareTypography.bodySmall)
-                      .foregroundStyle(FlareColors.textTertiary)
-                  }
-                  Spacer()
-                  Text(card.statusSummary)
-                    .font(FlareTypography.labelSmall)
-                    .foregroundStyle(
-                      card.venueId.lowercased() == "jupiter"
-                        ? FlareColors.positive : FlareColors.textSecondary
-                    )
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 4)
-                    .background(
-                      card.venueId.lowercased() == "jupiter"
-                        ? FlareColors.positive.opacity(0.12) : FlareColors.elevated,
-                      in: Capsule()
-                    )
-                }
-                .padding(.vertical, 13)
-              }
-            }
-            .padding(.horizontal, 16)
-            .background(
-              FlareColors.surface,
-              in: RoundedRectangle(cornerRadius: FlareRadius.md, style: .continuous)
-            )
-            .overlay(
-              RoundedRectangle(cornerRadius: FlareRadius.md, style: .continuous)
-                .stroke(FlareColors.borderSubtle, lineWidth: 1)
-            )
-            .padding(.top, 24)
-          }
-
-          HStack(alignment: .top, spacing: 8) {
-            Image(systemName: "lock.fill")
-              .font(.system(size: 12))
-              .foregroundStyle(FlareColors.textTertiary)
-              .padding(.top, 2)
-            Text(
-              "Generated locally on this device. Only you hold your keys — Flare never sees your recovery phrase."
-            )
-            .font(FlareTypography.bodySmall)
-            .foregroundStyle(FlareColors.textTertiary)
-          }
-          .padding(.top, 16)
-          .padding(.bottom, 20)
-        }
-        .padding(.horizontal, 24)
-      }
-
-      VStack(spacing: 10) {
-        FlareButton(text: "Create wallet", action: onCreateWallet)
-        FlareButton(
-          text: "Import recovery phrase or key",
-          action: onImportWallet,
-          style: .outline
-        )
+    WalletIntroSurfaceView(
+      eyebrow: "SELF-CUSTODY WALLET",
+      eyebrowColor: FlareColors.positive,
+      subtitle: "Create or import a single recovery phrase to trade across Flare.",
+      venueRows: rows
+    ) {
+      HStack(spacing: 10) {
+        FlareMarkView(barColor: { _ in FlareColors.positive })
+          .frame(width: 22, height: 22)
+        Text("Portfolio")
+          .font(FlareTypography.labelLarge)
+          .foregroundStyle(FlareColors.textSecondary)
+        Spacer()
       }
       .padding(.horizontal, 24)
-      .padding(.top, 10)
-      .padding(.bottom, 16)
+      .padding(.top, 16)
+    } actions: {
+      FlareButton(text: "Create wallet", action: onCreateWallet)
+      FlareButton(
+        text: "Import recovery phrase or key",
+        action: onImportWallet,
+        style: .outline
+      )
     }
-    .background(FlareColors.canvas.ignoresSafeArea())
   }
 }
 
