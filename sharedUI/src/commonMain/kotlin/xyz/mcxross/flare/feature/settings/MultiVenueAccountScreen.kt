@@ -44,7 +44,7 @@ import xyz.mcxross.flare.di.VenueSummary
 fun MultiVenueAccountScreen(
   summaries: List<VenueSummary>,
   onOpenSettings: () -> Unit,
-  onManageVenue: (venueId: String) -> Unit,
+  onWithdrawVenue: (venueId: String) -> Unit,
   onReceiveVenue: (venueId: String) -> Unit,
   onTopUpTradingAccount: (venueId: String) -> Unit,
   onSetupVenue: (venueId: String) -> Unit,
@@ -82,7 +82,7 @@ fun MultiVenueAccountScreen(
         summary = summary,
         onReceive = { onReceiveVenue(summary.venueId) },
         onTopUp = { onTopUpTradingAccount(summary.venueId) },
-        onManage = { onManageVenue(summary.venueId) },
+        onWithdraw = { onWithdrawVenue(summary.venueId) },
         onSetup = { onSetupVenue(summary.venueId) },
       )
     }
@@ -102,7 +102,7 @@ private fun VenueCustodyCard(
   summary: VenueSummary,
   onReceive: () -> Unit,
   onTopUp: () -> Unit,
-  onManage: () -> Unit,
+  onWithdraw: () -> Unit,
   onSetup: () -> Unit,
 ) {
   val descriptor = summary.descriptor
@@ -227,13 +227,15 @@ private fun VenueCustodyCard(
           }
         }
         Spacer(Modifier.weight(1f))
-        Text(
-          text = "Manage",
-          style = MaterialTheme.typography.labelMedium,
-          color = FlareColors.TextSecondary,
-          modifier =
-            Modifier.clickable(onClick = onManage).padding(horizontal = 6.dp, vertical = 6.dp),
-        )
+        if (descriptor.withdrawal != null) {
+          Text(
+            text = "Withdraw",
+            style = MaterialTheme.typography.labelMedium,
+            color = FlareColors.TextSecondary,
+            modifier =
+              Modifier.clickable(onClick = onWithdraw).padding(horizontal = 6.dp, vertical = 6.dp),
+          )
+        }
       }
     } else {
       FlareButton(

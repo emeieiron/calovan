@@ -20,6 +20,8 @@ final class FlareAppStore {
   var paths: [FlareTab: [FlareRoute]] = [:]
   /// Active full-height security modal for wallet creation, import, or venue activation.
   var presentedAccountSetup: AccountSetupPresentation? = nil
+  /// Active modal sheet for venue-scoped Receive, Funding (deposit/swap), or Withdraw.
+  var presentedVenueSheet: VenueSheetPresentation? = nil
   /// True while Portfolio is driving an inline wallet setup/backup/activation step, so the
   /// floating portal dock steps aside cleanly without overlapping primary buttons or secrets.
   var isPortfolioInlineSetupActive: Bool = false
@@ -234,14 +236,23 @@ final class FlareAppStore {
     navigationPath.append(.position(venueId: venueId, market: market))
   }
 
-  func openVenuePortfolio(venueId: String, openDeposit: Bool = false) {
+  func openReceiveSheet(venueId: String) {
     _ = focusVenue(venueId)
-    navigationPath.append(.venuePortfolio(venueId: venueId, openDeposit: openDeposit))
+    presentedVenueSheet = VenueSheetPresentation(venueId: venueId, kind: .receive)
   }
 
-  func openVenueAccount(venueId: String, receive: Bool = false) {
+  func openFundingSheet(venueId: String) {
     _ = focusVenue(venueId)
-    navigationPath.append(.venueAccount(venueId: venueId, receive: receive))
+    presentedVenueSheet = VenueSheetPresentation(venueId: venueId, kind: .funding)
+  }
+
+  func openWithdrawSheet(venueId: String) {
+    _ = focusVenue(venueId)
+    presentedVenueSheet = VenueSheetPresentation(venueId: venueId, kind: .withdraw)
+  }
+
+  func dismissVenueSheet() {
+    presentedVenueSheet = nil
   }
 
   func openSettings() {
@@ -260,7 +271,7 @@ final class FlareAppStore {
         .venueId
         ?? resolvedVenueSummaries.first(where: { $0.hasWallet })?.venueId
       if let target {
-        openVenueAccount(venueId: target, receive: true)
+        openReceiveSheet(venueId: target)
         return
       }
     }
@@ -269,7 +280,7 @@ final class FlareAppStore {
 
   /// Opens Decibel's (or the target venue's) Main Wallet -> Trading Account funding sheet directly.
   func openTopUpTradingAccount(venueId: String = "decibel") {
-    openVenuePortfolio(venueId: venueId, openDeposit: true)
+    openFundingSheet(venueId: venueId)
   }
 
   func recordTrade(amountUsd: Double) {
@@ -331,9 +342,13 @@ final class FlareAppStore {
         openAccountSetup(venueId: targetVenue, mode: OnboardingContractKt.SETUP)
       }
     case .awaitingFunds:
-      openVenueAccount(venueId: targetVenue, receive: true)
+      openReceiveSheet(venueId: targetVenue)
     case .ready:
-      openVenueAccount(venueId: targetVenue, receive: false)
+      if summary?.descriptor.capabilities.inAppDeposit == true {
+        openFundingSheet(venueId: targetVenue)
+      } else {
+        openReceiveSheet(venueId: targetVenue)
+      }
     }
   }
 
@@ -354,7 +369,7 @@ final class FlareAppStore {
     let targetRuntime = runtimeFor(venueId: targetVenue)
     switch need {
     case .funds:
-      openVenueAccount(venueId: targetVenue, receive: true)
+      openReceiveSheet(venueId: targetVenue)
     case .trading:
       if let profileId = targetRuntime.shellState.value.activeProfileId {
         openAccountSetup(

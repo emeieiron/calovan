@@ -131,6 +131,14 @@ struct FlareRootView: View {
       .presentationCornerRadius(28)
       .presentationBackground(FlareColors.canvas)
     }
+    .sheet(item: $store.presentedVenueSheet) { sheet in
+      VenueSheetHostView(
+        runtime: store.runtimeFor(venueId: sheet.venueId),
+        summary: store.venueSummary(for: sheet.venueId),
+        kind: sheet.kind,
+        onDismiss: { store.dismissVenueSheet() }
+      )
+    }
   }
 
   private func root(_ tab: FlareTab) -> some View {

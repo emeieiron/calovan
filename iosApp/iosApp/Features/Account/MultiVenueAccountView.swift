@@ -9,7 +9,7 @@ struct MultiVenueAccountView: View {
   let sessionHost: IosFlareSessionHost
   let summaries: [VenueSummary]
   let onOpenSettings: () -> Void
-  let onManageVenue: (_ venueId: String) -> Void
+  let onWithdrawVenue: (_ venueId: String) -> Void
   let onReceiveVenue: (_ venueId: String) -> Void
   let onTopUpTradingAccount: (_ venueId: String) -> Void
   let onSetupVenue: (_ venueId: String) -> Void
@@ -166,14 +166,16 @@ struct MultiVenueAccountView: View {
 
           Spacer()
 
-          Button {
-            onManageVenue(summary.venueId)
-          } label: {
-            Text("Manage")
-              .font(FlareTypography.labelMedium)
-              .foregroundStyle(FlareColors.textSecondary)
+          if descriptor.withdrawal != nil {
+            Button {
+              onWithdrawVenue(summary.venueId)
+            } label: {
+              Text("Withdraw")
+                .font(FlareTypography.labelMedium)
+                .foregroundStyle(FlareColors.textSecondary)
+            }
+            .buttonStyle(.flarePress)
           }
-          .buttonStyle(.flarePress)
         }
       } else {
         FlareButton(

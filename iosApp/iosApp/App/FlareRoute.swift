@@ -10,8 +10,6 @@ enum FlareRoute: Hashable {
   case trade(canonicalId: String?, venueId: String, marketAddress: String?, roomId: String?)
   case predictionDetail(eventId: String, marketId: String?)
   case position(venueId: String, market: String)
-  case venuePortfolio(venueId: String, openDeposit: Bool)
-  case venueAccount(venueId: String, receive: Bool)
   case activity
   case account
   case settings
@@ -24,4 +22,16 @@ struct AccountSetupPresentation: Identifiable, Hashable {
   let venueId: String
   let mode: String
   let profileId: String?
+}
+
+enum VenueSheetKind: Hashable {
+  case receive
+  case funding
+  case withdraw
+}
+
+struct VenueSheetPresentation: Identifiable, Hashable {
+  let id = UUID()
+  let venueId: String
+  let kind: VenueSheetKind
 }

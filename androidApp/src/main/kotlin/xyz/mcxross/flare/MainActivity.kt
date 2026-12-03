@@ -110,11 +110,17 @@ fun AppAndroidPreview() {
         )
       }
     }
+  val host =
+    remember(context) {
+      xyz.mcxross.flare.di.FlareAppHost(
+        walletVault = UnavailableWalletVault(),
+        storageProvider = storageProvider,
+        namespaceForVenue = { VenueStorageNamespace.Namespaced(it.descriptor.id) },
+      )
+    }
   App(
+    host = host,
     venues = venues,
     activeVenueId = venues.first().descriptor.id,
-    storageProvider = storageProvider,
-    walletVault = UnavailableWalletVault(),
-    namespaceForVenue = { VenueStorageNamespace.Namespaced(it.descriptor.id) },
   )
 }

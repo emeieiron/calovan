@@ -64,8 +64,8 @@ fun UnifiedPortfolioScreen(
   host: FlareAppHost,
   venues: List<Venue>,
   viewModel: UnifiedPortfolioViewModel,
-  onOpenVenuePortfolio: (venueId: String, openDeposit: Boolean) -> Unit,
-  onOpenVenueAccount: (venueId: String, receive: Boolean) -> Unit,
+  onOpenVenueFunding: (venueId: String) -> Unit,
+  onOpenVenueReceive: (venueId: String) -> Unit,
   onOpenVenueSetup: (venueId: String) -> Unit,
   onOpenPosition: (venueId: String, marketId: String) -> Unit,
   onInlineSetupActiveChange: (Boolean) -> Unit = {},
@@ -193,8 +193,8 @@ fun UnifiedPortfolioScreen(
           PortfolioWalletStage.READY ->
             LivePortfolioContent(
               state = state,
-              onOpenVenuePortfolio = onOpenVenuePortfolio,
-              onOpenVenueAccount = onOpenVenueAccount,
+              onOpenVenueFunding = onOpenVenueFunding,
+              onOpenVenueReceive = onOpenVenueReceive,
               onOpenVenueSetup = onOpenVenueSetup,
               onInlineActivateVenue = { venueId, profileId ->
                 inlineFlow = PortfolioInlineFlow.VenueActivation(venueId, profileId)
@@ -210,8 +210,8 @@ fun UnifiedPortfolioScreen(
 @Composable
 private fun LivePortfolioContent(
   state: UnifiedPortfolioUiState,
-  onOpenVenuePortfolio: (venueId: String, openDeposit: Boolean) -> Unit,
-  onOpenVenueAccount: (venueId: String, receive: Boolean) -> Unit,
+  onOpenVenueFunding: (venueId: String) -> Unit,
+  onOpenVenueReceive: (venueId: String) -> Unit,
   onOpenVenueSetup: (venueId: String) -> Unit,
   onInlineActivateVenue: (venueId: String, profileId: String?) -> Unit,
   onRetryMissingVenues: () -> Unit,
@@ -322,8 +322,8 @@ private fun LivePortfolioContent(
       orderedPortfolioVenueCards(state.venueCards).forEach { card ->
         VenuePortfolioCardView(
           card = card,
-          onOpenPortfolio = { openDeposit -> onOpenVenuePortfolio(card.venueId, openDeposit) },
-          onOpenAccount = { receive -> onOpenVenueAccount(card.venueId, receive) },
+          onOpenFunding = { onOpenVenueFunding(card.venueId) },
+          onOpenReceive = { onOpenVenueReceive(card.venueId) },
           onInlineActivate = { onInlineActivateVenue(card.venueId, card.activeProfileId) },
           onSetup = { onOpenVenueSetup(card.venueId) },
         )
@@ -388,8 +388,8 @@ private fun LivePortfolioContent(
 @Composable
 private fun VenuePortfolioCardView(
   card: VenuePortfolioCard,
-  onOpenPortfolio: (openDeposit: Boolean) -> Unit,
-  onOpenAccount: (receive: Boolean) -> Unit,
+  onOpenFunding: () -> Unit,
+  onOpenReceive: () -> Unit,
   onInlineActivate: () -> Unit,
   onSetup: () -> Unit,
 ) {
@@ -413,7 +413,10 @@ private fun VenuePortfolioCardView(
         .clickable {
           when {
             needsInlineActivation -> onInlineActivate()
-            card.hasWallet -> onOpenPortfolio(false)
+            card.hasWallet &&
+              card.descriptor.capabilities.inAppDeposit &&
+              card.setupStatus == VenueSetupStatus.READY -> onOpenFunding()
+            card.hasWallet -> onOpenReceive()
             else -> onSetup()
           }
         }
@@ -492,9 +495,8 @@ private fun VenuePortfolioCardView(
                   needsInlineActivation -> onInlineActivate()
                   !card.hasWallet -> onSetup()
                   card.descriptor.capabilities.inAppDeposit &&
-                    card.setupStatus == VenueSetupStatus.READY -> onOpenPortfolio(true)
-                  card.setupStatus == VenueSetupStatus.AWAITING_FUNDS -> onOpenAccount(true)
-                  else -> onOpenAccount(false)
+                    card.setupStatus == VenueSetupStatus.READY -> onOpenFunding()
+                  else -> onOpenReceive()
                 }
               }
               .padding(horizontal = 12.dp, vertical = 7.dp),
@@ -510,7 +512,7 @@ private fun VenuePortfolioCardView(
             modifier =
               Modifier.clip(RoundedCornerShape(999.dp))
                 .background(FlareColors.Elevated)
-                .clickable { onOpenAccount(true) }
+                .clickable { onOpenReceive() }
                 .padding(horizontal = 12.dp, vertical = 7.dp),
           ) {
             Text(
@@ -526,7 +528,7 @@ private fun VenuePortfolioCardView(
         modifier =
           Modifier.clip(RoundedCornerShape(999.dp))
             .background(FlareColors.Positive.copy(alpha = 0.14f))
-            .clickable { onOpenAccount(true) }
+            .clickable { onOpenReceive() }
             .padding(horizontal = 12.dp, vertical = 7.dp),
       ) {
         Text("Deposit", style = MaterialTheme.typography.labelMedium, color = FlareColors.Positive)

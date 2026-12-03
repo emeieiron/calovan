@@ -43,7 +43,6 @@ import xyz.mcxross.flare.feature.auto.AutoTradingRuntime
 import xyz.mcxross.flare.feature.auto.AutoTradingViewModel
 import xyz.mcxross.flare.feature.markets.MarketsViewModel
 import xyz.mcxross.flare.feature.onboarding.OnboardingViewModel
-import xyz.mcxross.flare.feature.orders.OrdersViewModel
 import xyz.mcxross.flare.feature.portfolio.PortfolioViewModel
 import xyz.mcxross.flare.feature.predictions.PredictionDetailViewModel
 import xyz.mcxross.flare.feature.settings.JevSettingsViewModel
@@ -126,9 +125,6 @@ class IosViewModelOwner internal constructor(private val koin: Koin) {
 
   fun portfolioViewModel(): PortfolioViewModel =
     getOrCreate("portfolio", PortfolioViewModel::class) { koin.get() }
-
-  fun ordersViewModel(): OrdersViewModel =
-    getOrCreate("orders", OrdersViewModel::class) { koin.get() }
 
   fun tradeViewModel(): TradeViewModel = getOrCreate("trade", TradeViewModel::class) { koin.get() }
 

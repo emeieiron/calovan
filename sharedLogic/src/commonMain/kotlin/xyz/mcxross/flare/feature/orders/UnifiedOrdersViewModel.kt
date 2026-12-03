@@ -34,6 +34,17 @@ import xyz.mcxross.flare.venue.model.FundingPayment
 import xyz.mcxross.flare.venue.model.OpenOrder
 import xyz.mcxross.flare.venue.model.OrderHistoryEntry
 
+enum class OrdersSection(val label: String) {
+  OPEN("Open"),
+  TWAP("TWAP"),
+  ORDERS("Orders"),
+  TRADES("Trades"),
+  RECAPS("Recaps"),
+  FUNDING("Funding"),
+  TRANSFERS("Transfers"),
+  PREDICTIONS("Predictions"),
+}
+
 data class MultiVenueOpenOrder(
   val venueId: String,
   val venueDisplayName: String,

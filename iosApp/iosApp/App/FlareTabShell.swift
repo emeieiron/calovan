@@ -61,12 +61,8 @@ private struct FlareTabRoot: View {
           get: { store.isPortfolioInlineSetupActive },
           set: { store.isPortfolioInlineSetupActive = $0 }
         ),
-        onOpenVenuePortfolio: { venueId, openDeposit in
-          store.openVenuePortfolio(venueId: venueId, openDeposit: openDeposit)
-        },
-        onOpenVenueAccount: { venueId, receive in
-          store.openVenueAccount(venueId: venueId, receive: receive)
-        },
+        onOpenVenueFunding: { venueId in store.openFundingSheet(venueId: venueId) },
+        onOpenVenueReceive: { venueId in store.openReceiveSheet(venueId: venueId) },
         onOpenVenueSetup: { venueId in store.openSetupForVenue(venueId) },
         onOpenWalletSetup: { store.openWalletOnlySetup() },
         onOpenPosition: { venueId, marketId in
@@ -119,34 +115,6 @@ private struct FlareRouteDestination: View {
         onBack: pop,
         onFinishSetup: { store.finishSetup(venueId: venueId, $0) }
       )
-    case .venuePortfolio(let venueId, let openDeposit):
-      VenuePortfolioHostView(
-        runtime: store.runtimeFor(venueId: venueId),
-        initialOpenDeposit: openDeposit,
-        onBack: pop,
-        onOpenSetup: { store.openSetupForVenue(venueId) },
-        onMarketClick: { marketId in
-          store.openCanonicalTrade(canonicalIdOrMarketId: marketId, preferredVenueId: venueId)
-        },
-        onPositionClick: { marketId in store.openPosition(venueId: venueId, market: marketId) },
-        onPredictionClick: { store.openPrediction(eventId: $0, marketId: $1) },
-        onFinishSetup: { store.finishSetup(venueId: venueId, $0) }
-      )
-    case .venueAccount(let venueId, let receive):
-      VenueAccountHostView(
-        runtime: store.runtimeFor(venueId: venueId),
-        initialReceive: receive,
-        onBack: pop,
-        onOpenSettings: { store.openSettings() },
-        onAddWallet: {
-          store.openAccountSetup(venueId: venueId, mode: OnboardingContractKt.SETUP)
-        },
-        onContinueSetup: { profileId in
-          store.openAccountSetup(venueId: venueId, mode: "CONTINUE", profileId: profileId)
-        },
-        onTopUpTradingAccount: { store.openTopUpTradingAccount(venueId: venueId) },
-        onFinishSetup: { store.finishSetup(venueId: venueId, $0) }
-      )
     case .activity:
       VStack(spacing: 0) {
         BackBar(title: "", onBack: pop)
@@ -168,8 +136,8 @@ private struct FlareRouteDestination: View {
           sessionHost: store.sessionHost,
           summaries: store.resolvedVenueSummaries,
           onOpenSettings: { store.openSettings() },
-          onManageVenue: { venueId in store.openVenueAccount(venueId: venueId, receive: false) },
-          onReceiveVenue: { venueId in store.openVenueAccount(venueId: venueId, receive: true) },
+          onWithdrawVenue: { venueId in store.openWithdrawSheet(venueId: venueId) },
+          onReceiveVenue: { venueId in store.openReceiveSheet(venueId: venueId) },
           onTopUpTradingAccount: { venueId in store.openTopUpTradingAccount(venueId: venueId) },
           onSetupVenue: { venueId in
             store.openSetupForVenue(venueId)
@@ -188,107 +156,6 @@ private struct FlareRouteDestination: View {
 
   private func pop() {
     if !store.navigationPath.isEmpty { store.navigationPath.removeLast() }
-  }
-}
-
-private struct VenuePortfolioHostView: View {
-  let runtime: IosFlareRuntime
-  let initialOpenDeposit: Bool
-  let onBack: () -> Void
-  let onOpenSetup: () -> Void
-  let onMarketClick: (String) -> Void
-  let onPositionClick: (String) -> Void
-  let onPredictionClick: (_ eventId: String, _ marketId: String?) -> Void
-  let onFinishSetup: (SetupNeed) -> Void
-
-  @State private var openDeposit: Bool
-
-  init(
-    runtime: IosFlareRuntime,
-    initialOpenDeposit: Bool,
-    onBack: @escaping () -> Void,
-    onOpenSetup: @escaping () -> Void,
-    onMarketClick: @escaping (String) -> Void,
-    onPositionClick: @escaping (String) -> Void,
-    onPredictionClick: @escaping (_ eventId: String, _ marketId: String?) -> Void,
-    onFinishSetup: @escaping (SetupNeed) -> Void
-  ) {
-    self.runtime = runtime
-    self.initialOpenDeposit = initialOpenDeposit
-    self.onBack = onBack
-    self.onOpenSetup = onOpenSetup
-    self.onMarketClick = onMarketClick
-    self.onPositionClick = onPositionClick
-    self.onPredictionClick = onPredictionClick
-    self.onFinishSetup = onFinishSetup
-    _openDeposit = State(initialValue: initialOpenDeposit)
-  }
-
-  var body: some View {
-    VStack(spacing: 0) {
-      BackBar(title: runtime.venue.descriptor.displayName, onBack: onBack)
-      PortfolioView(
-        runtime: runtime,
-        reselectionCount: 0,
-        openDeposit: $openDeposit,
-        onOpenSetup: onOpenSetup,
-        onMarketClick: onMarketClick,
-        onPositionClick: onPositionClick,
-        onPredictionClick: onPredictionClick,
-        onFinishSetup: onFinishSetup
-      )
-    }
-    .background(FlareColors.canvas)
-  }
-}
-
-private struct VenueAccountHostView: View {
-  let runtime: IosFlareRuntime
-  let initialReceive: Bool
-  let onBack: () -> Void
-  let onOpenSettings: () -> Void
-  let onAddWallet: () -> Void
-  let onContinueSetup: (String) -> Void
-  let onTopUpTradingAccount: () -> Void
-  let onFinishSetup: (SetupNeed) -> Void
-
-  @State private var receiveRequested: Bool
-
-  init(
-    runtime: IosFlareRuntime,
-    initialReceive: Bool,
-    onBack: @escaping () -> Void,
-    onOpenSettings: @escaping () -> Void,
-    onAddWallet: @escaping () -> Void,
-    onContinueSetup: @escaping (String) -> Void,
-    onTopUpTradingAccount: @escaping () -> Void,
-    onFinishSetup: @escaping (SetupNeed) -> Void
-  ) {
-    self.runtime = runtime
-    self.initialReceive = initialReceive
-    self.onBack = onBack
-    self.onOpenSettings = onOpenSettings
-    self.onAddWallet = onAddWallet
-    self.onContinueSetup = onContinueSetup
-    self.onTopUpTradingAccount = onTopUpTradingAccount
-    self.onFinishSetup = onFinishSetup
-    _receiveRequested = State(initialValue: initialReceive)
-  }
-
-  var body: some View {
-    VStack(spacing: 0) {
-      BackBar(title: runtime.venue.descriptor.displayName, onBack: onBack)
-      AccountView(
-        runtime: runtime,
-        receiveRequested: $receiveRequested,
-        onOpenSettings: onOpenSettings,
-        onAddWallet: onAddWallet,
-        onContinueSetup: onContinueSetup,
-        onTopUpTradingAccount: onTopUpTradingAccount,
-        onFinishSetup: onFinishSetup
-      )
-    }
-    .background(FlareColors.canvas)
   }
 }
 

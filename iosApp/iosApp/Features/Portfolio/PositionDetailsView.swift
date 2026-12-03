@@ -193,3 +193,65 @@ struct PositionDetailsView: View {
     }
   }
 }
+
+struct ClosePositionSheetView: View {
+  let state: PortfolioUiState
+  let position: Position
+  let chain: VenueChain
+  let onIntent: (PortfolioIntent) -> Void
+  let onDismiss: () -> Void
+  let onClosed: () -> Void
+
+  var body: some View {
+    let symbol =
+      state.marketSymbols[position.marketId]
+      ?? AddressFormatKt.shortAddress(address: position.marketId)
+    let closing = state.closingMarket == position.marketId
+    let size = abs(Double(position.size) ?? 0)
+    let mark = state.markPrices[position.marketId]?.doubleValue
+    let pnl = mark.flatMap { m in (Double(position.size)).map { (m - position.entryPrice) * $0 } }
+    let review = state.closeReview
+    let errorMessage =
+      (closing ? state.actionError : nil) ?? review?.paymentError(feeToken: chain.feeToken)
+    let markText = mark.map { ", about \(MarketsRepositoryKt.formatPrice(value: $0)) each" } ?? ""
+
+    FlareConfirmSheetView(
+      title: "Close this position?",
+      message:
+        "Flare \(position.isLong ? "sells" : "buys back") \(MarketsRepositoryKt.formatQuantity(value: size, decimals: 8)) \(symbol) at the market price\(markText).",
+      confirmLabel: "Close position",
+      confirmStyle: .sell,
+      working: state.busy && closing,
+      error: errorMessage,
+      onConfirm: { onIntent(PortfolioIntentClosePosition(market: position.marketId)) },
+      onDismiss: {
+        onIntent(PortfolioIntentCancelClose.shared)
+        onDismiss()
+      }
+    ) {
+      VStack(spacing: 0) {
+        if let pnl {
+          DetailRow(
+            label: "Estimated P&L", value: MarketsRepositoryKt.formatSignedBalance(value: pnl))
+        }
+        if state.showsNetworkFees || review != nil {
+          DetailRow(
+            label: "Fees",
+            value: review?.feeText(chain: chain) ?? "—",
+            loading: review == nil && state.closeReviewLoading
+          )
+        }
+      }
+      .padding(.top, 8)
+    }
+    .task(id: position.marketId) {
+      onIntent(PortfolioIntentPrepareClose(market: position.marketId))
+    }
+    .onChange(of: state.closedMarket) { _, closed in
+      if closed == position.marketId {
+        onIntent(PortfolioIntentCloseHandled.shared)
+        onClosed()
+      }
+    }
+  }
+}

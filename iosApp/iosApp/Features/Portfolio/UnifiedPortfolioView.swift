@@ -11,8 +11,8 @@ import SwiftUI
 struct UnifiedPortfolioView: View {
   let sessionHost: IosFlareSessionHost
   @Binding var isInlineSetupActive: Bool
-  let onOpenVenuePortfolio: (_ venueId: String, _ openDeposit: Bool) -> Void
-  let onOpenVenueAccount: (_ venueId: String, _ receive: Bool) -> Void
+  let onOpenVenueFunding: (_ venueId: String) -> Void
+  let onOpenVenueReceive: (_ venueId: String) -> Void
   let onOpenVenueSetup: (_ venueId: String) -> Void
   var onOpenWalletSetup: (() -> Void)? = nil
   let onOpenPosition: (_ venueId: String, _ marketId: String) -> Void
@@ -350,7 +350,11 @@ struct UnifiedPortfolioView: View {
             )
           }
         } else if card.hasWallet {
-          onOpenVenuePortfolio(card.venueId, false)
+          if card.descriptor.capabilities.inAppDeposit && card.setupStatus == .ready {
+            onOpenVenueFunding(card.venueId)
+          } else {
+            onOpenVenueReceive(card.venueId)
+          }
         } else {
           onOpenVenueSetup(card.venueId)
         }
@@ -429,11 +433,9 @@ struct UnifiedPortfolioView: View {
             } else if !card.hasWallet {
               onOpenVenueSetup(card.venueId)
             } else if card.descriptor.capabilities.inAppDeposit && card.setupStatus == .ready {
-              onOpenVenuePortfolio(card.venueId, true)
-            } else if card.setupStatus == .awaitingFunds {
-              onOpenVenueAccount(card.venueId, true)
+              onOpenVenueFunding(card.venueId)
             } else {
-              onOpenVenueAccount(card.venueId, false)
+              onOpenVenueReceive(card.venueId)
             }
           } label: {
             Text(hint)
@@ -447,7 +449,7 @@ struct UnifiedPortfolioView: View {
 
           if card.hasWallet && card.setupStatus != .awaitingFunds {
             Button {
-              onOpenVenueAccount(card.venueId, true)
+              onOpenVenueReceive(card.venueId)
             } label: {
               Text("Receive")
                 .font(FlareTypography.labelMedium)
@@ -461,7 +463,7 @@ struct UnifiedPortfolioView: View {
         }
       } else if showReceiveOnly {
         Button {
-          onOpenVenueAccount(card.venueId, true)
+          onOpenVenueReceive(card.venueId)
         } label: {
           Text("Deposit")
             .font(FlareTypography.labelMedium)
