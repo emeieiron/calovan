@@ -77,6 +77,9 @@
                 <data
                     android:host="room"
                     android:scheme="flare-jupiter" />
+                <data
+                    android:host="room"
+                    android:scheme="flare-phoenix" />
             </intent-filter>
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />

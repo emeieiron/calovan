@@ -15,6 +15,7 @@ private func venueAccentDot(_ venueId: String) -> Color {
   case "jupiter": FlareColors.positive
   case "decibel": FlareColors.info
   case "hyperliquid": FlareColors.warning
+  case "phoenix": FlareColors.indicatorOrange
   default: FlareColors.textTertiary
   }
 }
@@ -135,7 +136,7 @@ struct PortfolioBackupPendingView: View {
             Divider().overlay(FlareColors.borderSubtle)
             backupProgressRow(
               title: "Unlock venues",
-              subtitle: "Jupiter, Decibel & Hyperliquid addresses",
+              subtitle: "Jupiter, Phoenix, Decibel & Hyperliquid addresses",
               state: .pending
             )
           }

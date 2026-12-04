@@ -366,8 +366,19 @@ class FlareAppHost(
   private suspend fun collectFallbackVenueSnapshots(): Map<String, List<MarketQuote>> =
     coroutineScope {
       val result = mutableMapOf<String, List<MarketQuote>>()
+      val enabledVenues =
+        runSuspendCatching { appStatePreferences?.values?.first()?.enabledVenueIds }
+          .getOrNull()
+          ?.ifEmpty { xyz.mcxross.flare.store.DEFAULT_ENABLED_VENUE_IDS }
+          ?: xyz.mcxross.flare.store.DEFAULT_ENABLED_VENUE_IDS
+      val edgeHealth = unifiedMarketsRepository.catalog.value.venueHealth
       val deferred = venues.map { venue ->
         async {
+          val id = venue.descriptor.id.lowercase()
+          val health = edgeHealth[id]
+          if (health != null && health.isHealthy && health.marketCount > 0) {
+            return@async null
+          }
           val namespace = namespaceForVenue(venue)
           val cachedContainer = registry.cachedContainerOrNull(namespace)
           val container =
@@ -377,7 +388,11 @@ class FlareAppHost(
                   venuePreferences(venue).values.first()
                 }
                   .getOrNull()
-                if (prefs != null && prefs.profiles.isNotEmpty()) peekContainer(venue) else null
+                if ((prefs != null && prefs.profiles.isNotEmpty()) || id in enabledVenues) {
+                  peekContainer(venue)
+                } else {
+                  null
+                }
               }
           val repo =
             container?.koinApplication?.koin?.getOrNull<MarketsRepository>() ?: return@async null

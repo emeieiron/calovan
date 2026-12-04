@@ -20,6 +20,7 @@
 				<string>flare-decibel</string>
 				<string>flare-hyperliquid</string>
 				<string>flare-jupiter</string>
+				<string>flare-phoenix</string>
 			</array>
 		</dict>
 	</array>
@@ -35,6 +36,12 @@
 	<string>$(FLARE_JUPITER_RPC_URL)</string>
 	<key>FlareJupiterWorkerURL</key>
 	<string>$(FLARE_JUPITER_WORKER_URL)</string>
+	<key>FlarePhoenixApiURL</key>
+	<string>$(FLARE_PHOENIX_API_URL)</string>
+	<key>FlarePhoenixBuilderAddress</key>
+	<string>$(FLARE_PHOENIX_BUILDER_ADDRESS)</string>
+	<key>FlarePhoenixRpcURL</key>
+	<string>$(FLARE_PHOENIX_RPC_URL)</string>
 	<key>FlareRoomsURL</key>
 	<string>$(FLARE_ROOMS_URL)</string>
 	<key>FlareWorkerURL</key>

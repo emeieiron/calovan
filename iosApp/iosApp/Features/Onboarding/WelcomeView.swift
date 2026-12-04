@@ -189,9 +189,10 @@ struct WelcomeView: View {
 
   private var venueRows: [WalletIntroVenueRow] {
     let entries: [(String, String, String, Color)] = [
-      ("decibel", "Decibel", "Aptos · Perps & Spot", FlareColors.positive),
+      ("decibel", "Decibel", "Aptos · Perps & Spot", FlareColors.info),
       ("hyperliquid", "Hyperliquid", "HyperCore · Perps & Spot", FlareColors.indicatorCyan),
-      ("jupiter", "Jupiter", "Solana · Perps & Predictions", FlareColors.indicatorOrange),
+      ("jupiter", "Jupiter", "Solana · Perps & Predictions", FlareColors.positive),
+      ("phoenix", "Phoenix", "Solana · Orderbook Perps", FlareColors.indicatorOrange),
     ]
     return entries.map { id, name, detail, accent in
       WalletIntroVenueRow(
@@ -211,7 +212,7 @@ struct WelcomeView: View {
         ? "SELF-CUSTODY · \(venue.displayName.uppercased())" : "SELF-CUSTODY WALLET",
       eyebrowColor: FlareColors.textTertiary,
       subtitle: isVenueTargeted
-        ? "One recovery phrase unlocks Decibel, Hyperliquid, and Jupiter — starting with \(venue.displayName)."
+        ? "One recovery phrase unlocks Decibel, Hyperliquid, Jupiter, and Phoenix — starting with \(venue.displayName)."
         : "One recovery phrase generated on your device unlocks trading across every venue in Flare.",
       venueRows: venueRows,
       error: error

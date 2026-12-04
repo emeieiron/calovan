@@ -287,6 +287,7 @@ class UnifiedPortfolioViewModel(
               !summary.hasWallet ->
                 when {
                   setup.openTradingAccount -> "Free 1-step setup"
+                  summary.venueId == "phoenix" -> "Activate code or deposit USDC"
                   setup.enableTrading -> "Deposit USDC to activate"
                   else -> "Ready right away"
                 }
@@ -294,8 +295,11 @@ class UnifiedPortfolioViewModel(
               summary.setupStatus == VenueSetupStatus.READY -> "Ready to trade"
               readyToEnable -> "Deposit received · Ready to enable"
               summary.setupStatus == VenueSetupStatus.AWAITING_FUNDS ->
-                if (summary.venueId == "hyperliquid") "Deposit USDC on HyperCore to unlock trading"
-                else "Deposit funds to unlock trading"
+                when (summary.venueId) {
+                  "hyperliquid" -> "Deposit USDC on HyperCore to unlock trading"
+                  "phoenix" -> "Activate code or deposit USDC on Solana"
+                  else -> "Deposit funds to unlock trading"
+                }
               summary.setupStatus == VenueSetupStatus.NEEDS_SETUP ->
                 if (summary.tradingAccountOpened) "Account open · 1 step left"
                 else "1-step setup · Free (gas covered)"
@@ -308,7 +312,11 @@ class UnifiedPortfolioViewModel(
               summary.backupPending -> "Resume backup"
               readyToEnable -> "Enable trading"
               summary.setupStatus == VenueSetupStatus.AWAITING_FUNDS ->
-                if (summary.venueId == "hyperliquid") "Deposit USDC" else "Fund account"
+                when (summary.venueId) {
+                  "hyperliquid" -> "Deposit USDC"
+                  "phoenix" -> "Set up Phoenix"
+                  else -> "Fund account"
+                }
               summary.setupStatus == VenueSetupStatus.NEEDS_SETUP ->
                 if (summary.tradingAccountOpened) "Enable trading"
                 else "Set up ${summary.descriptor.displayName}"
@@ -413,6 +421,7 @@ class UnifiedPortfolioViewModel(
       "jupiter" -> 0
       "decibel" -> 1
       "hyperliquid" -> 2
-      else -> 3
+      "phoenix" -> 3
+      else -> 4
     }
 }

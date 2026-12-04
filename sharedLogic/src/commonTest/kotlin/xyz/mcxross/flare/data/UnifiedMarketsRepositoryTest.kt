@@ -161,6 +161,57 @@ class UnifiedMarketsRepositoryTest {
     }
   }
 
+  @Test
+  fun supplementsEnabledVenueMissingFromEdgeSnapshotAndMigratesCatalogVersion() = runTest {
+    val storage = MemoryPreferences()
+    // Simulate legacy persisted enabled venues before Phoenix existed.
+    storage.updateData { prefs ->
+      prefs.toMutablePreferences().apply {
+        this[androidx.datastore.preferences.core.stringPreferencesKey("enabled_venue_ids")] =
+          "decibel,hyperliquid,jupiter"
+      }
+    }
+    val prefs = AppStatePreferences(storage)
+    assertTrue("phoenix" in prefs.values.first().enabledVenueIds)
+
+    val snapshot = sampleSnapshot(btcPrice = 91_000.0)
+    val encoded = json.encodeToString(UnifiedMarketsSnapshotDto.serializer(), snapshot)
+    val http =
+      HttpClient(
+        MockEngine {
+          respond(
+            encoded,
+            HttpStatusCode.OK,
+            headersOf(HttpHeaders.ContentType, "application/json"),
+          )
+        },
+      )
+    val phoenixBtc = testMarket(symbol = "BTC", id = "BTC-PERP", displayName = "BTC/USD")
+    val repo =
+      UnifiedMarketsRepository(
+        client = UnifiedMarketsClient(http, http, "https://markets.mcxross.xyz"),
+        appStatePreferences = prefs,
+        fallbackVenueSnapshots = {
+          mapOf("phoenix" to listOf(testQuote(phoenixBtc, markPrice = 91_050.0, volume24h = 5e6)))
+        },
+      )
+    try {
+      repo.refresh()
+      val merged = repo.catalog.first { it.marketForVenueListing("phoenix", "BTC-PERP") != null }
+      val canonical = merged.marketByCanonicalId("perp:BTC")!!
+      assertEquals(setOf("hyperliquid", "phoenix"), canonical.venueIds().toSet())
+
+      // Respects user explicitly disabling Phoenix once migrated.
+      prefs.setVenueEnabled("phoenix", enabled = false)
+      assertFalse("phoenix" in prefs.values.first().enabledVenueIds)
+      val withoutPhoenix =
+        repo.catalog.first { it.marketForVenueListing("phoenix", "BTC-PERP") == null }
+      assertNull(withoutPhoenix.marketForVenueListing("phoenix", "BTC-PERP"))
+    } finally {
+      repo.close()
+    }
+  }
+
   private fun sampleSnapshot(btcPrice: Double): UnifiedMarketsSnapshotDto =
     UnifiedMarketsSnapshotDto(
       generatedAtMs = 1_700_000_000_000L,

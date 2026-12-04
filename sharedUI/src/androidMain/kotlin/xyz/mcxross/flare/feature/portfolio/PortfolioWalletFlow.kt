@@ -92,6 +92,7 @@ private fun venueAccentDot(venueId: String): Color =
     "jupiter" -> FlareColors.Positive
     "decibel" -> FlareColors.Info
     "hyperliquid" -> FlareColors.Warning
+    "phoenix" -> FlareColors.IndicatorOrange
     else -> FlareColors.TextTertiary
   }
 
@@ -311,7 +312,7 @@ internal fun PortfolioBackupPendingContent(
         HorizontalDivider(color = FlareColors.BorderSubtle)
         BackupProgressRow(
           title = "Unlock venues",
-          subtitle = "Jupiter, Decibel & Hyperliquid addresses",
+          subtitle = "Jupiter, Phoenix, Decibel & Hyperliquid addresses",
           status = BackupRowStatus.PENDING,
         )
       }

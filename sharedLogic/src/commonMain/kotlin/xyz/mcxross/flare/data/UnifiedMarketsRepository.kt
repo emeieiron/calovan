@@ -124,12 +124,23 @@ class UnifiedMarketsRepository(
           } else {
             statusState.value = statusState.value.copy(loading = false, stale = false, error = null)
           }
-          // Supplement any venue reported unhealthy on the edge worker if local fallback is
-          // available.
+          // Supplement any enabled venue missing from the edge worker (or reported unhealthy)
+          // using local venue adapters so newly added venues like Phoenix appear seamlessly.
           val snapshot = rawSnapshot.value
+          val enabledVenues =
+            runSuspendCatching { appStateFlow.first().enabledVenueIds }
+              .getOrNull()
+              ?.ifEmpty { DEFAULT_ENABLED_VENUE_IDS } ?: DEFAULT_ENABLED_VENUE_IDS
+          val listedVenues =
+            snapshot.markets
+              .asSequence()
+              .flatMap { it.listings.asSequence() }
+              .map { it.venueId.lowercase() }
+              .toSet()
           val needsSupplement =
             snapshot.markets.isEmpty() ||
-              snapshot.venueHealth.values.any { !it.isHealthy && it.marketCount == 0 }
+              snapshot.venueHealth.values.any { !it.isHealthy && it.marketCount == 0 } ||
+              enabledVenues.any { it.lowercase() !in listedVenues }
           if (needsSupplement) {
             pullFallbackVenueSnapshots()
           }

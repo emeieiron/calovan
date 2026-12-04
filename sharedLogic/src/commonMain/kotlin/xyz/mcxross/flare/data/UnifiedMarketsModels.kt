@@ -364,21 +364,24 @@ private fun venuePriorityRank(category: String, kind: MarketKind, venueId: Strin
       "jupiter" -> 0
       "hyperliquid" -> 1
       "decibel" -> 2
-      else -> 3
+      "phoenix" -> 3
+      else -> 4
     }
   }
   if (category == "commodity" || category == "equity") {
     return when (venueId.lowercase()) {
       "decibel" -> 0
       "jupiter" -> 1
-      "hyperliquid" -> 2
-      else -> 3
+      "phoenix" -> 2
+      "hyperliquid" -> 3
+      else -> 4
     }
   }
   return when (venueId.lowercase()) {
     "hyperliquid" -> 0
     "decibel" -> 1
-    "jupiter" -> 2
-    else -> 3
+    "phoenix" -> 2
+    "jupiter" -> 3
+    else -> 4
   }
 }

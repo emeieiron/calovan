@@ -99,7 +99,7 @@ internal fun ImportStep(
     title = if (recoveryPhraseOnly) "Import recovery phrase" else "Import your account",
     subtitle =
       if (recoveryPhraseOnly) {
-        "Enter a 12 or 24-word recovery phrase to unlock Jupiter, Decibel, and Hyperliquid."
+        "Enter a 12 or 24-word recovery phrase to unlock Jupiter, Phoenix, Decibel, and Hyperliquid."
       } else {
         "Enter the recovery phrase or private key of the ${venue.displayName} account you want to use."
       },

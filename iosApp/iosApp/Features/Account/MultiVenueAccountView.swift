@@ -75,7 +75,11 @@ struct MultiVenueAccountView: View {
         }
         return "Ready"
       case .awaitingFunds:
-        return descriptor.id == "hyperliquid" ? "Deposit ≥ $5 USDC to activate" : "Awaiting funds"
+        switch descriptor.id {
+        case "hyperliquid": return "Deposit ≥ $5 USDC to activate"
+        case "phoenix": return "Activate code or deposit USDC"
+        default: return "Awaiting funds"
+        }
       case .needsSetup:
         return descriptor.setup.openTradingAccount
           ? "Smart trading account setup pending" : "Setup pending"

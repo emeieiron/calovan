@@ -155,7 +155,11 @@ private fun TradeVenueOptionCard(
       option.setupStatus == VenueSetupStatus.READY ->
         option.availableToTradeUsd?.let { "${formatBalance(it)} available" } ?: "Ready"
       option.setupStatus == VenueSetupStatus.AWAITING_FUNDS ->
-        if (option.venueId == "hyperliquid") "Deposit USDC to trade" else "Awaiting funds"
+        when (option.venueId) {
+          "hyperliquid" -> "Deposit USDC to trade"
+          "phoenix" -> "Activate code or deposit USDC"
+          else -> "Awaiting funds"
+        }
       option.setupStatus == VenueSetupStatus.NEEDS_SETUP -> "Finish setup"
       else -> "Not set up"
     }

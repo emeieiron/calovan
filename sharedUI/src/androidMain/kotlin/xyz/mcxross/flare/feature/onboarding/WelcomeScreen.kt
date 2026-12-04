@@ -270,11 +270,11 @@ internal fun WelcomeScreen(
   val venueRows =
     remember(isVenueTargeted, venue.id) {
       listOf(
-          Triple("decibel", "Decibel", "Aptos · Perps & Spot") to FlareColors.Positive,
+          Triple("decibel", "Decibel", "Aptos · Perps & Spot") to FlareColors.Info,
           Triple("hyperliquid", "Hyperliquid", "HyperCore · Perps & Spot") to
             FlareColors.IndicatorCyan,
-          Triple("jupiter", "Jupiter", "Solana · Perps & Predictions") to
-            FlareColors.IndicatorOrange,
+          Triple("jupiter", "Jupiter", "Solana · Perps & Predictions") to FlareColors.Positive,
+          Triple("phoenix", "Phoenix", "Solana · Orderbook Perps") to FlareColors.IndicatorOrange,
         )
         .map { (info, accent) ->
           WalletIntroVenueRow(
@@ -296,7 +296,7 @@ internal fun WelcomeScreen(
     eyebrowColor = FlareColors.TextTertiary,
     subtitle =
       if (isVenueTargeted) {
-        "One recovery phrase unlocks Decibel, Hyperliquid, and Jupiter — starting with ${venue.displayName}."
+        "One recovery phrase unlocks Decibel, Hyperliquid, Jupiter, and Phoenix — starting with ${venue.displayName}."
       } else {
         "One recovery phrase generated on your device unlocks trading across every venue in Flare."
       },

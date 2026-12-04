@@ -52,13 +52,20 @@ class AppStatePreferences(private val dataStore: DataStore<Preferences>) {
           preferences[DefaultVenueIdKey]?.takeIf(String::isNotBlank)
             ?: preferences[LegacyActiveVenueIdKey]?.takeIf(String::isNotBlank)
             ?: DEFAULT_VENUE_ID
-        val enabledVenues =
+        val savedEnabled =
           preferences[EnabledVenueIdsKey]
             ?.split(',')
             ?.map { it.trim().lowercase() }
             ?.filter(String::isNotEmpty)
             ?.toSet()
-            ?.takeIf(Set<String>::isNotEmpty) ?: DEFAULT_ENABLED_VENUE_IDS
+            ?.takeIf(Set<String>::isNotEmpty)
+        val catalogVersion = preferences[VenueCatalogVersionKey] ?: 1
+        val enabledVenues =
+          when {
+            savedEnabled == null -> DEFAULT_ENABLED_VENUE_IDS
+            catalogVersion < CURRENT_VENUE_CATALOG_VERSION -> savedEnabled + "phoenix"
+            else -> savedEnabled
+          }
         val favorites =
           if (preferences.contains(FavoriteCanonicalIdsKey)) {
             preferences[FavoriteCanonicalIdsKey]
@@ -92,14 +99,22 @@ class AppStatePreferences(private val dataStore: DataStore<Preferences>) {
       prefs[DefaultVenueIdKey] = clean
       prefs[LegacyActiveVenueIdKey] = clean
       // Selecting a venue as default ensures it is enabled.
-      val current =
+      val saved =
         prefs[EnabledVenueIdsKey]
           ?.split(',')
           ?.map { it.trim().lowercase() }
           ?.filter(String::isNotEmpty)
-          ?.toMutableSet() ?: DEFAULT_ENABLED_VENUE_IDS.toMutableSet()
-      if (current.add(clean)) {
+          ?.toMutableSet()
+      val version = prefs[VenueCatalogVersionKey] ?: 1
+      val current =
+        when {
+          saved == null -> DEFAULT_ENABLED_VENUE_IDS.toMutableSet()
+          version < CURRENT_VENUE_CATALOG_VERSION -> (saved + "phoenix").toMutableSet()
+          else -> saved
+        }
+      if (current.add(clean) || version < CURRENT_VENUE_CATALOG_VERSION) {
         prefs[EnabledVenueIdsKey] = current.sorted().joinToString(",")
+        prefs[VenueCatalogVersionKey] = CURRENT_VENUE_CATALOG_VERSION
       }
     }
   }
@@ -116,12 +131,19 @@ class AppStatePreferences(private val dataStore: DataStore<Preferences>) {
     val clean = venueId.trim().lowercase()
     require(clean.isNotEmpty()) { "Venue id must not be blank" }
     dataStore.edit { prefs ->
-      val current =
+      val saved =
         prefs[EnabledVenueIdsKey]
           ?.split(',')
           ?.map { it.trim().lowercase() }
           ?.filter(String::isNotEmpty)
-          ?.toMutableSet() ?: DEFAULT_ENABLED_VENUE_IDS.toMutableSet()
+          ?.toMutableSet()
+      val version = prefs[VenueCatalogVersionKey] ?: 1
+      val current =
+        when {
+          saved == null -> DEFAULT_ENABLED_VENUE_IDS.toMutableSet()
+          version < CURRENT_VENUE_CATALOG_VERSION -> (saved + "phoenix").toMutableSet()
+          else -> saved
+        }
       if (enabled) {
         current.add(clean)
       } else {
@@ -131,6 +153,7 @@ class AppStatePreferences(private val dataStore: DataStore<Preferences>) {
       if (current.isEmpty()) return@edit
       val sorted = current.sorted()
       prefs[EnabledVenueIdsKey] = sorted.joinToString(",")
+      prefs[VenueCatalogVersionKey] = CURRENT_VENUE_CATALOG_VERSION
       val currentDefault =
         prefs[DefaultVenueIdKey]?.takeIf(String::isNotBlank)
           ?: prefs[LegacyActiveVenueIdKey]?.takeIf(String::isNotBlank)
@@ -211,6 +234,7 @@ class AppStatePreferences(private val dataStore: DataStore<Preferences>) {
     val DefaultVenueIdKey = stringPreferencesKey("default_venue_id")
     val LegacyActiveVenueIdKey = stringPreferencesKey("active_venue_id")
     val EnabledVenueIdsKey = stringPreferencesKey("enabled_venue_ids")
+    val VenueCatalogVersionKey = intPreferencesKey("venue_catalog_version")
     val FavoriteCanonicalIdsKey = stringPreferencesKey("favorite_canonical_ids")
     val GlobalSlippageBpsKey = intPreferencesKey("global_slippage_bps")
     val BrowsingAllowedKey = booleanPreferencesKey("browsing_allowed")
@@ -223,5 +247,6 @@ class AppStatePreferences(private val dataStore: DataStore<Preferences>) {
 
 const val DEFAULT_VENUE_ID = "decibel"
 const val DEFAULT_GLOBAL_SLIPPAGE_BPS = 50
-val DEFAULT_ENABLED_VENUE_IDS: Set<String> = setOf("decibel", "hyperliquid", "jupiter")
+const val CURRENT_VENUE_CATALOG_VERSION = 2
+val DEFAULT_ENABLED_VENUE_IDS: Set<String> = setOf("decibel", "hyperliquid", "jupiter", "phoenix")
 internal const val AppStatePreferencesFileName = "flare_app.preferences_pb"

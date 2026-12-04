@@ -30,6 +30,13 @@ val flareRoomsUrl = providers.gradleProperty("flareRoomsUrl").orElse("https://li
 val flareJupiterRpcUrl = providers.gradleProperty("flareJupiterRpcUrl").orElse("")
 val flareJupiterReferralAccount = providers.gradleProperty("flareJupiterReferralAccount").orElse("")
 
+// Phoenix Perpetuals (Ellipsis Labs on Solana): defaults to Phoenix mainnet API + Flare's Solana
+// RPC proxy; optional direct RPC override and Flight builder authority (empty by default).
+val flarePhoenixApiUrl =
+  providers.gradleProperty("flarePhoenixApiUrl").orElse("https://perp-api.phoenix.trade")
+val flarePhoenixRpcUrl = providers.gradleProperty("flarePhoenixRpcUrl").orElse("")
+val flarePhoenixBuilderAddress = providers.gradleProperty("flarePhoenixBuilderAddress").orElse("")
+
 // A distributable release build is signed with the key CI passes in; without it, release builds
 // stay unsigned for local use. See .github/workflows/release-android.yml.
 val releaseKeystore = providers.gradleProperty("flareKeystoreFile")
@@ -90,6 +97,7 @@ dependencies {
   implementation(project(":venue-decibel"))
   implementation(project(":venue-hyperliquid"))
   implementation(project(":venue-jupiter"))
+  implementation(project(":venue-phoenix"))
 
   implementation(libs.androidx.activity.compose)
   implementation(libs.androidx.core.splashscreen)
@@ -143,6 +151,9 @@ android {
     resValue("string", "flare_jupiter_worker_url", flareJupiterWorkerUrl.get())
     resValue("string", "flare_jupiter_rpc_url", flareJupiterRpcUrl.get())
     resValue("string", "flare_jupiter_referral_account", flareJupiterReferralAccount.get())
+    resValue("string", "flare_phoenix_api_url", flarePhoenixApiUrl.get())
+    resValue("string", "flare_phoenix_rpc_url", flarePhoenixRpcUrl.get())
+    resValue("string", "flare_phoenix_builder_address", flarePhoenixBuilderAddress.get())
 
     if (releaseSigned) {
       check(flareEdgeWorkerUrl.get().startsWith("https://")) {
@@ -156,6 +167,9 @@ android {
       }
       check(flareJupiterWorkerUrl.get().startsWith("https://")) {
         "A signed release needs an HTTPS flareJupiterWorkerUrl, not ${flareJupiterWorkerUrl.get()}"
+      }
+      check(flarePhoenixApiUrl.get().startsWith("https://")) {
+        "A signed release needs an HTTPS flarePhoenixApiUrl, not ${flarePhoenixApiUrl.get()}"
       }
     }
   }

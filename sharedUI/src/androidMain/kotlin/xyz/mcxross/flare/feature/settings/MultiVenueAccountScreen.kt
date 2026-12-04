@@ -117,7 +117,11 @@ private fun VenueCustodyCard(
     when (summary.setupStatus) {
       VenueSetupStatus.READY -> summary.accountValueUsd?.let(::formatBalance) ?: "Ready"
       VenueSetupStatus.AWAITING_FUNDS ->
-        if (descriptor.id == "hyperliquid") "Deposit ≥ $5 USDC to activate" else "Awaiting funds"
+        when (descriptor.id) {
+          "hyperliquid" -> "Deposit ≥ $5 USDC to activate"
+          "phoenix" -> "Activate code or deposit USDC"
+          else -> "Awaiting funds"
+        }
       VenueSetupStatus.NEEDS_SETUP ->
         if (descriptor.setup.openTradingAccount) "Smart account setup pending" else "Setup pending"
       VenueSetupStatus.NOT_CONFIGURED -> "Not set up"

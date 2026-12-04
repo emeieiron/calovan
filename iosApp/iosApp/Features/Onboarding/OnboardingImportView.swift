@@ -89,7 +89,7 @@ struct OnboardingImportStepView: View {
     OnboardingStepLayout(
       title: recoveryPhraseOnly ? "Import recovery phrase" : "Import your account",
       subtitle: recoveryPhraseOnly
-        ? "Enter a 12 or 24-word recovery phrase to unlock Jupiter, Decibel, and Hyperliquid."
+        ? "Enter a 12 or 24-word recovery phrase to unlock Jupiter, Phoenix, Decibel, and Hyperliquid."
         : "Enter the recovery phrase or private key of the \(venue.displayName) account you want to use."
     ) {
       VStack(alignment: .leading, spacing: 10) {

@@ -6,6 +6,7 @@ import xyz.mcxross.flare.venue.decibel.DecibelRuntimeConfig
 import xyz.mcxross.flare.venue.decibel.DecibelVenue
 import xyz.mcxross.flare.venue.hyperliquid.HyperliquidVenue
 import xyz.mcxross.flare.venue.jupiter.JupiterVenue
+import xyz.mcxross.flare.venue.phoenix.PhoenixVenue
 
 /**
  * All exchanges shipped inside the unified Flare Android app. Each venue stays isolated behind its
@@ -27,6 +28,11 @@ object VenueRegistry {
         workerBaseUrl = context.getString(R.string.flare_jupiter_worker_url),
         rpcOverrideUrl = context.getString(R.string.flare_jupiter_rpc_url),
         referralAccount = context.getString(R.string.flare_jupiter_referral_account),
+      ),
+      PhoenixVenue(
+        apiBaseUrl = context.getString(R.string.flare_phoenix_api_url),
+        rpcOverrideUrl = context.getString(R.string.flare_phoenix_rpc_url),
+        builderAddress = context.getString(R.string.flare_phoenix_builder_address),
       ),
     )
 }

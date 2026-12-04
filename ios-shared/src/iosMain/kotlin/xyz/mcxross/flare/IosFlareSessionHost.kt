@@ -51,6 +51,7 @@ import xyz.mcxross.flare.venue.decibel.DecibelRuntimeConfig
 import xyz.mcxross.flare.venue.decibel.DecibelVenue
 import xyz.mcxross.flare.venue.hyperliquid.HyperliquidVenue
 import xyz.mcxross.flare.venue.jupiter.JupiterVenue
+import xyz.mcxross.flare.venue.phoenix.PhoenixVenue
 
 private data class IosFlareConfig(
   val edgeWorkerUrl: String,
@@ -60,6 +61,9 @@ private data class IosFlareConfig(
   val jupiterWorkerUrl: String,
   val jupiterRpcUrl: String,
   val jupiterReferralAccount: String,
+  val phoenixApiUrl: String,
+  val phoenixRpcUrl: String,
+  val phoenixBuilderAddress: String,
   val roomsUrl: String,
 )
 
@@ -382,6 +386,10 @@ fun createIosFlareSessionHost(infoPlist: Map<String, String>): IosFlareSessionHo
     infoPlist["FlareJupiterWorkerURL"]?.takeIf { it.isNotBlank() } ?: "https://jupiter.mcxross.xyz"
   val jupiterRpcUrl = infoPlist["FlareJupiterRpcURL"].orEmpty()
   val jupiterReferral = infoPlist["FlareJupiterReferralAccount"].orEmpty()
+  val phoenixApiUrl =
+    infoPlist["FlarePhoenixApiURL"]?.takeIf { it.isNotBlank() } ?: "https://perp-api.phoenix.trade"
+  val phoenixRpcUrl = infoPlist["FlarePhoenixRpcURL"].orEmpty()
+  val phoenixBuilderAddress = infoPlist["FlarePhoenixBuilderAddress"].orEmpty()
   val roomsUrl =
     infoPlist["FlareRoomsURL"]?.takeIf { it.isNotBlank() }
       ?: FlareRuntimeConfig.DEFAULT_ROOM_BASE_URL
@@ -395,6 +403,9 @@ fun createIosFlareSessionHost(infoPlist: Map<String, String>): IosFlareSessionHo
       jupiterWorkerUrl = jupiterWorkerUrl,
       jupiterRpcUrl = jupiterRpcUrl,
       jupiterReferralAccount = jupiterReferral,
+      phoenixApiUrl = phoenixApiUrl,
+      phoenixRpcUrl = phoenixRpcUrl,
+      phoenixBuilderAddress = phoenixBuilderAddress,
       roomsUrl = roomsUrl,
     )
   val existing = activeSessionHost
@@ -416,6 +427,11 @@ fun createIosFlareSessionHost(infoPlist: Map<String, String>): IosFlareSessionHo
         workerBaseUrl = jupiterWorkerUrl,
         rpcOverrideUrl = jupiterRpcUrl,
         referralAccount = jupiterReferral,
+      ),
+      PhoenixVenue(
+        apiBaseUrl = phoenixApiUrl,
+        rpcOverrideUrl = phoenixRpcUrl,
+        builderAddress = phoenixBuilderAddress,
       ),
     )
   val appStatePreferences = AppStatePreferences(iosAppPreferencesDataStore())

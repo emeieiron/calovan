@@ -19,6 +19,9 @@ FLARE_HYPERLIQUID_BUILDER_ADDRESS=
 FLARE_JUPITER_WORKER_URL=https:/$()/jupiter.mcxross.xyz
 FLARE_JUPITER_RPC_URL=
 FLARE_JUPITER_REFERRAL_ACCOUNT=
+FLARE_PHOENIX_API_URL=https:/$()/perp-api.phoenix.trade
+FLARE_PHOENIX_RPC_URL=
+FLARE_PHOENIX_BUILDER_ADDRESS=
 
 INFOPLIST_KEY_NSFaceIDUsageDescription=Flare uses Face ID to unlock wallet signing keys.
 CODE_SIGN_ENTITLEMENTS=Configuration/Flare.entitlements

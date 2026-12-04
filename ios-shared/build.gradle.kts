@@ -1,5 +1,6 @@
 // Unified iOS Kotlin framework for Flare. Links and exports :sharedLogic along with all venue
-// modules (:venue-decibel, :venue-hyperliquid, :venue-jupiter) into one `SharedLogic` framework.
+// modules (:venue-decibel, :venue-hyperliquid, :venue-jupiter, :venue-phoenix) into one
+// `SharedLogic` framework.
 // Xcode runs :ios-shared:embedAndSignAppleFrameworkForXcode.
 plugins {
   alias(libs.plugins.kotlinMultiplatform)
@@ -20,6 +21,7 @@ kotlin {
         export(project(":venue-decibel"))
         export(project(":venue-hyperliquid"))
         export(project(":venue-jupiter"))
+        export(project(":venue-phoenix"))
       }
     }
 
@@ -29,6 +31,7 @@ kotlin {
       api(project(":venue-decibel"))
       api(project(":venue-hyperliquid"))
       api(project(":venue-jupiter"))
+      api(project(":venue-phoenix"))
     }
   }
 }

@@ -125,7 +125,11 @@ struct TradeVenuePickerSheet: View {
         }
         return "Ready"
       case .awaitingFunds:
-        return option.venueId == "hyperliquid" ? "Deposit USDC to trade" : "Awaiting funds"
+        switch option.venueId {
+        case "hyperliquid": return "Deposit USDC to trade"
+        case "phoenix": return "Activate code or deposit USDC"
+        default: return "Awaiting funds"
+        }
       case .needsSetup:
         return "Finish setup"
       case .notConfigured:
