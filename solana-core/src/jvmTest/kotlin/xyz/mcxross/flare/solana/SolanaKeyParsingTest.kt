@@ -1,4 +1,4 @@
-package xyz.mcxross.flare.jupiter.solana
+package xyz.mcxross.flare.solana
 
 import kotlin.test.Test
 import kotlin.test.assertEquals

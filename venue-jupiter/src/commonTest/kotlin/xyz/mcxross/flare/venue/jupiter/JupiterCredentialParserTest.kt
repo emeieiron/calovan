@@ -5,7 +5,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import xyz.mcxross.flare.data.CredentialFormat
-import xyz.mcxross.flare.jupiter.solana.SolanaProgramIds
+import xyz.mcxross.flare.solana.SolanaProgramIds
 
 class JupiterCredentialParserTest {
   @Test

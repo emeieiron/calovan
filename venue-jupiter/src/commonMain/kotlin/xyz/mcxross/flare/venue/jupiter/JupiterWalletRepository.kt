@@ -3,14 +3,14 @@ package xyz.mcxross.flare.venue.jupiter
 import kotlinx.coroutines.flow.first
 import xyz.mcxross.flare.data.OwnerBackup
 import xyz.mcxross.flare.data.VaultWalletRepository
-import xyz.mcxross.flare.jupiter.solana.FastKryptoSolanaSigner
-import xyz.mcxross.flare.jupiter.solana.SolanaAddress
-import xyz.mcxross.flare.jupiter.solana.SolanaKeys
-import xyz.mcxross.flare.jupiter.solana.SolanaSigner
 import xyz.mcxross.flare.security.ForegroundWalletVault
 import xyz.mcxross.flare.security.VaultPrompt
 import xyz.mcxross.flare.security.VenueWalletVault
 import xyz.mcxross.flare.security.WalletSecretSlot
+import xyz.mcxross.flare.solana.FastKryptoSolanaSigner
+import xyz.mcxross.flare.solana.SolanaAddress
+import xyz.mcxross.flare.solana.SolanaKeys
+import xyz.mcxross.flare.solana.SolanaSigner
 import xyz.mcxross.flare.store.AppPreferences
 
 /**

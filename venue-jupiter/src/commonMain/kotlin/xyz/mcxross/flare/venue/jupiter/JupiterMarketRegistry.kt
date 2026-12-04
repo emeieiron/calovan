@@ -2,7 +2,7 @@ package xyz.mcxross.flare.venue.jupiter
 
 import kotlinx.coroutines.flow.MutableStateFlow
 import xyz.mcxross.flare.jupiter.model.GumPerpsMarketDto
-import xyz.mcxross.flare.jupiter.solana.SolanaProgramIds
+import xyz.mcxross.flare.solana.SolanaProgramIds
 import xyz.mcxross.flare.venue.model.ChartTimeframe
 import xyz.mcxross.flare.venue.model.Market
 import xyz.mcxross.flare.venue.model.MarketKind

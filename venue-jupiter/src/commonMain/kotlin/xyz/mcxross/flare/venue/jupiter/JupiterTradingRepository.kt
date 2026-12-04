@@ -16,6 +16,7 @@ import xyz.mcxross.flare.data.PendingTransaction
 import xyz.mcxross.flare.data.ReconciliationResult
 import xyz.mcxross.flare.data.TradingRepository
 import xyz.mcxross.flare.jupiter.JupiterClient
+import xyz.mcxross.flare.jupiter.JupiterProgramIds
 import xyz.mcxross.flare.jupiter.model.GumCancelQuoteRequest
 import xyz.mcxross.flare.jupiter.model.GumLeverageQuoteRequest
 import xyz.mcxross.flare.jupiter.model.GumOrderQuoteRequest
@@ -33,10 +34,11 @@ import xyz.mcxross.flare.jupiter.model.SwapExecuteRequest
 import xyz.mcxross.flare.jupiter.model.TriggerOrderCancelRequest
 import xyz.mcxross.flare.jupiter.model.TriggerOrderCreateRequest
 import xyz.mcxross.flare.jupiter.model.TriggerOrderParams
-import xyz.mcxross.flare.jupiter.solana.SolanaAddress
-import xyz.mcxross.flare.jupiter.solana.SolanaProgramIds
-import xyz.mcxross.flare.jupiter.solana.SolanaTransactionCodec
 import xyz.mcxross.flare.security.VaultPrompt
+import xyz.mcxross.flare.solana.SolanaAddress
+import xyz.mcxross.flare.solana.SolanaProgramIds
+import xyz.mcxross.flare.solana.SolanaTransactionCodec
+import xyz.mcxross.flare.solana.userFacingSolanaError
 import xyz.mcxross.flare.store.AppPreferences
 import xyz.mcxross.flare.store.PendingTransactionEntity
 import xyz.mcxross.flare.store.TransactionJournalDao
@@ -450,7 +452,7 @@ internal class JupiterTradingRepository(
       executor.inspectSimulateSignAndSend(
         txBase64 = txBase64,
         expectedSigner = owner,
-        allowedProgramIds = SolanaProgramIds.JUPITER_PERPS_PROGRAMS,
+        allowedProgramIds = JupiterProgramIds.JUPITER_PERPS_PROGRAMS,
         prompt = prompt,
         allowAlternativeFeePayer = needsKeeper,
         customSubmit =
@@ -515,7 +517,7 @@ internal class JupiterTradingRepository(
         executor.inspectSimulateSignAndSend(
           txBase64 = created.transaction,
           expectedSigner = owner,
-          allowedProgramIds = SolanaProgramIds.JUPITER_SPOT_PROGRAMS,
+          allowedProgramIds = JupiterProgramIds.JUPITER_SPOT_PROGRAMS,
           prompt = prompt,
         )
       recordJournal(executed.signature, "SPOT_LIMIT_ORDER", "confirmed")
@@ -555,7 +557,7 @@ internal class JupiterTradingRepository(
       executor.inspectSimulateSignAndSend(
         txBase64 = unsigned,
         expectedSigner = owner,
-        allowedProgramIds = SolanaProgramIds.JUPITER_SPOT_PROGRAMS,
+        allowedProgramIds = JupiterProgramIds.JUPITER_SPOT_PROGRAMS,
         prompt = prompt,
         allowAlternativeFeePayer = swapOrder.gasless,
         customSubmit = { signed ->
@@ -693,7 +695,7 @@ internal class JupiterTradingRepository(
           .inspectSimulateSignAndSend(
             txBase64 = resp.transaction,
             expectedSigner = owner,
-            allowedProgramIds = SolanaProgramIds.JUPITER_SPOT_PROGRAMS,
+            allowedProgramIds = JupiterProgramIds.JUPITER_SPOT_PROGRAMS,
             prompt = prompt,
           )
           .signature

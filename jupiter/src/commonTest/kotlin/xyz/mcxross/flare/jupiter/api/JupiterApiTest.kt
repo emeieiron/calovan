@@ -21,7 +21,7 @@ import xyz.mcxross.flare.jupiter.model.PerpsCreateTpslRequest
 import xyz.mcxross.flare.jupiter.model.PerpsExecuteTransactionRequest
 import xyz.mcxross.flare.jupiter.model.PerpsTpslItem
 import xyz.mcxross.flare.jupiter.model.PredictionCreateOrderRequest
-import xyz.mcxross.flare.jupiter.solana.SolanaProgramIds
+import xyz.mcxross.flare.solana.SolanaProgramIds
 
 class JupiterApiTest {
   @Test

@@ -12,6 +12,7 @@ import xyz.mcxross.flare.data.PredictionAccountSnapshot
 import xyz.mcxross.flare.data.PredictionCatalogSnapshot
 import xyz.mcxross.flare.data.PredictionsRepository
 import xyz.mcxross.flare.jupiter.JupiterClient
+import xyz.mcxross.flare.jupiter.JupiterProgramIds
 import xyz.mcxross.flare.jupiter.model.PredictionClosePositionRequest
 import xyz.mcxross.flare.jupiter.model.PredictionCreateOrderRequest
 import xyz.mcxross.flare.jupiter.model.PredictionEventDto
@@ -20,9 +21,9 @@ import xyz.mcxross.flare.jupiter.model.PredictionHistoryEventDto
 import xyz.mcxross.flare.jupiter.model.PredictionMarketDto
 import xyz.mcxross.flare.jupiter.model.PredictionOrderbookDto
 import xyz.mcxross.flare.jupiter.model.PredictionPositionDto
-import xyz.mcxross.flare.jupiter.solana.SolanaAddress
-import xyz.mcxross.flare.jupiter.solana.SolanaProgramIds
 import xyz.mcxross.flare.security.VaultPrompt
+import xyz.mcxross.flare.solana.SolanaAddress
+import xyz.mcxross.flare.solana.SolanaProgramIds
 import xyz.mcxross.flare.store.AppPreferences
 import xyz.mcxross.flare.store.PredictionFeedDao
 import xyz.mcxross.flare.store.PredictionFeedEntity
@@ -202,7 +203,7 @@ internal class JupiterPredictionsRepository(
       executor.inspectSimulateSignAndSend(
         txBase64 = unsignedTx,
         expectedSigner = owner,
-        allowedProgramIds = SolanaProgramIds.JUPITER_SPOT_PROGRAMS,
+        allowedProgramIds = JupiterProgramIds.JUPITER_SPOT_PROGRAMS,
         prompt = prompt,
         allowUnknownJupiterPrograms = true,
         maxSolLamportsDrop = MAX_PREDICTION_SOL_OUTFLOW_LAMPORTS,
@@ -253,7 +254,7 @@ internal class JupiterPredictionsRepository(
       executor.inspectSimulateSignAndSend(
         txBase64 = unsignedTx,
         expectedSigner = owner,
-        allowedProgramIds = SolanaProgramIds.JUPITER_SPOT_PROGRAMS,
+        allowedProgramIds = JupiterProgramIds.JUPITER_SPOT_PROGRAMS,
         prompt = prompt,
         allowUnknownJupiterPrograms = true,
         maxSolLamportsDrop = MAX_PREDICTION_SOL_OUTFLOW_LAMPORTS,
@@ -287,7 +288,7 @@ internal class JupiterPredictionsRepository(
       executor.inspectSimulateSignAndSend(
         txBase64 = response.transaction,
         expectedSigner = owner,
-        allowedProgramIds = SolanaProgramIds.JUPITER_SPOT_PROGRAMS,
+        allowedProgramIds = JupiterProgramIds.JUPITER_SPOT_PROGRAMS,
         prompt = prompt,
         allowUnknownJupiterPrograms = true,
         maxSolLamportsDrop = MAX_PREDICTION_SOL_OUTFLOW_LAMPORTS,

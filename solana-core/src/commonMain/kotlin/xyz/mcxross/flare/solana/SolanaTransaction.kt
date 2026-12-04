@@ -1,4 +1,4 @@
-package xyz.mcxross.flare.jupiter.solana
+package xyz.mcxross.flare.solana
 
 import com.solana.programs.AssociatedTokenProgram
 import com.solana.programs.ComputeBudgetProgram
@@ -9,6 +9,7 @@ import com.solana.publickey.SolanaPublicKey
 import com.solana.transaction.AddressTableLookup
 import com.solana.transaction.Message
 import com.solana.transaction.Transaction
+import com.solana.transaction.TransactionInstruction
 import com.solana.transaction.V0Message
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
@@ -22,13 +23,8 @@ object SolanaProgramIds {
   const val MEMO: String = "MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr"
   const val MEMO_V1: String = "Memo1UhkJRfHyvLMcVucJwxXeuD728EqVDDwQDxFMNo"
 
-  const val JUPITER_SWAP_V6: String = "JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4"
-  const val JUPITER_PERPS: String = "PERPHjGBqRHArX4DySjwM6UJHiR3sWAatqfdBS2qQJu"
-  const val JUPITER_TRIGGER_V2: String = "j1o2qRpjcyUwEvwtcfhEQefh773ZgjxcVRry7LDqg5X"
-
   const val SOL_MINT: String = "So11111111111111111111111111111111111111112"
   const val USDC_MINT: String = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"
-  const val JUP_USD_MINT: String = "JuprjznTrTSp2UFa3ZBUFgwdAmtZCq4MQCwysN55USD"
 
   val CORE_PROGRAMS: Set<String> =
     setOf(
@@ -40,11 +36,6 @@ object SolanaProgramIds {
       MEMO,
       MEMO_V1,
     )
-
-  val JUPITER_SPOT_PROGRAMS: Set<String> =
-    CORE_PROGRAMS + setOf(JUPITER_SWAP_V6, JUPITER_TRIGGER_V2)
-
-  val JUPITER_PERPS_PROGRAMS: Set<String> = CORE_PROGRAMS + setOf(JUPITER_PERPS, JUPITER_SWAP_V6)
 }
 
 class SolanaInspectionException(override val message: String) : Exception(message)
@@ -57,7 +48,7 @@ data class TxInspectionPolicy(
   val expectedSigner: SolanaAddress,
   val allowedProgramIds: Set<String>,
   val allowAlternativeFeePayer: Boolean = false,
-  val allowUnknownJupiterPrograms: Boolean = false,
+  val allowUnknownPrograms: Boolean = false,
   val allowAddressTableLookups: Boolean = true,
   val maxSystemTransferLamports: Long? = null,
 )
@@ -198,6 +189,54 @@ object SolanaTransactionCodec {
     return signPreservingCoSigners(unsigned, signer)
   }
 
+  /** Builds and signs a legacy Solana transaction from arbitrary [instructions]. */
+  fun buildAndSignInstructions(
+    signer: SolanaSigner,
+    instructions: List<TransactionInstruction>,
+    recentBlockhash: String,
+    priorityMicroLamports: Long? = null,
+    computeUnitLimit: Int? = null,
+  ): Transaction {
+    require(instructions.isNotEmpty()) { "Transaction must include at least one instruction" }
+    val builder = Message.Builder()
+    if (computeUnitLimit != null && computeUnitLimit > 0) {
+      builder.addInstruction(ComputeBudgetProgram.setComputeUnitLimit(computeUnitLimit.toUInt()))
+    }
+    if (priorityMicroLamports != null && priorityMicroLamports > 0L) {
+      builder.addInstruction(
+        ComputeBudgetProgram.setComputeUnitPrice(priorityMicroLamports.toULong()),
+      )
+    }
+    instructions.forEach(builder::addInstruction)
+    builder.setRecentBlockhash(recentBlockhash)
+    val unsigned = Transaction(builder.build())
+    return signPreservingCoSigners(unsigned, signer)
+  }
+
+  /** Derives a canonical Solana Program Derived Address (PDA) for [seeds] under [programId]. */
+  suspend fun findProgramAddress(
+    seeds: List<ByteArray>,
+    programId: SolanaAddress,
+  ): SolanaAddress {
+    val result =
+      ProgramDerivedAddress.find(
+        seeds = seeds,
+        programId = SolanaPublicKey(programId.toByteArray()),
+      )
+    return SolanaAddress.fromBytes(result.getOrThrow().bytes)
+  }
+
+  /** Derives the canonical Associated Token Account (ATA) for [owner] and [mint]. */
+  suspend fun findAssociatedTokenAddress(
+    owner: SolanaAddress,
+    mint: SolanaAddress,
+    tokenProgramId: SolanaAddress = SolanaAddress.parse(SolanaProgramIds.SPL_TOKEN),
+  ): SolanaAddress =
+    findProgramAddress(
+      seeds = listOf(owner.toByteArray(), tokenProgramId.toByteArray(), mint.toByteArray()),
+      programId = SolanaAddress.parse(SolanaProgramIds.ASSOCIATED_TOKEN),
+    )
+
   private suspend fun findAssociatedTokenAddress(
     owner: SolanaPublicKey,
     mint: SolanaPublicKey,
@@ -284,7 +323,7 @@ object SolanaTransactionInspector {
       val programId = SolanaAddress.fromBytes(accounts[progIdx].bytes)
       invokedPrograms += programId
 
-      if (!policy.allowUnknownJupiterPrograms && programId.base58 !in policy.allowedProgramIds) {
+      if (!policy.allowUnknownPrograms && programId.base58 !in policy.allowedProgramIds) {
         throw SolanaInspectionException(
           "Disallowed Solana program ${programId.shortLabel()} in transaction",
         )

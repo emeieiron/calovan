@@ -37,11 +37,12 @@ import xyz.mcxross.flare.jupiter.model.PerpsTpslPositionRequestDto
 import xyz.mcxross.flare.jupiter.model.PerpsTradeDto
 import xyz.mcxross.flare.jupiter.model.PriceV3Entry
 import xyz.mcxross.flare.jupiter.model.TriggerOrderRecord
-import xyz.mcxross.flare.jupiter.solana.SolanaAddress
-import xyz.mcxross.flare.jupiter.solana.SolanaProgramIds
-import xyz.mcxross.flare.jupiter.solana.SolanaTransactionCodec
-import xyz.mcxross.flare.jupiter.solana.SplTokenAccount
 import xyz.mcxross.flare.security.VaultPrompt
+import xyz.mcxross.flare.solana.SolanaAddress
+import xyz.mcxross.flare.solana.SolanaProgramIds
+import xyz.mcxross.flare.solana.SolanaTransactionCodec
+import xyz.mcxross.flare.solana.SplTokenAccount
+import xyz.mcxross.flare.solana.userFacingSolanaError
 import xyz.mcxross.flare.store.AppPreferences
 import xyz.mcxross.flare.venue.model.AccountOverview
 import xyz.mcxross.flare.venue.model.ActionState

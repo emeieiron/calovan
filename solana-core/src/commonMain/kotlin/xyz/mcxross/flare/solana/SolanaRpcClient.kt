@@ -1,4 +1,4 @@
-package xyz.mcxross.flare.jupiter.solana
+package xyz.mcxross.flare.solana
 
 import io.ktor.client.HttpClient
 import io.ktor.client.request.post
@@ -56,6 +56,14 @@ data class SplTokenAccount(
   val decimals: Int,
   val uiAmountString: String,
   val programId: String,
+)
+
+@Serializable
+data class SolanaAccountInfo(
+  val lamports: Long,
+  val owner: String,
+  val dataBase64: String,
+  val executable: Boolean = false,
 )
 
 @Serializable
@@ -133,6 +141,47 @@ class SolanaRpcClient(
       )
     return result.jsonObject["value"]?.jsonPrimitive?.longOrNull
       ?: throw SolanaRpcException(-1, "Malformed getBalance response", retryable = false)
+  }
+
+  suspend fun getAccountInfo(
+    address: SolanaAddress,
+    commitment: String = "confirmed",
+  ): SolanaAccountInfo? {
+    val result =
+      callRead(
+        method = "getAccountInfo",
+        params =
+          buildJsonArray {
+            add(JsonPrimitive(address.base58))
+            add(
+              buildJsonObject {
+                put("encoding", "base64")
+                put("commitment", commitment)
+              },
+            )
+          },
+      )
+    val value = result.jsonObject["value"] ?: return null
+    if (value is JsonNull) return null
+    val obj = value.jsonObject
+    val lamports = obj["lamports"]?.jsonPrimitive?.longOrNull ?: 0L
+    val owner = obj["owner"]?.jsonPrimitive?.contentOrNull ?: ""
+    val dataBase64 =
+      obj["data"]?.let { d ->
+        when (d) {
+          is JsonArray -> d.firstOrNull()?.jsonPrimitive?.contentOrNull
+          is JsonPrimitive -> d.contentOrNull
+          else -> null
+        }
+      } ?: ""
+    val executable =
+      obj["executable"]?.jsonPrimitive?.contentOrNull?.toBooleanStrictOrNull() ?: false
+    return SolanaAccountInfo(
+      lamports = lamports,
+      owner = owner,
+      dataBase64 = dataBase64,
+      executable = executable,
+    )
   }
 
   suspend fun getLatestBlockhash(commitment: String = "confirmed"): SolanaBlockhash {

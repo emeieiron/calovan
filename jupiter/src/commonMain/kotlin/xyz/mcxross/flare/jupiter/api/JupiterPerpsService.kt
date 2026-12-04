@@ -17,7 +17,7 @@ import xyz.mcxross.flare.jupiter.model.PerpsTradesResponse
 import xyz.mcxross.flare.jupiter.model.PerpsTransactionResponse
 import xyz.mcxross.flare.jupiter.model.PerpsUpdateLimitOrderRequest
 import xyz.mcxross.flare.jupiter.model.PerpsUpdateTpslRequest
-import xyz.mcxross.flare.jupiter.solana.SolanaProgramIds
+import xyz.mcxross.flare.solana.SolanaProgramIds
 
 /** Jupiter Perpetuals API service routed through the Flare Worker `/perps/v1` proxy. */
 class JupiterPerpsService internal constructor(private val api: JupiterApi) {

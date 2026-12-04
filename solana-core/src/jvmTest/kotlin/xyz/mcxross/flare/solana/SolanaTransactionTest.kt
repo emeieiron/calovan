@@ -1,4 +1,4 @@
-package xyz.mcxross.flare.jupiter.solana
+package xyz.mcxross.flare.solana
 
 import com.solana.publickey.SolanaPublicKey
 import com.solana.transaction.AccountMeta
@@ -106,7 +106,7 @@ class SolanaTransactionTest {
           tx,
           TxInspectionPolicy(
             expectedSigner = userAddr,
-            allowedProgramIds = SolanaProgramIds.JUPITER_SPOT_PROGRAMS,
+            allowedProgramIds = SolanaProgramIds.CORE_PROGRAMS,
           ),
         )
       }
@@ -117,8 +117,8 @@ class SolanaTransactionTest {
   fun preservesCoSignerSignatureAndSupportsVersionedV0Messages() {
     val (userAddr, userSecret) = SolanaKeys.generateKeypairBase58()
     val (keeperAddr, keeperSecret) = SolanaKeys.generateKeypairBase58()
+    val (customProgram, _) = SolanaKeys.generateKeypairBase58()
     val altAddr = SolanaAddress.parse(SolanaProgramIds.USDC_MINT)
-    val jupProgram = SolanaAddress.parse(SolanaProgramIds.JUPITER_SWAP_V6)
 
     val v0Message =
       V0Message(
@@ -130,7 +130,7 @@ class SolanaTransactionTest {
           listOf(
             SolanaPublicKey(keeperAddr.toByteArray()),
             SolanaPublicKey(userAddr.toByteArray()),
-            SolanaPublicKey(jupProgram.toByteArray()),
+            SolanaPublicKey(customProgram.toByteArray()),
           ),
         instructions =
           listOf(
@@ -163,7 +163,7 @@ class SolanaTransactionTest {
           decoded,
           TxInspectionPolicy(
             expectedSigner = userAddr,
-            allowedProgramIds = SolanaProgramIds.JUPITER_SPOT_PROGRAMS,
+            allowedProgramIds = SolanaProgramIds.CORE_PROGRAMS + customProgram.base58,
             allowAlternativeFeePayer = true,
           ),
         )

@@ -63,6 +63,8 @@ include(":aptos-transaction")
 
 include(":aptos-swap")
 
+include(":solana-core")
+
 include(":jupiter")
 
 include(":venue-jupiter")

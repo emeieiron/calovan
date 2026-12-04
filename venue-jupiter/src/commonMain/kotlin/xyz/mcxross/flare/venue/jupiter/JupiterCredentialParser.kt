@@ -3,8 +3,8 @@ package xyz.mcxross.flare.venue.jupiter
 import xyz.mcxross.flare.data.CredentialFormat
 import xyz.mcxross.flare.data.CredentialParser
 import xyz.mcxross.flare.data.looksLikeRecoveryPhrase
-import xyz.mcxross.flare.jupiter.solana.SolanaAddress
-import xyz.mcxross.flare.jupiter.solana.SolanaKeys
+import xyz.mcxross.flare.solana.SolanaAddress
+import xyz.mcxross.flare.solana.SolanaKeys
 
 /**
  * Solana credentials: BIP-39 recovery phrases (`m/44'/501'/0'/0'`) and Ed25519 secret keys (Base58

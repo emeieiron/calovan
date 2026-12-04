@@ -15,10 +15,10 @@ import kotlin.test.assertTrue
 import kotlinx.coroutines.test.runTest
 import xyz.mcxross.flare.jupiter.JupiterClient
 import xyz.mcxross.flare.jupiter.JupiterConfig
-import xyz.mcxross.flare.jupiter.solana.SolanaProgramIds
 import xyz.mcxross.flare.security.ForegroundWalletVault
 import xyz.mcxross.flare.security.VaultPrompt
 import xyz.mcxross.flare.security.VenueWalletVault
+import xyz.mcxross.flare.solana.SolanaProgramIds
 import xyz.mcxross.flare.store.AppPreferences
 import xyz.mcxross.flare.store.PredictionFeedDao
 import xyz.mcxross.flare.store.PredictionFeedEntity

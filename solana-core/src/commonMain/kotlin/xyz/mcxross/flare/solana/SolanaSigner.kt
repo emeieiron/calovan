@@ -1,4 +1,4 @@
-package xyz.mcxross.flare.jupiter.solana
+package xyz.mcxross.flare.solana
 
 import xyz.mcxross.fastkrypto.ed25519PublicKeyFromPrivate
 import xyz.mcxross.fastkrypto.ed25519Sign

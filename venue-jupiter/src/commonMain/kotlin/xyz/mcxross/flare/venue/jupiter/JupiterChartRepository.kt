@@ -47,8 +47,8 @@ class JupiterChartRepository(
       val now = Clock.System.now().toEpochMilliseconds()
       val lookback = timeframe.durationMs * 2
       runSuspendCatching {
-          fetchAndCache(market, timeframe, (now - lookback).coerceAtLeast(0L), now)
-        }
+        fetchAndCache(market, timeframe, (now - lookback).coerceAtLeast(0L), now)
+      }
         .getOrNull()
         ?.lastOrNull()
         ?.let { emit(LiveCandles.Update(it)) }

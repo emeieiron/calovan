@@ -30,9 +30,8 @@ kotlin {
   sourceSets {
     commonMain.dependencies {
       implementation(project(":decimals"))
-      api(libs.web3.solana)
+      api(project(":solana-core"))
       api(libs.kotlinx.coroutines.core)
-      implementation(libs.fastkrypto)
       implementation(libs.kotlinx.datetime)
       implementation(libs.kotlinx.serialization.json)
       implementation(libs.ktor.client.content.negotiation)

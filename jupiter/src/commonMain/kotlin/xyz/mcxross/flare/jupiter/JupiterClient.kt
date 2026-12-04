@@ -11,7 +11,7 @@ import xyz.mcxross.flare.jupiter.api.JupiterGumService
 import xyz.mcxross.flare.jupiter.api.JupiterPerpsService
 import xyz.mcxross.flare.jupiter.api.JupiterPredictionService
 import xyz.mcxross.flare.jupiter.api.JupiterSpotService
-import xyz.mcxross.flare.jupiter.solana.SolanaRpcClient
+import xyz.mcxross.flare.solana.SolanaRpcClient
 
 /**
  * Headless entry point for Jupiter Perpetuals, Spot/Trigger, Prediction Markets, Charts, and Solana
