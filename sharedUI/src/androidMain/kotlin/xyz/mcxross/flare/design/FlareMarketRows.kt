@@ -8,10 +8,11 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -43,8 +44,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -131,6 +134,7 @@ fun InstrumentBadge(
   }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun MarketListRow(
   asset: AssetIdentity,
@@ -143,57 +147,74 @@ fun MarketListRow(
   modifier: Modifier = Modifier,
   badgeText: String? = null,
   showKind: Boolean = true,
+  onLongPress: (() -> Unit)? = null,
 ) {
   val colors = LocalFlareTradingColors.current
+  val haptics = LocalHapticFeedback.current
   Row(
-    modifier =
-      modifier
-        .fillMaxWidth()
-        .clickable(role = Role.Button, onClick = onClick)
-        .padding(vertical = 14.dp),
+    modifier = modifier.fillMaxWidth(),
     verticalAlignment = Alignment.CenterVertically,
   ) {
-    Box(
-      modifier = Modifier.size(40.dp).background(FlareColors.Elevated, CircleShape),
-      contentAlignment = Alignment.Center,
+    Row(
+      modifier =
+        Modifier.weight(1f)
+          .combinedClickable(
+            role = Role.Button,
+            onClick = onClick,
+            onLongClickLabel = if (onLongPress != null) "Quick trade" else null,
+            onLongClick =
+              onLongPress?.let { handler ->
+                {
+                  haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                  handler()
+                }
+              },
+          )
+          .padding(vertical = 14.dp),
+      verticalAlignment = Alignment.CenterVertically,
     ) {
-      AssetIcon(asset, 40.dp)
-    }
-    Spacer(Modifier.width(12.dp))
-    Column(modifier = Modifier.weight(1f)) {
-      Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(asset.symbol, style = MaterialTheme.typography.labelLarge)
-        if (badgeText != null) {
-          Spacer(Modifier.width(6.dp))
-          Box(
-            modifier =
-              Modifier.clip(RoundedCornerShape(4.dp))
-                .background(FlareColors.Elevated)
-                .border(BorderStroke(1.dp, FlareColors.BorderSubtle), RoundedCornerShape(4.dp))
-                .padding(horizontal = 5.dp, vertical = 1.dp),
-            contentAlignment = Alignment.Center,
-          ) {
-            Text(
-              text = badgeText,
-              color = FlareColors.TextSecondary,
-              style = MaterialTheme.typography.labelSmall,
-              fontSize = 9.sp,
-              fontWeight = FontWeight.SemiBold,
-            )
+      Box(
+        modifier = Modifier.size(40.dp).background(FlareColors.Elevated, CircleShape),
+        contentAlignment = Alignment.Center,
+      ) {
+        AssetIcon(asset, 40.dp)
+      }
+      Spacer(Modifier.width(12.dp))
+      Column(modifier = Modifier.weight(1f)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+          Text(asset.symbol, style = MaterialTheme.typography.labelLarge)
+          if (badgeText != null) {
+            Spacer(Modifier.width(6.dp))
+            Box(
+              modifier =
+                Modifier.clip(RoundedCornerShape(4.dp))
+                  .background(FlareColors.Elevated)
+                  .border(BorderStroke(1.dp, FlareColors.BorderSubtle), RoundedCornerShape(4.dp))
+                  .padding(horizontal = 5.dp, vertical = 1.dp),
+              contentAlignment = Alignment.Center,
+            ) {
+              Text(
+                text = badgeText,
+                color = FlareColors.TextSecondary,
+                style = MaterialTheme.typography.labelSmall,
+                fontSize = 9.sp,
+                fontWeight = FontWeight.SemiBold,
+              )
+            }
           }
         }
+        Text(
+          if (showKind) asset.detailLabel() else asset.name,
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+          style = MaterialTheme.typography.labelSmall,
+        )
       }
-      Text(
-        if (showKind) asset.detailLabel() else asset.name,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        style = MaterialTheme.typography.labelSmall,
-      )
-    }
-    Column(horizontalAlignment = Alignment.End) {
-      Text(price, style = MaterialTheme.typography.labelLarge)
-      DeltaLabel(delta, positive)
+      Column(horizontalAlignment = Alignment.End) {
+        Text(price, style = MaterialTheme.typography.labelLarge)
+        DeltaLabel(delta, positive)
+      }
     }
     Spacer(Modifier.width(8.dp))
     val favoriteLabel =

@@ -103,6 +103,8 @@ import xyz.mcxross.flare.feature.settings.VenueReceiveSheet
 import xyz.mcxross.flare.feature.settings.VenueWithdrawSheetHost
 import xyz.mcxross.flare.feature.trade.ActiveRoomController
 import xyz.mcxross.flare.feature.trade.FloatingActiveRoomPill
+import xyz.mcxross.flare.feature.trade.IntentTradeSheetHost
+import xyz.mcxross.flare.feature.trade.IntentTradeTarget
 import xyz.mcxross.flare.feature.trade.RoomInvite
 import xyz.mcxross.flare.feature.trade.TradeRoomClient
 import xyz.mcxross.flare.feature.trade.TradeRoute
@@ -373,6 +375,7 @@ internal fun FlareShell(
 
   var activeVenueSheet by remember { mutableStateOf<ActiveVenueCustodySheet?>(null) }
   var predictionBetTarget by remember { mutableStateOf<PredictionBetTarget?>(null) }
+  var intentTradeTarget by remember { mutableStateOf<IntentTradeTarget?>(null) }
   var portfolioInlineSetupActive by remember { mutableStateOf(false) }
 
   fun openReceiveSheet(targetVenueId: String) {
@@ -554,6 +557,7 @@ internal fun FlareShell(
             MarketsRoute(
               reselections = remember { reselectionsOf(0) },
               onMarketClick = { canonicalId -> navigateToCanonicalTrade(canonicalId) },
+              onMarketLongPress = { target -> intentTradeTarget = target },
               onPredictionClick = { eventId, marketId ->
                 navController.navigate(PredictionDetailDestination(eventId, marketId)) {
                   launchSingleTop = true
@@ -791,6 +795,29 @@ internal fun FlareShell(
               }
             },
             modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 14.dp),
+          )
+        }
+        intentTradeTarget?.let { target ->
+          IntentTradeSheetHost(
+            target = target,
+            host = host,
+            rootVenueId = venueId,
+            venues = venues,
+            venueSummaries = venueSummaries,
+            venueSnapshots = venueSnapshots,
+            defaultVenueId = unifiedSettingsState.defaultVenueId,
+            enabledVenueIds = unifiedSettingsState.enabledVenueIds,
+            finishSetupForVenue = ::finishSetupForVenue,
+            onOpenMarket = { canonicalId, chosenVenueId ->
+              navigateToCanonicalTrade(canonicalId, preferredVenueId = chosenVenueId)
+            },
+            onOpenSetup = ::openSetupForVenue,
+            onDismiss = { intentTradeTarget = null },
+            onPlaced = { amountUsd ->
+              if (amountUsd > 0.0) {
+                tradeFlash = ((tradeFlash?.first ?: 0) + 1) to amountUsd
+              }
+            },
           )
         }
         predictionBetTarget?.let { target ->

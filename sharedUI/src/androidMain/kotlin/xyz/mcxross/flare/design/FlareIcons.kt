@@ -144,8 +144,19 @@ object FlareIcons {
     icon("ChevronUp") { stroke("M5.5 15.25 L12 8.75 L18.5 15.25") }
   }
 
+  val ChevronUpDown: ImageVector by lazy {
+    icon("ChevronUpDown") {
+      stroke("M7.5 9.25 L12 4.75 L16.5 9.25")
+      stroke("M7.5 14.75 L12 19.25 L16.5 14.75")
+    }
+  }
+
   val ArrowBack: ImageVector by lazy {
     icon("ArrowBack", autoMirror = true) { stroke("M19.5 12 H4.5 M10.5 6 L4.5 12 L10.5 18") }
+  }
+
+  val ArrowForward: ImageVector by lazy {
+    icon("ArrowForward", autoMirror = true) { stroke("M4.5 12 H19.5 M13.5 6 L19.5 12 L13.5 18") }
   }
 
   val Copy: ImageVector by lazy {

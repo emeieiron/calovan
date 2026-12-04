@@ -89,6 +89,7 @@ import xyz.mcxross.flare.design.resolveMarketIdentity
 import xyz.mcxross.flare.feature.predictions.PredictionBetTarget
 import xyz.mcxross.flare.feature.predictions.PredictionFeedContent
 import xyz.mcxross.flare.feature.trade.ActiveRoomController
+import xyz.mcxross.flare.feature.trade.IntentTradeTarget
 import xyz.mcxross.flare.feature.trade.JoinRoomSheet
 import xyz.mcxross.flare.feature.trade.TradeRoomClient
 import xyz.mcxross.flare.feature.trade.parseRoomInvite
@@ -102,6 +103,7 @@ import xyz.mcxross.flare.venue.model.formatPredictionCents
 @Composable
 fun MarketsRoute(
   onMarketClick: (String) -> Unit,
+  onMarketLongPress: (IntentTradeTarget) -> Unit = {},
   onPredictionClick: (eventId: String, marketId: String?) -> Unit = { _, _ -> },
   onPredictionBet: (PredictionBetTarget) -> Unit = {},
   onJoinRoom: (marketAddress: String?, roomId: String) -> Unit = { _, _ -> },
@@ -151,6 +153,7 @@ fun MarketsRoute(
     state = state,
     onIntent = viewModel::onIntent,
     onMarketClick = onMarketClick,
+    onMarketLongPress = onMarketLongPress,
     onPredictionClick = onPredictionClick,
     onPredictionBet = onPredictionBet,
     onOpenJoinRoom = {
@@ -222,6 +225,7 @@ fun MarketsScreen(
   state: MarketsUiState,
   onIntent: (MarketsIntent) -> Unit,
   onMarketClick: (String) -> Unit,
+  onMarketLongPress: (IntentTradeTarget) -> Unit = {},
   onPredictionClick: (eventId: String, marketId: String?) -> Unit = { _, _ -> },
   onPredictionBet: (PredictionBetTarget) -> Unit = {},
   onOpenJoinRoom: () -> Unit = {},
@@ -351,7 +355,7 @@ fun MarketsScreen(
               loading = state.loading,
               offline = state.error != null,
               assets = state.assets,
-              showKind = key.category == null,
+              showKind = key.category == null && categoryOptions(instrument).size >= 2,
               favoriteOverrides = pendingFavorites,
               listState = listStates.getValue(instrument),
               onToggleFavorite = { quote ->
@@ -361,6 +365,14 @@ fun MarketsScreen(
                 onIntent(MarketsIntent.ToggleFavorite(quote.market.id))
               },
               onMarketClick = onMarketClick,
+              onMarketLongPress = { quote ->
+                onMarketLongPress(
+                  IntentTradeTarget(
+                    canonicalId = quote.market.id,
+                    spot = quote.market.kind == MarketKind.SPOT,
+                  ),
+                )
+              },
             )
           }
         }
@@ -689,6 +701,7 @@ private fun MarketPageContent(
   listState: LazyListState,
   onToggleFavorite: (MarketQuote) -> Unit,
   onMarketClick: (String) -> Unit,
+  onMarketLongPress: (MarketQuote) -> Unit,
 ) {
   if (loading && quotes.isEmpty()) {
     Column(Modifier.fillMaxSize().padding(horizontal = 24.dp)) {
@@ -717,6 +730,7 @@ private fun MarketPageContent(
           showKind = showKind,
           onFavorite = { onToggleFavorite(quote) },
           onMarketClick = onMarketClick,
+          onMarketLongPress = { onMarketLongPress(quote) },
           modifier = Modifier.animateItem().background(FlareColors.Canvas),
         )
       }
@@ -736,6 +750,7 @@ private fun MarketPageContent(
           showKind = showKind,
           onFavorite = { onToggleFavorite(quote) },
           onMarketClick = onMarketClick,
+          onMarketLongPress = { onMarketLongPress(quote) },
           modifier = Modifier.animateItem().background(FlareColors.Canvas),
         )
       }
@@ -932,6 +947,7 @@ private fun MarketQuoteRow(
   onFavorite: () -> Unit,
   onMarketClick: (String) -> Unit,
   modifier: Modifier = Modifier,
+  onMarketLongPress: (() -> Unit)? = null,
   showSpotBadge: Boolean = false,
 ) {
   val address = quote.market.id
@@ -946,5 +962,6 @@ private fun MarketQuoteRow(
     modifier = modifier,
     badgeText = if (showSpotBadge && quote.market.kind == MarketKind.SPOT) "SPOT" else null,
     showKind = showKind,
+    onLongPress = onMarketLongPress,
   )
 }
