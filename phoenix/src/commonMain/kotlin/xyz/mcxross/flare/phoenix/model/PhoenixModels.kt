@@ -1,5 +1,6 @@
 package xyz.mcxross.flare.phoenix.model
 
+import kotlin.time.Instant
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -34,8 +35,16 @@ object FlexibleLongSerializer : KSerializer<Long> {
         prim.longOrNull?.let {
           return it
         }
-        prim.contentOrNull?.trim()?.toLongOrNull()?.let {
-          return it
+        val text = prim.contentOrNull?.trim()
+        if (!text.isNullOrEmpty()) {
+          text.toLongOrNull()?.let {
+            return it
+          }
+          runCatching { Instant.parse(text).toEpochMilliseconds() }
+            .getOrNull()
+            ?.let {
+              return it
+            }
         }
         prim.doubleOrNull?.toLong()?.let {
           return it

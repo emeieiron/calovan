@@ -82,13 +82,18 @@ internal object PhoenixMappers {
     val mark = stats?.markPrice?.takeIf { it.isFinite() && it > 0.0 } ?: 0.0
     val prev = stats?.prevDayMarkPrice?.takeIf { it.isFinite() && it > 0.0 } ?: 0.0
     val changePct = if (mark > 0.0 && prev > 0.0) ((mark - prev) / prev) * 100.0 else 0.0
-    val fundingBps = stats?.currentFundingRate?.takeIf { it.isFinite() }?.let { it * 10_000.0 }
+    // Phoenix reports `current_funding_rate` in percent per hour (e.g. 0.00125 -> 0.00125%/hr);
+    // 1% = 100 bps.
+    val fundingBps = stats?.currentFundingRate?.takeIf { it.isFinite() }?.let { it * 100.0 }
+    // Phoenix reports `open_interest` in base units; convert to USD notional for Flare.
+    val openInterestBase = stats?.openInterest?.takeIf { it.isFinite() && it >= 0.0 } ?: 0.0
+    val openInterestUsd = if (mark > 0.0) openInterestBase * mark else 0.0
     return MarketQuote(
       market = toMarket(market),
       markPrice = mark,
       changePercent24h = changePct,
       volume24h = stats?.dayVolumeUsd?.takeIf { it.isFinite() && it >= 0.0 } ?: 0.0,
-      openInterest = stats?.openInterest?.takeIf { it.isFinite() && it >= 0.0 } ?: 0.0,
+      openInterest = openInterestUsd,
       favorite = favorite,
       fundingRateBps = fundingBps,
     )

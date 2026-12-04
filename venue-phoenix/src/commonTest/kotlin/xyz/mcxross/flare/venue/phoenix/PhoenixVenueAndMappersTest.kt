@@ -206,13 +206,14 @@ class PhoenixVenueAndMappersTest {
           markPrice = 150.0,
           prevDayMarkPrice = 140.0,
           dayVolumeUsd = 50_000_000.0,
-          openInterest = 12_000_000.0,
-          currentFundingRate = 0.0001,
+          openInterest = 10_000.0, // 10,000 SOL base units -> $1,500,000 USD OI
+          currentFundingRate = 0.00125, // 0.00125%/hr -> 0.125 bps
         ),
       )
     assertEquals(150.0, quote.markPrice, 1e-6)
     assertEquals((10.0 / 140.0) * 100.0, quote.changePercent24h, 1e-4)
-    assertEquals(1.0, quote.fundingRateBps ?: 0.0, 1e-6)
+    assertEquals(1_500_000.0, quote.openInterest, 1e-4)
+    assertEquals(0.125, quote.fundingRateBps ?: 0.0, 1e-6)
 
     val sub =
       TraderStateSubaccountSnapshot(

@@ -162,7 +162,7 @@ class PhoenixRepositoriesTest {
           "/v1/view/orderbook/SOL-PERP" ->
             """{"symbol":"SOL-PERP","bids":[[182.4,12.5],[182.3,20.0]],"asks":[[182.6,8.0],[182.7,15.0]]}"""
           "/v1/trades/SOL-PERP/fills" ->
-            """{"data":[{"marketSymbol":"SOL-PERP","baseQty":"5.0","quoteQty":"912.5","price":"182.5","timestamp":1700000100}]}"""
+            """{"data":[{"marketSymbol":"SOL-PERP","baseQty":"5.0","quoteQty":"912.5","price":"182.5","timestamp":"2026-12-04T18:49:49Z"}]}"""
           else -> "{}"
         }
       respond(
@@ -203,6 +203,7 @@ class PhoenixRepositoriesTest {
     assertEquals(1, details.recentTrades.size)
     assertTrue(details.recentTrades.single().isBuy)
     assertEquals(182.5, details.recentTrades.single().price, 1e-6)
+    assertTrue(details.recentTrades.single().timeMs > 1_700_000_000_000L)
 
     val strategyFeed = PhoenixStrategyMarketFeed(client, exchangeStore, PhoenixVenue().descriptor)
     val strategySnapshot =

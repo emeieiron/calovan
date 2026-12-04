@@ -31,7 +31,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
@@ -50,6 +53,7 @@ import org.koin.compose.KoinIsolatedContext
 import org.koin.compose.currentKoinScope
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
+import xyz.mcxross.flare.data.AccountRepository
 import xyz.mcxross.flare.data.AssetCatalogRepository
 import xyz.mcxross.flare.data.CredentialParser
 import xyz.mcxross.flare.data.MarketsRepository
@@ -569,11 +573,41 @@ internal fun FlareShell(
             val targetVenue = host.venueById(activeTradeVenueId) ?: venues.first()
             val targetContainer =
               remember(host, targetVenue.descriptor.id) { host.containerFor(targetVenue) }
-            // Ensure this venue's local market rules & metadata are warmed when switching venues.
-            LaunchedEffect(targetContainer) {
+            val venueStores = remember { mutableMapOf<String, ViewModelStore>() }
+            DisposableEffect(Unit) {
+              onDispose {
+                venueStores.values.forEach(ViewModelStore::clear)
+                venueStores.clear()
+              }
+            }
+            val tradeStoreOwner =
+              remember(activeTradeVenueId) {
+                val store =
+                  venueStores.getOrPut(activeTradeVenueId.lowercase()) { ViewModelStore() }
+                object : ViewModelStoreOwner {
+                  override val viewModelStore: ViewModelStore = store
+                }
+              }
+            val isNonRootTradeVenue = !targetVenue.descriptor.id.equals(venueId, ignoreCase = true)
+            DisposableEffect(targetContainer, isNonRootTradeVenue) {
+              val tradeAccounts =
+                if (isNonRootTradeVenue) {
+                  targetContainer.koinApplication.koin.getOrNull<AccountRepository>()
+                } else null
+              tradeAccounts?.setForeground(true)
+              onDispose { tradeAccounts?.setForeground(false) }
+            }
+            // Ensure this venue's local market rules, metadata, and live ticks are active while
+            // trading on it (especially when switching away from the root venue).
+            LaunchedEffect(targetContainer, targetVenue.descriptor.id) {
               val repo = targetContainer.koinApplication.koin.getOrNull<MarketsRepository>()
-              if (repo != null && repo.catalog.value.quotes.isEmpty()) {
-                runCatching { repo.refresh() }
+              if (repo != null) {
+                if (repo.catalog.value.quotes.isEmpty()) {
+                  runCatching { repo.refresh() }
+                }
+                if (isNonRootTradeVenue) {
+                  runCatching { repo.connectLive() }
+                }
               }
             }
             val unifiedCatalog by
@@ -615,6 +649,7 @@ internal fun FlareShell(
             key(activeTradeVenueId, activeTradeMarketId) {
               KoinIsolatedContext(context = targetContainer.koinApplication) {
                 CompositionLocalProvider(
+                  LocalViewModelStoreOwner provides tradeStoreOwner,
                   LocalTransactionExplorer provides
                     remember(targetVenue) { TransactionExplorer(targetVenue.descriptor.explorer) },
                   LocalVenue provides targetVenue.descriptor,

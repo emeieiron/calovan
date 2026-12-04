@@ -142,15 +142,19 @@ internal class PhoenixMarketsRepository(
               val changePct =
                 if (mark > 0.0 && prev > 0.0) ((mark - prev) / prev) * 100.0
                 else quote.changePercent24h
+              val openInterestUsd =
+                stat.openInterest
+                  .takeIf { it.isFinite() && it >= 0.0 }
+                  ?.let { oi -> if (mark > 0.0) oi * mark else quote.openInterest }
+                  ?: quote.openInterest
               quote.copy(
                 markPrice = mark,
                 changePercent24h = changePct,
                 volume24h =
                   stat.dayVolumeUsd.takeIf { it.isFinite() && it >= 0.0 } ?: quote.volume24h,
-                openInterest =
-                  stat.openInterest.takeIf { it.isFinite() && it >= 0.0 } ?: quote.openInterest,
+                openInterest = openInterestUsd,
                 fundingRateBps =
-                  stat.currentFundingRate.takeIf { it.isFinite() }?.let { it * 10_000.0 }
+                  stat.currentFundingRate.takeIf { it.isFinite() }?.let { it * 100.0 }
                     ?: quote.fundingRateBps,
               )
             } else {
