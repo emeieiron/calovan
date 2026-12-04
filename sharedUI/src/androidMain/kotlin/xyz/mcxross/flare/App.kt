@@ -63,6 +63,7 @@ import org.koin.compose.koinInject
 import xyz.mcxross.flare.core.FlareRuntimeConfig
 import xyz.mcxross.flare.data.AccountRepository
 import xyz.mcxross.flare.data.AccountSetupGate
+import xyz.mcxross.flare.data.CanonicalMarket
 import xyz.mcxross.flare.data.CredentialParser
 import xyz.mcxross.flare.data.MarketsRepository
 import xyz.mcxross.flare.data.PriceAlertMonitor
@@ -317,21 +318,43 @@ private fun FlareAppFlow(
     }
   var retry by remember { mutableStateOf(0) }
   var unlockError by remember { mutableStateOf<String?>(null) }
-  // Quotes also serve Portfolio and Trade, so their feed belongs to the foreground visit.
-  LaunchedEffect(markets, foreground, networkAdopted) {
-    if (foreground && networkAdopted) markets.connectLive()
+  val trading: TradingRepository = koinInject()
+  val wallets: WalletRepository = koinInject()
+  val activeRoom: ActiveRoomController = koinInject()
+  val activeRoomState by activeRoom.room.collectAsStateWithLifecycle()
+  val venueCatalog by markets.catalog.collectAsStateWithLifecycle()
+  val unifiedCatalog by host.unifiedMarketsRepository.catalog.collectAsStateWithLifecycle()
+  val activeRoomQuote =
+    remember(
+      activeRoomState?.marketId,
+      activeRoomState?.marketSymbol,
+      venueCatalog,
+      unifiedCatalog,
+    ) {
+      val room = activeRoomState ?: return@remember null
+      resolveRoomMarketQuote(venueCatalog.quotes, room.marketId, room.marketSymbol)
+        ?: resolveRoomMarketQuote(
+          unifiedCatalog.markets.map(CanonicalMarket::toDisplayQuote),
+          room.marketId,
+          room.marketSymbol,
+        )
+    }
+  // Quotes serve Portfolio, Trade, and the active room's Live Update while backgrounded.
+  LaunchedEffect(markets, foreground, activeRoomState != null, networkAdopted) {
+    if ((foreground || activeRoomState != null) && networkAdopted) markets.connectLive()
   }
   LaunchedEffect(priceAlertMonitor, foreground, networkAdopted) {
     if (foreground && networkAdopted && priceAlertMonitor != null) {
       priceAlertMonitor.observe()
     }
   }
-  val trading: TradingRepository = koinInject()
-  val wallets: WalletRepository = koinInject()
-  val activeRoom: ActiveRoomController = koinInject()
-  val activeRoomState by activeRoom.room.collectAsStateWithLifecycle()
   val voiceController = rememberRoomVoiceController()
-  xyz.mcxross.flare.feature.trade.RoomAudioBackgroundEffect(activeRoomState)
+  xyz.mcxross.flare.feature.trade.RoomAudioBackgroundEffect(
+    room = activeRoomState,
+    venueId = venueId,
+    venueName = activeVenue.descriptor.displayName,
+    quote = activeRoomQuote,
+  )
   LaunchedEffect(activeRoom, voiceController) {
     activeRoom.voiceCommands.collect { command ->
       when (command) {

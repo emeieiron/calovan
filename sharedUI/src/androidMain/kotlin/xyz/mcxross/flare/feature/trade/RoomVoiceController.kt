@@ -27,6 +27,8 @@ import com.cloudflare.realtimekit.participants.RtkParticipantsEventListener
 import com.cloudflare.realtimekit.participants.RtkRemoteParticipant
 import com.cloudflare.realtimekit.self.RtkSelfEventListener
 import kotlinx.coroutines.flow.MutableStateFlow
+import xyz.mcxross.flare.data.MarketQuote
+import xyz.mcxross.flare.design.rememberNotificationPermissionRequester
 
 @Composable
 fun rememberRoomVoiceController(): RoomVoiceController {
@@ -57,39 +59,38 @@ fun rememberRoomVoiceController(): RoomVoiceController {
 }
 
 @Composable
-fun RoomAudioBackgroundEffect(room: TradeRoomState?) {
+fun RoomAudioBackgroundEffect(
+  room: TradeRoomState?,
+  venueId: String = "",
+  venueName: String = "Flare",
+  quote: MarketQuote? = null,
+) {
   val context = LocalContext.current
+  val requestNotificationPermission = rememberNotificationPermissionRequester()
   val roomId = room?.roomId
-  val symbol = room?.marketSymbol.orEmpty().ifBlank { "Live room" }
-  val count = room?.participants?.size ?: 0
-  val micMuted = room?.micMuted ?: true
-  val voiceStatus = room?.voiceStatus ?: RoomVoiceStatus.IDLE
-  LaunchedEffect(roomId, symbol, count, micMuted, voiceStatus) {
-    val active =
-      roomId != null &&
-        (voiceStatus == RoomVoiceStatus.CONNECTED || voiceStatus == RoomVoiceStatus.CONNECTING)
+  LaunchedEffect(roomId) {
+    if (roomId != null) {
+      requestNotificationPermission()
+    }
+  }
+  LaunchedEffect(room, venueId, venueName, quote) {
     val hasMicPermission =
       ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
         PackageManager.PERMISSION_GRANTED
-    RoomAudioForegroundService.sync(
+    RoomAudioForegroundService.syncRoom(
       context = context,
-      active = active,
-      symbol = symbol,
-      participantCount = count,
-      micMuted = micMuted,
+      room = room,
+      venueId = venueId,
+      venueName = venueName,
+      quote = quote,
       hasMicPermission = hasMicPermission,
     )
   }
   DisposableEffect(context) {
     onDispose {
-      RoomAudioForegroundService.sync(
-        context = context,
-        active = false,
-        symbol = "",
-        participantCount = 0,
-        micMuted = true,
-        hasMicPermission = false,
-      )
+      if (context.findActivity()?.isChangingConfigurations != true) {
+        RoomAudioForegroundService.stop(context)
+      }
     }
   }
 }

@@ -160,6 +160,10 @@ class FlareAppHost(
     activeContainer?.koinApplication?.koin?.getOrNull<ActiveRoomController>()?.toggleMic()
   }
 
+  fun leaveActiveRoom() {
+    activeContainer?.koinApplication?.koin?.getOrNull<ActiveRoomController>()?.leaveRoom()
+  }
+
   /**
    * Synchronously pauses rooms/auto-trading across EVERY initialized venue container and locks the
    * foreground vault when the app enters the background.

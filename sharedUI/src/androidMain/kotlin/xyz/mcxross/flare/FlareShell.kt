@@ -251,6 +251,38 @@ internal fun FlareShell(
     ) {
       return@LaunchedEffect
     }
+    // Returning via a Live Update deep link while already in this room avoids stacking a duplicate
+    // Trade route or re-peeking the room over the network.
+    val currentActiveRoom = activeRoomController.room.value
+    if (
+      currentActiveRoom != null && currentActiveRoom.roomId.equals(invite.roomId, ignoreCase = true)
+    ) {
+      val onActiveRoomTrade =
+        navController.currentBackStackEntry?.let { entry ->
+          if (entry.destination.hasRoute<TradeDestination>()) {
+            val dest = runCatching { entry.toRoute<TradeDestination>() }.getOrNull()
+            dest?.roomId?.equals(currentActiveRoom.roomId, ignoreCase = true) == true ||
+              (dest?.marketAddress != null && dest.marketAddress == currentActiveRoom.marketId)
+          } else {
+            false
+          }
+        } == true
+      if (!onActiveRoomTrade) {
+        val resolvedMarketId =
+          resolveRoomMarketQuote(
+              markets.catalog.value.quotes,
+              currentActiveRoom.marketId,
+              currentActiveRoom.marketSymbol,
+            )
+            ?.market
+            ?.id ?: currentActiveRoom.marketId
+        navController.navigate(TradeDestination(resolvedMarketId, currentActiveRoom.roomId)) {
+          launchSingleTop = true
+        }
+      }
+      onConsumeRoomInvite()
+      return@LaunchedEffect
+    }
     val meta =
       if (invite.marketId == null) runCatching { roomClient?.peekRoom(invite.roomId) }.getOrNull()
       else null

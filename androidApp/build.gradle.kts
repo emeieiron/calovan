@@ -100,6 +100,7 @@ dependencies {
   implementation(project(":venue-phoenix"))
 
   implementation(libs.androidx.activity.compose)
+  implementation(libs.androidx.core.ktx)
   implementation(libs.androidx.core.splashscreen)
   implementation(libs.androidx.datastore.preferences)
   implementation(libs.androidx.fragment)
@@ -123,6 +124,10 @@ dependencies {
   debugImplementation(libs.compose.uiTooling)
   debugImplementation(libs.compose.material3)
   debugImplementation(libs.compose.foundation)
+
+  androidTestImplementation(libs.androidx.testExt.junit)
+  androidTestImplementation(libs.androidx.espresso.core)
+  androidTestImplementation(libs.androidx.uiautomator)
 }
 
 android {
@@ -142,6 +147,7 @@ android {
     }
     versionCode = appVersion.code
     versionName = appVersion.name
+    testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
     resValue("string", "flare_edge_worker_url", flareEdgeWorkerUrl.get())
     resValue("string", "flare_rooms_url", flareRoomsUrl.get())

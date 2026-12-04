@@ -304,6 +304,25 @@ object AndroidPlatformNotifier : PlatformNotifier {
     return bitmap
   }
 
+  internal fun peekCachedAssetBadge(context: Context, symbol: String?): Bitmap {
+    val cleanSymbol = symbol?.trim()?.takeIf { it.isNotEmpty() }
+    if (cleanSymbol != null) {
+      val cached = lookupCachedAssetIcon(context, cleanSymbol)
+      if (cached != null) {
+        val memKey = "$cleanSymbol|${cached.first}|${cached.second.orEmpty()}"
+        synchronized(bitmapCacheLock) { cachedAssetBitmaps[memKey] }
+          ?.let {
+            return it
+          }
+      }
+      return assetMonogramBadgeBitmap(cleanSymbol)
+    }
+    return flareBrandBadgeBitmap()
+  }
+
+  internal suspend fun resolveAssetBadge(context: Context, symbol: String?): Bitmap =
+    resolveLargeIconBitmap(context, symbol, iconUrl = null, iconSha256 = null)
+
   private suspend fun resolveLargeIconBitmap(
     context: Context,
     symbol: String?,

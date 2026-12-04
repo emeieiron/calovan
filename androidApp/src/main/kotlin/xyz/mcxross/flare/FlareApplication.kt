@@ -22,6 +22,7 @@ import xyz.mcxross.flare.design.AndroidPlatformNotifier
 import xyz.mcxross.flare.design.newImageLoader
 import xyz.mcxross.flare.di.FlareAppHost
 import xyz.mcxross.flare.feature.trade.RoomAudioForegroundService
+import xyz.mcxross.flare.feature.trade.RoomLiveUpdateNotificationFactory
 import xyz.mcxross.flare.security.AndroidWalletVault
 import xyz.mcxross.flare.store.AppStatePreferences
 import xyz.mcxross.flare.store.VenueStorage
@@ -105,7 +106,9 @@ class FlareApplication :
         host.syncAllVenueAlerts(token)
       }
     }
+    RoomLiveUpdateNotificationFactory.ensureChannel(applicationContext)
     RoomAudioForegroundService.onToggleMic = { host.toggleActiveRoomMic() }
+    RoomAudioForegroundService.onLeaveRoom = { host.leaveActiveRoom() }
     registerActivityLifecycleCallbacks(this)
   }
 
