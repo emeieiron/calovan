@@ -1,17 +1,12 @@
 package xyz.mcxross.flare.feature.markets
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -25,9 +20,12 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -38,6 +36,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -49,15 +48,25 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
+import kotlin.math.abs
 import kotlin.time.Clock
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
@@ -65,19 +74,20 @@ import kotlinx.coroutines.launch
 import org.koin.compose.currentKoinScope
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
+import xyz.mcxross.flare.data.AssetMetadata
 import xyz.mcxross.flare.data.MarketQuote
 import xyz.mcxross.flare.data.assetKey
 import xyz.mcxross.flare.data.formatPercent
 import xyz.mcxross.flare.data.formatPrice
 import xyz.mcxross.flare.design.EmptyState
 import xyz.mcxross.flare.design.FlareColors
-import xyz.mcxross.flare.design.FlareFilterChips
 import xyz.mcxross.flare.design.FlareIcons
 import xyz.mcxross.flare.design.FlareSearchField
-import xyz.mcxross.flare.design.FlareSegmentedControl
 import xyz.mcxross.flare.design.MarketListRow
 import xyz.mcxross.flare.design.MarketListSkeleton
 import xyz.mcxross.flare.design.resolveMarketIdentity
+import xyz.mcxross.flare.feature.predictions.PredictionBetTarget
+import xyz.mcxross.flare.feature.predictions.PredictionFeedContent
 import xyz.mcxross.flare.feature.trade.ActiveRoomController
 import xyz.mcxross.flare.feature.trade.JoinRoomSheet
 import xyz.mcxross.flare.feature.trade.TradeRoomClient
@@ -85,7 +95,6 @@ import xyz.mcxross.flare.feature.trade.parseRoomInvite
 import xyz.mcxross.flare.feature.trade.resolveRoomMarketQuote
 import xyz.mcxross.flare.store.AppPreferences
 import xyz.mcxross.flare.venue.model.MarketKind
-import xyz.mcxross.flare.venue.model.PredictionCategory
 import xyz.mcxross.flare.venue.model.PredictionEvent
 import xyz.mcxross.flare.venue.model.formatCompactUsd
 import xyz.mcxross.flare.venue.model.formatPredictionCents
@@ -94,6 +103,7 @@ import xyz.mcxross.flare.venue.model.formatPredictionCents
 fun MarketsRoute(
   onMarketClick: (String) -> Unit,
   onPredictionClick: (eventId: String, marketId: String?) -> Unit = { _, _ -> },
+  onPredictionBet: (PredictionBetTarget) -> Unit = {},
   onJoinRoom: (marketAddress: String?, roomId: String) -> Unit = { _, _ -> },
   modifier: Modifier = Modifier,
   reselections: Flow<Unit> = emptyFlow(),
@@ -142,6 +152,7 @@ fun MarketsRoute(
     onIntent = viewModel::onIntent,
     onMarketClick = onMarketClick,
     onPredictionClick = onPredictionClick,
+    onPredictionBet = onPredictionBet,
     onOpenJoinRoom = {
       joinRoomError = null
       showJoinRoomSheet = true
@@ -212,6 +223,7 @@ fun MarketsScreen(
   onIntent: (MarketsIntent) -> Unit,
   onMarketClick: (String) -> Unit,
   onPredictionClick: (eventId: String, marketId: String?) -> Unit = { _, _ -> },
+  onPredictionBet: (PredictionBetTarget) -> Unit = {},
   onOpenJoinRoom: () -> Unit = {},
   recentRoom: RecentRoomBanner? = null,
   onRejoinRecentRoom: (RecentRoomBanner) -> Unit = {},
@@ -219,6 +231,7 @@ fun MarketsScreen(
   modifier: Modifier = Modifier,
 ) {
   val focus = LocalFocusManager.current
+  val haptics = LocalHapticFeedback.current
   val closeSearch = {
     focus.clearFocus()
     onIntent(MarketsIntent.CloseSearch)
@@ -229,176 +242,412 @@ fun MarketsScreen(
     onBackCompleted = closeSearch,
   )
   val instruments = state.availableInstruments
-  val sequence = state.pageSequence
-  val startPage = sequence.indexOf(state.currentKey(state.selectedInstrument)).coerceAtLeast(0)
-  val pagerState = rememberPagerState(initialPage = startPage) { sequence.size }
-  // Held above the pager so each page's position survives search replacing the pages.
-  val listStates = remember(sequence) { LinkedHashMap<MarketPageKey, LazyListState>(sequence.size) }
-  sequence.forEach { pageKey ->
-    listStates[pageKey] = key(pageKey) { rememberLazyListState() }
+  val selectedCategories = remember { mutableStateMapOf<MarketInstrumentFilter, String>() }
+  // Optimistic star overrides so rows slide immediately before DataStore persistence settles.
+  val pendingFavorites = remember { mutableStateMapOf<String, Boolean>() }
+  LaunchedEffect(state.quotes) {
+    if (pendingFavorites.isNotEmpty()) {
+      val saved = state.quotes.associate { it.market.id to it.favorite }
+      pendingFavorites.entries.removeAll { (id, desired) -> saved[id] == desired }
+    }
+  }
+
+  fun categoryOptions(instrument: MarketInstrumentFilter): List<String> =
+    if (instrument == MarketInstrumentFilter.PREDICTIONS) {
+      emptyList()
+    } else {
+      state.pageSequence.mapNotNull { key ->
+        if (key.instrument == instrument && !key.favoritesOnly) key.category else null
+      }
+    }
+
+  fun pageKey(instrument: MarketInstrumentFilter): MarketPageKey =
+    MarketPageKey(
+      instrument = instrument,
+      favoritesOnly = false,
+      category = selectedCategories[instrument],
+    )
+
+  val startPage = instruments.indexOf(state.selectedInstrument).coerceAtLeast(0)
+  val pagerState = rememberPagerState(initialPage = startPage) { instruments.size.coerceAtLeast(1) }
+  // Held above the pager so each mode's scroll position survives search replacing the pager.
+  val listStates =
+    remember(instruments) { LinkedHashMap<MarketInstrumentFilter, LazyListState>(instruments.size) }
+  instruments.forEach { instrument ->
+    listStates[instrument] = key(instrument) { rememberLazyListState() }
   }
   val scope = rememberCoroutineScope()
   val intents by rememberUpdatedState(onIntent)
-  // Read at tap time, so callbacks below keep their identity as prices tick.
-  val latest by rememberUpdatedState(state)
-  LaunchedEffect(pagerState, sequence) {
+
+  LaunchedEffect(pagerState, instruments) {
+    if (instruments.isEmpty()) return@LaunchedEffect
     snapshotFlow { pagerState.settledPage }
-      .collect { intents(MarketsIntent.ShowPage(sequence[it])) }
+      .collect { page ->
+        val instrument = instruments[page.coerceIn(instruments.indices)]
+        intents(MarketsIntent.ShowPage(pageKey(instrument)))
+      }
   }
-  val currentKey = sequence[pagerState.currentPage.coerceIn(sequence.indices)]
-  Column(modifier = modifier.fillMaxSize()) {
-    Column(Modifier.padding(horizontal = 24.dp)) {
-      if (state.searching) {
-        MarketSearchBar(state.query, { onIntent(MarketsIntent.Search(it)) }, closeSearch)
-      } else {
-        Row(
-          modifier =
-            Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 20.dp).heightIn(min = 52.dp),
-          verticalAlignment = Alignment.CenterVertically,
-          horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-          Text(
-            "Markets",
-            style = MaterialTheme.typography.headlineLarge,
-            maxLines = 1,
-          )
-          Box(Modifier.weight(1f))
-          Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(
-              onClick = onOpenJoinRoom,
-              modifier = Modifier.size(44.dp).semantics { contentDescription = "Join live room" },
-            ) {
-              Icon(FlareIcons.Room, null, tint = FlareColors.TextPrimary)
-            }
-            IconButton(
-              { onIntent(MarketsIntent.OpenSearch) },
-              Modifier.size(44.dp).semantics { contentDescription = "Search markets" },
-            ) {
-              Icon(FlareIcons.Search, null, tint = FlareColors.TextPrimary)
-            }
-          }
-        }
-      }
-    }
-    AnimatedVisibility(
-      !state.searching,
-      enter = expandVertically() + fadeIn(),
-      exit = shrinkVertically() + fadeOut(),
-    ) {
-      Column {
-        FlareSegmentedControl(
-          options = instruments,
-          selectedOption = currentKey.instrument,
-          onOptionSelected = { instrument ->
-            // Return to the chip last used for that product.
-            val target = sequence.indexOf(latest.currentKey(instrument)).coerceAtLeast(0)
-            scope.launch { pagerState.animateScrollToPage(target) }
-          },
-          label = {
-            when (it) {
-              MarketInstrumentFilter.PERPETUALS -> "Perpetuals"
-              MarketInstrumentFilter.SPOT -> "Spot"
-              MarketInstrumentFilter.PREDICTIONS -> "Predictions"
-            }
-          },
-          modifier = Modifier.padding(horizontal = 24.dp),
-          // The pill only moves when a swipe crosses from one product's chips into the other's.
-          indicatorPosition = {
-            val position = pagerState.currentPage + pagerState.currentPageOffsetFraction
-            val from = position.toInt().coerceIn(sequence.indices)
-            val to = (from + 1).coerceAtMost(sequence.lastIndex)
-            val start = instruments.indexOf(sequence[from].instrument)
-            val end = instruments.indexOf(sequence[to].instrument)
-            start + (end - start) * (position - from)
-          },
-        )
-        MarketFilterChips(
-          sequence,
-          currentKey,
-          pagerPosition = { pagerState.currentPage + pagerState.currentPageOffsetFraction },
-        ) { key ->
-          scope.launch { pagerState.animateScrollToPage(sequence.indexOf(key)) }
-        }
-      }
-    }
+
+  Column(modifier = modifier.fillMaxSize().background(FlareColors.Canvas)) {
     if (state.searching) {
+      Column(Modifier.padding(horizontal = 24.dp)) {
+        MarketSearchBar(state.query, { onIntent(MarketsIntent.Search(it)) }, closeSearch)
+      }
       Column(Modifier.padding(horizontal = 24.dp)) {
         MarketSearchResults(state, onIntent, onMarketClick, onPredictionClick)
       }
     } else {
+      MarketsModeHeader(
+        instruments = instruments,
+        pagerState = pagerState,
+        categoryOptions = ::categoryOptions,
+        selectedCategories = selectedCategories,
+        onSelectMode = { index -> scope.launch { pagerState.animateScrollToPage(index) } },
+        onSelectCategory = { category, instrument ->
+          haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+          if (category == null) {
+            selectedCategories.remove(instrument)
+          } else {
+            selectedCategories[instrument] = category
+          }
+          onIntent(
+            MarketsIntent.ShowPage(
+              MarketPageKey(instrument = instrument, favoritesOnly = false, category = category),
+            ),
+          )
+        },
+        onOpenJoinRoom = onOpenJoinRoom,
+        onOpenSearch = { onIntent(MarketsIntent.OpenSearch) },
+      )
+
       if (recentRoom != null) {
-        Row(
-          modifier =
-            Modifier.fillMaxWidth()
-              .padding(horizontal = 24.dp, vertical = 6.dp)
-              .clip(RoundedCornerShape(14.dp))
-              .background(FlareColors.Surface)
-              .clickable { onRejoinRecentRoom(recentRoom) }
-              .padding(start = 14.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
-          verticalAlignment = Alignment.CenterVertically,
-          horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-          Box(Modifier.size(8.dp).clip(CircleShape).background(FlareColors.Positive))
-          Column(Modifier.weight(1f)) {
-            Text(
-              "Rejoin ${recentRoom.marketSymbol ?: "live"} room · ${recentRoom.roomId}",
-              color = FlareColors.TextPrimary,
-              style = MaterialTheme.typography.labelMedium,
-              maxLines = 1,
+        RecentRoomRejoinCard(
+          recentRoom = recentRoom,
+          onRejoin = { onRejoinRecentRoom(recentRoom) },
+          onDismiss = onDismissRecentRoom,
+        )
+      }
+
+      if (instruments.isNotEmpty()) {
+        HorizontalPager(
+          state = pagerState,
+          modifier = Modifier.fillMaxSize(),
+          key = { instruments[it].name },
+        ) { index ->
+          val instrument = instruments[index]
+          if (instrument == MarketInstrumentFilter.PREDICTIONS) {
+            PredictionFeedContent(
+              events = state.predictions.events,
+              loading = state.predictions.loading,
+              offline = state.predictions.error != null,
+              listState = listStates.getValue(instrument),
+              onOpen = onPredictionClick,
+              onBet = onPredictionBet,
             )
-            Text(
-              "Tap to resume session and voice sync",
-              color = FlareColors.TextSecondary,
-              style = MaterialTheme.typography.labelSmall,
-              maxLines = 1,
-            )
-          }
-          IconButton(
-            onClick = onDismissRecentRoom,
-            modifier =
-              Modifier.size(32.dp).semantics { contentDescription = "Dismiss rejoin room" },
-          ) {
-            Icon(
-              FlareIcons.Close,
-              contentDescription = null,
-              modifier = Modifier.size(16.dp),
-              tint = FlareColors.TextSecondary,
+          } else {
+            val key = pageKey(instrument)
+            MarketPageContent(
+              quotes = state.quotesFor(key),
+              loading = state.loading,
+              offline = state.error != null,
+              assets = state.assets,
+              showKind = key.category == null,
+              favoriteOverrides = pendingFavorites,
+              listState = listStates.getValue(instrument),
+              onToggleFavorite = { quote ->
+                val current = pendingFavorites[quote.market.id] ?: quote.favorite
+                pendingFavorites[quote.market.id] = !current
+                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onIntent(MarketsIntent.ToggleFavorite(quote.market.id))
+              },
+              onMarketClick = onMarketClick,
             )
           }
         }
       }
-      HorizontalPager(
-        state = pagerState,
-        modifier = Modifier.fillMaxSize(),
-        key = { sequence[it].toString() },
-      ) { index ->
-        val key = sequence[index]
-        if (key.instrument == MarketInstrumentFilter.PREDICTIONS) {
-          val category = PredictionCategory.fromTag(key.category)
-          val events =
-            if (key.category == null) state.predictions.events
-            else state.predictions.events.filter { it.category == category }
-          PredictionEventsPage(
-            events = events,
-            loading = state.predictions.loading,
-            offline = state.predictions.error != null,
-            title = if (key.category == null) "All predictions" else category.label,
-            listState = listStates.getValue(key),
-            onPredictionClick = onPredictionClick,
-          )
-        } else {
-          MarketPageContent(
-            quotes = state.pageQuotes[key].orEmpty(),
-            loading = state.loading,
-            offline = state.error != null,
-            assets = state.assets,
-            key = key,
-            listState = listStates.getValue(key),
-            onIntent = onIntent,
-            onMarketClick = onMarketClick,
-          )
+    }
+  }
+}
+
+/**
+ * Single typographic mode header (`Perps ▾ Spot Predictions`) with Room & Search actions.
+ * Continuously interpolates title emphasis from the pager's live scroll offset, scales cleanly on
+ * narrow screens so all modes stay on one line, and embeds the category dropdown directly into the
+ * active mode title.
+ */
+@Composable
+private fun MarketsModeHeader(
+  instruments: List<MarketInstrumentFilter>,
+  pagerState: PagerState,
+  categoryOptions: (MarketInstrumentFilter) -> List<String>,
+  selectedCategories: Map<MarketInstrumentFilter, String>,
+  onSelectMode: (Int) -> Unit,
+  onSelectCategory: (String?, MarketInstrumentFilter) -> Unit,
+  onOpenJoinRoom: () -> Unit,
+  onOpenSearch: () -> Unit,
+) {
+  Row(
+    modifier =
+      Modifier.fillMaxWidth()
+        .padding(start = 24.dp, end = 12.dp, top = 16.dp, bottom = 8.dp)
+        .heightIn(min = 44.dp),
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
+    BoxWithConstraints(modifier = Modifier.weight(1f)) {
+      val density = LocalDensity.current
+      val textMeasurer = rememberTextMeasurer()
+      val baseStyle = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Medium)
+      val activePage =
+        if (instruments.isEmpty()) 0 else pagerState.currentPage.coerceIn(instruments.indices)
+      val modeItems = instruments.mapIndexed { index, instrument ->
+        val options = categoryOptions(instrument)
+        val hasFilter = options.size >= 2
+        val isActive = index == activePage
+        val selectedCategory = selectedCategories[instrument]
+        val label =
+          if (isActive && selectedCategory != null) {
+            marketCategoryLabel(selectedCategory)
+          } else {
+            instrumentModeTitle(instrument)
+          }
+        ModeHeaderItem(
+          index = index,
+          instrument = instrument,
+          label = label,
+          options = options,
+          hasFilter = hasFilter,
+          isActive = isActive,
+          selectedCategory = selectedCategory,
+        )
+      }
+      val maxWidthPx = with(density) { (maxWidth - 4.dp).toPx() }.coerceAtLeast(1f)
+      val fontSizeSp =
+        remember(modeItems.map { it.label to it.hasFilter }, maxWidthPx, baseStyle) {
+          val candidates = listOf(28, 26, 24, 22, 20, 18)
+          candidates.firstOrNull { sp ->
+            val style = baseStyle.copy(fontSize = sp.sp, lineHeight = (sp + 6).sp)
+            val gapPx = with(density) { (sp * 0.56f).dp.toPx() }
+            val chevronExtraPx =
+              with(density) { (4.dp + (sp * 0.50f).coerceAtLeast(13f).dp).toPx() }
+            val totalWidth =
+              modeItems.foldIndexed(0f) { i, acc, item ->
+                val textW = textMeasurer.measure(text = item.label, style = style).size.width
+                val extra = if (item.hasFilter) chevronExtraPx else 0f
+                val gap = if (i == 0) 0f else gapPx
+                acc + gap + textW + extra
+              }
+            totalWidth <= maxWidthPx
+          } ?: 18
+        }
+      val labelStyle = baseStyle.copy(fontSize = fontSizeSp.sp, lineHeight = (fontSizeSp + 6).sp)
+      val itemSpacing = (fontSizeSp * 0.56f).dp
+      val chevronSize = (fontSizeSp * 0.50f).coerceAtLeast(13f).dp
+
+      Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(itemSpacing),
+      ) {
+        modeItems.forEach { item ->
+          var menuExpanded by remember(item.instrument) { mutableStateOf(false) }
+          val interaction = remember { MutableInteractionSource() }
+          Box {
+            Row(
+              modifier =
+                Modifier.semantics {
+                    selected = item.isActive
+                    contentDescription =
+                      if (item.isActive && item.hasFilter) {
+                        "${item.label}, filter categories"
+                      } else {
+                        item.label
+                      }
+                  }
+                  .clickable(
+                    interactionSource = interaction,
+                    indication = null,
+                    role = Role.Tab,
+                  ) {
+                    if (item.isActive && item.hasFilter) {
+                      menuExpanded = true
+                    } else {
+                      onSelectMode(item.index)
+                    }
+                  }
+                  .graphicsLayer {
+                    val position = pagerState.currentPage + pagerState.currentPageOffsetFraction
+                    val emphasis = (1f - abs(position - item.index)).coerceIn(0f, 1f)
+                    alpha = 0.35f + 0.65f * emphasis
+                  },
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+              Text(
+                text = item.label,
+                style = labelStyle,
+                color = FlareColors.TextPrimary,
+                maxLines = 1,
+                softWrap = false,
+              )
+              if (item.hasFilter) {
+                Icon(
+                  imageVector = FlareIcons.ChevronDown,
+                  contentDescription = null,
+                  tint =
+                    if (item.isActive && item.selectedCategory != null) FlareColors.Positive
+                    else FlareColors.TextSecondary,
+                  modifier = Modifier.size(chevronSize).padding(top = 1.dp),
+                )
+              }
+            }
+            if (item.isActive && item.hasFilter) {
+              DropdownMenu(
+                expanded = menuExpanded,
+                onDismissRequest = { menuExpanded = false },
+                containerColor = FlareColors.Surface,
+                shape = RoundedCornerShape(16.dp),
+                border = BorderStroke(1.dp, FlareColors.BorderSubtle),
+              ) {
+                val allSelected = item.selectedCategory == null
+                DropdownMenuItem(
+                  text = {
+                    Text(
+                      text = "All ${instrumentModeTitle(item.instrument)}",
+                      style = MaterialTheme.typography.bodyMedium,
+                      color =
+                        if (allSelected) FlareColors.TextPrimary else FlareColors.TextSecondary,
+                    )
+                  },
+                  trailingIcon =
+                    if (allSelected) {
+                      {
+                        Icon(
+                          imageVector = FlareIcons.Check,
+                          contentDescription = null,
+                          tint = FlareColors.Positive,
+                          modifier = Modifier.size(16.dp),
+                        )
+                      }
+                    } else {
+                      null
+                    },
+                  onClick = {
+                    menuExpanded = false
+                    onSelectCategory(null, item.instrument)
+                  },
+                )
+                item.options.forEach { option ->
+                  val isSelected = item.selectedCategory == option
+                  DropdownMenuItem(
+                    text = {
+                      Text(
+                        text = marketCategoryLabel(option),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color =
+                          if (isSelected) FlareColors.TextPrimary else FlareColors.TextSecondary,
+                      )
+                    },
+                    trailingIcon =
+                      if (isSelected) {
+                        {
+                          Icon(
+                            imageVector = FlareIcons.Check,
+                            contentDescription = null,
+                            tint = FlareColors.Positive,
+                            modifier = Modifier.size(16.dp),
+                          )
+                        }
+                      } else {
+                        null
+                      },
+                    onClick = {
+                      menuExpanded = false
+                      onSelectCategory(option, item.instrument)
+                    },
+                  )
+                }
+              }
+            }
+          }
         }
       }
+    }
+
+    Row(verticalAlignment = Alignment.CenterVertically) {
+      IconButton(
+        onClick = onOpenJoinRoom,
+        modifier = Modifier.size(44.dp).semantics { contentDescription = "Join live room" },
+      ) {
+        Icon(FlareIcons.Room, null, tint = FlareColors.TextPrimary)
+      }
+      IconButton(
+        onClick = onOpenSearch,
+        modifier = Modifier.size(44.dp).semantics { contentDescription = "Search markets" },
+      ) {
+        Icon(FlareIcons.Search, null, tint = FlareColors.TextPrimary)
+      }
+    }
+  }
+}
+
+private data class ModeHeaderItem(
+  val index: Int,
+  val instrument: MarketInstrumentFilter,
+  val label: String,
+  val options: List<String>,
+  val hasFilter: Boolean,
+  val isActive: Boolean,
+  val selectedCategory: String?,
+)
+
+private fun instrumentModeTitle(instrument: MarketInstrumentFilter): String =
+  when (instrument) {
+    MarketInstrumentFilter.PERPETUALS -> "Perps"
+    MarketInstrumentFilter.SPOT -> "Spot"
+    MarketInstrumentFilter.PREDICTIONS -> "Predictions"
+  }
+
+@Composable
+private fun RecentRoomRejoinCard(
+  recentRoom: RecentRoomBanner,
+  onRejoin: () -> Unit,
+  onDismiss: () -> Unit,
+) {
+  Row(
+    modifier =
+      Modifier.fillMaxWidth()
+        .padding(horizontal = 24.dp, vertical = 6.dp)
+        .clip(RoundedCornerShape(14.dp))
+        .background(FlareColors.Surface)
+        .clickable(onClick = onRejoin)
+        .padding(start = 14.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(10.dp),
+  ) {
+    Box(Modifier.size(8.dp).clip(CircleShape).background(FlareColors.Positive))
+    Column(Modifier.weight(1f)) {
+      Text(
+        "Rejoin ${recentRoom.marketSymbol ?: "live"} room · ${recentRoom.roomId}",
+        color = FlareColors.TextPrimary,
+        style = MaterialTheme.typography.labelMedium,
+        maxLines = 1,
+      )
+      Text(
+        "Tap to resume session and voice sync",
+        color = FlareColors.TextSecondary,
+        style = MaterialTheme.typography.labelSmall,
+        maxLines = 1,
+      )
+    }
+    IconButton(
+      onClick = onDismiss,
+      modifier = Modifier.size(32.dp).semantics { contentDescription = "Dismiss rejoin room" },
+    ) {
+      Icon(
+        FlareIcons.Close,
+        contentDescription = null,
+        modifier = Modifier.size(16.dp),
+        tint = FlareColors.TextSecondary,
+      )
     }
   }
 }
@@ -426,98 +675,71 @@ private fun MarketSearchBar(query: String, onQuery: (String) -> Unit, onCancel: 
 }
 
 /**
- * One stop in the sequence: a product filtered by one chip, with its own scroll position. It takes
- * only what it shows, so a price tick recomposes the rows whose values changed and nothing else.
+ * One mode's markets. Starred markets are pinned above a subtle hairline and slide smoothly into or
+ * out of the pinned group with `Modifier.animateItem()` when toggled.
  */
 @Composable
 private fun MarketPageContent(
   quotes: List<MarketQuote>,
   loading: Boolean,
   offline: Boolean,
-  assets: Map<String, xyz.mcxross.flare.data.AssetMetadata>,
-  key: MarketPageKey,
+  assets: Map<String, AssetMetadata>,
+  showKind: Boolean,
+  favoriteOverrides: Map<String, Boolean>,
   listState: LazyListState,
-  onIntent: (MarketsIntent) -> Unit,
+  onToggleFavorite: (MarketQuote) -> Unit,
   onMarketClick: (String) -> Unit,
 ) {
-  val title = marketSectionTitle(key.favoritesOnly, key.category)
   if (loading && quotes.isEmpty()) {
     Column(Modifier.fillMaxSize().padding(horizontal = 24.dp)) {
-      MarketSectionHeader(title, showPriceLabel = true)
       MarketListSkeleton(Modifier.semantics { contentDescription = "Loading markets" })
     }
   } else if (quotes.isEmpty()) {
     Column(Modifier.fillMaxSize().padding(horizontal = 24.dp)) {
       EmptyState(
-        title =
-          when {
-            offline -> "Market data unavailable"
-            key.favoritesOnly -> "Your watchlist starts here"
-            else -> "No markets here yet"
-          },
-        message =
-          if (offline) ""
-          else if (key.favoritesOnly) "Tap the star beside a market to follow it here."
-          else "Swipe to see other markets.",
+        title = if (offline) "Market data unavailable" else "No markets here yet",
+        message = if (offline) "" else "Swipe to see other markets.",
       )
     }
   } else {
+    val pinned = quotes.filter { favoriteOverrides[it.market.id] ?: it.favorite }
+    val rest = quotes.filterNot { favoriteOverrides[it.market.id] ?: it.favorite }
     LazyColumn(
       modifier = Modifier.fillMaxSize(),
       state = listState,
-      contentPadding = PaddingValues(horizontal = 24.dp),
+      contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = 4.dp, bottom = 16.dp),
     ) {
-      item(contentType = "market-header") { MarketSectionHeader(title, showPriceLabel = true) }
-      items(quotes, key = { it.market.id }, contentType = { "market-quote" }) { quote ->
-        MarketQuoteRow(quote, assets[assetKey(quote.market.symbol)], onIntent, onMarketClick)
+      items(pinned, key = { it.market.id }, contentType = { "market-quote" }) { quote ->
+        MarketQuoteRow(
+          quote = quote,
+          asset = assets[assetKey(quote.market.symbol)],
+          favorite = true,
+          showKind = showKind,
+          onFavorite = { onToggleFavorite(quote) },
+          onMarketClick = onMarketClick,
+          modifier = Modifier.animateItem().background(FlareColors.Canvas),
+        )
       }
-    }
-  }
-}
-
-/**
- * Stays in place above the pager and acts as its indicator: the chip in view follows the swipe, and
- * the row switches to the other product's chips as the swipe crosses into it.
- */
-@Composable
-private fun MarketFilterChips(
-  sequence: List<MarketPageKey>,
-  current: MarketPageKey,
-  pagerPosition: () -> Float,
-  onSelect: (MarketPageKey) -> Unit,
-) {
-  AnimatedContent(
-    current.instrument,
-    transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) },
-    label = "marketChips",
-  ) { instrument ->
-    // Remembered, so the chips see the same lists on every pass and only recompose for a new
-    // selection.
-    val chips = remember(sequence, instrument) { sequence.filter { it.instrument == instrument } }
-    val first =
-      remember(sequence, instrument) { sequence.indexOfFirst { it.instrument == instrument } }
-    val labels =
-      remember(chips) {
-        chips.map { key ->
-          val keyCategory = key.category
-          when {
-            key.favoritesOnly -> "Watchlist"
-            keyCategory != null -> marketCategoryLabel(keyCategory)
-            else -> "All"
-          }
+      if (pinned.isNotEmpty() && rest.isNotEmpty()) {
+        item(key = "pinned-divider", contentType = "divider") {
+          HorizontalDivider(
+            modifier = Modifier.animateItem().padding(vertical = 6.dp),
+            color = FlareColors.BorderSubtle,
+          )
         }
       }
-    FlareFilterChips(
-      labels = labels,
-      selectedIndex = chips.indexOf(current).coerceAtLeast(0),
-      onSelect = { onSelect(chips[it]) },
-      modifier = Modifier.padding(vertical = 4.dp),
-      // The pill edge sits on the same 24dp gutter as the switch above it.
-      contentPadding = PaddingValues(horizontal = 24.dp),
-      // Pager position relative to this product's first chip; clamped at the crossing so the
-      // pill waits on the last chip while the switch above carries the move.
-      indicatorPosition = { pagerPosition() - first },
-    )
+      items(rest, key = { it.market.id }, contentType = { "market-quote" }) { quote ->
+        MarketQuoteRow(
+          quote = quote,
+          asset = assets[assetKey(quote.market.symbol)],
+          favorite = false,
+          showKind = showKind,
+          onFavorite = { onToggleFavorite(quote) },
+          onMarketClick = onMarketClick,
+          modifier = Modifier.animateItem().background(FlareColors.Canvas),
+        )
+      }
+    }
   }
 }
 
@@ -572,7 +794,15 @@ private fun MarketSearchResults(
         )
       }
       items(quotes, key = { "search-${it.market.id}" }, contentType = { "market-quote" }) { quote ->
-        MarketQuoteRow(quote, state.assets[assetKey(quote.market.symbol)], onIntent, onMarketClick)
+        MarketQuoteRow(
+          quote = quote,
+          asset = state.assets[assetKey(quote.market.symbol)],
+          favorite = quote.favorite,
+          showKind = true,
+          onFavorite = { onIntent(MarketsIntent.ToggleFavorite(quote.market.id)) },
+          onMarketClick = onMarketClick,
+          showSpotBadge = true,
+        )
       }
     }
     if (results.predictions.isNotEmpty()) {
@@ -584,42 +814,6 @@ private fun MarketSearchResults(
         key = { "search-pred-${it.eventId}" },
         contentType = { "prediction-event" },
       ) { event ->
-        PredictionEventRow(event, onPredictionClick)
-        HorizontalDivider(color = FlareColors.BorderSubtle)
-      }
-    }
-  }
-}
-
-@Composable
-private fun PredictionEventsPage(
-  events: List<PredictionEvent>,
-  loading: Boolean,
-  offline: Boolean,
-  title: String,
-  listState: LazyListState,
-  onPredictionClick: (eventId: String, marketId: String?) -> Unit,
-) {
-  if (loading && events.isEmpty()) {
-    Column(Modifier.fillMaxSize().padding(horizontal = 24.dp)) {
-      MarketSectionHeader(title, showPriceLabel = false)
-      MarketListSkeleton(Modifier.semantics { contentDescription = "Loading predictions" })
-    }
-  } else if (events.isEmpty()) {
-    Column(Modifier.fillMaxSize().padding(horizontal = 24.dp)) {
-      EmptyState(
-        title = if (offline) "Predictions unavailable" else "No active events yet",
-        message = if (offline) "" else "Try another category or search.",
-      )
-    }
-  } else {
-    LazyColumn(
-      modifier = Modifier.fillMaxSize(),
-      state = listState,
-      contentPadding = PaddingValues(horizontal = 24.dp, vertical = 4.dp),
-    ) {
-      item(contentType = "market-header") { MarketSectionHeader(title, showPriceLabel = false) }
-      items(events, key = { it.eventId }, contentType = { "prediction-event" }) { event ->
         PredictionEventRow(event, onPredictionClick)
         HorizontalDivider(color = FlareColors.BorderSubtle)
       }
@@ -732,9 +926,13 @@ private fun MarketSectionHeader(title: String, showPriceLabel: Boolean, subdued:
 @Composable
 private fun MarketQuoteRow(
   quote: MarketQuote,
-  asset: xyz.mcxross.flare.data.AssetMetadata?,
-  onIntent: (MarketsIntent) -> Unit,
+  asset: AssetMetadata?,
+  favorite: Boolean,
+  showKind: Boolean,
+  onFavorite: () -> Unit,
   onMarketClick: (String) -> Unit,
+  modifier: Modifier = Modifier,
+  showSpotBadge: Boolean = false,
 ) {
   val address = quote.market.id
   MarketListRow(
@@ -742,9 +940,11 @@ private fun MarketQuoteRow(
     price = formatPrice(quote.markPrice),
     delta = formatPercent(quote.changePercent24h),
     positive = quote.changePercent24h >= 0,
-    favorite = quote.favorite,
+    favorite = favorite,
     onClick = { onMarketClick(address) },
-    onFavorite = { onIntent(MarketsIntent.ToggleFavorite(address)) },
-    badgeText = if (quote.market.kind == MarketKind.SPOT) "SPOT" else null,
+    onFavorite = onFavorite,
+    modifier = modifier,
+    badgeText = if (showSpotBadge && quote.market.kind == MarketKind.SPOT) "SPOT" else null,
+    showKind = showKind,
   )
 }

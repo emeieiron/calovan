@@ -26,6 +26,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -146,10 +147,33 @@ internal fun InlineVenueOnboardingHost(
  * per-venue "Set up wallet" buttons — direct Create / Import choice with a quiet venue overview.
  */
 @Composable
+internal fun PortfolioHeaderUtilityActions(
+  onOpenActivity: () -> Unit,
+  onOpenAccount: () -> Unit,
+) {
+  Row(verticalAlignment = Alignment.CenterVertically) {
+    IconButton(
+      onClick = onOpenActivity,
+      modifier = Modifier.size(44.dp).semantics { contentDescription = "Activity" },
+    ) {
+      Icon(FlareIcons.Activity, null, tint = FlareColors.TextPrimary)
+    }
+    IconButton(
+      onClick = onOpenAccount,
+      modifier = Modifier.size(44.dp).semantics { contentDescription = "Accounts and settings" },
+    ) {
+      Icon(FlareIcons.Account, null, tint = FlareColors.TextPrimary)
+    }
+  }
+}
+
+@Composable
 internal fun PortfolioNoWalletContent(
   venueCards: List<VenuePortfolioCard>,
   onCreateWallet: () -> Unit,
   onImportWallet: () -> Unit,
+  onOpenActivity: () -> Unit = {},
+  onOpenAccount: () -> Unit = {},
 ) {
   val rows =
     remember(venueCards) {
@@ -172,7 +196,7 @@ internal fun PortfolioNoWalletContent(
     venueRows = rows,
     topBar = {
       Row(
-        Modifier.padding(start = 24.dp, end = 24.dp, top = 16.dp),
+        Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp, top = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
       ) {
@@ -181,6 +205,11 @@ internal fun PortfolioNoWalletContent(
           "Portfolio",
           style = MaterialTheme.typography.labelLarge,
           color = FlareColors.TextSecondary,
+        )
+        Spacer(Modifier.weight(1f))
+        PortfolioHeaderUtilityActions(
+          onOpenActivity = onOpenActivity,
+          onOpenAccount = onOpenAccount,
         )
       }
     },
@@ -205,6 +234,8 @@ internal fun PortfolioBackupPendingContent(
   error: String?,
   onResumeBackup: () -> Unit,
   onStartOver: () -> Unit,
+  onOpenActivity: () -> Unit = {},
+  onOpenAccount: () -> Unit = {},
 ) {
   var confirmStartOver by remember { mutableStateOf(false) }
 
@@ -246,7 +277,7 @@ internal fun PortfolioBackupPendingContent(
         .padding(horizontal = 24.dp),
     ) {
       Row(
-        Modifier.padding(top = 16.dp),
+        Modifier.fillMaxWidth().padding(top = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
       ) {
@@ -258,6 +289,11 @@ internal fun PortfolioBackupPendingContent(
           "Portfolio",
           style = MaterialTheme.typography.labelLarge,
           color = FlareColors.TextSecondary,
+        )
+        Spacer(Modifier.weight(1f))
+        PortfolioHeaderUtilityActions(
+          onOpenActivity = onOpenActivity,
+          onOpenAccount = onOpenAccount,
         )
       }
 

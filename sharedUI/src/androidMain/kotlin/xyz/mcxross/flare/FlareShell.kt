@@ -43,6 +43,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -68,6 +69,7 @@ import xyz.mcxross.flare.design.LocalFinishSetup
 import xyz.mcxross.flare.design.LocalTransactionExplorer
 import xyz.mcxross.flare.design.LocalVenue
 import xyz.mcxross.flare.design.TransactionExplorer
+import xyz.mcxross.flare.design.compactPortfolioBalance
 import xyz.mcxross.flare.design.pagePopEnter
 import xyz.mcxross.flare.design.pagePopExit
 import xyz.mcxross.flare.design.pagePredictivePopEnter
@@ -88,7 +90,9 @@ import xyz.mcxross.flare.feature.orders.UnifiedOrdersViewModel
 import xyz.mcxross.flare.feature.portfolio.PositionRoute
 import xyz.mcxross.flare.feature.portfolio.UnifiedPortfolioScreen
 import xyz.mcxross.flare.feature.portfolio.UnifiedPortfolioViewModel
+import xyz.mcxross.flare.feature.predictions.PredictionBetTarget
 import xyz.mcxross.flare.feature.predictions.PredictionDetailRoute
+import xyz.mcxross.flare.feature.predictions.PredictionQuickBetSheet
 import xyz.mcxross.flare.feature.settings.ActiveVenueCustodySheet
 import xyz.mcxross.flare.feature.settings.MultiVenueAccountScreen
 import xyz.mcxross.flare.feature.settings.SettingsRoute
@@ -279,6 +283,16 @@ internal fun FlareShell(
       }
     }
   }
+  val combinedAccountValue by
+    remember(host, venues) { host.observeCombinedAccountValue(venues) }
+      .collectAsStateWithLifecycle(initialValue = null)
+  var tradeFlash by remember { mutableStateOf<Pair<Int, Double>?>(null) }
+  LaunchedEffect(tradeFlash) {
+    if (tradeFlash != null) {
+      delay(1_800L)
+      tradeFlash = null
+    }
+  }
   val isDetailDestination = destination?.isDetailPage() == true
   val selectedIndex =
     when {
@@ -290,14 +304,21 @@ internal fun FlareShell(
         destination.hasRoute<AccountSetupDestination>() -> ACCOUNT_TAB
       else -> MARKETS_TAB
     }
-  val navigationItems = remember {
-    listOf(
-      FlareNavigationItem("Markets", FlareIcons.Markets, FlareIcons.MarketsFilled),
-      FlareNavigationItem("Portfolio", FlareIcons.Portfolio, FlareIcons.PortfolioFilled),
-      FlareNavigationItem("Activity", FlareIcons.Activity, FlareIcons.ActivityFilled),
-      FlareNavigationItem("Account", FlareIcons.Account, FlareIcons.AccountFilled),
-    )
-  }
+  val portfolioLabel = combinedAccountValue?.let(::compactPortfolioBalance) ?: "Portfolio"
+  val navigationItems =
+    remember(portfolioLabel, combinedAccountValue != null, tradeFlash) {
+      listOf(
+        FlareNavigationItem("Markets", FlareIcons.Markets, FlareIcons.MarketsFilled),
+        FlareNavigationItem(
+          label = portfolioLabel,
+          icon = FlareIcons.Briefcase,
+          selectedIcon = FlareIcons.BriefcaseFilled,
+          highlightLabel = tradeFlash?.let { "+${compactPortfolioBalance(it.second)}" },
+          contentDescription =
+            if (combinedAccountValue != null) "Portfolio, $portfolioLabel" else "Portfolio",
+        ),
+      )
+    }
 
   /**
    * Every move to a tab goes through here, including links from inside a screen. A plain navigate
@@ -351,6 +372,7 @@ internal fun FlareShell(
   }
 
   var activeVenueSheet by remember { mutableStateOf<ActiveVenueCustodySheet?>(null) }
+  var predictionBetTarget by remember { mutableStateOf<PredictionBetTarget?>(null) }
   var portfolioInlineSetupActive by remember { mutableStateOf(false) }
 
   fun openReceiveSheet(targetVenueId: String) {
@@ -441,7 +463,7 @@ internal fun FlareShell(
         if (!isDetailDestination && !(selectedIndex == 1 && portfolioInlineSetupActive))
           FlareBottomNavigation(
             items = navigationItems,
-            selectedIndex = selectedIndex,
+            selectedIndex = if (selectedIndex == 1) 1 else 0,
             onSelected = ::onTabSelected,
             modifier = Modifier.navigationBarsPadding(),
           )
@@ -498,6 +520,12 @@ internal fun FlareShell(
                   launchSingleTop = true
                 }
               },
+              onOpenActivity = {
+                navController.navigate(OrdersDestination) { launchSingleTop = true }
+              },
+              onOpenAccount = {
+                navController.navigate(AccountDestination) { launchSingleTop = true }
+              },
               onInlineSetupActiveChange = { active -> portfolioInlineSetupActive = active },
             )
           }
@@ -531,6 +559,7 @@ internal fun FlareShell(
                   launchSingleTop = true
                 }
               },
+              onPredictionBet = { target -> predictionBetTarget = target },
               onJoinRoom = { marketAddress, roomId ->
                 navigateToCanonicalTrade(marketAddress, roomId = roomId)
               },
@@ -659,7 +688,7 @@ internal fun FlareShell(
                   TradeRoute(
                     onOpenActivity = {
                       navController.popBackStack()
-                      navigateTo(2)
+                      navController.navigate(OrdersDestination) { launchSingleTop = true }
                     },
                     marketAddress = activeTradeMarketId,
                     roomId = dest.roomId,
@@ -685,6 +714,7 @@ internal fun FlareShell(
                   preferredVenueId = targetVenue,
                 )
               },
+              onBack = { if (!navController.popBackStack()) navigateTo(1) },
             )
           }
           composable<AccountDestination> {
@@ -695,6 +725,13 @@ internal fun FlareShell(
               onReceiveVenue = ::openReceiveSheet,
               onTopUpTradingAccount = ::openFundingSheet,
               onSetupVenue = ::openSetupForVenue,
+              onBack = {
+                if (accountChanged) {
+                  onTabShown(1)
+                } else if (!navController.popBackStack()) {
+                  navigateTo(1)
+                }
+              },
             )
           }
           composable<SettingsDestination> {
@@ -756,6 +793,34 @@ internal fun FlareShell(
             modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 14.dp),
           )
         }
+        predictionBetTarget?.let { target ->
+          val jupiterVenue =
+            venues.firstOrNull { it.descriptor.capabilities.predictions } ?: venues.first()
+          val jupiterContainer =
+            remember(host, jupiterVenue.descriptor.id) { host.peekContainer(jupiterVenue) }
+          val finishJupiterSetup = finishSetupForVenue(jupiterVenue.descriptor.id)
+          KoinIsolatedContext(context = jupiterContainer.koinApplication) {
+            CompositionLocalProvider(
+              LocalTransactionExplorer provides
+                remember(jupiterVenue) { TransactionExplorer(jupiterVenue.descriptor.explorer) },
+              LocalVenue provides jupiterVenue.descriptor,
+              LocalCredentialParser provides koinInject<CredentialParser>(),
+              LocalFinishSetup provides finishJupiterSetup,
+            ) {
+              PredictionQuickBetSheet(
+                target = target,
+                onOpenSetup = { openSetupForVenue(jupiterVenue.descriptor.id) },
+                onFinishSetup = finishJupiterSetup,
+                onDismiss = { predictionBetTarget = null },
+                onPlaced = { amountUsd ->
+                  if (amountUsd > 0.0) {
+                    tradeFlash = ((tradeFlash?.first ?: 0) + 1) to amountUsd
+                  }
+                },
+              )
+            }
+          }
+        }
         activeVenueSheet?.let { sheet ->
           val targetVenue = host.venueById(sheet.venueId) ?: venues.first()
           val targetContainer = remember(host, sheet.venueId) { host.peekContainer(targetVenue) }
@@ -796,5 +861,7 @@ private fun NavDestination.isDetailPage(): Boolean =
   hasRoute<TradeDestination>() ||
     hasRoute<PredictionDetailDestination>() ||
     hasRoute<PositionDestination>() ||
+    hasRoute<OrdersDestination>() ||
+    hasRoute<AccountDestination>() ||
     hasRoute<SettingsDestination>() ||
     hasRoute<AccountSetupDestination>()

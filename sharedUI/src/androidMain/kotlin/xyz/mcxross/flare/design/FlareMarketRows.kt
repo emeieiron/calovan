@@ -1,8 +1,12 @@
 package xyz.mcxross.flare.design
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -24,6 +28,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -137,6 +142,7 @@ fun MarketListRow(
   onFavorite: () -> Unit,
   modifier: Modifier = Modifier,
   badgeText: String? = null,
+  showKind: Boolean = true,
 ) {
   val colors = LocalFlareTradingColors.current
   Row(
@@ -178,7 +184,7 @@ fun MarketListRow(
         }
       }
       Text(
-        asset.detailLabel(),
+        if (showKind) asset.detailLabel() else asset.name,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -285,13 +291,45 @@ fun EmptyState(
   }
 }
 
+/** Compact balance formatter for the slim bottom bar: `$12.4K`, `$482`, `$0`. */
+fun compactPortfolioBalance(value: Double): String {
+  val absValue = kotlin.math.abs(value)
+  val sign = if (value < 0.0) "-" else ""
+  return when {
+    absValue >= 1_000_000.0 -> "${sign}$${formatDecimal1(absValue / 1_000_000.0)}M"
+    absValue >= 1_000.0 -> "${sign}$${formatDecimal1(absValue / 1_000.0)}K"
+    absValue >= 100.0 -> "${sign}$${kotlin.math.round(absValue).toLong()}"
+    absValue >= 0.005 -> "${sign}$${formatDecimal2(absValue)}"
+    else -> "$0"
+  }
+}
+
+private fun formatDecimal1(value: Double): String {
+  val tenths = kotlin.math.round(value * 10.0).toLong()
+  return "${tenths / 10}.${tenths % 10}"
+}
+
+private fun formatDecimal2(value: Double): String {
+  val cents = kotlin.math.round(value * 100.0).toLong()
+  val whole = cents / 100
+  val frac = (cents % 100).toString().padStart(2, '0')
+  return "$whole.$frac"
+}
+
 /** A tab: its outline icon while idle, and a filled form once selected. */
 data class FlareNavigationItem(
   val label: String,
   val icon: ImageVector,
   val selectedIcon: ImageVector = icon,
+  val highlightLabel: String? = null,
+  val contentDescription: String = label,
 )
 
+/**
+ * Slim Android-native bottom bar: 58dp height on OLED black with a hairline top divider and
+ * horizontal icon + label items inside a Material 3 tonal active pill. Supports live balance labels
+ * and a brief lime confirmation flash (`+$250 ✓`) after a trade or prediction bet.
+ */
 @Composable
 fun FlareBottomNavigation(
   items: List<FlareNavigationItem>,
@@ -299,39 +337,106 @@ fun FlareBottomNavigation(
   onSelected: (Int) -> Unit,
   modifier: Modifier = Modifier,
 ) {
-  Row(
-    modifier = modifier.fillMaxWidth().height(72.dp).background(FlareColors.Canvas),
-    verticalAlignment = Alignment.CenterVertically,
-  ) {
-    items.forEachIndexed { index, item ->
-      val selected = index == selectedIndex
-      val color by
-        animateColorAsState(
-          if (selected) FlareColors.TextPrimary else FlareColors.TextTertiary,
-          tween(180),
-          label = "tabColor",
-        )
-      Column(
-        modifier =
-          Modifier.weight(1f).heightIn(min = 52.dp).selectable(
-            selected = selected,
-            role = Role.Tab,
-          ) {
-            onSelected(index)
-          },
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-      ) {
-        Crossfade(selected, animationSpec = tween(180), label = "tabIcon") { filled ->
-          Icon(
-            if (filled) item.selectedIcon else item.icon,
-            contentDescription = null,
-            tint = color,
-            modifier = Modifier.size(22.dp),
+  Column(modifier = modifier.fillMaxWidth().background(FlareColors.Canvas)) {
+    HorizontalDivider(thickness = 1.dp, color = FlareColors.BorderSubtle)
+    Row(
+      modifier = Modifier.fillMaxWidth().height(58.dp).padding(horizontal = 16.dp),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+      items.forEachIndexed { index, item ->
+        val selected = index == selectedIndex
+        val flashing = item.highlightLabel != null && !selected
+        val containerColor by
+          animateColorAsState(
+            when {
+              flashing -> FlareColors.PositiveMuted
+              selected -> FlareColors.Elevated
+              else -> FlareColors.Canvas
+            },
+            tween(180),
+            label = "tabContainer",
           )
+        val contentColor by
+          animateColorAsState(
+            when {
+              flashing -> FlareColors.Positive
+              selected -> FlareColors.TextPrimary
+              else -> FlareColors.TextSecondary
+            },
+            tween(180),
+            label = "tabColor",
+          )
+        Box(
+          modifier =
+            Modifier.weight(1f)
+              .height(44.dp)
+              .semantics { contentDescription = item.contentDescription }
+              .selectable(
+                selected = selected,
+                role = Role.Tab,
+              ) {
+                onSelected(index)
+              },
+          contentAlignment = Alignment.Center,
+        ) {
+          Row(
+            modifier =
+              Modifier.height(40.dp)
+                .clip(RoundedCornerShape(50))
+                .background(containerColor)
+                .padding(horizontal = 20.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+          ) {
+            AnimatedContent(
+              targetState = item.highlightLabel?.takeIf { !selected },
+              transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(140)) },
+              label = "tabContent",
+            ) { flashText ->
+              if (flashText != null) {
+                Row(
+                  verticalAlignment = Alignment.CenterVertically,
+                  horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                  Text(
+                    text = flashText,
+                    color = FlareColors.Positive,
+                    style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                    maxLines = 1,
+                  )
+                  Icon(
+                    imageVector = FlareIcons.Check,
+                    contentDescription = null,
+                    tint = FlareColors.Positive,
+                    modifier = Modifier.size(16.dp),
+                  )
+                }
+              } else {
+                Row(
+                  verticalAlignment = Alignment.CenterVertically,
+                  horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                  Crossfade(selected, animationSpec = tween(180), label = "tabIcon") { filled ->
+                    Icon(
+                      if (filled) item.selectedIcon else item.icon,
+                      contentDescription = null,
+                      tint = contentColor,
+                      modifier = Modifier.size(19.dp),
+                    )
+                  }
+                  Text(
+                    text = item.label,
+                    color = contentColor,
+                    style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                  )
+                }
+              }
+            }
+          }
         }
-        Spacer(Modifier.height(5.dp))
-        Text(item.label, color = color, style = MaterialTheme.typography.labelSmall)
       }
     }
   }

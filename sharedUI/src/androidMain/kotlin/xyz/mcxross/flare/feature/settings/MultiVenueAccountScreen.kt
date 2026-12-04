@@ -31,6 +31,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import xyz.mcxross.flare.data.formatBalance
 import xyz.mcxross.flare.design.ActionRow
+import xyz.mcxross.flare.design.BackBar
 import xyz.mcxross.flare.design.FlareButton
 import xyz.mcxross.flare.design.FlareButtonStyle
 import xyz.mcxross.flare.design.FlareColors
@@ -49,51 +50,69 @@ fun MultiVenueAccountScreen(
   onTopUpTradingAccount: (venueId: String) -> Unit,
   onSetupVenue: (venueId: String) -> Unit,
   modifier: Modifier = Modifier,
+  onBack: (() -> Unit)? = null,
 ) {
-  Column(
-    modifier =
-      modifier
-        .fillMaxSize()
-        .background(FlareColors.Canvas)
-        .verticalScroll(rememberScrollState())
-        .padding(horizontal = 24.dp),
-    verticalArrangement = Arrangement.spacedBy(16.dp),
-  ) {
-    FlareTopBar(
-      title = "Accounts",
-      action = {
-        IconButton(
-          onClick = onOpenSettings,
-          modifier = Modifier.size(48.dp).semantics { contentDescription = "Settings" },
-        ) {
-          Icon(FlareIcons.Settings, null, tint = FlareColors.TextPrimary)
-        }
-      },
-    )
-
-    Text(
-      text = "Self-custody wallets & trading accounts across venues.",
-      style = MaterialTheme.typography.bodySmall,
-      color = FlareColors.TextSecondary,
-    )
-
-    summaries.forEach { summary ->
-      VenueCustodyCard(
-        summary = summary,
-        onReceive = { onReceiveVenue(summary.venueId) },
-        onTopUp = { onTopUpTradingAccount(summary.venueId) },
-        onWithdraw = { onWithdrawVenue(summary.venueId) },
-        onSetup = { onSetupVenue(summary.venueId) },
+  Column(modifier = modifier.fillMaxSize().background(FlareColors.Canvas)) {
+    if (onBack != null) {
+      BackBar(
+        title = "Accounts",
+        onBack = onBack,
+        action = {
+          IconButton(
+            onClick = onOpenSettings,
+            modifier = Modifier.size(48.dp).semantics { contentDescription = "Settings" },
+          ) {
+            Icon(FlareIcons.Settings, null, tint = FlareColors.TextPrimary)
+          }
+        },
       )
     }
+    Column(
+      modifier =
+        Modifier.weight(1f)
+          .fillMaxWidth()
+          .verticalScroll(rememberScrollState())
+          .padding(horizontal = 24.dp),
+      verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+      if (onBack == null) {
+        FlareTopBar(
+          title = "Accounts",
+          action = {
+            IconButton(
+              onClick = onOpenSettings,
+              modifier = Modifier.size(48.dp).semantics { contentDescription = "Settings" },
+            ) {
+              Icon(FlareIcons.Settings, null, tint = FlareColors.TextPrimary)
+            }
+          },
+        )
+      }
 
-    ActionRow(
-      title = "Settings",
-      subtitle = "Default venue, enabled exchanges, slippage & Jev AI",
-      onClick = onOpenSettings,
-    )
+      Text(
+        text = "Self-custody wallets & trading accounts across venues.",
+        style = MaterialTheme.typography.bodySmall,
+        color = FlareColors.TextSecondary,
+      )
 
-    Spacer(Modifier.height(16.dp))
+      summaries.forEach { summary ->
+        VenueCustodyCard(
+          summary = summary,
+          onReceive = { onReceiveVenue(summary.venueId) },
+          onTopUp = { onTopUpTradingAccount(summary.venueId) },
+          onWithdraw = { onWithdrawVenue(summary.venueId) },
+          onSetup = { onSetupVenue(summary.venueId) },
+        )
+      }
+
+      ActionRow(
+        title = "Settings",
+        subtitle = "Default venue, enabled exchanges, slippage & Jev AI",
+        onClick = onOpenSettings,
+      )
+
+      Spacer(Modifier.height(16.dp))
+    }
   }
 }
 

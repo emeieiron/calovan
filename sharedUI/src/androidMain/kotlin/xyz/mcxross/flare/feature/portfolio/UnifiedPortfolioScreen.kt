@@ -68,6 +68,8 @@ fun UnifiedPortfolioScreen(
   onOpenVenueReceive: (venueId: String) -> Unit,
   onOpenVenueSetup: (venueId: String) -> Unit,
   onOpenPosition: (venueId: String, marketId: String) -> Unit,
+  onOpenActivity: () -> Unit = {},
+  onOpenAccount: () -> Unit = {},
   onInlineSetupActiveChange: (Boolean) -> Unit = {},
   modifier: Modifier = Modifier,
 ) {
@@ -174,6 +176,8 @@ fun UnifiedPortfolioScreen(
               venueCards = state.venueCards,
               onCreateWallet = { inlineFlow = PortfolioInlineFlow.CreateWallet },
               onImportWallet = { inlineFlow = PortfolioInlineFlow.ImportWallet },
+              onOpenActivity = onOpenActivity,
+              onOpenAccount = onOpenAccount,
             )
 
           PortfolioWalletStage.BACKUP_PENDING ->
@@ -188,6 +192,8 @@ fun UnifiedPortfolioScreen(
                 }
               },
               onStartOver = viewModel::discardPendingBackup,
+              onOpenActivity = onOpenActivity,
+              onOpenAccount = onOpenAccount,
             )
 
           PortfolioWalletStage.READY ->
@@ -201,6 +207,8 @@ fun UnifiedPortfolioScreen(
               },
               onRetryMissingVenues = viewModel::retryMissingVenues,
               onOpenPosition = onOpenPosition,
+              onOpenActivity = onOpenActivity,
+              onOpenAccount = onOpenAccount,
             )
         }
     }
@@ -216,6 +224,8 @@ private fun LivePortfolioContent(
   onInlineActivateVenue: (venueId: String, profileId: String?) -> Unit,
   onRetryMissingVenues: () -> Unit,
   onOpenPosition: (venueId: String, marketId: String) -> Unit,
+  onOpenActivity: () -> Unit,
+  onOpenAccount: () -> Unit,
 ) {
   Column(
     modifier =
@@ -226,11 +236,21 @@ private fun LivePortfolioContent(
     verticalArrangement = Arrangement.spacedBy(20.dp),
   ) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-      Text(
-        text = "Portfolio",
-        style = MaterialTheme.typography.labelLarge,
-        color = FlareColors.TextSecondary,
-      )
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+      ) {
+        Text(
+          text = "Portfolio",
+          style = MaterialTheme.typography.labelLarge,
+          color = FlareColors.TextSecondary,
+        )
+        PortfolioHeaderUtilityActions(
+          onOpenActivity = onOpenActivity,
+          onOpenAccount = onOpenAccount,
+        )
+      }
       Text(
         text = state.totalEquityUsd?.let(::formatBalance) ?: "$0.00",
         style = MaterialTheme.typography.displaySmall,

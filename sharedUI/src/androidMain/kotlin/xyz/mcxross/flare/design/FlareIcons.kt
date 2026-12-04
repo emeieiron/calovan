@@ -53,6 +53,26 @@ object FlareIcons {
     }
   }
 
+  /** A crisp briefcase for Portfolio / balance navigation. */
+  val Briefcase: ImageVector by lazy {
+    icon("Briefcase") {
+      stroke(
+        "M3.5 9.5 A2 2 0 0 1 5.5 7.5 H18.5 A2 2 0 0 1 20.5 9.5 V18 A2 2 0 0 1 18.5 20 H5.5 A2 2 0 0 1 3.5 18 Z",
+      )
+      stroke("M9 7.5 V5.5 A1.5 1.5 0 0 1 10.5 4 H13.5 A1.5 1.5 0 0 1 15 5.5 V7.5")
+    }
+  }
+
+  /** Solid briefcase for the selected Portfolio tab. */
+  val BriefcaseFilled: ImageVector by lazy {
+    icon("BriefcaseFilled") {
+      stroke("M9 7.5 V5.5 A1.5 1.5 0 0 1 10.5 4 H13.5 A1.5 1.5 0 0 1 15 5.5 V7.5")
+      solid(
+        "M3.5 9.5 A2 2 0 0 1 5.5 7.5 H18.5 A2 2 0 0 1 20.5 9.5 V18 A2 2 0 0 1 18.5 20 H5.5 A2 2 0 0 1 3.5 18 Z",
+      )
+    }
+  }
+
   /** A clock: orders, fills and transfers over time. */
   val Activity: ImageVector by lazy {
     icon("Activity") {
