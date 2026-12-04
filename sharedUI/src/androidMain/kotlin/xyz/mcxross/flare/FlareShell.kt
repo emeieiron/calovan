@@ -1,8 +1,10 @@
 package xyz.mcxross.flare
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -12,7 +14,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.material3.Scaffold
@@ -62,6 +63,7 @@ import xyz.mcxross.flare.data.PredictionsRepository
 import xyz.mcxross.flare.data.SetupNeed
 import xyz.mcxross.flare.data.UnifiedMarketsRepositoryAdapter
 import xyz.mcxross.flare.data.unifiedMarketsVenueDescriptor
+import xyz.mcxross.flare.design.FlareBottomBarHeight
 import xyz.mcxross.flare.design.FlareBottomNavigation
 import xyz.mcxross.flare.design.FlareIcons
 import xyz.mcxross.flare.design.FlareNavigationItem
@@ -76,6 +78,8 @@ import xyz.mcxross.flare.design.pagePredictivePopEnter
 import xyz.mcxross.flare.design.pagePredictivePopExit
 import xyz.mcxross.flare.design.pagePushEnter
 import xyz.mcxross.flare.design.pagePushExit
+import xyz.mcxross.flare.design.pageTabEnter
+import xyz.mcxross.flare.design.pageTabExit
 import xyz.mcxross.flare.di.FlareAppHost
 import xyz.mcxross.flare.di.VenueSetupStatus
 import xyz.mcxross.flare.di.VenueSummary
@@ -459,21 +463,25 @@ internal fun FlareShell(
   val currentFinishSetup = rememberUpdatedState(finishSetupForVenue(venueId))
   val finishSetup: (SetupNeed) -> Unit = remember { { need -> currentFinishSetup.value(need) } }
 
+  val showBottomBar = !isDetailDestination && !(selectedIndex == 1 && portfolioInlineSetupActive)
+  val portfolioBottomPadding by
+    animateDpAsState(
+      targetValue = if (portfolioInlineSetupActive) 0.dp else FlareBottomBarHeight,
+      animationSpec = tween(220, easing = FastOutSlowInEasing),
+      label = "portfolioBottomPadding",
+    )
+  val roomPillBottomPadding by
+    animateDpAsState(
+      targetValue = if (showBottomBar) FlareBottomBarHeight + 14.dp else 14.dp,
+      animationSpec = tween(220, easing = FastOutSlowInEasing),
+      label = "roomPillBottom",
+    )
+
   CompositionLocalProvider(LocalFinishSetup provides finishSetup) {
     Scaffold(
       contentWindowInsets = WindowInsets.safeDrawing,
-      bottomBar = {
-        if (!isDetailDestination && !(selectedIndex == 1 && portfolioInlineSetupActive))
-          FlareBottomNavigation(
-            items = navigationItems,
-            selectedIndex = if (selectedIndex == 1) 1 else 0,
-            onSelected = ::onTabSelected,
-            modifier = Modifier.navigationBarsPadding(),
-          )
-      },
     ) { contentPadding ->
-      // No background of its own: the scaffold paints the same black beneath, and each detail page
-      // paints
+      // No background of its own: the scaffold paints the same black beneath, and each page paints
       // its own as it slides over, so another full-screen layer here would only be overdraw.
       Box(Modifier.fillMaxSize().padding(contentPadding).consumeWindowInsets(contentPadding)) {
         NavHost(
@@ -481,32 +489,66 @@ internal fun FlareShell(
           startDestination = tabRoute(firstTab),
           modifier = Modifier.fillMaxSize().clipToBounds(),
           enterTransition = {
-            if (targetState.destination.isDetailPage()) pagePushEnter() else EnterTransition.None
+            val fromTab = initialState.destination.tabOrder()
+            val toTab = targetState.destination.tabOrder()
+            when {
+              targetState.destination.isDetailPage() -> pagePushEnter()
+              fromTab != null && toTab != null && fromTab != toTab ->
+                pageTabEnter(forward = toTab > fromTab)
+              else -> EnterTransition.None
+            }
           },
           exitTransition = {
+            val fromTab = initialState.destination.tabOrder()
+            val toTab = targetState.destination.tabOrder()
             when {
               targetState.destination.hasRoute<AccountSetupDestination>() -> ExitTransition.None
               targetState.destination.isDetailPage() -> pagePushExit()
+              fromTab != null && toTab != null && fromTab != toTab ->
+                pageTabExit(forward = toTab > fromTab)
               else -> ExitTransition.None
             }
           },
           popEnterTransition = {
+            val fromTab = initialState.destination.tabOrder()
+            val toTab = targetState.destination.tabOrder()
             when {
               initialState.destination.hasRoute<AccountSetupDestination>() -> EnterTransition.None
               initialState.destination.isDetailPage() -> pagePopEnter()
+              fromTab != null && toTab != null && fromTab != toTab ->
+                pageTabEnter(forward = toTab > fromTab)
               else -> EnterTransition.None
             }
           },
           popExitTransition = {
-            if (initialState.destination.isDetailPage()) pagePopExit() else ExitTransition.None
+            val fromTab = initialState.destination.tabOrder()
+            val toTab = targetState.destination.tabOrder()
+            when {
+              initialState.destination.isDetailPage() -> pagePopExit()
+              fromTab != null && toTab != null && fromTab != toTab ->
+                pageTabExit(forward = toTab > fromTab)
+              else -> ExitTransition.None
+            }
           },
           predictivePopEnterTransition = { edge ->
-            if (initialState.destination.isDetailPage()) pagePredictivePopEnter(edge)
-            else EnterTransition.None
+            val fromTab = initialState.destination.tabOrder()
+            val toTab = targetState.destination.tabOrder()
+            when {
+              initialState.destination.isDetailPage() -> pagePredictivePopEnter(edge)
+              fromTab != null && toTab != null && fromTab != toTab ->
+                pageTabEnter(forward = toTab > fromTab)
+              else -> EnterTransition.None
+            }
           },
           predictivePopExitTransition = { edge ->
-            if (initialState.destination.isDetailPage()) pagePredictivePopExit(edge)
-            else ExitTransition.None
+            val fromTab = initialState.destination.tabOrder()
+            val toTab = targetState.destination.tabOrder()
+            when {
+              initialState.destination.isDetailPage() -> pagePredictivePopExit(edge)
+              fromTab != null && toTab != null && fromTab != toTab ->
+                pageTabExit(forward = toTab > fromTab)
+              else -> ExitTransition.None
+            }
           },
           sizeTransform = { null },
         ) {
@@ -530,6 +572,7 @@ internal fun FlareShell(
                 navController.navigate(AccountDestination) { launchSingleTop = true }
               },
               onInlineSetupActiveChange = { active -> portfolioInlineSetupActive = active },
+              modifier = Modifier.padding(bottom = portfolioBottomPadding),
             )
           }
           composable<PositionDestination> { backStackEntry ->
@@ -567,6 +610,7 @@ internal fun FlareShell(
               onJoinRoom = { marketAddress, roomId ->
                 navigateToCanonicalTrade(marketAddress, roomId = roomId)
               },
+              modifier = Modifier.padding(bottom = FlareBottomBarHeight),
               viewModel = unifiedMarketsViewModel,
             )
           }
@@ -794,7 +838,23 @@ internal fun FlareShell(
                 launchSingleTop = true
               }
             },
-            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 14.dp),
+            modifier =
+              Modifier.align(Alignment.BottomCenter).padding(bottom = roomPillBottomPadding),
+          )
+        }
+        AnimatedVisibility(
+          visible = showBottomBar,
+          enter =
+            slideInVertically(tween(220, easing = FastOutSlowInEasing)) { it } + fadeIn(tween(180)),
+          exit =
+            slideOutVertically(tween(200, easing = FastOutSlowInEasing)) { it } +
+              fadeOut(tween(140)),
+          modifier = Modifier.align(Alignment.BottomCenter),
+        ) {
+          FlareBottomNavigation(
+            items = navigationItems,
+            selectedIndex = if (selectedIndex == 1) 1 else 0,
+            onSelected = ::onTabSelected,
           )
         }
         intentTradeTarget?.let { target ->
@@ -883,6 +943,13 @@ internal fun FlareShell(
     }
   }
 }
+
+private fun NavDestination.tabOrder(): Int? =
+  when {
+    hasRoute<MarketsDestination>() -> 0
+    hasRoute<PortfolioDestination>() -> 1
+    else -> null
+  }
 
 private fun NavDestination.isDetailPage(): Boolean =
   hasRoute<TradeDestination>() ||

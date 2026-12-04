@@ -6,6 +6,8 @@ import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
@@ -30,6 +32,20 @@ fun pagePopEnter() =
 
 fun pagePopExit() =
   slideOutHorizontally(tween(PAGE_DURATION_MS, easing = FastOutSlowInEasing)) { it }
+
+/**
+ * Lateral shared-axis glide + crossfade for switching between sibling bottom-bar destinations
+ * (Markets ↔ Portfolio), sharing the same 240ms easing curve as detail push/pop motion.
+ */
+fun pageTabEnter(forward: Boolean): EnterTransition =
+  slideInHorizontally(tween(PAGE_DURATION_MS, easing = FastOutSlowInEasing)) { width ->
+    if (forward) width / 8 else -width / 8
+  } + fadeIn(tween(PAGE_DURATION_MS, easing = FastOutSlowInEasing))
+
+fun pageTabExit(forward: Boolean): ExitTransition =
+  slideOutHorizontally(tween(PAGE_DURATION_MS, easing = FastOutSlowInEasing)) { width ->
+    if (forward) -width / 8 else width / 8
+  } + fadeOut(tween(180, easing = FastOutSlowInEasing))
 
 // A back gesture tracks the finger directly rather than applying a timed easing curve.
 fun pagePredictivePopEnter(swipeEdge: Int) =

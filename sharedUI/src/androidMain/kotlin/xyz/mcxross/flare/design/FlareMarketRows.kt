@@ -346,6 +346,9 @@ data class FlareNavigationItem(
   val contentDescription: String = label,
 )
 
+/** Total height of [FlareBottomNavigation] including its 1dp top hairline divider. */
+val FlareBottomBarHeight = 59.dp
+
 /**
  * Slim Android-native bottom bar: 58dp height on OLED black with a hairline top divider and
  * horizontal icon + label items inside a Material 3 tonal active pill. Supports live balance labels
