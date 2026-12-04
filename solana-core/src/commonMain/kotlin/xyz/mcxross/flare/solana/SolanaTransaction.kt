@@ -189,16 +189,18 @@ object SolanaTransactionCodec {
     return signPreservingCoSigners(unsigned, signer)
   }
 
-  /** Builds and signs a legacy Solana transaction from arbitrary [instructions]. */
+  /** Builds and signs a legacy or v0 Solana transaction from arbitrary [instructions]. */
   fun buildAndSignInstructions(
     signer: SolanaSigner,
     instructions: List<TransactionInstruction>,
     recentBlockhash: String,
+    feePayer: SolanaAddress = signer.address,
     priorityMicroLamports: Long? = null,
     computeUnitLimit: Int? = null,
+    asVersionedV0: Boolean = false,
   ): Transaction {
     require(instructions.isNotEmpty()) { "Transaction must include at least one instruction" }
-    val builder = Message.Builder()
+    val builder = Message.Builder().addFeePayer(SolanaPublicKey(feePayer.toByteArray()))
     if (computeUnitLimit != null && computeUnitLimit > 0) {
       builder.addInstruction(ComputeBudgetProgram.setComputeUnitLimit(computeUnitLimit.toUInt()))
     }
@@ -209,7 +211,22 @@ object SolanaTransactionCodec {
     }
     instructions.forEach(builder::addInstruction)
     builder.setRecentBlockhash(recentBlockhash)
-    val unsigned = Transaction(builder.build())
+    val built = builder.build()
+    val message =
+      if (asVersionedV0) {
+        V0Message(
+          signatureCount = built.signatureCount,
+          readOnlyAccounts = built.readOnlyAccounts,
+          readOnlyNonSigners = built.readOnlyNonSigners,
+          blockhash = built.blockhash,
+          accounts = built.accounts,
+          instructions = built.instructions,
+          addressTableLookups = emptyList(),
+        )
+      } else {
+        built
+      }
+    val unsigned = Transaction(message)
     return signPreservingCoSigners(unsigned, signer)
   }
 

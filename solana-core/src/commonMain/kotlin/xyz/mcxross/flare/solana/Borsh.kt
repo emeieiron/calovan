@@ -65,6 +65,17 @@ class BorshWriter(initialCapacity: Int = 128) {
 
   fun u64(value: ULong): BorshWriter = i64(value.toLong())
 
+  fun u64(value: Long): BorshWriter {
+    require(value >= 0L) { "u64 out of range: $value" }
+    return i64(value)
+  }
+
+  fun u128(lo: Long, hi: Long = 0L): BorshWriter {
+    i64(lo)
+    i64(hi)
+    return this
+  }
+
   fun i64(value: Long): BorshWriter {
     ensureCapacity(8)
     for (shift in 0 until 64 step 8) {

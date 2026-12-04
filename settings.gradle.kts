@@ -68,3 +68,5 @@ include(":solana-core")
 include(":jupiter")
 
 include(":venue-jupiter")
+
+include(":phoenix")
