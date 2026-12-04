@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		5A9C51FF146F56F1C5A5885B /* RTKWebRTC in Frameworks */ = {isa = PBXBuildFile; productRef = 059234F1F0A406FE1EFE1598 /* RTKWebRTC */; };
 		9CC4F73F1C5603DF974552A5 /* KotlinMultiplatformLinkedPackage in Frameworks */ = {isa = PBXBuildFile; productRef = 0FFE7B1259B6A03CCFA3181B /* KotlinMultiplatformLinkedPackage */; };
+		A10000000000000000000003 /* FlareLiveActivityExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = A10000000000000000000002 /* FlareLiveActivityExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		B1F003B7F19BDF4F66E7A6E1 /* RealtimeKit in Frameworks */ = {isa = PBXBuildFile; productRef = 697CC810CFFB77D3F88BF7A0 /* RealtimeKit */; };
 		D1E2F3A4B5C60718293A4B21 /* SwiftDraw in Frameworks */ = {isa = PBXBuildFile; productRef = D1E2F3A4B5C60718293A4B11 /* SwiftDraw */; };
 		E2F3A4B5C6D708192A3B4C21 /* Lottie in Frameworks */ = {isa = PBXBuildFile; productRef = E2F3A4B5C6D708192A3B4C11 /* Lottie */; };
@@ -16,8 +17,49 @@
 		F1B2C3D4E5061728394A5B61 /* FirebaseMessaging in Frameworks */ = {isa = PBXBuildFile; productRef = F1B2C3D4E5061728394A5B51 /* FirebaseMessaging */; };
 /* End PBXBuildFile section */
 
+/* Begin PBXContainerItemProxy section */
+		A10000000000000000000005 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = E4A3B0E57F1D13C5CA39F62B /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A10000000000000000000001;
+			remoteInfo = FlareLiveActivityExtension;
+		};
+		A20000000000000000000003 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = E4A3B0E57F1D13C5CA39F62B /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = AB3DFBBEA3E77FB2B988198D;
+			remoteInfo = Flare;
+		};
+		A30000000000000000000003 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = E4A3B0E57F1D13C5CA39F62B /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = AB3DFBBEA3E77FB2B988198D;
+			remoteInfo = Flare;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		A10000000000000000000004 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				A10000000000000000000003 /* FlareLiveActivityExtension.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
 /* Begin PBXFileReference section */
 		1F55D44F7EA921983107025F /* flare.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = flare.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		A10000000000000000000002 /* FlareLiveActivityExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = FlareLiveActivityExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		A20000000000000000000002 /* FlareTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = FlareTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		A30000000000000000000002 /* FlareUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = FlareUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -28,12 +70,42 @@
 			);
 			target = AB3DFBBEA3E77FB2B988198D /* Flare */;
 		};
+		A10000000000000000000008 /* Exceptions for "FlareLiveActivity" folder in "FlareLiveActivityExtension" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = A10000000000000000000001 /* FlareLiveActivityExtension */;
+		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		4FA3320B7539173E518452AD /* Configuration */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = Configuration;
+			sourceTree = "<group>";
+		};
+		A10000000000000000000007 /* FlareLiveActivity */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				A10000000000000000000008 /* Exceptions for "FlareLiveActivity" folder in "FlareLiveActivityExtension" target */,
+			);
+			path = FlareLiveActivity;
+			sourceTree = "<group>";
+		};
+		A10000000000000000000009 /* FlareLiveActivityShared */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = FlareLiveActivityShared;
+			sourceTree = "<group>";
+		};
+		A20000000000000000000005 /* FlareTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = FlareTests;
+			sourceTree = "<group>";
+		};
+		A30000000000000000000005 /* FlareUITests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = FlareUITests;
 			sourceTree = "<group>";
 		};
 		F85BEF4A2BC6938BBCCC572F /* iosApp */ = {
@@ -61,6 +133,27 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A1000000000000000000000B /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A20000000000000000000007 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A30000000000000000000007 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -68,6 +161,9 @@
 			isa = PBXGroup;
 			children = (
 				1F55D44F7EA921983107025F /* flare.app */,
+				A10000000000000000000002 /* FlareLiveActivityExtension.appex */,
+				A20000000000000000000002 /* FlareTests.xctest */,
+				A30000000000000000000002 /* FlareUITests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -77,6 +173,10 @@
 			children = (
 				4FA3320B7539173E518452AD /* Configuration */,
 				F85BEF4A2BC6938BBCCC572F /* iosApp */,
+				A10000000000000000000009 /* FlareLiveActivityShared */,
+				A10000000000000000000007 /* FlareLiveActivity */,
+				A20000000000000000000005 /* FlareTests */,
+				A30000000000000000000005 /* FlareUITests */,
 				4ABE578322F6E64CE5560E88 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -84,6 +184,75 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		A10000000000000000000001 /* FlareLiveActivityExtension */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A1000000000000000000000F /* Build configuration list for PBXNativeTarget "FlareLiveActivityExtension" */;
+			buildPhases = (
+				A1000000000000000000000A /* Sources */,
+				A1000000000000000000000B /* Frameworks */,
+				A1000000000000000000000C /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				A10000000000000000000007 /* FlareLiveActivity */,
+				A10000000000000000000009 /* FlareLiveActivityShared */,
+			);
+			name = FlareLiveActivityExtension;
+			packageProductDependencies = (
+			);
+			productName = FlareLiveActivityExtension;
+			productReference = A10000000000000000000002 /* FlareLiveActivityExtension.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		A20000000000000000000001 /* FlareTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A2000000000000000000000B /* Build configuration list for PBXNativeTarget "FlareTests" */;
+			buildPhases = (
+				A20000000000000000000006 /* Sources */,
+				A20000000000000000000007 /* Frameworks */,
+				A20000000000000000000008 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				A20000000000000000000004 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				A20000000000000000000005 /* FlareTests */,
+			);
+			name = FlareTests;
+			packageProductDependencies = (
+			);
+			productName = FlareTests;
+			productReference = A20000000000000000000002 /* FlareTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		A30000000000000000000001 /* FlareUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A3000000000000000000000B /* Build configuration list for PBXNativeTarget "FlareUITests" */;
+			buildPhases = (
+				A30000000000000000000006 /* Sources */,
+				A30000000000000000000007 /* Frameworks */,
+				A30000000000000000000008 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				A30000000000000000000004 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				A30000000000000000000005 /* FlareUITests */,
+			);
+			name = FlareUITests;
+			packageProductDependencies = (
+			);
+			productName = FlareUITests;
+			productReference = A30000000000000000000002 /* FlareUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
 		AB3DFBBEA3E77FB2B988198D /* Flare */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = F5B71B34A7F09C1E52331887 /* Build configuration list for PBXNativeTarget "Flare" */;
@@ -92,13 +261,16 @@
 				0BF912CD6D4C43930C749AD4 /* Sources */,
 				9130F8B42FF249324487CE1B /* Frameworks */,
 				B886D78F80FACB585240EB4E /* Resources */,
+				A10000000000000000000004 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				A10000000000000000000006 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				F85BEF4A2BC6938BBCCC572F /* iosApp */,
+				A10000000000000000000009 /* FlareLiveActivityShared */,
 			);
 			name = Flare;
 			packageProductDependencies = (
@@ -124,6 +296,17 @@
 				LastSwiftUpdateCheck = 1620;
 				LastUpgradeCheck = 1620;
 				TargetAttributes = {
+					A10000000000000000000001 = {
+						CreatedOnToolsVersion = 16.2;
+					};
+					A20000000000000000000001 = {
+						CreatedOnToolsVersion = 16.2;
+						TestTargetID = AB3DFBBEA3E77FB2B988198D;
+					};
+					A30000000000000000000001 = {
+						CreatedOnToolsVersion = 16.2;
+						TestTargetID = AB3DFBBEA3E77FB2B988198D;
+					};
 					AB3DFBBEA3E77FB2B988198D = {
 						CreatedOnToolsVersion = 16.2;
 					};
@@ -151,11 +334,35 @@
 			projectRoot = "";
 			targets = (
 				AB3DFBBEA3E77FB2B988198D /* Flare */,
+				A10000000000000000000001 /* FlareLiveActivityExtension */,
+				A20000000000000000000001 /* FlareTests */,
+				A30000000000000000000001 /* FlareUITests */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
+		A1000000000000000000000C /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A20000000000000000000008 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A30000000000000000000008 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		B886D78F80FACB585240EB4E /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -195,7 +402,46 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A1000000000000000000000A /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A20000000000000000000006 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A30000000000000000000006 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		A10000000000000000000006 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A10000000000000000000001 /* FlareLiveActivityExtension */;
+			targetProxy = A10000000000000000000005 /* PBXContainerItemProxy */;
+		};
+		A20000000000000000000004 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = AB3DFBBEA3E77FB2B988198D /* Flare */;
+			targetProxy = A20000000000000000000003 /* PBXContainerItemProxy */;
+		};
+		A30000000000000000000004 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = AB3DFBBEA3E77FB2B988198D /* Flare */;
+			targetProxy = A30000000000000000000003 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		291B4F7886FEA341EE43518D /* Release */ = {
@@ -377,6 +623,186 @@
 			};
 			name = Release;
 		};
+		A1000000000000000000000D /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReferenceAnchor = 4FA3320B7539173E518452AD /* Configuration */;
+			baseConfigurationReferenceRelativePath = Config.xcconfig;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				ARCHS = arm64;
+				CODE_SIGN_ENTITLEMENTS = "";
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = 95HX625L5Z;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = FlareLiveActivity/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Flare Live Room";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				IPHONEOS_DEPLOYMENT_TARGET = 18.2;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				OTHER_LDFLAGS = "$(inherited)";
+				PRODUCT_BUNDLE_IDENTIFIER = "xyz.mcxross.flare$(TEAM_ID).LiveActivity";
+				PRODUCT_NAME = FlareLiveActivityExtension;
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		A1000000000000000000000E /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReferenceAnchor = 4FA3320B7539173E518452AD /* Configuration */;
+			baseConfigurationReferenceRelativePath = Config.xcconfig;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				ARCHS = arm64;
+				CODE_SIGN_ENTITLEMENTS = "";
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = 95HX625L5Z;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = FlareLiveActivity/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Flare Live Room";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				IPHONEOS_DEPLOYMENT_TARGET = 18.2;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				OTHER_LDFLAGS = "$(inherited)";
+				PRODUCT_BUNDLE_IDENTIFIER = "xyz.mcxross.flare$(TEAM_ID).LiveActivity";
+				PRODUCT_NAME = FlareLiveActivityExtension;
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		A20000000000000000000009 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReferenceAnchor = 4FA3320B7539173E518452AD /* Configuration */;
+			baseConfigurationReferenceRelativePath = Config.xcconfig;
+			buildSettings = {
+				ARCHS = arm64;
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_ENTITLEMENTS = "";
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = 95HX625L5Z;
+				FRAMEWORK_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(BUILT_PRODUCTS_DIR)/flare.app/Frameworks",
+					"$(SRCROOT)/../ios-shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)",
+				);
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.2;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				OTHER_LDFLAGS = "$(inherited)";
+				PRODUCT_BUNDLE_IDENTIFIER = "xyz.mcxross.flare$(TEAM_ID).Tests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/flare.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/flare";
+			};
+			name = Debug;
+		};
+		A2000000000000000000000A /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReferenceAnchor = 4FA3320B7539173E518452AD /* Configuration */;
+			baseConfigurationReferenceRelativePath = Config.xcconfig;
+			buildSettings = {
+				ARCHS = arm64;
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_ENTITLEMENTS = "";
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = 95HX625L5Z;
+				FRAMEWORK_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(BUILT_PRODUCTS_DIR)/flare.app/Frameworks",
+					"$(SRCROOT)/../ios-shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)",
+				);
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.2;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				OTHER_LDFLAGS = "$(inherited)";
+				PRODUCT_BUNDLE_IDENTIFIER = "xyz.mcxross.flare$(TEAM_ID).Tests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/flare.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/flare";
+			};
+			name = Release;
+		};
+		A30000000000000000000009 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReferenceAnchor = 4FA3320B7539173E518452AD /* Configuration */;
+			baseConfigurationReferenceRelativePath = Config.xcconfig;
+			buildSettings = {
+				ARCHS = arm64;
+				CODE_SIGN_ENTITLEMENTS = "";
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = 95HX625L5Z;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.2;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				OTHER_LDFLAGS = "$(inherited)";
+				PRODUCT_BUNDLE_IDENTIFIER = "xyz.mcxross.flare$(TEAM_ID).UITests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = Flare;
+			};
+			name = Debug;
+		};
+		A3000000000000000000000A /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReferenceAnchor = 4FA3320B7539173E518452AD /* Configuration */;
+			baseConfigurationReferenceRelativePath = Config.xcconfig;
+			buildSettings = {
+				ARCHS = arm64;
+				CODE_SIGN_ENTITLEMENTS = "";
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = 95HX625L5Z;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.2;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				OTHER_LDFLAGS = "$(inherited)";
+				PRODUCT_BUNDLE_IDENTIFIER = "xyz.mcxross.flare$(TEAM_ID).UITests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = Flare;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -385,6 +811,33 @@
 			buildConfigurations = (
 				52B1F0F22F1B45A5DA919FC8 /* Debug */,
 				291B4F7886FEA341EE43518D /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A1000000000000000000000F /* Build configuration list for PBXNativeTarget "FlareLiveActivityExtension" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A1000000000000000000000D /* Debug */,
+				A1000000000000000000000E /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A2000000000000000000000B /* Build configuration list for PBXNativeTarget "FlareTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A20000000000000000000009 /* Debug */,
+				A2000000000000000000000A /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A3000000000000000000000B /* Build configuration list for PBXNativeTarget "FlareUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A30000000000000000000009 /* Debug */,
+				A3000000000000000000000A /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

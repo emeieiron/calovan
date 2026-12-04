@@ -55,6 +55,16 @@ final class FlareAppStore {
     self.introPlayedThisSession = initialIntro == true
     self.accountValue =
       sessionHost.combinedAccountValue.value?.doubleValue ?? runtime.accountValue.value?.doubleValue
+
+    FlareRoomLiveActivityActionBridge.shared.onToggleMic = { [weak self] in
+      self?.toggleActiveRoomMic()
+    }
+    FlareRoomLiveActivityActionBridge.shared.onLeaveRoom = { [weak self] in
+      self?.leaveActiveRoom()
+    }
+    FlareRoomLiveActivityManager.shared.reconcileOrphanedActivities(
+      activeRoomId: runtime.shellState.value.activeRoom?.roomId
+    )
   }
 
   var activeVenueId: String {
@@ -131,6 +141,14 @@ final class FlareAppStore {
         }
       }
       group.addTask { @MainActor in
+        for await marketsState in self.sessionHost.unifiedMarketsViewModel.uiState {
+          guard !Task.isCancelled else { return }
+          if self.shellState.activeRoom != nil {
+            self.syncLiveActivity(quotes: marketsState.quotes)
+          }
+        }
+      }
+      group.addTask { @MainActor in
         for await invite in IosRoomInviteBridge.shared.pendingInvite {
           guard !Task.isCancelled else { return }
           self.pendingInvite = invite
@@ -147,6 +165,7 @@ final class FlareAppStore {
     for await state in observedRuntime.shellState {
       guard !Task.isCancelled, self.runtime === observedRuntime else { return }
       self.shellState = state
+      self.syncLiveActivity(quotes: self.sessionHost.unifiedMarketsViewModel.uiState.value.quotes)
       if state.stage == .ready, self.guestRoomInvite != nil {
         self.guestRoomInvite = nil
       }
@@ -173,6 +192,28 @@ final class FlareAppStore {
 
   func toggleActiveRoomMic() {
     runtime.toggleActiveRoomMic()
+  }
+
+  func leaveActiveRoom() {
+    runtime.activeRoomController.leaveRoom()
+    FlareRoomLiveActivityManager.shared.endAll()
+  }
+
+  private func syncLiveActivity(quotes: [MarketQuote]) {
+    let room = shellState.activeRoom
+    let quote: MarketQuote? = room.flatMap { active in
+      ActiveRoomControllerKt.resolveRoomMarketQuote(
+        quotes: quotes,
+        marketId: active.marketId,
+        marketSymbol: active.marketSymbol
+      )
+    }
+    FlareRoomLiveActivityManager.shared.sync(
+      room: room,
+      venueId: activeVenueId,
+      venueName: runtime.venue.descriptor.displayName,
+      quote: quote
+    )
   }
 
   /// Markets and Portfolio each keep their own stack; the one showing is the one pushed to.
@@ -397,6 +438,27 @@ final class FlareAppStore {
         guestMarketAddress = resolved
       }
     } else if shellState.stage == .ready {
+      // Returning via Live Activity deep link while already in this room avoids stacking a duplicate Trade route.
+      if let active = shellState.activeRoom,
+        active.roomId.caseInsensitiveCompare(invite.roomId) == .orderedSame
+      {
+        let alreadyOnActiveRoomTrade: Bool =
+          if case .trade(_, _, let addr, let routeRoomId) = navigationPath.last {
+            routeRoomId?.caseInsensitiveCompare(active.roomId) == .orderedSame
+              || (addr != nil && addr == active.marketId)
+          } else {
+            false
+          }
+        IosRoomInviteBridge.shared.consumePendingInvite()
+        if !alreadyOnActiveRoomTrade {
+          openCanonicalTrade(
+            canonicalIdOrMarketId: active.marketId ?? active.marketSymbol,
+            preferredVenueId: activeVenueId,
+            roomId: active.roomId
+          )
+        }
+        return
+      }
       let resolved = try? await rt.resolveRoomInviteMarketId(invite: invite)
       openCanonicalTrade(
         canonicalIdOrMarketId: resolved,
