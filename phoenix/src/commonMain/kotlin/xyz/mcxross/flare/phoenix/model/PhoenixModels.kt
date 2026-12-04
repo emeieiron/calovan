@@ -516,6 +516,7 @@ data class FillRecord(
   val realizedPnl: String = "0",
   val fees: String = "0",
   val liquidity: String = "taker",
+  @Serializable(with = FlexibleLongSerializer::class) val orderSequenceNumber: Long? = null,
   val tradeType: String = "market",
 )
 
