@@ -17,12 +17,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
         with:
           distribution: zulu
           java-version: "21"
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
       - name: Test SDK and shared code, then assemble unified Android app
         run: >-
           ./gradlew
@@ -30,45 +30,51 @@ jobs:
           :decimals:testAndroidHostTest
           :strategies:jvmTest
           :jev:jvmTest
+          :solana-core:jvmTest
           :decibel:jvmTest
           :hyperliquid:jvmTest
           :hyperliquid:testAndroidHostTest
           :jupiter:jvmTest
+          :phoenix:jvmTest
           :sharedLogic:testAndroidHostTest
           :sharedUI:testAndroidHostTest
           :venue-decibel:testAndroidHostTest
           :venue-hyperliquid:testAndroidHostTest
           :venue-jupiter:testAndroidHostTest
+          :venue-phoenix:testAndroidHostTest
           :androidApp:lintDebug
           :androidApp:assembleDebug
 
   ios:
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
         with:
           distribution: zulu
           java-version: "21"
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
       - name: Test and compile unified iOS code
         run: >-
           ./gradlew
           :decimals:iosSimulatorArm64Test
           :strategies:iosSimulatorArm64Test
           :jev:iosSimulatorArm64Test
+          :solana-core:iosSimulatorArm64Test
           :strategies:compileKotlinIosSimulatorArm64
           :jev:compileKotlinIosSimulatorArm64
           :decibel:iosSimulatorArm64Test
           :hyperliquid:iosSimulatorArm64Test
           :jupiter:iosSimulatorArm64Test
+          :phoenix:iosSimulatorArm64Test
           :sharedLogic:iosSimulatorArm64Test
           :venue-decibel:iosSimulatorArm64Test
           :venue-hyperliquid:iosSimulatorArm64Test
           :venue-jupiter:iosSimulatorArm64Test
+          :venue-phoenix:iosSimulatorArm64Test
           :ios-shared:compileKotlinIosSimulatorArm64
-      - name: Build unified Flare iOS simulator application
+      - name: Build unified Calovan iOS simulator application
         run: >-
           xcodebuild
           -project iosApp/iosApp.xcodeproj
@@ -82,7 +88,7 @@ jobs:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - uses: actions/dependency-review-action@v4
         continue-on-error: true
         with:
@@ -92,7 +98,7 @@ jobs:
   secret-scan:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           fetch-depth: 0
       - uses: gitleaks/gitleaks-action@v2

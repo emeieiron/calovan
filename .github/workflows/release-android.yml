@@ -23,7 +23,7 @@ jobs:
       version: ${{ steps.version.outputs.version }}
       build: ${{ steps.version.outputs.build }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           fetch-depth: 0
       - name: Validate the release tag and version
@@ -70,7 +70,7 @@ jobs:
       id-token: write
       attestations: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - name: Check release configuration for all venues
         shell: bash
         run: |
@@ -88,21 +88,21 @@ jobs:
             echo "::error::FLARE_JUPITER_WORKER_URL must be empty or an HTTPS URL"; exit 1
           fi
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: zulu
           java-version: "21"
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
 
       - name: Test shared code and all venues
         shell: bash
         run: |
           set -euo pipefail
           ./gradlew \
-            :strategies:jvmTest :jev:jvmTest \
+            :strategies:jvmTest :jev:jvmTest :solana-core:jvmTest \
             :sharedLogic:testAndroidHostTest :sharedUI:testAndroidHostTest \
-            :decibel:jvmTest :hyperliquid:jvmTest :hyperliquid:testAndroidHostTest :jupiter:jvmTest \
-            :venue-decibel:testAndroidHostTest :venue-hyperliquid:testAndroidHostTest :venue-jupiter:testAndroidHostTest \
+            :decibel:jvmTest :hyperliquid:jvmTest :hyperliquid:testAndroidHostTest :jupiter:jvmTest :phoenix:jvmTest \
+            :venue-decibel:testAndroidHostTest :venue-hyperliquid:testAndroidHostTest :venue-jupiter:testAndroidHostTest :venue-phoenix:testAndroidHostTest \
             :androidApp:lintRelease
 
       - name: Build the signed unified APK
