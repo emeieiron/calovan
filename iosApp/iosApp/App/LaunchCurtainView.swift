@@ -56,7 +56,7 @@ struct LaunchCurtainView: View {
             VStack {
               Spacer()
               VStack(spacing: 0) {
-                Text("Flare is locked")
+                Text("Calovan is locked")
                   .font(FlareTypography.titleLarge)
                   .foregroundStyle(FlareColors.textPrimary)
                 Text("Confirm it’s you to open your account.")

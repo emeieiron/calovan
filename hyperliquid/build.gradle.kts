@@ -15,7 +15,7 @@ kotlin {
   listOf(iosArm64(), iosSimulatorArm64())
 
   android {
-    namespace = "xyz.mcxross.flare.hyperliquid"
+    namespace = "com.calovan.app.hyperliquid"
     compileSdk {
       version =
         release(libs.versions.android.compileSdk.get().toInt()) {

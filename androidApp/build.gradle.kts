@@ -68,11 +68,11 @@ fun flareVersion(versionKey: String, buildKey: String): FlareVersion {
 
 val appVersion = flareVersion("FLARE_VERSION", "FLARE_BUILD")
 
-// Apply google-services only when a google-services.json matching xyz.mcxross.flare is present,
+// Apply google-services only when a google-services.json matching com.calovan.app is present,
 // so unified builds never break before the unified applicationId is registered in Firebase.
 val hasUnifiedGoogleServices =
   listOf(file("google-services.json"), file("src/main/google-services.json")).any { candidate ->
-    candidate.isFile && candidate.readText().contains("\"package_name\": \"xyz.mcxross.flare\"")
+    candidate.isFile && candidate.readText().contains("\"package_name\": \"com.calovan.app\"")
   }
 
 plugins {
@@ -131,7 +131,7 @@ dependencies {
 }
 
 android {
-  namespace = "xyz.mcxross.flare"
+  namespace = "com.calovan.app"
   compileSdk {
     version =
       release(libs.versions.android.compileSdk.get().toInt()) {
@@ -140,7 +140,7 @@ android {
   }
 
   defaultConfig {
-    applicationId = "xyz.mcxross.flare"
+    applicationId = "com.calovan.app"
     minSdk = libs.versions.android.minSdk.get().toInt()
     targetSdk {
       version = release(libs.versions.android.targetSdk.get().toInt())

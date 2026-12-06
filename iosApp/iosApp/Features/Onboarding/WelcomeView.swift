@@ -135,7 +135,7 @@ struct WalletIntroSurfaceView<TopBar: View, Actions: View>: View {
               .foregroundStyle(FlareColors.textTertiary)
               .padding(.top, 2)
             Text(
-              "Generated locally on this device. Only you hold your keys — Flare never sees your recovery phrase."
+              "Generated locally on this device. Only you hold your keys — Calovan never sees your recovery phrase."
             )
             .font(FlareTypography.labelSmall)
             .foregroundStyle(FlareColors.textTertiary)
@@ -213,7 +213,7 @@ struct WelcomeView: View {
       eyebrowColor: FlareColors.textTertiary,
       subtitle: isVenueTargeted
         ? "One recovery phrase unlocks Decibel, Hyperliquid, Jupiter, and Phoenix — starting with \(venue.displayName)."
-        : "One recovery phrase generated on your device unlocks trading across every venue in Flare.",
+        : "One recovery phrase generated on your device unlocks trading across every venue in Calovan.",
       venueRows: venueRows,
       error: error
     ) {
@@ -241,7 +241,7 @@ struct WelcomeView: View {
         let reuseLabel =
           reusablePhraseSources.count == 1
           ? "Use \(reusablePhraseSources[0].venueDisplayName) recovery phrase"
-          : "Use existing Flare phrase"
+          : "Use existing Calovan phrase"
         FlareButton(
           text: reuseLabel,
           action: {

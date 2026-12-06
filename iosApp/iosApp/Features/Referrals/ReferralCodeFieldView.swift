@@ -76,7 +76,7 @@ struct ReferralCodeFieldView: View {
       if !activeCodeText.isEmpty {
         Text(
           activeCodeText == state.suggestedCode
-            ? "Flare may earn referral rewards."
+            ? "Calovan may earn referral rewards."
             : "Your referrer may earn rewards."
         )
         .font(FlareTypography.bodySmall)

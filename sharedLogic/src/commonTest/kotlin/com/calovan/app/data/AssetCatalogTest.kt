@@ -1,0 +1,181 @@
+package com.calovan.app.data
+
+import com.calovan.app.core.sha256Hex
+import com.calovan.app.core.verifySha256
+import com.calovan.app.design.resolveAssetIdentity
+import com.calovan.app.design.resolveMarketIdentity
+import com.calovan.app.store.AssetMetadataEntity
+import com.calovan.app.testing.AcceptingOrderRules
+import com.calovan.app.testing.MemoryAssetCatalogDao
+import com.calovan.app.venue.model.Market
+import com.calovan.app.venue.model.MarketKind
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
+import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.headersOf
+import io.ktor.serialization.kotlinx.json.json
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
+
+class AssetCatalogTest {
+  @Test
+  fun manifestDecodesMixedAssetKindsAndUnknownFields() {
+    val manifest = Json {
+      ignoreUnknownKeys = true
+    }
+      .decodeFromString<AssetManifest>(
+        """{"schemaVersion":1,"revision":"abc","ignored":true,"assets":[{"symbol":"BTC","name":"Bitcoin","kind":"crypto","icon":"/assets/btc.svg","sha256":"hash"},{"symbol":"AAPL","name":"Apple","kind":"equity","icon":null}]}""",
+      )
+
+    assertEquals("abc", manifest.revision)
+    assertEquals(listOf("crypto", "equity"), manifest.assets.map(AssetManifestEntry::kind))
+    assertNull(manifest.assets[1].icon)
+  }
+
+  @Test
+  fun assetKeysAreCaseInsensitiveAndPathsResolveOnlyOverHttps() {
+    assertEquals("KPEPE", assetKey("kPEPE"))
+    assertEquals(
+      "https://flare.mcxross.xyz/assets/kpepe.svg",
+      resolveAssetIconUrl("/assets/kpepe.svg"),
+    )
+    assertEquals(
+      "https://example.test/icon.svg",
+      resolveAssetIconUrl("https://example.test/icon.svg"),
+    )
+    assertEquals(
+      "https://example.test/icon.svg",
+      resolveAssetIconUrl("HTTPS://example.test/icon.svg"),
+    )
+
+    assertNull(resolveAssetIconUrl("http://example.test/icon.svg"))
+    assertNull(resolveAssetIconUrl("//evil.example/icon.svg"))
+    assertNull(resolveAssetIconUrl("javascript:alert(1)"))
+    assertNull(resolveAssetIconUrl("https://flare.mcxross.xyz@evil.example/icon.svg"))
+    assertNull(resolveAssetIconUrl("https://flare.mcxross.xyz/../secret.svg"))
+    assertNull(resolveAssetIconUrl("/assets/%2e%2e/secret.svg"))
+    assertNull(resolveAssetIconUrl("/assets\\bad.svg"))
+    assertNull(resolveAssetIconUrl("https://example.test/bad path.svg"))
+  }
+
+  @Test
+  fun sha256HelpersMatchStandardVectors() {
+    assertEquals(
+      "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      sha256Hex(ByteArray(0)),
+    )
+    val abc = "abc".encodeToByteArray()
+    val abcHash = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+    assertEquals(abcHash, sha256Hex(abc))
+    assertTrue(verifySha256(abc, abcHash.uppercase()))
+  }
+
+  @Test
+  fun catalogFailsClosedOnMalformedDigestsOrInsecureCachedRows() = runTest {
+    val dao = MemoryAssetCatalogDao()
+    val abcHash = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+    val client =
+      HttpClient(
+        MockEngine {
+          respond(
+            content =
+              """{"schemaVersion":1,"revision":"r1","assets":[{"symbol":"BTC","name":"Bitcoin","kind":"crypto","icon":"/assets/btc.svg","sha256":"$abcHash"},{"symbol":"BADHASH","name":"Bad Hash","kind":"crypto","icon":"/assets/bad.svg","sha256":"not-hex"},{"symbol":"HTTP","name":"Insecure","kind":"crypto","icon":"http://evil.test/a.svg","sha256":"$abcHash"}]}""",
+            status = HttpStatusCode.OK,
+            headers = headersOf(HttpHeaders.ContentType, "application/json"),
+          )
+        },
+      ) {
+        install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
+      }
+    val repository = DefaultAssetCatalogRepository(client, dao)
+    try {
+      repository.refresh()
+      val btc = dao.assetsFlow.value.first { it.symbol == "BTC" }
+      assertEquals("https://flare.mcxross.xyz/assets/btc.svg", btc.iconUrl)
+      assertEquals(abcHash, btc.sha256)
+
+      val badHash = dao.assetsFlow.value.first { it.symbol == "BADHASH" }
+      assertNull(badHash.iconUrl)
+      assertNull(badHash.sha256)
+
+      val insecure = dao.assetsFlow.value.first { it.symbol == "HTTP" }
+      assertNull(insecure.iconUrl)
+      assertNull(insecure.sha256)
+
+      // Pre-existing insecure DB rows also fail closed when mapped to domain metadata.
+      dao.assetsFlow.value =
+        listOf(
+          AssetMetadataEntity(
+            "LEGACY",
+            "LEGACY",
+            "Legacy",
+            "crypto",
+            "http://evil.test/x.svg",
+            null,
+            "r0",
+            1L,
+          ),
+        )
+      val domain =
+        dao.observeAssets().first().single().let { row ->
+          // Re-check through repository flow when it emits
+          row
+        }
+      assertEquals("http://evil.test/x.svg", domain.iconUrl)
+      val emitted = repository.assets.first { "LEGACY" in it }
+      assertNull(emitted.getValue("LEGACY").iconUrl)
+    } finally {
+      repository.close()
+      client.close()
+    }
+  }
+
+  @Test
+  fun identityUsesMetadataWhenAvailableAndProtocolFallbackOtherwise() {
+    val known =
+      resolveAssetIdentity(
+        symbol = "kPEPE",
+        fallbackName = "kPEPE-USD",
+        metadata =
+          AssetMetadata("kPEPE", "1000PEPE", "crypto", "https://flare.mcxross.xyz/a.svg", "abc"),
+      )
+    val unknown = resolveAssetIdentity("NEW", "NEW-USD", null)
+
+    assertEquals("1000PEPE", known.name)
+    assertEquals("kPEPE", known.symbol)
+    assertEquals("abc", known.iconSha256)
+    assertEquals("NEW-USD", unknown.name)
+    assertEquals("NEW", unknown.symbol)
+    assertNull(unknown.iconSha256)
+  }
+
+  @Test
+  fun aPairWithAnUnusualQuoteIsNamedAsThePair() {
+    val hype = AssetMetadata("HYPE", "Hyperliquid", "crypto", null, null)
+    fun spot(id: String, pair: String, quote: String?) =
+      Market(
+        id,
+        "HYPE",
+        pair,
+        MarketKind.SPOT,
+        "crypto",
+        4,
+        2,
+        1,
+        false,
+        AcceptingOrderRules,
+        quoteAsset = quote,
+      )
+
+    assertEquals("Hyperliquid", resolveMarketIdentity(spot("@1", "HYPE/USDC", null), hype).name)
+    assertEquals("HYPE/TZERO", resolveMarketIdentity(spot("@2", "HYPE/TZERO", "TZERO"), hype).name)
+  }
+}

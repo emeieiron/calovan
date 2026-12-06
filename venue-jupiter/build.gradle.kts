@@ -12,7 +12,7 @@ kotlin {
   listOf(iosArm64(), iosSimulatorArm64())
 
   android {
-    namespace = "xyz.mcxross.flare.venue.jupiter"
+    namespace = "com.calovan.app.venue.jupiter"
     compileSdk {
       version =
         release(libs.versions.android.compileSdk.get().toInt()) {

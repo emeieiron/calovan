@@ -15,7 +15,7 @@ kotlin {
   listOf(iosArm64(), iosSimulatorArm64())
 
   android {
-    namespace = "xyz.mcxross.flare.jev"
+    namespace = "com.calovan.app.jev"
     compileSdk {
       version =
         release(libs.versions.android.compileSdk.get().toInt()) {

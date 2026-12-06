@@ -54,7 +54,7 @@ struct FundingSheetView: View {
         DetailRow(
           label: "Fees",
           value: fee.covered
-            ? "Covered by Flare" : "≈ \(venue.chain.feeAmount(units: fee.estimate))"
+            ? "Covered by Calovan" : "≈ \(venue.chain.feeAmount(units: fee.estimate))"
         )
       }
       TransactionReceiptView(
@@ -272,7 +272,7 @@ struct FundingSheetView: View {
           DetailRow(
             label: "Fees",
             value: state.fundingNetworkFee.map { fee in
-              fee.covered ? "Covered by Flare" : "≈ \(venue.chain.feeAmount(units: fee.estimate))"
+              fee.covered ? "Covered by Calovan" : "≈ \(venue.chain.feeAmount(units: fee.estimate))"
             } ?? "—"
           )
         }
@@ -526,7 +526,7 @@ private struct FundingSwapContentView: View {
             } else {
               let feeText: String? = quote?.networkFee.map { fee in
                 fee.payment == .sponsored
-                  ? "Covered by Flare"
+                  ? "Covered by Calovan"
                   : "≈ \(chain.feeAmount(units: fee.estimate))"
               }
               DetailRow(

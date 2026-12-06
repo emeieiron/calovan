@@ -16,7 +16,7 @@ kotlin {
       iosTarget.binaries.framework {
         baseName = "SharedLogic"
         isStatic = true
-        binaryOption("bundleId", "xyz.mcxross.flare.sharedLogic")
+        binaryOption("bundleId", "com.calovan.app.sharedLogic")
         export(project(":sharedLogic"))
         export(project(":venue-decibel"))
         export(project(":venue-hyperliquid"))

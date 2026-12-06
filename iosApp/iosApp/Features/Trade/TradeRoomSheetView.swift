@@ -296,7 +296,7 @@ struct TradeRoomSheetView: View {
           .buttonStyle(.flarePress)
 
           Button {
-            let text = "Trade \(marketSymbol) with me on Flare (room \(room.roomId)): \(inviteUrl)"
+            let text = "Trade \(marketSymbol) with me on Calovan (room \(room.roomId)): \(inviteUrl)"
             onShareInvite(SharePayload(items: [text]))
           } label: {
             Label("Share", systemImage: "square.and.arrow.up")

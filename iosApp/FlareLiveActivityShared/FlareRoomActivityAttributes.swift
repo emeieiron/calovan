@@ -83,10 +83,10 @@ public struct FlareRoomActivityAttributes: ActivityAttributes, Sendable {
     self.startedAt = startedAt
   }
 
-  /// Builds a `flare://room/...` deep link accepted by `TradeRoomInviteKt.parseRoomInvite`.
+  /// Builds a `calovan://room/...` deep link accepted by `TradeRoomInviteKt.parseRoomInvite`.
   public func deepLinkURL(marketId: String?) -> URL? {
     var components = URLComponents()
-    components.scheme = "flare"
+    components.scheme = "calovan"
     components.host = "room"
     components.path = "/\(roomId)"
     var items: [URLQueryItem] = []

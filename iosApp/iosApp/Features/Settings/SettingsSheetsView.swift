@@ -284,7 +284,7 @@ struct BuilderSupportSheetView: View {
       ScrollView(showsIndicators: false) {
         VStack(alignment: .leading, spacing: FlareSpacing.lg) {
           Text(
-            "Optionally support Flare development with a small builder fee on filled orders."
+            "Optionally support Calovan development with a small builder fee on filled orders."
           )
           .font(FlareTypography.bodySmall)
           .foregroundStyle(FlareColors.textSecondary)

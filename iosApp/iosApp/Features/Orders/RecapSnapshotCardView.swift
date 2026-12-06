@@ -19,7 +19,7 @@ func buildRecapSharePayload(from recap: SessionRecapEntity) -> RecapSharePayload
     let durText = mins > 0 ? "\(mins)m \(secs)s" : "\(secs)s"
     let roomBadge = recap.roomCode.map { "ROOM \($0)" } ?? "ROOM"
     return RecapSharePayload(
-      eyebrow: "FLARE ROOM RECAP",
+      eyebrow: "CALOVAN ROOM RECAP",
       badge: roomBadge.trimmingCharacters(in: .whitespacesAndNewlines),
       isPositive: true,
       headline: durText,
@@ -66,7 +66,7 @@ func buildRecapSharePayload(from recap: SessionRecapEntity) -> RecapSharePayload
   }
 
   return RecapSharePayload(
-    eyebrow: pnl != nil ? "FLARE TRADE RECAP" : "FLARE EXECUTION",
+    eyebrow: pnl != nil ? "CALOVAN TRADE RECAP" : "CALOVAN EXECUTION",
     badge: badge,
     isPositive: isPos,
     headline: headline,

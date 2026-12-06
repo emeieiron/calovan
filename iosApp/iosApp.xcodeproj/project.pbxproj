@@ -637,7 +637,7 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = FlareLiveActivity/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = "Flare Live Room";
+				INFOPLIST_KEY_CFBundleDisplayName = "Calovan Live Room";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				IPHONEOS_DEPLOYMENT_TARGET = 18.2;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -646,7 +646,7 @@
 					"@executable_path/../../Frameworks",
 				);
 				OTHER_LDFLAGS = "$(inherited)";
-				PRODUCT_BUNDLE_IDENTIFIER = "xyz.mcxross.flare$(TEAM_ID).LiveActivity";
+				PRODUCT_BUNDLE_IDENTIFIER = "com.calovan.app$(TEAM_ID).LiveActivity";
 				PRODUCT_NAME = FlareLiveActivityExtension;
 				SKIP_INSTALL = YES;
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -669,7 +669,7 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = FlareLiveActivity/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = "Flare Live Room";
+				INFOPLIST_KEY_CFBundleDisplayName = "Calovan Live Room";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				IPHONEOS_DEPLOYMENT_TARGET = 18.2;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -678,7 +678,7 @@
 					"@executable_path/../../Frameworks",
 				);
 				OTHER_LDFLAGS = "$(inherited)";
-				PRODUCT_BUNDLE_IDENTIFIER = "xyz.mcxross.flare$(TEAM_ID).LiveActivity";
+				PRODUCT_BUNDLE_IDENTIFIER = "com.calovan.app$(TEAM_ID).LiveActivity";
 				PRODUCT_NAME = FlareLiveActivityExtension;
 				SKIP_INSTALL = YES;
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -711,7 +711,7 @@
 					"@loader_path/Frameworks",
 				);
 				OTHER_LDFLAGS = "$(inherited)";
-				PRODUCT_BUNDLE_IDENTIFIER = "xyz.mcxross.flare$(TEAM_ID).Tests";
+				PRODUCT_BUNDLE_IDENTIFIER = "com.calovan.app$(TEAM_ID).Tests";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
@@ -743,7 +743,7 @@
 					"@loader_path/Frameworks",
 				);
 				OTHER_LDFLAGS = "$(inherited)";
-				PRODUCT_BUNDLE_IDENTIFIER = "xyz.mcxross.flare$(TEAM_ID).Tests";
+				PRODUCT_BUNDLE_IDENTIFIER = "com.calovan.app$(TEAM_ID).Tests";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
@@ -769,7 +769,7 @@
 					"@loader_path/Frameworks",
 				);
 				OTHER_LDFLAGS = "$(inherited)";
-				PRODUCT_BUNDLE_IDENTIFIER = "xyz.mcxross.flare$(TEAM_ID).UITests";
+				PRODUCT_BUNDLE_IDENTIFIER = "com.calovan.app$(TEAM_ID).UITests";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
@@ -795,7 +795,7 @@
 					"@loader_path/Frameworks",
 				);
 				OTHER_LDFLAGS = "$(inherited)";
-				PRODUCT_BUNDLE_IDENTIFIER = "xyz.mcxross.flare$(TEAM_ID).UITests";
+				PRODUCT_BUNDLE_IDENTIFIER = "com.calovan.app$(TEAM_ID).UITests";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";

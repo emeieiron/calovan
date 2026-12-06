@@ -10,7 +10,7 @@ plugins {
 
 kotlin {
   android {
-    namespace = "xyz.mcxross.flare.sharedUI"
+    namespace = "com.calovan.app.sharedUI"
     compileSdk {
       version =
         release(libs.versions.android.compileSdk.get().toInt()) {

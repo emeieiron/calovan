@@ -31,7 +31,7 @@ struct OnboardingBackupStepView: View {
           Image(systemName: "shield")
             .font(.system(size: 16))
             .foregroundStyle(FlareColors.textTertiary)
-          Text("Anyone with these words controls your account. Flare will never ask for them.")
+          Text("Anyone with these words controls your account. Calovan will never ask for them.")
             .font(FlareTypography.bodySmall)
             .foregroundStyle(FlareColors.textSecondary)
         }

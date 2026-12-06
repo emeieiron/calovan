@@ -4,7 +4,7 @@ plugins {
 }
 
 android {
-  namespace = "xyz.mcxross.flare.baselineprofile"
+  namespace = "com.calovan.app.baselineprofile"
   compileSdk = libs.versions.android.compileSdk.get().toInt()
 
   defaultConfig {
@@ -15,7 +15,7 @@ android {
     // Benchmarks on the emulator are for comparing builds, not absolute numbers; a phone runs
     // clean.
     testInstrumentationRunnerArguments["androidx.benchmark.suppressErrors"] = "EMULATOR"
-    buildConfigField("String", "TARGET_PACKAGE", "\"xyz.mcxross.flare\"")
+    buildConfigField("String", "TARGET_PACKAGE", "\"com.calovan.app\"")
   }
 
   targetProjectPath = ":androidApp"

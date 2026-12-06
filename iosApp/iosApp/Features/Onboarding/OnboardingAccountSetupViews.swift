@@ -61,7 +61,7 @@ struct OnboardingSetupActionsView<Primary: View>: View {
         let balanceText = chain.roundedBalance(units: canPay.balance)
         ActionNoticeView(
           message:
-            "Flare couldn’t cover this step’s network fee. Your wallet can pay it: about \(feeText), from its \(balanceText)."
+            "Calovan couldn’t cover this step’s network fee. Your wallet can pay it: about \(feeText), from its \(balanceText)."
         )
         FlareButton(
           text: "Pay \(feeText) and continue",
@@ -79,7 +79,7 @@ struct OnboardingSetupActionsView<Primary: View>: View {
         let balanceText = chain.roundedBalance(units: needs.balance)
         ActionNoticeView(
           message:
-            "Flare couldn’t cover this step’s network fee, and your wallet can’t pay it yet: the network sets aside \(reserveText) before it runs, and your wallet has \(balanceText). Add \(chain.feeToken) to it, or try again later.",
+            "Calovan couldn’t cover this step’s network fee, and your wallet can’t pay it yet: the network sets aside \(reserveText) before it runs, and your wallet has \(balanceText). Add \(chain.feeToken) to it, or try again later.",
           tone: .alert
         )
         FundingAddressView(address: needs.address)
@@ -91,7 +91,7 @@ struct OnboardingSetupActionsView<Primary: View>: View {
       case .awaitingSponsor:
         ActionNoticeView(
           message:
-            "Flare couldn’t cover the network fee just now. A new wallet has no \(chain.feeToken), so nothing was charged, and everything that went through is saved. Try again in a moment."
+            "Calovan couldn’t cover the network fee just now. A new wallet has no \(chain.feeToken), so nothing was charged, and everything that went through is saved. Try again in a moment."
         )
         FlareButton(
           text: "Try again",
@@ -101,7 +101,7 @@ struct OnboardingSetupActionsView<Primary: View>: View {
       case .unchecked:
         ActionNoticeView(
           message:
-            "Flare couldn’t cover this step’s network fee just now. Nothing was charged, and your progress is saved."
+            "Calovan couldn’t cover this step’s network fee just now. Nothing was charged, and your progress is saved."
         )
         FlareButton(
           text: "Try again",
@@ -234,7 +234,7 @@ struct OnboardingSubaccountStepView: View {
       OnboardingStepLayout(
         title: "Create your trading account",
         subtitle:
-          "This wallet doesn’t have a \(venue.displayName) trading account yet. Flare will open one and enable trading on this phone. You’ll confirm twice."
+          "This wallet doesn’t have a \(venue.displayName) trading account yet. Calovan will open one and enable trading on this phone. You’ll confirm twice."
       ) {
         VStack(alignment: .leading, spacing: 24) {
           if referralActive {
@@ -370,7 +370,7 @@ struct OnboardingOpenAccountStepView: View {
     OnboardingStepLayout(
       title: "Open your trading account",
       subtitle:
-        "Flare opens a \(venue.displayName) trading account for your new wallet and adds a trading key to this phone, so your orders sign instantly. The key can trade, but it can’t move funds out."
+        "Calovan opens a \(venue.displayName) trading account for your new wallet and adds a trading key to this phone, so your orders sign instantly. The key can trade, but it can’t move funds out."
     ) {
       VStack(alignment: .leading, spacing: 12) {
         VStack(spacing: 0) {
@@ -401,9 +401,9 @@ struct OnboardingOpenAccountStepView: View {
 
         BoxRowSurface {
           SwitchRow(
-            title: "Support Flare",
+            title: "Support Calovan",
             subtitle:
-              "Adds 0.05% to your trades to fund Flare’s development. Change it anytime in Settings.",
+              "Adds 0.05% to your trades to fund Calovan’s development. Change it anytime in Settings.",
             isOn: Binding(
               get: { state.builderOptIn },
               set: { if !state.busy { onIntent(OnboardingIntentSetBuilderOptIn(enabled: $0)) } }
@@ -448,7 +448,7 @@ struct OnboardingEnableTradingStepView: View {
 
   private var subtitleText: String {
     let account = state.selectedSubaccount.map { AddressFormatKt.shortAddress(address: $0) }
-    return "Flare adds a trading key to this phone so your orders sign instantly. It can trade"
+    return "Calovan adds a trading key to this phone so your orders sign instantly. It can trade"
       + (account.map { " for \($0)" } ?? "") + ", but it can’t move funds out."
   }
 
@@ -461,9 +461,9 @@ struct OnboardingEnableTradingStepView: View {
         if let builderFee = venue.builderFee, builderFee.offeredInSetup {
           BoxRowSurface {
             SwitchRow(
-              title: "Support Flare",
+              title: "Support Calovan",
               subtitle:
-                "Adds \(OnboardingStepRulesKt.percentOfBps(bps: builderFee.defaultBps)) to your trades to fund Flare’s development. Change it anytime in Settings.",
+                "Adds \(OnboardingStepRulesKt.percentOfBps(bps: builderFee.defaultBps)) to your trades to fund Calovan’s development. Change it anytime in Settings.",
               isOn: Binding(
                 get: { state.builderOptIn },
                 set: { if !state.busy { onIntent(OnboardingIntentSetBuilderOptIn(enabled: $0)) } }
@@ -571,7 +571,7 @@ private struct NetworkFeeLineView: View {
           Image(systemName: "checkmark.circle.fill")
             .font(.system(size: 14))
             .foregroundStyle(FlareColors.positive)
-          Text("Covered by Flare")
+          Text("Covered by Calovan")
             .font(FlareTypography.bodyMedium)
             .foregroundStyle(FlareColors.textPrimary)
         }

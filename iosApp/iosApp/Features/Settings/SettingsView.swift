@@ -255,7 +255,7 @@ struct SettingsView: View {
               ActionRow(
                 title: "Builder support",
                 subtitle: (prefs.builderApproved && prefs.builderOptedIn && activeBps > 0)
-                  ? "Supporting Flare at \(activeBps) bps"
+                  ? "Supporting Calovan at \(activeBps) bps"
                   : "Optional developer fee on fills"
               ) {
                 activeSheet = .builderSupport

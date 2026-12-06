@@ -41,7 +41,7 @@ struct SetupSnapshotCardView: View {
         .padding(56)
 
       VStack(alignment: .leading, spacing: 0) {
-        Text("FLARE LIVE ROOM")
+        Text("CALOVAN LIVE ROOM")
           .font(.system(size: 30, weight: .bold, design: .monospaced))
           .foregroundStyle(Color(hex: 0x8B95A7))
 

@@ -202,7 +202,7 @@ struct WithdrawSheetView: View {
     let feeUsdc = feeAmountUsdc
     let networkFeeText =
       state.withdrawNetworkFee.map {
-        $0.covered ? "Covered by Flare" : "≈ \(venue.chain.feeAmount(units: $0.estimate))"
+        $0.covered ? "Covered by Calovan" : "≈ \(venue.chain.feeAmount(units: $0.estimate))"
       } ?? "Estimating…"
 
     VStack(alignment: .leading, spacing: FlareSpacing.md) {

@@ -14,7 +14,7 @@ kotlin {
   listOf(iosArm64(), iosSimulatorArm64())
 
   android {
-    namespace = "xyz.mcxross.flare.aptos.transaction"
+    namespace = "com.calovan.app.aptos.transaction"
     compileSdk {
       version =
         release(libs.versions.android.compileSdk.get().toInt()) {

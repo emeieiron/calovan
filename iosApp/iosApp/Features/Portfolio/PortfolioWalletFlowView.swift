@@ -46,7 +46,7 @@ struct PortfolioNoWalletView: View {
     WalletIntroSurfaceView(
       eyebrow: "SELF-CUSTODY WALLET",
       eyebrowColor: FlareColors.positive,
-      subtitle: "Create or import a single recovery phrase to trade across Flare.",
+      subtitle: "Create or import a single recovery phrase to trade across Calovan.",
       venueRows: rows
     ) {
       HStack(spacing: 10) {
@@ -388,7 +388,7 @@ struct PortfolioVenueReadinessView: View {
             .padding(.top, 12)
 
           Text(
-            "One recovery phrase now powers your addresses across Flare. Here’s where each venue stands:"
+            "One recovery phrase now powers your addresses across Calovan. Here’s where each venue stands:"
           )
           .font(FlareTypography.bodyMedium)
           .foregroundStyle(FlareColors.textSecondary)
@@ -481,7 +481,7 @@ struct PortfolioVenueReadinessView: View {
       detail =
         card.tradingAccountOpened
         ? "Trading account open · Enable trading on this phone."
-        : "Free 1-step setup · Network fees covered by Flare."
+        : "Free 1-step setup · Network fees covered by Calovan."
     case .awaitingFunds:
       if card.readyToEnableTrading {
         badgeText = "Enable trading"

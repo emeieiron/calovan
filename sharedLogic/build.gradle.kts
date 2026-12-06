@@ -12,7 +12,7 @@ kotlin {
   listOf(iosArm64(), iosSimulatorArm64())
 
   android {
-    namespace = "xyz.mcxross.flare.sharedLogic"
+    namespace = "com.calovan.app.sharedLogic"
     compileSdk {
       version =
         release(libs.versions.android.compileSdk.get().toInt()) {

@@ -22,7 +22,7 @@ final class FlareRoomLiveActivityE2ETests: XCTestCase {
       startedAt: Date(timeIntervalSince1970: 1_750_000_000)
     )
     let url = try XCTUnwrap(attributes.deepLinkURL(marketId: "perp:BTC"))
-    XCTAssertEqual(url.scheme, "flare")
+    XCTAssertEqual(url.scheme, "calovan")
     XCTAssertEqual(url.host, "room")
 
     let parsed = try XCTUnwrap(TradeRoomInviteKt.parseRoomInvite(raw: url.absoluteString))

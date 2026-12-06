@@ -942,7 +942,7 @@ struct TradeView: View {
     }
 
     let payload = RecapSharePayload(
-      eyebrow: "FLARE EXECUTION",
+      eyebrow: "CALOVAN EXECUTION",
       badge: sideBadge,
       isPositive: side == .buy,
       headline: MarketsRepositoryKt.formatPrice(value: entryVal),

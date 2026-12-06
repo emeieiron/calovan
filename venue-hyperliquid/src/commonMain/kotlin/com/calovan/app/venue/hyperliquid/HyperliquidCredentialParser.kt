@@ -1,0 +1,79 @@
+package com.calovan.app.venue.hyperliquid
+
+import com.calovan.app.data.CredentialFormat
+import com.calovan.app.data.CredentialParser
+import com.calovan.app.data.HEX_PRIVATE_KEY_64_REGEX
+import com.calovan.app.data.looksLikeRecoveryPhrase
+import com.calovan.app.hyperliquid.signing.EvmAddress
+import com.calovan.app.hyperliquid.signing.EvmKeys
+import com.calovan.app.hyperliquid.signing.decodeHexBytes
+
+/**
+ * EVM credentials: BIP-39 recovery phrases (derived at `m/44'/60'/0'/0/0`, as Ethereum wallets do)
+ * and secp256k1 private keys written as 64 hex digits, with or without `0x`.
+ */
+object HyperliquidCredentialParser : CredentialParser {
+  private val Address = Regex("0[xX][0-9a-fA-F]{40}")
+
+  override fun detect(input: String): CredentialFormat {
+    val value = input.trim()
+    return when {
+      HEX_PRIVATE_KEY_64_REGEX.matches(value) -> CredentialFormat.PRIVATE_KEY
+      looksLikeRecoveryPhrase(value) -> CredentialFormat.RECOVERY_PHRASE
+      else -> CredentialFormat.UNKNOWN
+    }
+  }
+
+  /** A phrase as lower-case words, or a key as `0x` and 64 lower-case hex digits. */
+  override fun normalize(input: String): String =
+    when (detect(input)) {
+      CredentialFormat.RECOVERY_PHRASE ->
+        EvmKeys.normalizeMnemonic(input).also {
+          require(EvmKeys.isValidMnemonic(it)) { "Enter a valid recovery phrase or private key." }
+        }
+      CredentialFormat.PRIVATE_KEY ->
+        runCatching { EvmKeys.normalizePrivateKey(input) }
+          .getOrElse {
+            throw IllegalArgumentException("Enter a valid recovery phrase or private key.")
+          }
+      CredentialFormat.UNKNOWN ->
+        throw IllegalArgumentException("Enter a valid recovery phrase or private key.")
+    }
+
+  /** The EIP-55 address [input] signs as. */
+  override fun keyAddress(input: String): String? =
+    if (detect(input) != CredentialFormat.PRIVATE_KEY) null
+    else runCatching { EvmKeys.address(normalize(input)) }.getOrNull()
+
+  /** EVM addresses are one account however they're cased. */
+  override fun sameAddress(first: String, second: String): Boolean {
+    val a = first.trim()
+    val b = second.trim()
+    return Address.matches(a) && Address.matches(b) && a.equals(b, ignoreCase = true)
+  }
+
+  /**
+   * `0x` and 40 hex digits. A mixed-case address must carry a correct EIP-55 checksum, since a
+   * wrong one is most likely a typo.
+   */
+  override fun isAddress(input: String): Boolean {
+    val value = input.trim()
+    if (!Address.matches(value)) return false
+    val digits = value.drop(2)
+    if (digits == digits.lowercase() || digits == digits.uppercase()) return true
+    return runCatching { EvmAddress.isValidChecksum("0x$digits") }.getOrDefault(false)
+  }
+
+  /** The private key of a stored owner credential: a recovery phrase or the key itself. */
+  internal fun ownerKey(credential: String): String =
+    if (detect(credential) == CredentialFormat.PRIVATE_KEY) EvmKeys.normalizePrivateKey(credential)
+    else EvmKeys.privateKeyFromMnemonic(credential)
+
+  /** Raw 32-byte private key of a stored owner credential; caller must zero the returned array. */
+  internal fun ownerKeyBytes(credential: String): ByteArray =
+    if (detect(credential) == CredentialFormat.PRIVATE_KEY) {
+      decodeHexBytes(credential.encodeToByteArray(), "Private key")
+    } else {
+      EvmKeys.derivePrivateKeyBytes(credential)
+    }
+}

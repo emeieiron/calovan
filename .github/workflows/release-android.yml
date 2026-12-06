@@ -1,6 +1,6 @@
 name: Release Android
 
-# Unified Flare release: tags look like v0.3.0 and ship all venues in one APK (xyz.mcxross.flare).
+# Unified Calovan release: tags look like v0.3.0 and ship all venues in one APK (com.calovan.app).
 on:
   push:
     tags: ["v*"]
@@ -144,7 +144,7 @@ jobs:
             || { echo "::error::APK version mismatch"; exit 1; }
           grep -Fq "versionCode='$VERSION_CODE'" "$RUNNER_TEMP/badging.txt" \
             || { echo "::error::APK build number mismatch"; exit 1; }
-          grep -Fq "package: name='xyz.mcxross.flare'" "$RUNNER_TEMP/badging.txt" \
+          grep -Fq "package: name='com.calovan.app'" "$RUNNER_TEMP/badging.txt" \
             || { echo "::error::APK application ID mismatch"; exit 1; }
           "$tools/aapt2" dump resources "$apk" > "$RUNNER_TEMP/resources.txt"
           unzip -p "$apk" 'classes*.dex' > "$RUNNER_TEMP/release.dex"

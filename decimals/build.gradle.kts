@@ -14,7 +14,7 @@ kotlin {
   listOf(iosArm64(), iosSimulatorArm64())
 
   android {
-    namespace = "xyz.mcxross.flare.decimals"
+    namespace = "com.calovan.app.decimals"
     compileSdk {
       version =
         release(libs.versions.android.compileSdk.get().toInt()) {

@@ -1,0 +1,236 @@
+package com.calovan.app.feature.portfolio
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
+import com.calovan.app.data.formatBalance
+import com.calovan.app.data.formatPrice
+import com.calovan.app.data.formatQuantity
+import com.calovan.app.data.formatSignedBalance
+import com.calovan.app.design.ActionNotice
+import com.calovan.app.design.BackBar
+import com.calovan.app.design.DetailRow
+import com.calovan.app.design.ExitPriceFields
+import com.calovan.app.design.FlareButton
+import com.calovan.app.design.FlareButtonStyle
+import com.calovan.app.design.FlareColors
+import com.calovan.app.design.FlareConfirmSheet
+import com.calovan.app.design.LocalVenue
+import com.calovan.app.design.NoticeTone
+import com.calovan.app.design.UnavailableNotice
+import com.calovan.app.design.shortAddress
+import com.calovan.app.feature.trade.feeText
+import com.calovan.app.feature.trade.paymentError
+import com.calovan.app.venue.model.ActionKind
+import com.calovan.app.venue.model.Position
+import kotlin.math.abs
+
+/** One open position, reached from the portfolio. It shares the portfolio's state and actions. */
+@Composable
+fun PositionRoute(market: String, onBack: () -> Unit, viewModel: PortfolioViewModel) {
+  val state by viewModel.uiState.collectAsStateWithLifecycle()
+  val lifecycleOwner = LocalLifecycleOwner.current
+  LaunchedEffect(lifecycleOwner, viewModel) {
+    lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+      viewModel.refreshWhileVisible()
+    }
+  }
+  LaunchedEffect(lifecycleOwner, viewModel, market) {
+    lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+      viewModel.followPositionBook(market)
+    }
+  }
+  // Loads this position's saved exits into the editor, and lets them go on the way out.
+  DisposableEffect(market) {
+    viewModel.onIntent(PortfolioIntent.ManagePosition(market))
+    onDispose { viewModel.onIntent(PortfolioIntent.DismissPositionManagement) }
+  }
+  PositionScreen(state, market, viewModel::onIntent, onBack)
+}
+
+@Composable
+fun PositionScreen(
+  state: PortfolioUiState,
+  market: String,
+  onIntent: (PortfolioIntent) -> Unit,
+  onBack: () -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  val position = state.account.positions.firstOrNull { it.marketId == market }
+  val symbol = state.marketSymbols[market] ?: shortAddress(market)
+  var confirmClose by rememberSaveable { mutableStateOf(false) }
+  Column(modifier.fillMaxSize().background(FlareColors.Canvas)) {
+    BackBar(symbol, onBack, backEnabled = !state.busy)
+    Column(
+      Modifier.weight(1f)
+        .verticalScroll(rememberScrollState())
+        .padding(horizontal = 24.dp)
+        .padding(top = 8.dp, bottom = 24.dp),
+    ) {
+      if (position != null) {
+        PositionDetails(state, position, onIntent)
+        // In the content, not pinned to the bottom edge where the tab bar sits on other screens.
+        FlareButton(
+          "Close position",
+          { confirmClose = true },
+          Modifier.fillMaxWidth().padding(top = 32.dp),
+          enabled =
+            !state.busy &&
+              position.marketId !in state.closingPositions &&
+              state.capabilities.unavailableReason(ActionKind.TRADING) == null,
+          style = FlareButtonStyle.SELL,
+        )
+      } else Text("This position is no longer open", color = FlareColors.TextSecondary)
+    }
+  }
+  if (confirmClose && position != null) {
+    ClosePositionSheet(
+      state,
+      position,
+      onIntent,
+      onDismiss = { confirmClose = false },
+      onClosed = {
+        confirmClose = false
+        onBack()
+      },
+    )
+  }
+}
+
+@Composable
+private fun PositionDetails(
+  state: PortfolioUiState,
+  position: Position,
+  onIntent: (PortfolioIntent) -> Unit,
+) {
+  val mark = state.markPrices[position.marketId]
+  val size = position.size.toDoubleOrNull()
+  val pnl = mark?.let { price -> size?.let { (price - position.entryPrice) * it } }
+  // Close failures belong to the close sheet; only exit changes report here.
+  val savingExits = state.busy && state.closingMarket == null
+  val exitsChanged = exitChanges(state.takeProfitInput, state.stopLossInput, position).any
+  Text(
+    "${if (position.isLong) "Long" else "Short"} ${formatQuantity(abs(size ?: 0.0))} · " +
+      "${position.leverage}× · ${if (position.isolated) "isolated" else "cross"}",
+    color = FlareColors.TextSecondary,
+    style = MaterialTheme.typography.bodyMedium,
+  )
+  DetailRow("Unrealized P&L", pnl?.let(::formatSignedBalance) ?: "—")
+  DetailRow("Entry price", formatPrice(position.entryPrice))
+  DetailRow("Mark price", mark?.let(::formatPrice) ?: "—")
+  if (position.unrealizedFunding != 0.0)
+    DetailRow(
+      "Unrealized funding",
+      (if (position.unrealizedFunding >= 0) "+" else "") +
+        formatBalance(position.unrealizedFunding),
+    )
+  DetailRow("Liquidation price", position.liquidationPrice?.let(::formatPrice) ?: "—")
+  position.takeProfitTriggerPrice?.let { DetailRow("Take profit", formatPrice(it)) }
+  position.stopLossTriggerPrice?.let { DetailRow("Stop loss", formatPrice(it)) }
+  state.capabilities.unavailableReason(ActionKind.TRADING)?.let {
+    UnavailableNotice(it, state.setupNeed, Modifier.padding(top = 24.dp))
+    return
+  }
+  Text("Set an exit", Modifier.padding(top = 24.dp), style = MaterialTheme.typography.titleMedium)
+  ExitPriceFields(
+    state.takeProfitInput,
+    state.stopLossInput,
+    { onIntent(PortfolioIntent.ChangeTakeProfit(it)) },
+    { onIntent(PortfolioIntent.ChangeStopLoss(it)) },
+    Modifier.fillMaxWidth().padding(top = 12.dp),
+    enabled = !state.busy,
+  )
+  FlareButton(
+    "Save exits",
+    { onIntent(PortfolioIntent.SubmitTpSl) },
+    Modifier.fillMaxWidth().padding(top = 16.dp),
+    enabled = exitsChanged && !state.busy && !state.exitsSettling,
+    working = savingExits,
+  )
+  Text(
+    "Leverage and margin mode can only change once this position is closed.",
+    Modifier.padding(top = 12.dp),
+    color = FlareColors.TextSecondary,
+    style = MaterialTheme.typography.bodySmall,
+  )
+  if (state.closingMarket == null) {
+    state.actionError?.let { ActionNotice(it, Modifier.padding(top = 12.dp), NoticeTone.ALERT) }
+  }
+}
+
+/**
+ * Closing a position, from its screen or by swiping its row. The sheet stays open while the close
+ * runs and reports a failure in place; [onClosed] runs once the close lands.
+ */
+@Composable
+fun ClosePositionSheet(
+  state: PortfolioUiState,
+  position: Position,
+  onIntent: (PortfolioIntent) -> Unit,
+  onDismiss: () -> Unit,
+  onClosed: () -> Unit,
+) {
+  val symbol = state.marketSymbols[position.marketId] ?: shortAddress(position.marketId)
+  val closing = state.closingMarket == position.marketId
+  LaunchedEffect(state.closedMarket) {
+    if (state.closedMarket == position.marketId) {
+      onIntent(PortfolioIntent.CloseHandled)
+      onClosed()
+    }
+  }
+  val size = abs(position.size.toDoubleOrNull() ?: 0.0)
+  val mark = state.markPrices[position.marketId]
+  val pnl = mark?.let { price ->
+    position.size.toDoubleOrNull()?.let { (price - position.entryPrice) * it }
+  }
+  LaunchedEffect(position.marketId) { onIntent(PortfolioIntent.PrepareClose(position.marketId)) }
+  val review = state.closeReview
+  FlareConfirmSheet(
+    title = "Close this position?",
+    message =
+      "Calovan ${if (position.isLong) "sells" else "buys back"} ${formatQuantity(size)} $symbol at " +
+        "the market price" +
+        (mark?.let { ", about ${formatPrice(it)} each" } ?: "") +
+        ".",
+    confirmLabel = "Close position",
+    onConfirm = { onIntent(PortfolioIntent.ClosePosition(position.marketId)) },
+    onDismiss = {
+      onIntent(PortfolioIntent.CancelClose)
+      onDismiss()
+    },
+    dismissLabel = null,
+    working = state.busy && closing,
+    error =
+      state.actionError?.takeIf { closing }
+        ?: review?.paymentError(LocalVenue.current.chain.feeToken),
+  ) {
+    Column(Modifier.padding(top = 8.dp)) {
+      pnl?.let { DetailRow("Estimated P&L", formatSignedBalance(it)) }
+      if (state.showsNetworkFees || review != null)
+        DetailRow(
+          "Fees",
+          review?.feeText(LocalVenue.current.chain) ?: "—",
+          loading = review == null && state.closeReviewLoading,
+        )
+    }
+  }
+}

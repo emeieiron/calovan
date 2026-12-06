@@ -32,7 +32,7 @@
                 android:resource="@xml/file_paths" />
         </provider>
         <service
-            android:name="xyz.mcxross.flare.feature.trade.RoomAudioForegroundService"
+            android:name="com.calovan.app.feature.trade.RoomAudioForegroundService"
             android:exported="false"
             android:foregroundServiceType="mediaPlayback|microphone" />
         <service
@@ -66,6 +66,21 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
 
+                <data
+                    android:host="room"
+                    android:scheme="calovan" />
+                <data
+                    android:host="room"
+                    android:scheme="calovan-decibel" />
+                <data
+                    android:host="room"
+                    android:scheme="calovan-hyperliquid" />
+                <data
+                    android:host="room"
+                    android:scheme="calovan-jupiter" />
+                <data
+                    android:host="room"
+                    android:scheme="calovan-phoenix" />
                 <data
                     android:host="room"
                     android:scheme="flare" />
