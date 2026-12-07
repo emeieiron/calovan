@@ -9,7 +9,6 @@ import com.calovan.app.store.AppPreferences
 import com.calovan.app.venue.VenueDescriptor
 import com.calovan.app.venue.model.ChartTimeframe
 import kotlin.time.Clock
-import kotlin.time.Instant
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -88,9 +87,7 @@ class ActiveRoomController(
   private var noticeClearJob: Job? = null
   private var calloutClearJob: Job? = null
   private var alertBannerClearJob: Job? = null
-  private var voiceJob: Job? = null
-  private var voiceRefreshJob: Job? = null
-  private var voiceReconnectJob: Job? = null
+  private val voice = ActiveRoomVoice(roomClient, scope, mutableRoom, mutableVoiceCommands)
   private val pointerExpiryJobs = mutableMapOf<String, Job>()
   private val reactionExpiryJobs = mutableMapOf<String, Job>()
   private val roomOutgoing = MutableSharedFlow<RoomSocketCommand>(extraBufferCapacity = 64)
@@ -106,7 +103,6 @@ class ActiveRoomController(
   private val dirtyRemovals = mutableSetOf<String>()
   private val undoStack = mutableListOf<RoomUndoEntry>()
   private var syncGeneration = 0L
-  private var lastVoiceTokenRoomId: String? = null
   private var roomJoinedAtMs: Long? = null
   private var peakParticipantCount: Int = 1
 
@@ -297,7 +293,7 @@ class ActiveRoomController(
     undoStack.clear()
     localDraggingDrawingId = null
     dragInitialDrawing = null
-    lastVoiceTokenRoomId = null
+    voice.lastVoiceTokenRoomId = null
 
     val snapshot = joined.snapshot
     val isHost = joined.role == "owner" || snapshot.ownerId == joined.participantId
@@ -383,7 +379,7 @@ class ActiveRoomController(
       selfId = joined.participantId,
       participantToken = joined.participantToken,
     )
-    connectVoiceListenOnly(joined.roomId, joined.participantToken)
+    voice.connectVoiceListenOnly(joined.roomId, joined.participantToken)
   }
 
   private fun startRoomSocket(roomId: String, selfId: String, participantToken: String) {
@@ -421,7 +417,7 @@ class ActiveRoomController(
                     active.voiceStatus == RoomVoiceStatus.IDLE ||
                       active.voiceStatus == RoomVoiceStatus.ERROR
                   ) {
-                    connectVoiceListenOnly(roomId, participantToken)
+                    voice.connectVoiceListenOnly(roomId, participantToken)
                   }
                 }
               },
@@ -1040,26 +1036,9 @@ class ActiveRoomController(
     scope.launch { preferences.setRoomHidePositionSize(hidden) }
   }
 
-  fun toggleMic() {
-    val room = mutableRoom.value ?: return
-    val token = room.participantToken
-    val client = roomClient
-    if (token == null || client == null) {
-      mutableRoom.update { it?.copy(micMuted = !it.micMuted) }
-      return
-    }
-    when (room.voiceStatus) {
-      RoomVoiceStatus.CONNECTED ->
-        mutableVoiceCommands.tryEmit(RoomVoiceCommand.SetMuted(!room.micMuted))
-      RoomVoiceStatus.CONNECTING -> Unit
-      RoomVoiceStatus.IDLE,
-      RoomVoiceStatus.ERROR -> connectVoice(room.roomId, token, startMuted = false)
-    }
-  }
+  fun toggleMic() = voice.toggleMic()
 
-  fun selectAudioDevice(deviceId: String) {
-    mutableVoiceCommands.tryEmit(RoomVoiceCommand.SelectAudioDevice(deviceId))
-  }
+  fun selectAudioDevice(deviceId: String) = voice.selectAudioDevice(deviceId)
 
   fun updateVoiceState(
     status: RoomVoiceStatus,
@@ -1069,45 +1048,16 @@ class ActiveRoomController(
     unmutedParticipantIds: Set<String>,
     audioDevices: List<RoomAudioDevice>,
     selectedAudioDeviceId: String?,
-  ) {
-    mutableRoom.update { room ->
-      room?.copy(
-        voiceStatus = status,
-        micMuted = muted,
-        voiceError = error,
-        activeSpeakerId = activeSpeakerId,
-        unmutedParticipantIds = unmutedParticipantIds,
-        audioDevices = audioDevices,
-        selectedAudioDeviceId = selectedAudioDeviceId,
-      )
-    }
-    when (status) {
-      RoomVoiceStatus.CONNECTED,
-      RoomVoiceStatus.IDLE -> {
-        voiceReconnectJob?.cancel()
-        voiceReconnectJob = null
-      }
-      RoomVoiceStatus.CONNECTING -> Unit
-      RoomVoiceStatus.ERROR -> {
-        val active = mutableRoom.value
-        val token = active?.participantToken
-        if (
-          active != null && active.connected && token != null && voiceReconnectJob?.isActive != true
-        ) {
-          voiceReconnectJob = scope.launch {
-            delay(VOICE_RECONNECT_DELAY_MS)
-            val current =
-              mutableRoom.value?.takeIf {
-                it.roomId == active.roomId &&
-                  it.connected &&
-                  it.voiceStatus == RoomVoiceStatus.ERROR
-              } ?: return@launch
-            connectVoice(current.roomId, token, startMuted = current.micMuted)
-          }
-        }
-      }
-    }
-  }
+  ) =
+    voice.updateVoiceState(
+      status,
+      muted,
+      error,
+      activeSpeakerId,
+      unmutedParticipantIds,
+      audioDevices,
+      selectedAudioDeviceId,
+    )
 
   fun onBackgroundChanged(inBackground: Boolean) {
     val room = mutableRoom.value ?: return
@@ -1242,75 +1192,6 @@ class ActiveRoomController(
     scope.cancel()
   }
 
-  private fun connectVoiceListenOnly(roomId: String, participantToken: String) {
-    connectVoice(roomId, participantToken, startMuted = true)
-  }
-
-  private fun connectVoice(roomId: String, participantToken: String, startMuted: Boolean) {
-    val client = roomClient ?: return
-    if (
-      voiceJob?.isActive == true &&
-        lastVoiceTokenRoomId == roomId &&
-        mutableRoom.value?.voiceStatus == RoomVoiceStatus.CONNECTING
-    ) {
-      return
-    }
-    lastVoiceTokenRoomId = roomId
-    voiceJob?.cancel()
-    mutableRoom.update { state ->
-      state
-        ?.takeIf { it.roomId == roomId }
-        ?.copy(voiceStatus = RoomVoiceStatus.CONNECTING, voiceError = null)
-    }
-    voiceJob = scope.launch {
-      runSuspendCatching { client.requestVoiceToken(roomId, participantToken) }
-        .onSuccess { voice ->
-          val active = mutableRoom.value
-          if (active?.roomId == roomId) {
-            mutableVoiceCommands.tryEmit(
-              RoomVoiceCommand.Connect(voice.token, startMuted = startMuted),
-            )
-            scheduleVoiceTokenRefresh(roomId, participantToken, voice.expiresOn)
-          }
-        }
-        .onFailure { err ->
-          mutableRoom.update { state ->
-            state
-              ?.takeIf { it.roomId == roomId }
-              ?.copy(
-                voiceStatus = RoomVoiceStatus.ERROR,
-                micMuted = true,
-                voiceError = err.message ?: "Room audio could not connect.",
-              )
-          }
-        }
-    }
-  }
-
-  private fun scheduleVoiceTokenRefresh(
-    roomId: String,
-    participantToken: String,
-    expiresOnIso: String,
-  ) {
-    voiceRefreshJob?.cancel()
-    val nowMs = Clock.System.now().toEpochMilliseconds()
-    val expiresAtMs = runCatching { Instant.parse(expiresOnIso).toEpochMilliseconds() }.getOrNull()
-    val delayMs =
-      if (expiresAtMs != null) {
-        (expiresAtMs - nowMs - VOICE_TOKEN_REFRESH_MARGIN_MS).coerceIn(
-          MIN_VOICE_REFRESH_DELAY_MS,
-          MAX_VOICE_REFRESH_DELAY_MS,
-        )
-      } else {
-        DEFAULT_VOICE_REFRESH_DELAY_MS
-      }
-    voiceRefreshJob = scope.launch {
-      delay(delayMs)
-      val active = mutableRoom.value?.takeIf { it.roomId == roomId } ?: return@launch
-      connectVoice(roomId, participantToken, startMuted = active.micMuted)
-    }
-  }
-
   private fun pushUndo(entry: RoomUndoEntry) {
     undoStack.add(entry)
     while (undoStack.size > MAX_UNDO_ENTRIES) {
@@ -1404,12 +1285,12 @@ class ActiveRoomController(
     roomJob = null
     roomSocketJob?.cancel()
     roomSocketJob = null
-    voiceJob?.cancel()
-    voiceJob = null
-    voiceRefreshJob?.cancel()
-    voiceRefreshJob = null
-    voiceReconnectJob?.cancel()
-    voiceReconnectJob = null
+    voice.voiceJob?.cancel()
+    voice.voiceJob = null
+    voice.voiceRefreshJob?.cancel()
+    voice.voiceRefreshJob = null
+    voice.voiceReconnectJob?.cancel()
+    voice.voiceReconnectJob = null
     pendingViewportJob?.cancel()
     pendingViewportJob = null
     recentDeleteClearJob?.cancel()
@@ -1433,7 +1314,7 @@ class ActiveRoomController(
     localDraggingDrawingId = null
     dragInitialDrawing = null
     lastSyncedSelfPosition = null
-    lastVoiceTokenRoomId = null
+    voice.lastVoiceTokenRoomId = null
     roomJoinedAtMs = null
     peakParticipantCount = 1
     lastPointerSyncAtMs = 0L
@@ -1491,10 +1372,5 @@ class ActiveRoomController(
     const val MAX_UNDO_ENTRIES = 30
     const val MAX_TRADE_CALLOUTS = 6
     const val MAX_REACTIONS = 6
-    const val VOICE_TOKEN_REFRESH_MARGIN_MS = 120_000L
-    const val MIN_VOICE_REFRESH_DELAY_MS = 30_000L
-    const val MAX_VOICE_REFRESH_DELAY_MS = 12 * 60_000L
-    const val DEFAULT_VOICE_REFRESH_DELAY_MS = 12 * 60_000L
-    const val VOICE_RECONNECT_DELAY_MS = 3_000L
   }
 }

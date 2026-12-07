@@ -6,42 +6,20 @@ import com.calovan.app.core.runSuspendCatching
 import com.calovan.app.data.AccountRepository
 import com.calovan.app.data.AccountSetupGate
 import com.calovan.app.data.ChartRepository
-import com.calovan.app.data.CreatePriceAlertResult
-import com.calovan.app.data.FeePayment
-import com.calovan.app.data.LiveCandles
 import com.calovan.app.data.MarketDetailsRepository
-import com.calovan.app.data.MarketQuote
 import com.calovan.app.data.MarketsRepository
 import com.calovan.app.data.PriceAlertMonitor
 import com.calovan.app.data.TradingRepository
 import com.calovan.app.data.WalletRepository
-import com.calovan.app.data.caughtUpWith
-import com.calovan.app.data.formatQuantity
 import com.calovan.app.data.gatedBy
-import com.calovan.app.data.mergeCandles
-import com.calovan.app.data.withLiveCandle
-import com.calovan.app.design.actionFailure
-import com.calovan.app.design.lateActionFailure
-import com.calovan.app.security.VaultPrompt
-import com.calovan.app.security.isAuthorizationCancelled
 import com.calovan.app.store.AppPreferences
 import com.calovan.app.store.PriceAlertDao
 import com.calovan.app.venue.VenueDescriptor
-import com.calovan.app.venue.model.ActionState
 import com.calovan.app.venue.model.ChartTimeframe
 import com.calovan.app.venue.model.MarketKind
-import com.calovan.app.venue.model.OpenOrder
-import com.calovan.app.venue.model.OrderRequest
-import com.calovan.app.venue.model.OrderSide
 import com.calovan.app.venue.model.OrderType
-import com.calovan.app.venue.model.TradeAction
-import kotlin.time.Clock
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -82,42 +60,28 @@ class TradeViewModel(
     )
   val uiState: StateFlow<TradeUiState> = mutableUiState.asStateFlow()
 
-  private data class OrderInputIdentity(
-    val account: String?,
-    val marketId: String?,
-    val request: OrderRequest,
-    val leverage: Int,
-    val positionLeverage: Int?,
-    val isolated: Boolean?,
-  )
-
-  private fun TradeUiState.orderInputIdentity(side: OrderSide) =
-    OrderInputIdentity(
-      tradingAccountAddress,
-      quote?.market?.id,
-      orderInput(side),
-      leverage,
-      positionLeverage,
-      positionIsolated ?: quote?.market?.isolatedOnly,
+  private val orders =
+    TradeOrderController(
+      trading,
+      accounts,
+      preferences,
+      activeRoom,
+      viewModelScope,
+      mutableUiState,
+      ::syncPositionLeverage,
     )
-
-  private var reviewedOrderInput: OrderInputIdentity? = null
-  private var feeReviewJob: Job? = null
-  private var feeReviewRevision = 0L
-  /** The input the current or last fee review covers, and when that review finished. */
-  private var feeReviewInput: OrderInputIdentity? = null
-  private var feeReviewAtMs = 0L
-  /** Each submission; an order sent and still settling never overwrites a later one. */
-  private var orderAttempt = 0L
-  private var dismissedAttempt = 0L
   private var feeReviewProfile: String? = null
   private var requestedMarket: String? = null
-  private var chartJob: Job? = null
-  private var olderCandlesJob: Job? = null
-  /** The chart whose history is loaded. The live stream follows it while the chart is on screen. */
-  private val loadedChart = MutableStateFlow<ChartKey?>(null)
-  private var chartLoadedAtMs = 0L
-  private var historyComplete = false
+  private val chart = TradeChartController(charts, viewModelScope, mutableUiState)
+  private val chartEdits =
+    TradeChartEditsController(
+      trading,
+      accounts,
+      preferences,
+      priceAlertMonitor,
+      viewModelScope,
+      mutableUiState,
+    )
   private var baseBalanceJob: Job? = null
   private var lastBaseBalanceKey: String? = null
   private var feeAccount: String? = null
@@ -150,17 +114,17 @@ class TradeViewModel(
           )
         }
         if (changed) {
-          invalidateFeeReview()
+          orders.invalidateFeeReview()
           syncPositionLeverage()
           syncBalances()
-          if (quote != null) loadCandles(quote, mutableUiState.value.timeframe)
+          if (quote != null) chart.loadCandles(quote, mutableUiState.value.timeframe)
         }
       }
     }
     viewModelScope.launch {
       wallets.profile.collect { profile ->
         val tradingKey = if (usesTradingKey) profile.apiWalletAddress else profile.ownerAddress
-        if (mutableUiState.value.tradingKeyAddress != tradingKey) invalidateFeeReview()
+        if (mutableUiState.value.tradingKeyAddress != tradingKey) orders.invalidateFeeReview()
         mutableUiState.update { state ->
           state.copy(tradingKeyAddress = tradingKey).withTradingEnabled()
         }
@@ -184,7 +148,7 @@ class TradeViewModel(
             mutableUiState.value.spotBuilderFeeBps != values.spotBuilderFeeBps ||
             mutableUiState.value.spotBuilderApproved != values.spotBuilderApproved
         )
-          invalidateFeeReview()
+          orders.invalidateFeeReview()
         feeReviewProfile = values.activeProfileId
         val timeframe =
           ChartTimeframe.entries.firstOrNull { it.name == values.chartRange }
@@ -212,7 +176,7 @@ class TradeViewModel(
             spotBuilderApproved = values.spotBuilderApproved,
           )
         }
-        if (timeframeChanged) mutableUiState.value.quote?.let { loadCandles(it, timeframe) }
+        if (timeframeChanged) mutableUiState.value.quote?.let { chart.loadCandles(it, timeframe) }
       }
     }
     viewModelScope.launch {
@@ -273,7 +237,7 @@ class TradeViewModel(
             )
           }
           if (timeframeChanged && targetTimeframe != null) {
-            mutableUiState.value.quote?.let { loadCandles(it, targetTimeframe) }
+            mutableUiState.value.quote?.let { chart.loadCandles(it, targetTimeframe) }
           }
         }
       }
@@ -335,7 +299,7 @@ class TradeViewModel(
         (before.positionLeverage != after.positionLeverage ||
           before.positionIsolated != after.positionIsolated)
     )
-      invalidateFeeReview()
+      orders.invalidateFeeReview()
   }
 
   private fun syncBalances(forceBase: Boolean = false) {
@@ -401,7 +365,7 @@ class TradeViewModel(
       is TradeIntent.SetTakeProfit,
       is TradeIntent.SetStopLoss,
       is TradeIntent.SetTwapDurationMinutes,
-      is TradeIntent.SetTwapFrequencyMinutes -> invalidateFeeReview()
+      is TradeIntent.SetTwapFrequencyMinutes -> orders.invalidateFeeReview()
       else -> Unit
     }
     when (intent) {
@@ -433,16 +397,16 @@ class TradeViewModel(
           syncPositionLeverage()
           syncBalances(forceBase = true)
           preferences.setSelectedMarket(quote?.market?.id)
-          if (quote != null) loadCandles(quote, mutableUiState.value.timeframe)
+          if (quote != null) chart.loadCandles(quote, mutableUiState.value.timeframe)
         }
       }
       is TradeIntent.SelectTimeframe -> {
         mutableUiState.update { it.copy(timeframe = intent.timeframe) }
-        mutableUiState.value.quote?.let { loadCandles(it, intent.timeframe) }
+        mutableUiState.value.quote?.let { chart.loadCandles(it, intent.timeframe) }
         activeRoom?.onTimeframeChangedByUser(intent.timeframe)
         viewModelScope.launch { preferences.setChartRange(intent.timeframe.name) }
       }
-      TradeIntent.LoadOlderCandles -> loadOlderCandles()
+      TradeIntent.LoadOlderCandles -> chart.loadOlderCandles()
       is TradeIntent.SelectChartStyle -> {
         mutableUiState.update { it.copy(chartStyle = intent.style) }
         viewModelScope.launch { preferences.setChartStyle(intent.style.name) }
@@ -480,9 +444,9 @@ class TradeViewModel(
             orderError = null,
           )
         }
-      is TradeIntent.PrepareOrderFees -> prepareOrderFees(intent.side)
-      is TradeIntent.PrefetchOrderFees -> prefetchOrderFees(intent.side)
-      is TradeIntent.Submit -> submitOrder(intent.side)
+      is TradeIntent.PrepareOrderFees -> orders.prepareOrderFees(intent.side)
+      is TradeIntent.PrefetchOrderFees -> orders.prefetchOrderFees(intent.side)
+      is TradeIntent.Submit -> orders.submitOrder(intent.side)
       is TradeIntent.SetLeverage ->
         mutableUiState.update {
           if (
@@ -520,7 +484,7 @@ class TradeViewModel(
         }
       TradeIntent.DismissOrderReceipt -> {
         val sent = mutableUiState.value.let { !it.orderBusy && it.orderSent }
-        if (sent) dismissedAttempt = orderAttempt
+        if (sent) orders.dismissedAttempt = orders.orderAttempt
         mutableUiState.update {
           if (!sent) it
           else
@@ -564,7 +528,7 @@ class TradeViewModel(
         activeRoom?.followPresenter()
         if (targetTf != null && targetTf != mutableUiState.value.timeframe) {
           mutableUiState.update { it.copy(timeframe = targetTf) }
-          mutableUiState.value.quote?.let { loadCandles(it, targetTf) }
+          mutableUiState.value.quote?.let { chart.loadCandles(it, targetTf) }
         }
       }
       is TradeIntent.JumpRoomChartToTime -> activeRoom?.jumpToTime(intent.timeMs)
@@ -655,249 +619,22 @@ class TradeViewModel(
       TradeIntent.LeaveRoom -> activeRoom?.leaveRoom()
       TradeIntent.EndRoomForEveryone -> activeRoom?.endRoomForEveryone()
       TradeIntent.ClearRoomError -> activeRoom?.clearError()
-      is TradeIntent.ApplyRiskUsd -> applyRiskUsd(intent.side, intent.riskUsd)
+      is TradeIntent.ApplyRiskUsd -> chartEdits.applyRiskUsd(intent.side, intent.riskUsd)
       is TradeIntent.ApplyRiskPercent -> {
         val available = mutableUiState.value.quoteBalance ?: return
-        if (available > 0.0) applyRiskUsd(intent.side, available * (intent.percent / 100.0))
+        if (available > 0.0)
+          chartEdits.applyRiskUsd(intent.side, available * (intent.percent / 100.0))
       }
       is TradeIntent.UpdatePositionTpSlFromChart ->
-        updatePositionTpSlFromChart(intent.takeProfit, intent.stopLoss)
+        chartEdits.updatePositionTpSlFromChart(intent.takeProfit, intent.stopLoss)
       is TradeIntent.ReplaceLimitOrderFromChart ->
-        replaceLimitOrderFromChart(intent.order, intent.newPrice)
+        chartEdits.replaceLimitOrderFromChart(intent.order, intent.newPrice)
       TradeIntent.ClearChartPositionNotice ->
         mutableUiState.update { it.copy(chartPositionNotice = null) }
-      is TradeIntent.CreatePriceAlert -> createPriceAlert(intent.targetPrice, intent.notifyRoom)
-      is TradeIntent.DeletePriceAlert -> deletePriceAlert(intent.alertId)
+      is TradeIntent.CreatePriceAlert ->
+        chartEdits.createPriceAlert(intent.targetPrice, intent.notifyRoom)
+      is TradeIntent.DeletePriceAlert -> chartEdits.deletePriceAlert(intent.alertId)
       TradeIntent.ClearAlertError -> mutableUiState.update { it.copy(alertError = null) }
-    }
-  }
-
-  private fun applyRiskUsd(side: OrderSide, riskUsd: Double) {
-    val state = mutableUiState.value
-    val quote = state.quote ?: return
-    val entry = state.entryPrice(side)?.toDoubleOrNull() ?: return
-    val stop = state.stopLossInput.toDoubleOrNull() ?: return
-    val maxSize =
-      state.quoteBalance
-        ?.takeIf { it > 0.0 }
-        ?.let { avail ->
-          (avail * state.leverage.coerceAtLeast(1)) / entry
-        }
-    val computed =
-      computeRiskBasedSize(
-        entryPrice = entry,
-        stopPrice = stop,
-        side = side,
-        riskUsd = riskUsd,
-        sizeDecimals = quote.market.sizeDecimals,
-        maxSize = maxSize,
-      ) ?: return
-    mutableUiState.update { it.copy(sizeInput = computed, orderError = null) }
-  }
-
-  private fun createPriceAlert(targetPrice: Double, notifyRoom: Boolean) {
-    val monitor = priceAlertMonitor ?: return
-    val quote = mutableUiState.value.quote ?: return
-    if (mutableUiState.value.alertBusy) return
-    if (!targetPrice.isFinite() || targetPrice <= 0.0) return
-    val roomId = mutableUiState.value.room?.roomId
-    viewModelScope.launch {
-      mutableUiState.update { it.copy(alertBusy = true, alertError = null) }
-      val outcome = runSuspendCatching {
-        monitor.createAlert(
-          marketId = quote.market.id,
-          symbol = quote.market.symbol,
-          targetPrice = targetPrice,
-          currentMarkPrice = quote.markPrice,
-          notifyRoom = notifyRoom && roomId != null,
-          roomId = roomId,
-        )
-      }
-        .getOrNull()
-      when (outcome) {
-        is CreatePriceAlertResult.Created ->
-          mutableUiState.update {
-            it.copy(
-              alertBusy = false,
-              alertError = null,
-              alertCreatedSeq = it.alertCreatedSeq + 1,
-            )
-          }
-        is CreatePriceAlertResult.LimitReached ->
-          mutableUiState.update {
-            it.copy(
-              alertBusy = false,
-              maxActiveAlerts = outcome.maxActiveAlerts,
-              alertError = outcome.message,
-            )
-          }
-        is CreatePriceAlertResult.Duplicate ->
-          mutableUiState.update { it.copy(alertBusy = false, alertError = outcome.message) }
-        is CreatePriceAlertResult.RateLimited ->
-          mutableUiState.update { it.copy(alertBusy = false, alertError = outcome.message) }
-        null ->
-          mutableUiState.update {
-            it.copy(alertBusy = false, alertError = "Couldn't save alert. Try again.")
-          }
-      }
-    }
-  }
-
-  private fun deletePriceAlert(alertId: String) {
-    val monitor = priceAlertMonitor ?: return
-    mutableUiState.update { it.copy(alertError = null) }
-    viewModelScope.launch { runSuspendCatching { monitor.deleteAlert(alertId) } }
-  }
-
-  private fun updatePositionTpSlFromChart(takeProfit: Double?, stopLoss: Double?) {
-    val state = mutableUiState.value
-    if (state.chartPositionBusy) return
-    val quote = state.quote ?: return
-    val position = state.activePosition ?: return
-    val finalTp = takeProfit ?: position.takeProfitTriggerPrice
-    val finalSl = stopLoss ?: position.stopLossTriggerPrice
-    if (finalTp == null && finalSl == null) return
-    val tpStr = takeProfit?.let { formatEditablePrice(it, quote.market.priceDecimals) }
-    val slStr = stopLoss?.let { formatEditablePrice(it, quote.market.priceDecimals) }
-    val checkMsg = quote.market.rules.checkExitPrices(tpStr, slStr)
-    if (checkMsg != null) {
-      mutableUiState.update { it.copy(chartPositionNotice = checkMsg) }
-      return
-    }
-    viewModelScope.launch {
-      mutableUiState.update { it.copy(chartPositionBusy = true, chartPositionNotice = null) }
-      runSuspendCatching {
-        val subaccount =
-          accounts.snapshot.value.account
-            ?: preferences.values.first().selectedSubaccount
-            ?: error("Complete account setup")
-        val prompt = VaultPrompt("Update position exits", "Confirm your identity")
-        trading.confirmedAction(prompt) {
-          accounts.refresh()
-          var terminal: ActionState? = null
-          trading
-            .execute(
-              TradeAction.SetPositionTpSl(
-                account = subaccount,
-                market = quote.market,
-                takeProfitTrigger = tpStr,
-                takeProfitLimit = tpStr,
-                stopLossTrigger = slStr,
-                stopLossLimit = slStr,
-              ),
-              prompt = prompt,
-              feePayment = FeePayment.WALLET_FALLBACK,
-            )
-            .collect { terminal = it }
-          val outcome = terminal
-          if (outcome is ActionState.Failed) error(outcome.message)
-          accounts.refresh()
-        }
-      }
-        .onSuccess {
-          mutableUiState.update {
-            it.copy(chartPositionBusy = false, chartPositionNotice = "Exits updated.")
-          }
-        }
-        .onFailure { err ->
-          mutableUiState.update {
-            it.copy(
-              chartPositionBusy = false,
-              chartPositionNotice =
-                if (err.isAuthorizationCancelled()) null
-                else actionFailure(err.message, "Exits weren’t updated."),
-            )
-          }
-        }
-    }
-  }
-
-  private fun replaceLimitOrderFromChart(order: OpenOrder, newPrice: Double) {
-    val state = mutableUiState.value
-    if (state.chartPositionBusy) return
-    val quote = state.quote ?: return
-    if (!newPrice.isFinite() || newPrice <= 0.0 || order.isPositionTpSl || order.reduceOnly) return
-    val rawSize = order.remainingSize ?: order.originalSize ?: return
-    val sizeStr = formatQuantity(rawSize, quote.market.sizeDecimals)
-    val priceStr = formatEditablePrice(newPrice, quote.market.priceDecimals)
-    val side = if (order.isBuy) OrderSide.BUY else OrderSide.SELL
-    val check =
-      quote.market.rules.check(
-        OrderRequest(
-          marketId = quote.market.id,
-          side = side,
-          type = OrderType.LIMIT,
-          size = sizeStr,
-          price = priceStr,
-          slippageBps = state.slippageBps,
-        ),
-        state.marketDetails.orderBook,
-      )
-    val checkedOrder =
-      (check as? com.calovan.app.venue.model.OrderCheck.Valid)?.order
-        ?: run {
-          val reason =
-            (check as? com.calovan.app.venue.model.OrderCheck.Invalid)?.errors?.firstOrNull()
-          mutableUiState.update {
-            it.copy(chartPositionNotice = reason ?: "Invalid limit price for market rules.")
-          }
-          return
-        }
-    viewModelScope.launch {
-      mutableUiState.update { it.copy(chartPositionBusy = true, chartPositionNotice = null) }
-      runSuspendCatching {
-        val subaccount =
-          accounts.snapshot.value.account
-            ?: preferences.values.first().selectedSubaccount
-            ?: error("Complete account setup")
-        val prompt = VaultPrompt("Move limit order", "Confirm your identity")
-        trading.confirmedAction(prompt) {
-          accounts.refresh()
-          var cancelTerminal: ActionState? = null
-          trading
-            .execute(
-              TradeAction.CancelOrder(
-                account = subaccount,
-                marketId = quote.market.id,
-                orderId = order.orderId,
-                kind = quote.market.kind,
-              ),
-              prompt = prompt,
-              feePayment = FeePayment.WALLET_FALLBACK,
-            )
-            .collect { cancelTerminal = it }
-          if (cancelTerminal is ActionState.Failed) {
-            error((cancelTerminal as ActionState.Failed).message)
-          }
-          var placeTerminal: ActionState? = null
-          trading
-            .execute(
-              TradeAction.PlaceOrder(subaccount, quote.market, checkedOrder),
-              prompt = prompt,
-              feePayment = FeePayment.WALLET_FALLBACK,
-            )
-            .collect { placeTerminal = it }
-          if (placeTerminal is ActionState.Failed) {
-            error((placeTerminal as ActionState.Failed).message)
-          }
-          accounts.refresh()
-        }
-      }
-        .onSuccess {
-          mutableUiState.update {
-            it.copy(chartPositionBusy = false, chartPositionNotice = "Order moved to $priceStr.")
-          }
-        }
-        .onFailure { err ->
-          mutableUiState.update {
-            it.copy(
-              chartPositionBusy = false,
-              chartPositionNotice =
-                if (err.isAuthorizationCancelled()) null
-                else actionFailure(err.message, "Order wasn’t moved."),
-            )
-          }
-        }
     }
   }
 
@@ -917,429 +654,7 @@ class TradeViewModel(
       }
   }
 
-  private fun invalidateFeeReview() {
-    feeReviewRevision++
-    reviewedOrderInput = null
-    feeReviewInput = null
-    feeReviewJob?.cancel()
-    mutableUiState.update {
-      it.copy(
-        feeReview = null,
-        feeReviewPrepared = false,
-        feeReviewLoading = false,
-        feeReviewError = null,
-      )
-    }
-  }
-
-  private fun orderActions(state: TradeUiState, side: OrderSide): List<TradeAction> {
-    val market = state.quote?.market ?: error("Select a market first")
-    val subaccount = state.tradingAccountAddress ?: error("Complete account setup")
-    val position = accounts.snapshot.value.positions.firstOrNull { it.marketId == market.id }
-    return listOfNotNull(
-      if (market.kind == MarketKind.SPOT) null else state.leverageCommand(subaccount, position),
-      TradeAction.PlaceOrder(subaccount, market, state.checkedOrder(side)),
-    )
-  }
-
-  private fun prefetchOrderFees(side: OrderSide) {
-    val state = mutableUiState.value
-    if (state.orderBusy || state.feeReviewLoading) return
-    if (feeReviewInput == state.orderInputIdentity(side)) return
-    reviewOrderFees(side, shown = false)
-  }
-
-  /**
-   * Opens the review: with the fee already reviewed for this exact order while it's current, else
-   * once a review now under way lands, else after a new one.
-   */
-  private fun prepareOrderFees(side: OrderSide) {
-    val state = mutableUiState.value
-    if (state.orderBusy || state.feeReviewLoading) return
-    if (feeReviewInput == state.orderInputIdentity(side)) {
-      val reviewing = feeReviewJob?.isActive == true
-      // A review that needs a retry, such as one the wallet couldn't pay, is always repeated.
-      val current =
-        state.feeReviewPrepared &&
-          !state.orderFeesNeedRetry &&
-          Clock.System.now().toEpochMilliseconds() - feeReviewAtMs < FEE_REVIEW_REUSE_MS
-      if (reviewing || current) {
-        mutableUiState.update {
-          it.copy(
-            feeReviewLoading = reviewing,
-            orderError = null,
-            lastSide = side,
-            entryNetworkFee = null,
-          )
-        }
-        return
-      }
-    }
-    reviewOrderFees(side, shown = true)
-  }
-
-  private fun reviewOrderFees(side: OrderSide, shown: Boolean) {
-    invalidateFeeReview()
-    val revision = feeReviewRevision
-    val input = mutableUiState.value.orderInputIdentity(side)
-    feeReviewInput = input
-    feeReviewJob = viewModelScope.launch {
-      if (shown)
-        mutableUiState.update {
-          it.copy(
-            feeReviewLoading = true,
-            orderError = null,
-            lastSide = side,
-            entryNetworkFee = null,
-          )
-        }
-      try {
-        val actions = orderActions(mutableUiState.value, side)
-        val review = withContext(Dispatchers.Default) { trading.prepareOrderFees(actions) }
-        if (revision == feeReviewRevision) {
-          reviewedOrderInput = input
-          feeReviewAtMs = Clock.System.now().toEpochMilliseconds()
-          mutableUiState.update {
-            it.copy(
-              feeReview = review,
-              feeReviewPrepared = true,
-              feeReviewLoading = false,
-            )
-          }
-        }
-      } catch (error: Exception) {
-        if (error is kotlinx.coroutines.CancellationException) throw error
-        if (revision == feeReviewRevision) {
-          // A quiet review that fails is simply tried again when the review opens.
-          if (!mutableUiState.value.feeReviewLoading) feeReviewInput = null
-          else
-            mutableUiState.update {
-              it.copy(
-                feeReviewLoading = false,
-                feeReviewError =
-                  actionFailure(error.message, "Network fees could not be checked. Try again."),
-              )
-            }
-        }
-      }
-    }
-  }
-
-  private fun submitOrder(side: OrderSide) {
-    if (mutableUiState.value.orderBusy || mutableUiState.value.feeReviewLoading) return
-    if (!mutableUiState.value.feeReviewPrepared) {
-      prepareOrderFees(side)
-      return
-    }
-    if (mutableUiState.value.orderFeePaymentBlocked) {
-      prepareOrderFees(side)
-      return
-    }
-    val attempt = ++orderAttempt
-    // The receipt shows once the order is sent; until it settles, its outcome lands only there.
-    fun showing() = attempt == orderAttempt && attempt != dismissedAttempt
-    viewModelScope.launch {
-      mutableUiState.update {
-        it.copy(
-          orderBusy = true,
-          orderError = null,
-          transaction = null,
-          lastSide = side,
-          leverageTransaction = null,
-          entryNetworkFee = null,
-        )
-      }
-      try {
-        runSuspendCatching {
-          val subaccount =
-            preferences.values.first().selectedSubaccount ?: error("Complete account setup")
-          val review = mutableUiState.value.feeReview
-          val prompt =
-            VaultPrompt(
-              title = "Confirm ${if (side == OrderSide.BUY) "buy" else "sell"} order",
-              subtitle = "Confirm your identity",
-            )
-          coroutineScope {
-            // The account is re-read while the person confirms; nothing signs until it lands.
-            val accountRead = async {
-              runSuspendCatching {
-                val reconciliation = trading.reconcilePending()
-                require(reconciliation.unresolved == 0) {
-                  "Calovan is still confirming an earlier action. Try again in a moment."
-                }
-                accounts.refresh()
-              }
-            }
-            val place: suspend () -> ActionState = {
-              accountRead.await().getOrThrow()
-              val snapshot = accounts.snapshot.value
-              require(!snapshot.stale && snapshot.account == subaccount) {
-                "Your account is still reconnecting. Try again in a moment."
-              }
-              // Refresh can change position settings or connection state while confirmation
-              // waits. Read those facts now, before signing the reviewed actions.
-              syncPositionLeverage()
-              val state = mutableUiState.value
-              checkNotNull(state.quote) { "Select a market first" }
-              require(state.tradingAccountAddress == subaccount) {
-                "Your account changed. Check network fees again."
-              }
-              if (state.orderType == OrderType.MARKET && state.marketDetails.stale) {
-                error("A live order book is required for a market order")
-              }
-              check(reviewedOrderInput == state.orderInputIdentity(side)) {
-                "Your order changed. Check network fees again."
-              }
-              // Book updates may change a newly resolved market price. Confirmation executes the
-              // reviewed bound exactly; it must never widen that bound to follow the live book.
-              val actions = review?.actions ?: orderActions(state, side)
-              val entryAction = actions.filterIsInstance<TradeAction.PlaceOrder>().single()
-              val configuration =
-                actions.filterIsInstance<TradeAction.ConfigureMarket>().singleOrNull()
-              placeConfiguredOrder(
-                configuration = configuration,
-                entry = entryAction,
-                execute = { action ->
-                  trading.execute(
-                    action,
-                    VaultPrompt(
-                      title =
-                        if (action is TradeAction.ConfigureMarket)
-                          "Apply ${state.leverage}× leverage"
-                        else "Confirm ${if (side == OrderSide.BUY) "buy" else "sell"} order",
-                      subtitle = "Confirm your identity",
-                    ),
-                    FeePayment.SPONSORED,
-                  )
-                },
-                onState = { stage, transaction ->
-                  val sent = stage == OrderStage.ENTRY && transaction is ActionState.Pending
-                  // A failure is reported with its reason below, in the same update.
-                  if (showing() && transaction !is ActionState.Failed)
-                    mutableUiState.update {
-                      val fee =
-                        when (transaction) {
-                          is ActionState.FeeEstimated -> transaction.fee
-                          is ActionState.Pending -> transaction.networkFee
-                          is ActionState.Committed -> transaction.networkFee
-                          else -> null
-                        }
-                      if (stage == OrderStage.LEVERAGE)
-                        it.copy(
-                          leverageTransaction = transaction,
-                        )
-                      else
-                        it.copy(
-                          transaction = transaction,
-                          entryNetworkFee = fee ?: it.entryNetworkFee,
-                          // Sent: the person can carry on while it settles.
-                          orderBusy = it.orderBusy && !sent,
-                        )
-                    }
-                  if (sent && attempt == orderAttempt) invalidateFeeReview()
-                },
-              )
-            }
-            val terminal =
-              if (review != null) {
-                trading.confirmedOrderFees(review, review.canSelfPay, prompt, place)
-              } else trading.confirmedAction(prompt, place)
-            // A reviewed plan is single-use; a new attempt must review a fresh budget.
-            if (attempt == orderAttempt) invalidateFeeReview()
-            when (val transaction = terminal) {
-              is ActionState.Committed -> {
-                accounts.refresh()
-                val committedState = mutableUiState.value
-                val committedMarket = committedState.quote
-                if (committedMarket != null) {
-                  val now = Clock.System.now().toEpochMilliseconds()
-                  val entry =
-                    committedState.entryPrice(side)?.toDoubleOrNull() ?: committedMarket.markPrice
-                  val recap =
-                    SessionRecap(
-                      id = "trade_${committedMarket.market.id}_$now",
-                      kind = "TRADE",
-                      symbol = committedMarket.market.symbol,
-                      marketId = committedMarket.market.id,
-                      side = if (side == OrderSide.BUY) "LONG" else "SHORT",
-                      leverage =
-                        if (committedMarket.market.kind == MarketKind.SPOT) 1
-                        else committedState.leverage,
-                      entryPrice = entry,
-                      exitPrice = null,
-                      sizeLabel = "${committedState.sizeInput} ${committedMarket.market.symbol}",
-                      pnlUsd = null,
-                      roePercent = null,
-                      rMultiple = null,
-                      roomCode = activeRoom?.room?.value?.roomId,
-                      participantCount = null,
-                      drawingCount = null,
-                      durationSeconds = null,
-                      createdAtMs = now,
-                    )
-                  mutableUiState.update { it.copy(lastCommittedRecap = recap) }
-                }
-                val room = activeRoom?.room?.value
-                if (
-                  committedMarket != null &&
-                    room != null &&
-                    room.marketId == committedMarket.market.id
-                ) {
-                  val calloutAction =
-                    if (committedState.orderType == OrderType.LIMIT) "limit" else "opened"
-                  val calloutPrice =
-                    if (committedState.orderType == OrderType.LIMIT) {
-                      committedState.limitPriceInput.toDoubleOrNull() ?: committedMarket.markPrice
-                    } else {
-                      committedMarket.markPrice
-                    }
-                  activeRoom.broadcastTradeCallout(
-                    action = calloutAction,
-                    isLong = side == OrderSide.BUY,
-                    price = calloutPrice,
-                    leverage = committedState.leverage,
-                    marketSymbol = committedMarket.market.symbol,
-                  )
-                }
-              }
-              is ActionState.Failed -> error(transaction.message)
-              else -> Unit
-            }
-          }
-        }
-          .onFailure { error ->
-            // A cancelled or failed authorization cannot reuse a single-use fee plan.
-            if (attempt == orderAttempt) invalidateFeeReview()
-            if (!error.isAuthorizationCancelled()) {
-              mutableUiState.update {
-                if (showing())
-                  it.copy(
-                    orderError = actionFailure(error.message, "Your order wasn’t placed."),
-                    transaction = null,
-                  )
-                // Its receipt is gone, so one line says so wherever the person is now.
-                else
-                  it.copy(
-                    orderError = lateActionFailure(error.message, "Your last order wasn’t placed."),
-                  )
-              }
-            }
-          }
-      } finally {
-        if (attempt == orderAttempt) mutableUiState.update { it.copy(orderBusy = false) }
-      }
-    }
-  }
-
-  /**
-   * The chart keeps trying on its own; selecting another market or timeframe cancels the attempt.
-   */
-  private fun loadCandles(quote: MarketQuote, timeframe: ChartTimeframe) {
-    chartJob?.cancel()
-    olderCandlesJob?.cancel()
-    loadedChart.value = null
-    historyComplete = false
-    val key = ChartKey(quote.market.id, timeframe)
-    chartJob = viewModelScope.launch {
-      var backoffMs = CHART_RETRY_BASE_MS
-      while (true) {
-        mutableUiState.update { it.copy(chartLoading = true, error = null) }
-        val loaded = runSuspendCatching {
-          charts.candles(key.market, timeframe)
-        }
-          .onSuccess { snapshot ->
-            chartLoadedAtMs = Clock.System.now().toEpochMilliseconds()
-            mutableUiState.update {
-              it.copy(
-                candles = snapshot.candles,
-                chartLoading = false,
-                stale = snapshot.stale,
-                error = snapshot.error,
-              )
-            }
-            loadedChart.value = key
-          }
-          .onFailure {
-            mutableUiState.update {
-              it.copy(
-                chartLoading = false,
-                stale = true,
-                error = "Reconnecting to the price history…",
-              )
-            }
-          }
-          .isSuccess
-        if (loaded) return@launch
-        delay(backoffMs)
-        backoffMs = (backoffMs * 2).coerceAtMost(CHART_RETRY_MAX_MS)
-      }
-    }
-  }
-
-  /** Streams the chart's forming candle and each new one. Run it while the chart is on screen. */
-  suspend fun followLiveChart() {
-    loadedChart.collectLatest { key ->
-      if (key == null) return@collectLatest
-      charts.liveCandles(key.market, key.timeframe).collect { event ->
-        when (event) {
-          LiveCandles.Connected -> catchUpChart(key)
-          is LiveCandles.Update ->
-            mutableUiState.update {
-              it.copy(
-                candles = it.candles.withLiveCandle(event.candle),
-                stale = false,
-                quoteUpdatedAtMs = Clock.System.now().toEpochMilliseconds(),
-              )
-            }
-        }
-      }
-    }
-  }
-
-  /** Fills in what the stream missed while away, unless the history is only moments old. */
-  private suspend fun catchUpChart(key: ChartKey) {
-    val now = Clock.System.now().toEpochMilliseconds()
-    if (now - chartLoadedAtMs < CHART_FRESH_MS) return
-    val latest = runSuspendCatching { charts.candles(key.market, key.timeframe) }.getOrNull()
-    if (latest == null || latest.stale || loadedChart.value != key) return
-    chartLoadedAtMs = now
-    historyComplete = false
-    mutableUiState.update {
-      it.copy(candles = it.candles.caughtUpWith(latest.candles, key.timeframe.durationMs))
-    }
-  }
-
-  /**
-   * Adds the page before the oldest candle, quietly, as the chart pans toward it. A failed page is
-   * tried again a few times, because the chart only asks again once it moves.
-   */
-  private fun loadOlderCandles() {
-    val key = loadedChart.value ?: return
-    val loaded = mutableUiState.value.candles
-    val oldest = loaded.firstOrNull() ?: return
-    if (historyComplete || loaded.size >= MAX_CHART_CANDLES || olderCandlesJob?.isActive == true) {
-      return
-    }
-    olderCandlesJob = viewModelScope.launch {
-      var backoffMs = CHART_RETRY_BASE_MS
-      repeat(OLDER_CANDLES_ATTEMPTS) { attempt ->
-        val older = runSuspendCatching {
-          charts.candlesBefore(key.market, key.timeframe, oldest.openTimeMs)
-        }
-          .getOrNull()
-        if (loadedChart.value != key) return@launch
-        if (older != null) {
-          if (older.isEmpty()) historyComplete = true
-          else mutableUiState.update { it.copy(candles = mergeCandles(older, it.candles)) }
-          return@launch
-        }
-        if (attempt < OLDER_CANDLES_ATTEMPTS - 1) delay(backoffMs)
-        backoffMs *= 2
-      }
-    }
-  }
-
-  private data class ChartKey(val market: String, val timeframe: ChartTimeframe)
+  suspend fun followLiveChart() = chart.followLiveChart()
 }
 
 /**
@@ -1364,13 +679,3 @@ private fun decimalCharacters(value: String): String =
       else filtered.take(firstDot + 1) + filtered.drop(firstDot + 1).replace(".", "")
     }
 
-private const val CHART_RETRY_BASE_MS = 2_000L
-private const val CHART_RETRY_MAX_MS = 30_000L
-private const val CHART_FRESH_MS = 5_000L
-private const val OLDER_CANDLES_ATTEMPTS = 3
-
-/** Enough history to pan through without slowing the chart down as it keeps growing. */
-private const val MAX_CHART_CANDLES = 10_000
-
-/** A fee reviewed while the order was edited stays usable this long once its review opens. */
-private const val FEE_REVIEW_REUSE_MS = 30_000L
