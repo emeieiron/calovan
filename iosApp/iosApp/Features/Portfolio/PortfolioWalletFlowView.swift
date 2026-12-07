@@ -489,10 +489,10 @@ struct PortfolioVenueReadinessView: View {
         badgeBg = FlareColors.positive.opacity(0.14)
         detail = "Deposit detected · Ready to enable trading."
       } else {
-        badgeText = "Needs deposit"
+        badgeText = card.awaitingFundsBadge
         badgeColor = FlareColors.textSecondary
         badgeBg = FlareColors.elevated
-        detail = "Deposit USDC on HyperCore first, then enable trading."
+        detail = card.awaitingFundsDetail
       }
     case .notConfigured:
       badgeText = "Not synced"

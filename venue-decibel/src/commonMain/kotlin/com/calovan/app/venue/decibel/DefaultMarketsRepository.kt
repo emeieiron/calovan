@@ -107,12 +107,14 @@ class DefaultMarketsRepository(
       } else {
         val context = contextsByMarket[market.address] ?: contextsByMarket[market.name]
         val price = pricesByMarket[market.address] ?: pricesByMarket[market.name]
+        val markPrice = context?.markPrice ?: price?.markPrice ?: 0.0
         CachedMarketQuote(
           market = market,
-          markPrice = context?.markPrice ?: price?.markPrice ?: 0.0,
+          markPrice = markPrice,
           changePercent24h = context?.priceChangePercent24h ?: 0.0,
           volume24h = context?.volume24h ?: 0.0,
-          openInterest = context?.openInterest ?: price?.openInterest ?: 0.0,
+          openInterest =
+            openInterestUsd(context?.openInterest ?: price?.openInterest ?: 0.0, markPrice),
           fundingRateBps = price?.fundingRateBps,
         )
       }
@@ -145,7 +147,7 @@ class DefaultMarketsRepository(
           perp != null ->
             quote.copy(
               markPrice = perp.markPrice,
-              openInterest = perp.openInterest,
+              openInterest = openInterestUsd(perp.openInterest, perp.markPrice),
               fundingRateBps = perp.fundingRateBps,
             )
           spotMid != null -> quote.copy(markPrice = spotMid)
@@ -208,3 +210,11 @@ class DefaultMarketsRepository(
     val DEFAULT_SPOT_WATCHLIST_SYMBOLS = setOf("APT")
   }
 }
+
+/** Decibel reports open interest in the base asset; quotes carry it in USD. */
+internal fun openInterestUsd(baseUnits: Double, markPrice: Double): Double =
+  if (baseUnits.isFinite() && markPrice.isFinite() && baseUnits > 0.0 && markPrice > 0.0) {
+    baseUnits * markPrice
+  } else {
+    0.0
+  }

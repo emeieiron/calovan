@@ -53,12 +53,30 @@ data class VenuePortfolioCard(
   val awaitsFirstDeposit: Boolean? = null,
   val readyToEnableTrading: Boolean = false,
   val statusSummary: String = "",
+  val backupPending: Boolean = false,
 ) {
   val venueId: String
     get() = descriptor.id
 
   val displayName: String
     get() = descriptor.displayName
+
+  /** The card's action continues this venue's setup in place, where Phoenix takes its code. */
+  val continuesSetup: Boolean
+    get() =
+      setupStatus == VenueSetupStatus.NEEDS_SETUP ||
+        readyToEnableTrading ||
+        (setupStatus == VenueSetupStatus.AWAITING_FUNDS && venueId == "phoenix")
+
+  /** Badge for an account that still waits to be funded or activated. */
+  val awaitingFundsBadge: String
+    get() = if (venueId == "phoenix") "Needs activation" else "Needs deposit"
+
+  /** What an account that still waits to be funded or activated needs next. */
+  val awaitingFundsDetail: String
+    get() =
+      if (venueId == "phoenix") "Activate with an access code or deposit USDC on Solana."
+      else "Deposit USDC on ${descriptor.chainSubtitle} first, then enable trading."
 }
 
 data class MultiVenuePositionItem(
@@ -279,8 +297,11 @@ class UnifiedPortfolioViewModel(
           val equity = overview?.totalValue() ?: summary.accountValueUsd
           val available = overview?.availableToTrade
           val awaitsDeposit = deposits[summary.venueId]
+          // Phoenix activates with an access code or a deposit, so no deposit check applies.
           val readyToEnable =
-            summary.setupStatus == VenueSetupStatus.AWAITING_FUNDS && awaitsDeposit == false
+            summary.setupStatus == VenueSetupStatus.AWAITING_FUNDS &&
+              awaitsDeposit == false &&
+              summary.venueId != "phoenix"
           val setup = summary.descriptor.setup
           val statusSummary =
             when {
@@ -339,6 +360,7 @@ class UnifiedPortfolioViewModel(
             awaitsFirstDeposit = awaitsDeposit,
             readyToEnableTrading = readyToEnable,
             statusSummary = statusSummary,
+            backupPending = summary.backupPending,
           )
         }
         .sortedBy { portfolioVenuePriority(it.venueId) }

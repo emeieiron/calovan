@@ -98,9 +98,12 @@ struct MultiVenueAccountView: View {
             Text(descriptor.displayName)
               .font(FlareTypography.titleMedium)
               .foregroundStyle(FlareColors.textPrimary)
+              .lineLimit(1)
+              .fixedSize()
             Text(descriptor.chainSubtitle)
               .font(FlareTypography.labelSmall)
               .foregroundStyle(FlareColors.textTertiary)
+              .lineLimit(1)
           }
 
           if let owner = summary.ownerAddress {

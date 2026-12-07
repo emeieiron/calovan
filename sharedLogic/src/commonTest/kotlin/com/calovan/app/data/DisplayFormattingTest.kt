@@ -46,6 +46,15 @@ class DisplayFormattingTest {
   }
 
   @Test
+  fun derivedPricesTakeTheMarksPrecision() {
+    assertEquals("\$229.11", formatPriceLike(229.111, reference = 45_856.7))
+    assertEquals("\$1,229.11", formatPriceLike(1_229.111, reference = 45_856.7))
+    assertEquals("\$0.12000", formatPriceLike(0.12, reference = 0.24))
+    assertEquals("\$229.111", formatPriceLike(229.111, reference = 0.0))
+    assertEquals("—", formatPriceLike(0.0, reference = 45_856.7))
+  }
+
+  @Test
   fun smallQuantitiesStayReadableWithoutScientificNotation() {
     assertEquals("0.00002", formatQuantity(2.0e-5))
     assertEquals("-0.00002", formatQuantity(-2.0e-5))

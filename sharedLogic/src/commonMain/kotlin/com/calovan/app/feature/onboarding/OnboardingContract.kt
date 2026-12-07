@@ -103,6 +103,8 @@ data class OnboardingUiState(
   val builderNotice: String? = null,
   /** Setup was opened from inside the app, rather than as the first thing it shows. */
   val inApp: Boolean = false,
+  /** Only the wallet is made here; no venue setup stages follow. */
+  val walletOnly: Boolean = false,
   /** A resumed first setup went back to its start, so its first step is the welcome page again. */
   val startedOver: Boolean = false,
   /**

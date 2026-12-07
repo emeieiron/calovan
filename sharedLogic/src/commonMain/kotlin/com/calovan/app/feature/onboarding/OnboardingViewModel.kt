@@ -241,7 +241,7 @@ class OnboardingViewModel(
           }
         }
       }
-      local.value = local.value.copy(inApp = true)
+      local.value = local.value.copy(inApp = true, walletOnly = isWalletOnlyMode(mode))
     }
   }
 

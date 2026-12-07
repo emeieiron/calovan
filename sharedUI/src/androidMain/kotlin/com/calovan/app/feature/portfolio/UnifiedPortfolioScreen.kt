@@ -89,6 +89,8 @@ fun UnifiedPortfolioScreen(
     modifier = modifier.fillMaxSize().background(FlareColors.Canvas),
     transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(150)) },
     label = "Portfolio inline wallet flow",
+    // A running flow keeps its screen when the wallet stage changes, so it isn't started again.
+    contentKey = { (flow, stage) -> if (flow == PortfolioInlineFlow.None) stage else flow },
   ) { (flow, stage) ->
     when (flow) {
       PortfolioInlineFlow.CreateWallet ->
@@ -205,6 +207,9 @@ fun UnifiedPortfolioScreen(
               onInlineActivateVenue = { venueId, profileId ->
                 inlineFlow = PortfolioInlineFlow.VenueActivation(venueId, profileId)
               },
+              onResumeBackup = { venueId, profileId ->
+                inlineFlow = PortfolioInlineFlow.ResumeBackup(venueId, profileId)
+              },
               onRetryMissingVenues = viewModel::retryMissingVenues,
               onOpenPosition = onOpenPosition,
               onOpenActivity = onOpenActivity,
@@ -222,6 +227,7 @@ private fun LivePortfolioContent(
   onOpenVenueReceive: (venueId: String) -> Unit,
   onOpenVenueSetup: (venueId: String) -> Unit,
   onInlineActivateVenue: (venueId: String, profileId: String?) -> Unit,
+  onResumeBackup: (venueId: String, profileId: String) -> Unit,
   onRetryMissingVenues: () -> Unit,
   onOpenPosition: (venueId: String, marketId: String) -> Unit,
   onOpenActivity: () -> Unit,
@@ -345,7 +351,11 @@ private fun LivePortfolioContent(
           onOpenFunding = { onOpenVenueFunding(card.venueId) },
           onOpenReceive = { onOpenVenueReceive(card.venueId) },
           onInlineActivate = { onInlineActivateVenue(card.venueId, card.activeProfileId) },
-          onSetup = { onOpenVenueSetup(card.venueId) },
+          onSetup = {
+            val profileId = card.activeProfileId
+            if (card.backupPending && profileId != null) onResumeBackup(card.venueId, profileId)
+            else onOpenVenueSetup(card.venueId)
+          },
         )
       }
     }
@@ -421,8 +431,7 @@ private fun VenuePortfolioCardView(
         card.setupStatus == VenueSetupStatus.NEEDS_SETUP -> FlareColors.Warning
       else -> FlareColors.TextTertiary
     }
-  val needsInlineActivation =
-    card.setupStatus == VenueSetupStatus.NEEDS_SETUP || card.readyToEnableTrading
+  val needsInlineActivation = card.continuesSetup
   val shape = RoundedCornerShape(16.dp)
   Column(
     modifier =

@@ -684,10 +684,8 @@ struct TradeRoomOverlayView: View {
 
       if let callout = room.activeCalloutBanner {
         let accent = callout.isLong ? FlareColors.positive : FlareColors.negative
-        let actor =
-          callout.displayName.flatMap { $0.isEmpty ? nil : $0 }
-          ?? room.participants.first(where: { $0.id == callout.participantId })?.displayName
-          ?? "Member"
+        let actor = TradeRoomPresentationKt.roomMemberLabel(
+          room: room, participantId: callout.participantId, displayName: callout.displayName)
         let verb =
           callout.action == "close"
           ? "closed"
@@ -702,10 +700,8 @@ struct TradeRoomOverlayView: View {
           .padding(.vertical, 4)
           .flareGlass(in: Capsule(), stroke: accent.opacity(0.55))
       } else if let alertHit = room.activeAlertBanner {
-        let actor =
-          alertHit.displayName.flatMap { $0.isEmpty ? nil : $0 }
-          ?? room.participants.first(where: { $0.id == alertHit.participantId })?.displayName
-          ?? "Member"
+        let actor = TradeRoomPresentationKt.roomMemberLabel(
+          room: room, participantId: alertHit.participantId, displayName: alertHit.displayName)
         let dirWord =
           alertHit.direction.caseInsensitiveCompare("below") == .orderedSame ? "below" : "above"
 
@@ -763,10 +759,8 @@ struct TradeRoomOverlayView: View {
 
     VStack(alignment: .leading, spacing: 4) {
       ForEach(Array(room.reactions.suffix(3)), id: \.id) { reaction in
-        let actor =
-          reaction.displayName.flatMap { $0.isEmpty ? nil : $0 }
-          ?? room.participants.first(where: { $0.id == reaction.participantId })?.displayName
-          ?? "Member"
+        let actor = TradeRoomPresentationKt.roomMemberLabel(
+          room: room, participantId: reaction.participantId, displayName: reaction.displayName)
         Text("\(actor) · \(reaction.kind.label)")
           .font(FlareTypography.labelSmall)
           .foregroundStyle(FlareColors.textPrimary)
@@ -788,14 +782,15 @@ struct TradeRoomOverlayView: View {
               reactionsExpanded ? FlareColors.indicatorCyan : FlareColors.textSecondary
             )
             .frame(width: 28, height: 28)
-            .flareGlass(
-              in: Circle(),
-              interactive: true,
-              stroke: reactionsExpanded
-                ? FlareColors.indicatorCyan.opacity(0.5) : FlareColors.borderDefault
-            )
+            .contentShape(Circle())
         }
         .buttonStyle(.flarePress)
+        .flareGlass(
+          in: Circle(),
+          interactive: true,
+          stroke: reactionsExpanded
+            ? FlareColors.indicatorCyan.opacity(0.5) : FlareColors.borderDefault
+        )
         .accessibilityLabel(reactionsExpanded ? "Close reactions" : "Send room reaction")
 
         if reactionsExpanded {
@@ -827,9 +822,10 @@ struct TradeRoomOverlayView: View {
         .lineLimit(1)
         .padding(.horizontal, 10)
         .padding(.vertical, 5)
-        .flareGlass(in: Capsule())
+        .contentShape(Capsule())
     }
     .buttonStyle(.flarePress)
+    .flareGlass(in: Capsule())
   }
 
   private func currentUnixMs() -> Int64 {

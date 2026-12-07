@@ -79,6 +79,7 @@ import com.calovan.app.data.MarketsRepository
 import com.calovan.app.data.SetupNeed
 import com.calovan.app.data.assetKey
 import com.calovan.app.data.formatPrice
+import com.calovan.app.data.formatPriceLike
 import com.calovan.app.design.AssetIcon
 import com.calovan.app.design.FlareButton
 import com.calovan.app.design.FlareButtonStyle
@@ -1016,7 +1017,9 @@ private fun IntentTradeFooter(
       buildList {
           add("Mark ${formatPrice(quote.markPrice)}")
           if (!isSpot) {
-            estimate?.estLiquidationPrice?.let { liq -> add("Liq. ${formatPrice(liq)}") }
+            estimate?.estLiquidationPrice?.let { liq ->
+              add("Liq. ${formatPriceLike(liq, quote.markPrice)}")
+            }
           }
           if (state.feeReview != null) {
             add("Fee ${state.orderNetworkFeeText(venue.chain)}")

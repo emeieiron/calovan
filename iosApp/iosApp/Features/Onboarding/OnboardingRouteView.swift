@@ -166,8 +166,15 @@ struct OnboardingRouteView: View {
             .accessibilityLabel("Close")
           }
         }
-        SetupProgressMarkView(stage: stage)
-          .frame(width: 28, height: 28)
+        // Making only the wallet has no later stages to count.
+        if state.walletOnly {
+          FlareMarkView()
+            .frame(width: 28, height: 28)
+            .accessibilityHidden(true)
+        } else {
+          SetupProgressMarkView(stage: stage)
+            .frame(width: 28, height: 28)
+        }
       }
       .frame(height: 56)
 

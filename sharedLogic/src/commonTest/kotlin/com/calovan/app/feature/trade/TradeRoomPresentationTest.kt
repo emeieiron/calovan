@@ -40,6 +40,21 @@ class TradeRoomPresentationTest {
   }
 
   @Test
+  fun memberLabelNeverFallsBackToAGenericName() {
+    val selfId = "3KYqGHHYEMabcdefFE2efW:install1"
+    val room =
+      TradeRoomState(
+        roomId = "2XWXNU",
+        participantId = selfId,
+        participants = listOf(RoomParticipant(id = selfId, avatarSeed = 1)),
+      )
+    assertEquals("3KYqGH…2efW", roomMemberLabel(room, selfId, null))
+    assertEquals("Ada", roomMemberLabel(room.copy(selfDisplayName = "Ada"), selfId, " "))
+    assertEquals("Bo", roomMemberLabel(room, selfId, "Bo"))
+    assertEquals("peer7", roomMemberLabel(room, "peer7:web", null))
+  }
+
+  @Test
   fun drawingBadgeAnchorUsesTopRightOrEndCoordinate() {
     val metrics =
       ChartPlotMetrics(

@@ -797,10 +797,7 @@ fun TradeRoomChartVisuals(
       exit = fadeOut(tween(180)),
     ) {
       room.activeAlertBanner?.let { alertHit ->
-        val actor =
-          alertHit.displayName?.takeIf { it.isNotBlank() }
-            ?: room.participants.firstOrNull { it.id == alertHit.participantId }?.displayName
-            ?: "Member"
+        val actor = roomMemberLabel(room, alertHit.participantId, alertHit.displayName)
         val dirWord =
           if (alertHit.direction.equals("below", ignoreCase = true)) "below" else "above"
         Box(
@@ -830,10 +827,7 @@ fun TradeRoomChartVisuals(
     ) {
       room.activeCalloutBanner?.let { callout ->
         val accent = if (callout.isLong) FlareColors.Positive else FlareColors.Negative
-        val actor =
-          callout.displayName?.takeIf { it.isNotBlank() }
-            ?: room.participants.firstOrNull { it.id == callout.participantId }?.displayName
-            ?: "Member"
+        val actor = roomMemberLabel(room, callout.participantId, callout.displayName)
         val verb =
           when (callout.action) {
             "close" -> "closed"
@@ -871,10 +865,7 @@ fun TradeRoomChartVisuals(
         horizontalAlignment = Alignment.Start,
       ) {
         room.reactions.takeLast(3).forEach { reaction ->
-          val actor =
-            reaction.displayName?.takeIf { it.isNotBlank() }
-              ?: room.participants.firstOrNull { it.id == reaction.participantId }?.displayName
-              ?: "Member"
+          val actor = roomMemberLabel(room, reaction.participantId, reaction.displayName)
           Box(
             Modifier.clip(CircleShape)
               .background(FlareColors.Surface.copy(alpha = 0.9f))

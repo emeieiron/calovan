@@ -310,6 +310,16 @@ struct UnifiedPortfolioView: View {
     }
   }
 
+  private func openSetup(_ card: VenuePortfolioCard) {
+    if card.backupPending, let profileId = card.activeProfileId {
+      withAnimation(FlareMotion.enter(0.22)) {
+        inlineFlow = .resumeBackup(venueId: card.venueId, profileId: profileId)
+      }
+    } else {
+      onOpenVenueSetup(card.venueId)
+    }
+  }
+
   private func venueCardView(_ card: VenuePortfolioCard) -> some View {
     let dotColor: Color = {
       if card.readyToEnableTrading { return FlareColors.positive }
@@ -320,8 +330,7 @@ struct UnifiedPortfolioView: View {
       }
     }()
 
-    let needsInlineActivation =
-      card.setupStatus == .needsSetup || card.readyToEnableTrading
+    let needsInlineActivation = card.continuesSetup
 
     return VStack(alignment: .leading, spacing: 12) {
       Button {
@@ -339,7 +348,7 @@ struct UnifiedPortfolioView: View {
             onOpenVenueReceive(card.venueId)
           }
         } else {
-          onOpenVenueSetup(card.venueId)
+          openSetup(card)
         }
       } label: {
         HStack(alignment: .center, spacing: 12) {
@@ -414,7 +423,7 @@ struct UnifiedPortfolioView: View {
                 )
               }
             } else if !card.hasWallet {
-              onOpenVenueSetup(card.venueId)
+              openSetup(card)
             } else if card.descriptor.capabilities.inAppDeposit && card.setupStatus == .ready {
               onOpenVenueFunding(card.venueId)
             } else {

@@ -42,6 +42,21 @@ fun formatPrice(value: Double): String =
     else -> "\$${fixed(value, 8)}"
   }
 
+/**
+ * [value] at the precision [formatPrice] gives [reference], so a level derived from a market's
+ * price, such as a liquidation price, reads like that market's mark.
+ */
+fun formatPriceLike(value: Double, reference: Double): String {
+  if (!value.isFinite() || value <= 0.0) return "—"
+  if (!reference.isFinite() || reference <= 0.0) return formatPrice(value)
+  return when {
+    reference >= 1_000.0 -> "\$${groupDigits(fixed(value, 2))}"
+    reference >= 1.0 -> "\$${groupDigits(fixed(value, 3))}"
+    reference >= 0.001 -> "\$${groupDigits(fixed(value, 5))}"
+    else -> "\$${groupDigits(fixed(value, 8))}"
+  }
+}
+
 fun formatPercent(value: Double): String = "${fixed(abs(value), 2)}%"
 
 fun formatCompact(value: Double): String {

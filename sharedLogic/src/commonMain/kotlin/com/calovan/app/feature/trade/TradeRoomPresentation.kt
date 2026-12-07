@@ -31,6 +31,18 @@ fun roomParticipantDisplayLabel(participant: RoomParticipant?, fallbackId: Strin
   return if (id.length <= 14) id else "${id.take(6)}…${id.takeLast(4)}"
 }
 
+/** Who a reaction, callout or alert in [room] came from, as its chip names them. */
+fun roomMemberLabel(room: TradeRoomState, participantId: String, displayName: String?): String {
+  displayName?.trim()?.takeIf { it.isNotEmpty() }?.let { return it }
+  if (participantId == room.participantId) {
+    room.selfDisplayName?.trim()?.takeIf { it.isNotEmpty() }?.let { return it }
+  }
+  return roomParticipantDisplayLabel(
+    room.participants.firstOrNull { it.id == participantId },
+    participantId,
+  )
+}
+
 /** Anchor point in chart plot coordinates for a peer-editing badge on [drawing]. */
 fun roomDrawingBadgeAnchor(
   drawing: SyncedChartDrawing,

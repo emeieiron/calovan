@@ -474,7 +474,8 @@ struct IntentTradeSheet: View {
     let estimate = state.orderEstimate(side: side)
     var parts = ["Mark \(MarketsRepositoryKt.formatPrice(value: quote.markPrice))"]
     if !isSpot, let liq = estimate?.estLiquidationPrice?.doubleValue {
-      parts.append("Liq. \(MarketsRepositoryKt.formatPrice(value: liq))")
+      parts.append(
+        "Liq. \(MarketsRepositoryKt.formatPriceLike(value: liq, reference: quote.markPrice))")
     }
     if state.feeReview != nil {
       parts.append("Fee \(state.orderNetworkFeeText(chain: runtime.venue.descriptor.chain))")

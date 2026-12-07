@@ -169,6 +169,7 @@ fun SettingsScreen(
             selected = unifiedState.defaultVenueId == summary.venueId,
             onClick = { onSelectDefaultVenue(summary.venueId) },
             modifier = Modifier.weight(1f),
+            horizontalPadding = 4.dp,
           )
         }
       }

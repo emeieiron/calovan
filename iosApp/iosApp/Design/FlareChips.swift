@@ -12,6 +12,8 @@ struct FlareChip: View {
       Text(text)
         .font(FlareTypography.labelMedium)
         .foregroundStyle(foregroundColor)
+        .lineLimit(1)
+        .minimumScaleFactor(0.75)
         .frame(minHeight: 40)
         .padding(.horizontal, 12)
         .background(selected ? FlareColors.elevated : Color.clear)

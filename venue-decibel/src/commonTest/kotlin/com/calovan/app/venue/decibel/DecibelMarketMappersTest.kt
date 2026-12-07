@@ -26,6 +26,13 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class DecibelMarketMappersTest {
+  @Test
+  fun openInterestIsQuotedInUsd() {
+    assertEquals(8.95 * 46_576.5, openInterestUsd(8.95, 46_576.5))
+    assertEquals(0.0, openInterestUsd(8.95, 0.0))
+    assertEquals(0.0, openInterestUsd(Double.NaN, 46_576.5))
+  }
+
   private val json = DecibelClient.DefaultJson
 
   @Test

@@ -225,7 +225,9 @@ private fun SetupFlow(
           tint = if (canGoBack) FlareColors.TextPrimary else FlareColors.TextDisabled,
         )
       }
-      SetupProgress(state.stage, Modifier.align(Alignment.Center).size(28.dp))
+      // Making only the wallet has no later stages to count.
+      if (state.walletOnly) FlareMark(Modifier.align(Alignment.Center).size(28.dp))
+      else SetupProgress(state.stage, Modifier.align(Alignment.Center).size(28.dp))
       if (onClose != null && canGoBack) {
         Box(
           Modifier.align(Alignment.CenterEnd)

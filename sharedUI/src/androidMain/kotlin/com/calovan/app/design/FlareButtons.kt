@@ -20,6 +20,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -41,7 +42,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.valentinilk.shimmer.shimmer
 
 enum class FlareButtonStyle {
@@ -167,6 +170,7 @@ fun FlareChip(
   modifier: Modifier = Modifier,
   semanticColor: Color? = null,
   enabled: Boolean = true,
+  horizontalPadding: Dp = 12.dp,
 ) {
   val shape = CircleShape
   val background by animateColorAsState(if (selected) FlareColors.Elevated else Color.Transparent)
@@ -182,14 +186,18 @@ fun FlareChip(
         .clip(shape)
         .background(background)
         .selectable(selected = selected, enabled = enabled, role = Role.Tab, onClick = onClick)
-        .padding(horizontal = 12.dp),
+        .padding(horizontal = horizontalPadding),
     contentAlignment = Alignment.Center,
   ) {
+    val style = MaterialTheme.typography.labelMedium
     Text(
       text = text,
       color = foreground,
-      style = MaterialTheme.typography.labelMedium,
+      style = style,
       fontWeight = FontWeight.Medium,
+      maxLines = 1,
+      autoSize =
+        TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = style.fontSize, stepSize = 0.5.sp),
     )
   }
 }

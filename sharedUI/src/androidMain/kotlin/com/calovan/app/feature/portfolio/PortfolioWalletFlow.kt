@@ -710,10 +710,10 @@ private fun VenueReadinessRow(card: VenuePortfolioCard) {
           )
         } else {
           ReadinessDisplay(
-            badgeText = "Needs deposit",
+            badgeText = card.awaitingFundsBadge,
             badgeColor = FlareColors.TextSecondary,
             badgeBg = FlareColors.Elevated,
-            detail = "Deposit USDC on HyperCore first, then enable trading.",
+            detail = card.awaitingFundsDetail,
           )
         }
       VenueSetupStatus.NOT_CONFIGURED ->
