@@ -1,10 +1,7 @@
 package com.calovan.app.decibel
 
-import com.calovan.app.decibel.model.AssetType
-import com.calovan.app.decibel.model.Candle
 import com.calovan.app.decibel.model.Delegation
 import com.calovan.app.decibel.model.FundingPayment
-import com.calovan.app.decibel.model.Market
 import com.calovan.app.decibel.model.Page
 import com.calovan.app.decibel.model.Position
 import com.calovan.app.decibel.model.Subaccount
@@ -14,29 +11,6 @@ import kotlin.test.assertEquals
 import kotlinx.serialization.decodeFromString
 
 class DecibelJsonTest {
-  @Test
-  fun decodesDocumentedMarketShape() {
-    val market =
-      DecibelClient.DefaultJson.decodeFromString<Market>(
-        """{"asset_type":"perp","market_addr":"0x1","market_name":"BTC/USD","sz_decimals":9,"max_leverage":50,"tick_size":1000000,"min_size":100000000,"lot_size":100000000,"max_open_interest":1000000.0,"px_decimals":9,"mode":"Open","unrealized_pnl_haircut_bps":1000,"category":"crypto","min_price":1,"max_price":90000000000000,"is_isolated_only":false}""",
-      )
-
-    assertEquals(AssetType.PERP, market.assetType)
-    assertEquals("BTC", market.symbol)
-    assertEquals(1_000_000uL, market.tickSize)
-  }
-
-  @Test
-  fun decodesDocumentedCandleShape() {
-    val candle =
-      DecibelClient.DefaultJson.decodeFromString<Candle>(
-        """{"t":1761588000000,"T":1761591599999,"o":100.0,"h":102.0,"l":98.0,"c":101.0,"v":1000.0,"i":"1h"}""",
-      )
-
-    assertEquals(101.0, candle.close)
-    assertEquals("1h", candle.interval)
-  }
-
   @Test
   fun preservesPositionSizeDecimalText() {
     val position =

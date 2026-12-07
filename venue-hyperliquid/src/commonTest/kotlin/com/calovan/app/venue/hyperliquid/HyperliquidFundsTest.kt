@@ -4,7 +4,6 @@ import com.calovan.app.hyperliquid.HyperliquidClient
 import com.calovan.app.hyperliquid.model.CancelStatus
 import com.calovan.app.hyperliquid.model.ExchangeOutcome
 import com.calovan.app.hyperliquid.model.ExchangeResponse
-import com.calovan.app.hyperliquid.model.L1Action
 import com.calovan.app.hyperliquid.model.LedgerUpdate
 import com.calovan.app.hyperliquid.model.OrderStatus
 import com.calovan.app.hyperliquid.model.TwapOrderStatus
@@ -326,25 +325,7 @@ class HyperliquidFundsTest {
     assertNull(JournaledAction.decode("PLACE_TWAP_ORDER:$OWNER:1"))
   }
 
-  private class Harness(val setup: SetupHarness) {
-    val submitter
-      get() = setup.submitter
-
-    val journal
-      get() = setup.journal
-
-    val actions
-      get() = setup.actions
-
-    val wallet
-      get() = setup.wallet
-
-    var now: Long
-      get() = setup.now
-      set(value) {
-        setup.now = value
-      }
-
+  private class Harness(setup: SetupHarness) : SetupBackedHarness(setup) {
     /** `userNonFundingLedgerUpdates`, given the nonce last sent. */
     var ledger: (nonce: Long) -> String = { "[]" }
     var abstraction = Fixtures.USER_ABSTRACTION
@@ -361,8 +342,6 @@ class HyperliquidFundsTest {
       )
 
     fun nonce(): Long = submitter.sent.last().second
-
-    fun wires(): List<String> = submitter.sent.map { (it.first as L1Action).toWire().toString() }
 
     suspend fun placeTwap(account: String, size: String, minutes: Long): ActionState {
       val order =

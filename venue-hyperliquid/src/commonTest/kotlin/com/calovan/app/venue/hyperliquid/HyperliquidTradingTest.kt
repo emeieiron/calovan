@@ -4,7 +4,6 @@ import com.calovan.app.hyperliquid.model.CancelStatus
 import com.calovan.app.hyperliquid.model.Cloid
 import com.calovan.app.hyperliquid.model.ExchangeOutcome
 import com.calovan.app.hyperliquid.model.ExchangeResponse
-import com.calovan.app.hyperliquid.model.L1Action
 import com.calovan.app.hyperliquid.model.OrderStatus
 import com.calovan.app.security.VaultPrompt
 import com.calovan.app.venue.model.ActionState
@@ -640,26 +639,9 @@ class HyperliquidTradingTest {
     assertEquals(leverage, JournaledAction.decode(JournaledAction.encode(leverage)))
   }
 
-  private class Harness(val setup: SetupHarness) {
+  private class Harness(setup: SetupHarness) : SetupBackedHarness(setup) {
     /** The market's leverage setting as `activeAssetData` reports it; null fails the read. */
     var leverage: String? = """{"type":"cross","value":20}"""
-    val submitter
-      get() = setup.submitter
-
-    val journal
-      get() = setup.journal
-
-    val actions
-      get() = setup.actions
-
-    val wallet
-      get() = setup.wallet
-
-    var now: Long
-      get() = setup.now
-      set(value) {
-        setup.now = value
-      }
 
     var answer: (String, kotlinx.serialization.json.JsonObject) -> String?
       get() = setup.answer
@@ -676,8 +658,6 @@ class HyperliquidTradingTest {
         HyperliquidAssets(setup.client),
         newCloid = { CLOID },
       )
-
-    fun wires(): List<String> = submitter.sent.map { (it.first as L1Action).toWire().toString() }
 
     fun wire(): String = wires().last()
 

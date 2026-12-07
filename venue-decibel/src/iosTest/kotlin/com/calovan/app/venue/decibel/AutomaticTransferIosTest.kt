@@ -6,6 +6,7 @@ import com.calovan.app.decibel.*
 import com.calovan.app.decibel.api.DecibelCommand
 import com.calovan.app.security.VaultPrompt
 import com.calovan.app.store.*
+import com.calovan.app.testing.MemoryFlareDatabase
 import com.calovan.app.testing.MemoryPreferences
 import com.calovan.app.venue.model.*
 import io.ktor.client.HttpClient
@@ -346,7 +347,7 @@ private class TransferFixture(dispatcher: CoroutineDispatcher) {
     }
   val trading =
     DefaultTradingRepository(
-      TransferDatabase(journal),
+      MemoryFlareDatabase(transactionJournal = journal),
       client,
       aptos,
       wallets,
@@ -407,20 +408,4 @@ private class TransferFixture(dispatcher: CoroutineDispatcher) {
 
   private fun response(hash: String) =
     """{"type":"user_transaction","version":"1","hash":"$hash","state_change_hash":"0x0","event_root_hash":"0x0","state_checkpoint_hash":null,"gas_used":"2","success":true,"vm_status":"Executed successfully","accumulator_root_hash":"0x0","sender":"0x1","sequence_number":"0","max_gas_amount":"50000","gas_unit_price":"100","expiration_timestamp_secs":"9999999999","events":[],"timestamp":"0"}"""
-}
-
-private class TransferDatabase(private val journal: TransactionJournalDao) : FlareDatabase() {
-  private val generated = FlareDatabaseConstructor.initialize()
-
-  override fun marketCacheDao() = generated.marketCacheDao()
-
-  override fun predictionFeedDao() = generated.predictionFeedDao()
-
-  override fun transactionJournalDao() = journal
-
-  override fun assetCatalogDao() = generated.assetCatalogDao()
-
-  override fun priceAlertDao() = generated.priceAlertDao()
-
-  override suspend fun clearAllTables() = Unit
 }

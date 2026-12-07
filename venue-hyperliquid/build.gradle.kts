@@ -26,6 +26,7 @@ kotlin {
   }
 
   sourceSets {
+    commonTest.get().kotlin.srcDir("../hyperliquid/src/commonTestFixtures/kotlin")
     commonTest.get().kotlin.srcDir("../sharedLogic/src/commonTestFixtures/kotlin")
     commonMain.dependencies {
       api(project(":sharedLogic"))

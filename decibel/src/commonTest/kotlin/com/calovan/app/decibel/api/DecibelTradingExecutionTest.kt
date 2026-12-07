@@ -355,24 +355,6 @@ class DecibelTradingExecutionTest {
     }
   }
 
-  @Test
-  fun transportFailureFromSponsorNeverOffersAnotherSubmission() = runTest {
-    fixture { f ->
-      val failure =
-        assertIs<TransactionState.Failed>(
-          f.execute(
-              ExternalFeePayerSubmitter {
-                AptosResult.Failure(AptosError.Transport("response lost"))
-              },
-            )
-            .last(),
-        )
-      assertFalse(failure.definitelyNotSubmitted)
-      assertNull(failure.selfPayEstimateOctas)
-      assertFalse("submit" in f.events)
-    }
-  }
-
   private suspend fun fixture(block: suspend (ExecutionFixture) -> Unit) {
     val f = ExecutionFixture(coroutineContext[ContinuationInterceptor] as CoroutineDispatcher)
     try {

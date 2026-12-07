@@ -5,6 +5,7 @@ import com.calovan.app.data.AccountRepository
 import com.calovan.app.data.CredentialFormat
 import com.calovan.app.data.CredentialParser
 import com.calovan.app.data.FeePayment
+import com.calovan.app.data.RewardsRepository
 import com.calovan.app.data.SessionRepository
 import com.calovan.app.data.WalletProfile
 import com.calovan.app.data.WalletRepository
@@ -16,6 +17,7 @@ import com.calovan.app.testing.FakeSessionRepository
 import com.calovan.app.testing.MemoryPreferences
 import com.calovan.app.testing.SetupAccounts
 import com.calovan.app.testing.SetupWallets
+import com.calovan.app.venue.VenueDescriptor
 import com.calovan.app.venue.WithdrawalTerms
 import com.calovan.app.venue.model.ActionState
 import com.calovan.app.venue.model.MarketKind
@@ -158,16 +160,7 @@ class SettingsViewModelTest {
   @Test
   fun withdrawIntentValidationAndSubmission() = runTest {
     val fakeAccounts = FakeAccountRepository()
-    val vm =
-      SettingsViewModel(
-        preferences = AppPreferences(MemoryPreferences()),
-        wallets = FakeWalletRepository(),
-        accounts = fakeAccounts,
-        sessions = FakeSessionRepository(),
-        rewardsRepository = fakeAccounts,
-        venue = testVenue(),
-        credentials = AddressCredentials,
-      )
+    val vm = settingsViewModel(fakeAccounts, sessions = FakeSessionRepository())
 
     backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
 
@@ -212,16 +205,7 @@ class SettingsViewModelTest {
     val fakeAccounts = FakeAccountRepository()
     val venue =
       testVenue().copy(withdrawal = WithdrawalTerms("Arbitrum", "1", internalTransfers = true))
-    val vm =
-      SettingsViewModel(
-        AppPreferences(MemoryPreferences()),
-        FakeWalletRepository(),
-        fakeAccounts,
-        FakeSessionRepository(),
-        fakeAccounts,
-        venue,
-        AddressCredentials,
-      )
+    val vm = settingsViewModel(fakeAccounts, sessions = FakeSessionRepository(), venue = venue)
     backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
 
     vm.onIntent(SettingsIntent.ChangeWithdrawAmount("5"))
@@ -245,7 +229,7 @@ class SettingsViewModelTest {
   fun removingAKeySignsOutOfTheVenueSession() = runTest {
     val wallets = FakeWalletRepository()
     val sessions = FakeSessionRepository()
-    val vm = settingsViewModel(wallets, sessions)
+    val vm = settingsViewModel(wallets = wallets, sessions = sessions)
 
     vm.onIntent(SettingsIntent.RemoveApi)
     vm.onIntent(SettingsIntent.RemoveOwner)
@@ -258,7 +242,7 @@ class SettingsViewModelTest {
   @Test
   fun removingAKeyWorksForVenuesWithoutASession() = runTest {
     val wallets = FakeWalletRepository()
-    val vm = settingsViewModel(wallets, sessions = null)
+    val vm = settingsViewModel(wallets = wallets)
 
     vm.onIntent(SettingsIntent.RemoveApi)
 
@@ -271,16 +255,7 @@ class SettingsViewModelTest {
     val accounts = FakeAccountRepository()
     val preferences = AppPreferences(MemoryPreferences())
     preferences.registerProfile(AccountProfile("owner", ownerAddress = "0xowner"))
-    val vm =
-      SettingsViewModel(
-        preferences,
-        FakeWalletRepository(),
-        accounts,
-        null,
-        accounts,
-        testVenue(),
-        AddressCredentials,
-      )
+    val vm = settingsViewModel(accounts, preferences)
     backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
 
     assertEquals("https://proxy.test", vm.uiState.value.proxyUrl)
@@ -295,15 +270,7 @@ class SettingsViewModelTest {
     val preferences = AppPreferences(MemoryPreferences())
     preferences.registerProfile(AccountProfile("owner", ownerAddress = "0xowner"))
     val vm =
-      SettingsViewModel(
-        preferences,
-        FakeWalletRepository(),
-        accounts,
-        null,
-        null,
-        testVenue(BareCapabilities),
-        AddressCredentials,
-      )
+      settingsViewModel(accounts, preferences, rewards = null, venue = testVenue(BareCapabilities))
     backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
 
     assertEquals(BareCapabilities, vm.uiState.value.capabilities)
@@ -325,16 +292,7 @@ class SettingsViewModelTest {
     preferences.setBuilderSupport("0xbuilder", builderFeeBps = 5, builderApproved = builderApproved)
     selected?.let { preferences.setBuilderApproval(it, 1_000, spot = false) }
     if (spotOptedIn) preferences.setSpotBuilderApproved(true, "0xbuilder")
-    val vm =
-      SettingsViewModel(
-        preferences,
-        FakeWalletRepository(),
-        accounts,
-        null,
-        accounts,
-        testVenue(),
-        AddressCredentials,
-      )
+    val vm = settingsViewModel(accounts, preferences)
     backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
     return vm
   }
@@ -354,16 +312,7 @@ class SettingsViewModelTest {
     }
     val preferences = AppPreferences(MemoryPreferences())
     preferences.registerProfile(AccountProfile("owner", ownerAddress = "0xowner"))
-    val vm =
-      SettingsViewModel(
-        preferences,
-        FakeWalletRepository(),
-        accounts,
-        null,
-        accounts,
-        testVenue(),
-        AddressCredentials,
-      )
+    val vm = settingsViewModel(accounts, preferences)
     backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
 
     vm.onIntent(SettingsIntent.SetBuilderFeeBps(MarketKind.PERP, 5))
@@ -386,16 +335,7 @@ class SettingsViewModelTest {
         definitelyNotSubmitted = false,
       )
     }
-    val vm =
-      SettingsViewModel(
-        AppPreferences(MemoryPreferences()),
-        FakeWalletRepository(),
-        accounts,
-        null,
-        accounts,
-        testVenue(),
-        AddressCredentials,
-      )
+    val vm = settingsViewModel(accounts)
     backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
 
     vm.onIntent(SettingsIntent.SetBuilderFeeBps(MarketKind.PERP, 5))
@@ -430,16 +370,7 @@ class SettingsViewModelTest {
           error("Refresh failed")
         }
       }
-    val vm =
-      SettingsViewModel(
-        preferences,
-        FakeWalletRepository(),
-        accounts,
-        null,
-        null,
-        testVenue(),
-        AddressCredentials,
-      )
+    val vm = settingsViewModel(accounts, preferences)
     backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
     runCurrent()
     vm.onIntent(SettingsIntent.OpenWithdraw)
@@ -472,16 +403,7 @@ class SettingsViewModelTest {
           return NetworkFee(amount.toULong() * 100uL, 5_000uL)
         }
       }
-    val vm =
-      SettingsViewModel(
-        preferences,
-        FakeWalletRepository(),
-        accounts,
-        null,
-        null,
-        testVenue(),
-        AddressCredentials,
-      )
+    val vm = settingsViewModel(accounts, preferences)
     backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
     runCurrent()
     vm.onIntent(SettingsIntent.OpenWithdraw)
@@ -508,14 +430,21 @@ class SettingsViewModelTest {
     assertNull(vm.uiState.value.withdrawNetworkFee)
   }
 
-  private fun settingsViewModel(wallets: WalletRepository, sessions: SessionRepository?) =
+  private fun settingsViewModel(
+    accounts: AccountRepository = FakeAccountRepository(),
+    preferences: AppPreferences = AppPreferences(MemoryPreferences()),
+    wallets: WalletRepository = FakeWalletRepository(),
+    sessions: SessionRepository? = null,
+    rewards: RewardsRepository? = accounts as? RewardsRepository,
+    venue: VenueDescriptor = testVenue(),
+  ) =
     SettingsViewModel(
-      preferences = AppPreferences(MemoryPreferences()),
+      preferences = preferences,
       wallets = wallets,
-      accounts = FakeAccountRepository(),
+      accounts = accounts,
       sessions = sessions,
-      rewardsRepository = FakeAccountRepository(),
-      venue = testVenue(),
+      rewardsRepository = rewards,
+      venue = venue,
       credentials = AddressCredentials,
     )
 

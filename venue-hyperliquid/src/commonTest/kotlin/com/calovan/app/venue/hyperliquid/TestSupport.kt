@@ -226,6 +226,29 @@ internal class SetupHarness(
 }
 
 /** Setup for repositories whose tests never reach it. */
+/** A test harness built on [SetupHarness], with the wire form of every action it sent. */
+internal open class SetupBackedHarness(val setup: SetupHarness) {
+    val submitter
+      get() = setup.submitter
+
+    val journal
+      get() = setup.journal
+
+    val actions
+      get() = setup.actions
+
+    val wallet
+      get() = setup.wallet
+
+    var now: Long
+      get() = setup.now
+      set(value) {
+        setup.now = value
+      }
+
+    fun wires(): List<String> = submitter.sent.map { (it.first as L1Action).toWire().toString() }
+}
+
 internal fun unusedSetup(client: HyperliquidClient, preferences: AppPreferences): HyperliquidSetup {
   val wallet = FakeSigningWallet(preferences)
   val nonces = HyperliquidNonces(preferences)

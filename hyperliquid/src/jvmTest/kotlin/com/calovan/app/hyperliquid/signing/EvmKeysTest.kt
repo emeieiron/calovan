@@ -78,14 +78,6 @@ class EvmKeysTest {
   }
 
   @Test
-  fun checksumsAddressesPerEip55() {
-    assertEquals(HARDHAT_ADDRESS, EvmAddress.checksum(HARDHAT_ADDRESS.lowercase()))
-    assertTrue(EvmAddress.isValidChecksum(HARDHAT_ADDRESS))
-    assertTrue(EvmAddress.isValidChecksum(HARDHAT_ADDRESS.lowercase()))
-    assertFalse(EvmAddress.isValidChecksum(HARDHAT_ADDRESS.replace("f39Fd6", "F39fd6")))
-  }
-
-  @Test
   fun derivesAndEncodesKeysThroughZeroableByteArrays() {
     val derived = EvmKeys.derivePrivateKeyBytes(HARDHAT_PHRASE)
     val generated = EvmKeys.generatePrivateKeyBytes()

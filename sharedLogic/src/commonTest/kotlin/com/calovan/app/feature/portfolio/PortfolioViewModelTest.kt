@@ -3,10 +3,12 @@ package com.calovan.app.feature.portfolio
 import com.calovan.app.BareCapabilities
 import com.calovan.app.data.AccountSetupGate
 import com.calovan.app.data.AccountSnapshot
+import com.calovan.app.data.AssetCatalogRepository
 import com.calovan.app.data.AssetMetadata
 import com.calovan.app.data.FeePayment
 import com.calovan.app.data.MarketDetails
 import com.calovan.app.data.MarketQuote
+import com.calovan.app.data.MarketsRepository
 import com.calovan.app.data.OrderFeeReview
 import com.calovan.app.data.RewardsRepository
 import com.calovan.app.data.SetupNeed
@@ -253,14 +255,12 @@ class PortfolioViewModelTest {
     val snapshot = AccountSnapshot(account = "0xaccount", overview = overview, stale = false)
     val trading = FakeTradingRepository(outcome = ActionState.Committed("0xhash"))
     val vm =
-      PortfolioViewModel(
+      portfolio(
         FakeAccountRepository(snapshot),
-        FakeWalletRepository(),
-        AppPreferences(MemoryPreferences()),
+        BareCapabilities.copy(perpSpotTransfer = true),
         trading,
-        FakeMarketsRepository(quotes),
-        FakeMarketDetailsRepository(),
-        testVenue(BareCapabilities.copy(perpSpotTransfer = true)),
+        vaults = null,
+        rewards = null,
       )
     backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect() }
 
@@ -297,19 +297,14 @@ class PortfolioViewModelTest {
     )
     preferences.deferSetup()
     val accounts = FakeAccountRepository(AccountSnapshot(account = "0x1"))
-    val venue =
-      testVenue(
-        VenueCapabilities.All.copy(unavailableActions = mapOf(ActionKind.TWAP to "Not here")),
-      )
     val vm =
-      PortfolioViewModel(
+      portfolio(
         accounts,
-        FakeWalletRepository(),
-        preferences,
-        FakeTradingRepository(),
-        FakeMarketsRepository(emptyList()),
-        FakeMarketDetailsRepository(),
-        venue,
+        VenueCapabilities.All.copy(unavailableActions = mapOf(ActionKind.TWAP to "Not here")),
+        vaults = null,
+        rewards = null,
+        preferences = preferences,
+        markets = FakeMarketsRepository(emptyList()),
         setupGate = AccountSetupGate(preferences, accounts),
       )
     backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect() }
@@ -345,14 +340,11 @@ class PortfolioViewModelTest {
     val snapshot = AccountSnapshot(account = "0xsubaccount", overview = overview, stale = false)
     val trading = FakeTradingRepository(spotBalances = mapOf("APT" to 10.979))
     val vm =
-      PortfolioViewModel(
-        accounts = FakeAccountRepository(snapshot),
-        wallets = FakeWalletRepository(),
-        preferences = AppPreferences(MemoryPreferences()),
+      portfolio(
+        FakeAccountRepository(snapshot),
         trading = trading,
-        markets = FakeMarketsRepository(quotes),
-        marketDetails = FakeMarketDetailsRepository(),
-        venue = testVenue(),
+        vaults = null,
+        rewards = null,
         assetCatalog = FakeAssetCatalogRepository(),
       )
 
@@ -391,17 +383,12 @@ class PortfolioViewModelTest {
         balances = Balances(collateral = 0.0),
       )
     val vm =
-      PortfolioViewModel(
-        accounts =
-          FakeAccountRepository(
-            AccountSnapshot(account = "0xsubaccount", overview = overview, stale = false),
-          ),
-        wallets = FakeWalletRepository(),
-        preferences = AppPreferences(MemoryPreferences()),
-        trading = FakeTradingRepository(),
-        markets = FakeMarketsRepository(quotes),
-        marketDetails = FakeMarketDetailsRepository(),
-        venue = testVenue(),
+      portfolio(
+        FakeAccountRepository(
+          AccountSnapshot(account = "0xsubaccount", overview = overview, stale = false),
+        ),
+        vaults = null,
+        rewards = null,
         assetCatalog = FakeAssetCatalogRepository(),
       )
 
@@ -472,14 +459,10 @@ class PortfolioViewModelTest {
       AccountSnapshot(account = "0xsubaccount", positions = listOf(perpPos, spotPos), stale = false)
 
     val vm =
-      PortfolioViewModel(
-        accounts = FakeAccountRepository(snapshot),
-        wallets = FakeWalletRepository(),
-        preferences = AppPreferences(MemoryPreferences()),
-        trading = FakeTradingRepository(),
-        markets = FakeMarketsRepository(quotes),
-        marketDetails = FakeMarketDetailsRepository(),
-        venue = testVenue(),
+      portfolio(
+        FakeAccountRepository(snapshot),
+        vaults = null,
+        rewards = null,
         assetCatalog = FakeAssetCatalogRepository(),
       )
 
@@ -492,14 +475,11 @@ class PortfolioViewModelTest {
   fun transferFundingModeAndDirectionToggle() = runTest {
     val fakeAccounts = FakeAccountRepository(AccountSnapshot())
     val vm =
-      PortfolioViewModel(
-        accounts = fakeAccounts,
-        wallets = FakeWalletRepository(),
-        preferences = AppPreferences(MemoryPreferences()),
+      portfolio(
+        fakeAccounts,
         trading = FakeTradingRepository(spotBalances = mapOf("USDC" to 42.5)),
-        markets = FakeMarketsRepository(quotes),
-        marketDetails = FakeMarketDetailsRepository(),
-        venue = testVenue(),
+        vaults = null,
+        rewards = null,
         assetCatalog = FakeAssetCatalogRepository(),
       )
     backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect() }
@@ -734,16 +714,7 @@ class PortfolioViewModelTest {
         override suspend fun reconcile() = emptyList<SwapOperation>()
       }
     val vm =
-      PortfolioViewModel(
-        accounts,
-        FakeWalletRepository(),
-        AppPreferences(MemoryPreferences()),
-        FakeTradingRepository(),
-        FakeMarketsRepository(quotes),
-        FakeMarketDetailsRepository(),
-        testVenue(),
-        swaps = swaps,
-      )
+      portfolio(accounts, vaults = null, rewards = null, swaps = swaps)
     backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect() }
     vm.onIntent(PortfolioIntent.OpenFunding(FundingMode.DEPOSIT))
     vm.onIntent(PortfolioIntent.ChangeFundingAmount("10"))
@@ -775,17 +746,25 @@ class PortfolioViewModelTest {
     trading: TradingRepository = FakeTradingRepository(),
     vaults: VaultsRepository? = accounts,
     rewards: RewardsRepository? = accounts,
+    preferences: AppPreferences = AppPreferences(MemoryPreferences()),
+    markets: MarketsRepository = FakeMarketsRepository(quotes),
+    assetCatalog: AssetCatalogRepository? = null,
+    setupGate: AccountSetupGate? = null,
+    swaps: SwapRepository? = null,
   ) =
     PortfolioViewModel(
       accounts = accounts,
       wallets = FakeWalletRepository(),
-      preferences = AppPreferences(MemoryPreferences()),
+      preferences = preferences,
       trading = trading,
-      markets = FakeMarketsRepository(quotes),
+      markets = markets,
       marketDetails = FakeMarketDetailsRepository(),
       venue = testVenue(capabilities),
       vaultsRepository = vaults,
       rewardsRepository = rewards,
+      assetCatalog = assetCatalog,
+      setupGate = setupGate,
+      swaps = swaps,
     )
 
   @Test

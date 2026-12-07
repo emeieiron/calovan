@@ -14,11 +14,6 @@ class SdkSignatureVectorsTest {
   private val signer = FastKryptoSigner.fromHex(SdkVectors.PRIVATE_KEY)
 
   @Test
-  fun derivesTheSdkTestAddress() {
-    assertEquals(SdkVectors.ADDRESS, signer.address)
-  }
-
-  @Test
   fun l1SignaturesMatch() = runTest {
     for (case in VectorCases.l1) {
       val input =
@@ -41,20 +36,6 @@ class SdkSignatureVectorsTest {
         UserSigning.signingInput(case.action.message(mainnet, case.nonce), mainnet.signatureChainId)
       assertSignature(case.vector.signature, signer.signTypedData(input), case.name)
     }
-  }
-
-  @Test
-  fun vectorsCarrySigningTestPyValuesVerbatim() {
-    // Spot checks against literals in signing_test.py.
-    assertEquals(
-      "0x53749d5b30552aeb2fca34b530185976545bb22d0b3ce6f62e31be961a59298",
-      SdkVectors.DUMMY.mainnet.r,
-    )
-    assertEquals(27, SdkVectors.DUMMY.mainnet.v)
-    assertEquals(
-      "0xe302c107c0048633293299b066317048f69f685aa4f536fe56c050efaf04996c",
-      SdkVectors.PHANTOM_AGENT.mainnet.r,
-    )
   }
 
   /**

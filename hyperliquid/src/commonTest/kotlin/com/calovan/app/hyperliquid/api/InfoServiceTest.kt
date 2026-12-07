@@ -348,6 +348,21 @@ class InfoServiceTest {
   }
 
   @Test
+  fun decodesAnEmptyAccount() = runTest {
+    val info =
+      Harness(
+          mapOf(
+            "clearinghouseState" to Fixtures.CLEARINGHOUSE_STATE_EMPTY,
+            "userVaultEquities" to Fixtures.USER_VAULT_EQUITIES_EMPTY,
+          ),
+        )
+        .info
+
+    assertTrue(info.clearinghouseState(Fixtures.USER).assetPositions.isEmpty())
+    assertTrue(info.userVaultEquities(Fixtures.USER).isEmpty())
+  }
+
+  @Test
   fun readsTheAccountAbstraction() = runTest {
     var mode = Fixtures.USER_ABSTRACTION
     val harness = Harness(responder = { mode })

@@ -5,6 +5,7 @@ import com.calovan.app.data.*
 import com.calovan.app.decibel.*
 import com.calovan.app.security.VaultPrompt
 import com.calovan.app.store.*
+import com.calovan.app.testing.MemoryFlareDatabase
 import com.calovan.app.testing.MemoryPreferences
 import com.calovan.app.venue.model.*
 import io.ktor.client.HttpClient
@@ -504,9 +505,6 @@ private val ACTIONS =
 
 private class OrderFeeFixture(dispatcher: CoroutineDispatcher) {
   val events = mutableListOf<String>()
-  val prepared = mutableListOf<String>()
-  val simulatedTransactions = mutableListOf<RawTransaction>()
-  val submittedTransactions = mutableListOf<RawTransaction>()
   val simulated = mutableListOf<SignedTransaction>()
   val submitted = mutableListOf<SignedTransaction>()
   var sequence = 0uL
@@ -534,7 +532,6 @@ private class OrderFeeFixture(dispatcher: CoroutineDispatcher) {
   var balanceUnknown = false
   var balance = "100000000"
   var gasReads = 0
-  var sequenceReads = 0
   var checkParallelMetadata = false
   var metadataDelayMs = 0L
   var networkDelayMs = 0L
@@ -543,7 +540,6 @@ private class OrderFeeFixture(dispatcher: CoroutineDispatcher) {
   var sponsorError: AptosError? = AptosError.Api("not accepted", errorCode = "gas_station_http_404")
   var onSponsor: suspend () -> Unit = {}
   var sessionRestoreDelayMs = 0L
-  var sessionRestores = 0
   private val data = MemoryPreferences()
   val preferences = AppPreferences(data)
   val http =
@@ -572,7 +568,6 @@ private class OrderFeeFixture(dispatcher: CoroutineDispatcher) {
                     "\"${if (address == AccountAddress.ONE) ownerBalance else apiBalance}\""
                   }
                 path.contains("/accounts/") -> {
-                  sequenceReads++
                   sequenceStarted.complete(Unit)
                   if (checkParallelMetadata) gasStarted.await()
                   delay(metadataDelayMs)
@@ -585,7 +580,6 @@ private class OrderFeeFixture(dispatcher: CoroutineDispatcher) {
                       (request.body as OutgoingContent.ByteArrayContent).bytes(),
                     )
                   simulated += signed
-                  simulatedTransactions += signed.rawTxn
                   val raw = signed.rawTxn
                   val entry =
                     (raw.payload as TransactionPayload.EntryFunction).call.function.toString() ==
@@ -623,7 +617,6 @@ private class OrderFeeFixture(dispatcher: CoroutineDispatcher) {
                       (request.body as OutgoingContent.ByteArrayContent).bytes(),
                     )
                   submitted += signed
-                  submittedTransactions += signed.rawTxn
                   val row = journal.pending().single()
                   assertEquals("SUBMITTING", row.state)
                   assertFalse(row.hash.startsWith("sponsor:"))
@@ -703,7 +696,6 @@ private class OrderFeeFixture(dispatcher: CoroutineDispatcher) {
         error("Owner only")
 
       override suspend fun ensureTrading(subaccount: String, prompt: VaultPrompt): SessionStatus {
-        sessionRestores++
         delay(sessionRestoreDelayMs)
         return SessionStatus(SessionRole.API, "0x3", subaccount, Long.MAX_VALUE)
       }
@@ -729,7 +721,7 @@ private class OrderFeeFixture(dispatcher: CoroutineDispatcher) {
     }
   val trading =
     DefaultTradingRepository(
-      OrderFeeDatabase(journal),
+      MemoryFlareDatabase(transactionJournal = journal),
       client,
       aptos,
       object : AptosSigningWallet by wallets {
@@ -893,20 +885,4 @@ private class OrderFeeFixture(dispatcher: CoroutineDispatcher) {
       else ""
     return """{"type":"user_transaction","version":"1","hash":"$hash","state_change_hash":"0x0","event_root_hash":"0x0","state_checkpoint_hash":null,"gas_used":"$gas","success":$success,"vm_status":"${if (success) "Executed successfully" else "Insufficient gas reserve or unapplied leverage"}","accumulator_root_hash":"0x0","sender":"${raw?.sender ?: "0x3"}","sequence_number":"${raw?.sequenceNumber ?: sequence}","max_gas_amount":"${raw?.maxGasAmount ?: 2000uL}","gas_unit_price":"${raw?.gasUnitPrice ?: 100uL}","expiration_timestamp_secs":"${raw?.expirationTimestampSecs ?: 9999999999uL}","events":[$events],"timestamp":"0"}"""
   }
-}
-
-private class OrderFeeDatabase(private val journal: TransactionJournalDao) : FlareDatabase() {
-  private val generated = FlareDatabaseConstructor.initialize()
-
-  override fun marketCacheDao() = generated.marketCacheDao()
-
-  override fun predictionFeedDao() = generated.predictionFeedDao()
-
-  override fun transactionJournalDao() = journal
-
-  override fun assetCatalogDao() = generated.assetCatalogDao()
-
-  override fun priceAlertDao() = generated.priceAlertDao()
-
-  override suspend fun clearAllTables() = Unit
 }

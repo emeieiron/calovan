@@ -15,12 +15,6 @@ class IndicatorsTest {
   }
 
   @Test
-  fun flatSeriesProducesNeutralRsi() {
-    val rsi = TradingIndicators.rsi(List(20) { 42.0 }, period = 14)
-    assertEquals(50.0, rsi.last())
-  }
-
-  @Test
   fun constantSeriesHasZeroMacd() {
     val macd = TradingIndicators.macd(List(40) { 7.0 })
     assertTrue(

@@ -16,13 +16,9 @@ import com.calovan.app.design.TransactionExplorer
 import com.calovan.app.security.ForegroundWalletVault
 import com.calovan.app.security.UnavailableWalletVault
 import com.calovan.app.store.AppPreferences
-import com.calovan.app.store.AssetCatalogDao
 import com.calovan.app.store.FlareDatabase
-import com.calovan.app.store.FlareDatabaseConstructor
-import com.calovan.app.store.MarketCacheDao
-import com.calovan.app.store.PendingTransactionEntity
-import com.calovan.app.store.TransactionJournalDao
 import com.calovan.app.store.VenueStorageNamespace
+import com.calovan.app.testing.MemoryFlareDatabase
 import com.calovan.app.testing.MemoryPreferences
 import com.calovan.app.venue.Network
 import io.ktor.client.HttpClient
@@ -34,8 +30,6 @@ import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.koin.core.Koin
 import org.koin.core.qualifier.named
@@ -132,7 +126,7 @@ class DecibelVenueTest {
       single { FlareRuntimeConfig(network = venue.descriptor.network) }
       single { http }
       single(named("ws")) { http }
-      single<FlareDatabase> { UnopenedDatabase() }
+      single<FlareDatabase> { MemoryFlareDatabase() }
       single { get<FlareDatabase>().marketCacheDao() }
       single { get<FlareDatabase>().transactionJournalDao() }
       single<com.calovan.app.store.SwapOperationStore> {
@@ -146,56 +140,4 @@ class DecibelVenueTest {
     }
     return koinApplication { modules(common, venue.module()) }.koin
   }
-}
-
-/**
- * Room's generated database, never initialized, so it has no connection or invalidation tracker.
- * Its DAOs build queries lazily; the journal's observer would reach the tracker at once, so an
- * empty journal stands in for it.
- */
-private class UnopenedDatabase : FlareDatabase() {
-  private val generated = FlareDatabaseConstructor.initialize()
-
-  override fun marketCacheDao(): MarketCacheDao = generated.marketCacheDao()
-
-  override fun predictionFeedDao() = generated.predictionFeedDao()
-
-  override fun transactionJournalDao(): TransactionJournalDao = EmptyJournal
-
-  override fun assetCatalogDao(): AssetCatalogDao = generated.assetCatalogDao()
-
-  override fun priceAlertDao() = generated.priceAlertDao()
-
-  override suspend fun clearAllTables() = Unit
-}
-
-private object EmptyJournal : TransactionJournalDao {
-  override suspend fun upsert(transaction: PendingTransactionEntity) = Unit
-
-  override fun observePending(): Flow<List<PendingTransactionEntity>> = flowOf(emptyList())
-
-  override fun observePending(
-    network: String,
-    profileId: String,
-  ): Flow<List<PendingTransactionEntity>> = flowOf(emptyList())
-
-  override suspend fun pending(): List<PendingTransactionEntity> = emptyList()
-
-  override suspend fun pending(network: String, profileId: String): List<PendingTransactionEntity> =
-    emptyList()
-
-  override suspend fun find(hash: String): PendingTransactionEntity? = null
-
-  override suspend fun updateState(hash: String, state: String, updatedAtMs: Long): Int = 0
-
-  override suspend fun replaceHash(
-    oldHash: String,
-    newHash: String,
-    state: String,
-    updatedAtMs: Long,
-  ): Int = 0
-
-  override suspend fun remove(hash: String) = Unit
-
-  override suspend fun deleteOtherNetworks(network: String) = Unit
 }

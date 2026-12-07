@@ -1,5 +1,6 @@
 package com.calovan.app.hyperliquid.api
 
+import com.calovan.app.hyperliquid.Fixtures
 import com.calovan.app.hyperliquid.HyperliquidClient
 import com.calovan.app.hyperliquid.HyperliquidConfig
 import com.calovan.app.hyperliquid.model.CandleInterval
@@ -117,6 +118,32 @@ class StreamServiceTest {
       assertEquals(1, spotCtxEvents.filterIsInstance<StreamEvent.Message>().size)
       assertTrue(ethBookEvents.none { it is StreamEvent.Message })
       assertTrue(tradesEvents.none { it is StreamEvent.Message })
+    } finally {
+      f.close()
+    }
+  }
+
+  @Test
+  fun controlFramesReachNoFeedAndErrorsRejectEverySubscriber() = runTest {
+    val f = Fixture(backgroundScope)
+    try {
+      val mids = mutableListOf<StreamEvent>()
+      val book = mutableListOf<StreamEvent>()
+      follow(f, setOf(Subscription.AllMids), mids)
+      follow(f, setOf(Subscription.L2Book("BTC")), book)
+      runCurrent()
+
+      val socket = f.sockets.single()
+      socket.incoming.send(Fixtures.WS_PONG)
+      socket.incoming.send(Fixtures.WS_SUBSCRIPTION_RESPONSE)
+      socket.incoming.send(Fixtures.WS_ERROR)
+      runCurrent()
+
+      for (events in listOf(mids, book)) {
+        assertTrue(events.none { it is StreamEvent.Message })
+        val rejected = events.filterIsInstance<StreamEvent.Rejected>().single()
+        assertTrue(rejected.reason.startsWith("Error parsing JSON"))
+      }
     } finally {
       f.close()
     }
