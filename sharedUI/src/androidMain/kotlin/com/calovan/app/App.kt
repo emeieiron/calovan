@@ -47,11 +47,13 @@ import com.calovan.app.data.AccountRepository
 import com.calovan.app.data.AccountSetupGate
 import com.calovan.app.data.CanonicalMarket
 import com.calovan.app.data.CredentialParser
+import com.calovan.app.data.MarketQuote
 import com.calovan.app.data.MarketsRepository
 import com.calovan.app.data.PriceAlertMonitor
 import com.calovan.app.data.RECONNECT_BASE_DELAY_MS
 import com.calovan.app.data.RECONNECT_MAX_DELAY_MS
 import com.calovan.app.data.TradingRepository
+import com.calovan.app.data.UnifiedMarketsRepository
 import com.calovan.app.data.WalletProfile
 import com.calovan.app.data.WalletRepository
 import com.calovan.app.design.FlareButton
@@ -76,6 +78,7 @@ import com.calovan.app.feature.settings.LocalWalletViewModels
 import com.calovan.app.feature.trade.ActiveRoomController
 import com.calovan.app.feature.trade.RoomInvite
 import com.calovan.app.feature.trade.RoomVoiceCommand
+import com.calovan.app.feature.trade.TradeRoomState
 import com.calovan.app.feature.trade.rememberRoomVoiceController
 import com.calovan.app.feature.trade.resolveRoomMarketQuote
 import com.calovan.app.security.JevCredentials
@@ -307,23 +310,6 @@ private fun FlareAppFlow(
   val wallets: WalletRepository = koinInject()
   val activeRoom: ActiveRoomController = koinInject()
   val activeRoomState by activeRoom.room.collectAsStateWithLifecycle()
-  val venueCatalog by markets.catalog.collectAsStateWithLifecycle()
-  val unifiedCatalog by host.unifiedMarketsRepository.catalog.collectAsStateWithLifecycle()
-  val activeRoomQuote =
-    remember(
-      activeRoomState?.marketId,
-      activeRoomState?.marketSymbol,
-      venueCatalog,
-      unifiedCatalog,
-    ) {
-      val room = activeRoomState ?: return@remember null
-      resolveRoomMarketQuote(venueCatalog.quotes, room.marketId, room.marketSymbol)
-        ?: resolveRoomMarketQuote(
-          unifiedCatalog.markets.map(CanonicalMarket::toDisplayQuote),
-          room.marketId,
-          room.marketSymbol,
-        )
-    }
   // Quotes serve Portfolio, Trade, and the active room's Live Update while backgrounded.
   LaunchedEffect(markets, foreground, activeRoomState != null, networkAdopted) {
     if ((foreground || activeRoomState != null) && networkAdopted) markets.connectLive()
@@ -334,11 +320,12 @@ private fun FlareAppFlow(
     }
   }
   val voiceController = rememberRoomVoiceController()
-  com.calovan.app.feature.trade.RoomAudioBackgroundEffect(
+  ActiveRoomAudio(
     room = activeRoomState,
     venueId = venueId,
     venueName = activeVenue.descriptor.displayName,
-    quote = activeRoomQuote,
+    markets = markets,
+    unifiedMarkets = host.unifiedMarketsRepository,
   )
   LaunchedEffect(activeRoom, voiceController) {
     activeRoom.voiceCommands.collect { command ->
@@ -651,5 +638,41 @@ private fun LaunchCurtain(
         FlareButton("Unlock", onUnlock, Modifier.fillMaxWidth().padding(top = 28.dp))
       }
     }
+  }
+}
+
+/** The room's audio service; the catalogs that price its Live Update are read only during a room. */
+@Composable
+private fun ActiveRoomAudio(
+  room: TradeRoomState?,
+  venueId: String,
+  venueName: String,
+  markets: MarketsRepository,
+  unifiedMarkets: UnifiedMarketsRepository,
+) {
+  val quote = room?.let { rememberRoomQuote(it, markets, unifiedMarkets) }
+  com.calovan.app.feature.trade.RoomAudioBackgroundEffect(
+    room = room,
+    venueId = venueId,
+    venueName = venueName,
+    quote = quote,
+  )
+}
+
+@Composable
+private fun rememberRoomQuote(
+  room: TradeRoomState,
+  markets: MarketsRepository,
+  unifiedMarkets: UnifiedMarketsRepository,
+): MarketQuote? {
+  val venueCatalog by markets.catalog.collectAsStateWithLifecycle()
+  val unifiedCatalog by unifiedMarkets.catalog.collectAsStateWithLifecycle()
+  return remember(room.marketId, room.marketSymbol, venueCatalog, unifiedCatalog) {
+    resolveRoomMarketQuote(venueCatalog.quotes, room.marketId, room.marketSymbol)
+      ?: resolveRoomMarketQuote(
+        unifiedCatalog.markets.map(CanonicalMarket::toDisplayQuote),
+        room.marketId,
+        room.marketSymbol,
+      )
   }
 }

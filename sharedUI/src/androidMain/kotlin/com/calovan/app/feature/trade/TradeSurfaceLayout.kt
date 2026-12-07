@@ -242,9 +242,9 @@ internal fun MarketContext(
         else {
           val room = state.room
           val latestRoom by rememberUpdatedState(room)
-          val latestMetrics by rememberUpdatedState(window.plotMetrics)
+          val latestWindow by rememberUpdatedState(window)
           val canDoubleTapToggle: (Offset) -> Boolean = { pos ->
-            val m = latestMetrics
+            val m = latestWindow.plotMetrics
             val r = latestRoom
             if (m == null || r == null) true
             else

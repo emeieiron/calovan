@@ -20,6 +20,8 @@ enum class SwapKind {
   EXACT_OUTPUT,
 }
 
+private val PositiveInteger = Regex("[1-9][0-9]*")
+
 @Serializable
 data class AptosSwapRequest(
   val owner: String,
@@ -29,7 +31,7 @@ data class AptosSwapRequest(
 ) {
   init {
     AccountAddress.fromString(owner)
-    require(amount.matches(Regex("[1-9][0-9]*")) && amount.toULongOrNull() != null)
+    require(amount.matches(PositiveInteger) && amount.toULongOrNull() != null)
     require(slippageBps in 1..100)
   }
 }

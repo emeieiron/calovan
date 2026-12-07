@@ -32,6 +32,8 @@ final class FlareAppStore {
   var tradeFlash: TradeFlash? = nil
 
   private var reselectionSubject: [FlareTab: Int] = [:]
+  /// Follows quotes into the Live Activity; it runs only while a room is active.
+  @ObservationIgnored private var roomQuotes: Task<Void, Never>?
 
   init() {
     let infoPlist = (Bundle.main.infoDictionary ?? [:]).reduce(into: [String: String]()) {
@@ -138,14 +140,6 @@ final class FlareAppStore {
         }
       }
       group.addTask { @MainActor in
-        for await marketsState in self.sessionHost.unifiedMarketsViewModel.uiState {
-          guard !Task.isCancelled else { return }
-          if self.shellState.activeRoom != nil {
-            self.syncLiveActivity(quotes: marketsState.quotes)
-          }
-        }
-      }
-      group.addTask { @MainActor in
         for await invite in IosRoomInviteBridge.shared.pendingInvite {
           guard !Task.isCancelled else { return }
           self.pendingInvite = invite
@@ -162,7 +156,29 @@ final class FlareAppStore {
     for await state in observedRuntime.shellState {
       guard !Task.isCancelled, self.runtime === observedRuntime else { return }
       self.shellState = state
-      self.syncLiveActivity(quotes: self.sessionHost.unifiedMarketsViewModel.uiState.value.quotes)
+      self.followRoomQuotes()
+      // Without a room the Live Activity only needs ending, which takes no quotes.
+      let quotes =
+        state.activeRoom != nil ? self.sessionHost.unifiedMarketsViewModel.uiState.value.quotes : []
+      self.syncLiveActivity(quotes: quotes)
+    }
+  }
+
+  private func followRoomQuotes() {
+    guard shellState.activeRoom != nil else {
+      roomQuotes?.cancel()
+      roomQuotes = nil
+      return
+    }
+    guard roomQuotes == nil else { return }
+    let markets = sessionHost.unifiedMarketsViewModel
+    roomQuotes = Task { @MainActor [weak self] in
+      for await marketsState in markets.uiState {
+        guard let self, !Task.isCancelled else { return }
+        if self.shellState.activeRoom != nil {
+          self.syncLiveActivity(quotes: marketsState.quotes)
+        }
+      }
     }
   }
 

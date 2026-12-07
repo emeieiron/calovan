@@ -232,12 +232,11 @@ struct TradePriceChartView: View {
     let firstVisibleSlot = Int64(floor(effectiveLeft))
     let lastVisibleSlot = Int64(ceil(effectiveRight))
 
-    let firstIdx =
-      candles.firstIndex(where: { $0.openTimeMs / intervalMs >= firstVisibleSlot })
-      ?? (candles.count - 1)
-    let lastIdx =
-      candles.lastIndex(where: { $0.openTimeMs / intervalMs <= lastVisibleSlot })
-      ?? (candles.count - 1)
+    // Candles are in open-time order, so the visible ones are found by binary search.
+    let firstVisible = partitionIndex(candles) { $0.openTimeMs / intervalMs < firstVisibleSlot }
+    let firstIdx = firstVisible < candles.count ? firstVisible : candles.count - 1
+    let pastLastVisible = partitionIndex(candles) { $0.openTimeMs / intervalMs <= lastVisibleSlot }
+    let lastIdx = pastLastVisible > 0 ? pastLastVisible - 1 : candles.count - 1
     let safeStart = max(0, min(firstIdx, candles.count - 1))
     let safeEnd = max(safeStart, min(lastIdx, candles.count - 1))
 
@@ -582,9 +581,13 @@ struct TradePriceChartView: View {
   private func publishViewport(snapshot: ViewportSnapshot) {
     let firstSlot = Int64(floor(snapshot.leftSlot))
     let lastSlot = Int64(ceil(snapshot.rightSlot))
-    window.visibleSlotRange = firstSlot...lastSlot
-    window.visibleIndexRange = snapshot.visibleRange
-    window.plotMetrics = snapshot.metrics
+    // Observers are notified on every write, so only changes are written.
+    let slotRange = firstSlot...lastSlot
+    if window.visibleSlotRange != slotRange { window.visibleSlotRange = slotRange }
+    if window.visibleIndexRange != snapshot.visibleRange {
+      window.visibleIndexRange = snapshot.visibleRange
+    }
+    if window.plotMetrics != snapshot.metrics { window.plotMetrics = snapshot.metrics }
 
     if snapshot.visibleRange.lowerBound < TradeChartWindow.historyPrefetchCandles {
       onReachHistoryStart?()
@@ -607,4 +610,15 @@ struct TradePriceChartView: View {
       onViewportChanged?(rightTimeMs, visibleCount, isUserGesture)
     }
   }
+}
+
+/// The first index whose candle is not [before], in candles that all are before ones that aren't.
+private func partitionIndex(_ candles: [Candle], before: (Candle) -> Bool) -> Int {
+  var low = 0
+  var high = candles.count
+  while low < high {
+    let mid = (low + high) / 2
+    if before(candles[mid]) { low = mid + 1 } else { high = mid }
+  }
+  return low
 }

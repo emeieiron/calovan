@@ -93,18 +93,19 @@ struct TradeIndicatorsView: View {
   let window: TradeChartWindow
   let showRsi: Bool
   let showMacd: Bool
+  @State private var series = IndicatorSeries()
 
   var body: some View {
     let anyVisible = showRsi || showMacd
     if anyVisible {
-      let rsi = showRsi ? TradePresentationKt.computeRsiSeries(candles: candles) : []
-      let macd = showMacd ? TradePresentationKt.computeMacdSeries(candles: candles) : []
+      let rsi = showRsi ? series.rsi(candles) : []
+      let macd = showMacd ? series.macd(candles) : []
       let visibleRange = window.visibleIndexRange ?? defaultVisibleRange
 
       VStack(alignment: .leading, spacing: 12) {
         if showRsi {
           let slicedRsi = sliceRsi(rsi, range: visibleRange)
-          let latest = rsi.reversed().compactMap { ($0 as? KotlinDouble)?.doubleValue }.first
+          let latest = (rsi.last { $0 is KotlinDouble } as? KotlinDouble)?.doubleValue
           IndicatorPanelView(
             title: "RSI 14",
             reading: latest.map { String(format: "%.2f", $0) }
@@ -165,6 +166,30 @@ struct TradeIndicatorsView: View {
     let hi = min(series.count - 1, range.upperBound)
     guard lo <= hi else { return [] }
     return Array(series[lo...hi])
+  }
+}
+
+/// RSI and MACD over the last candles they were computed for, so panning the chart reuses them.
+private final class IndicatorSeries {
+  private var rsiCandles: [Candle]?
+  private var rsiValues: [Any] = []
+  private var macdCandles: [Candle]?
+  private var macdValues: [TradeMacdPoint] = []
+
+  func rsi(_ candles: [Candle]) -> [Any] {
+    if rsiCandles != candles {
+      rsiValues = TradePresentationKt.computeRsiSeries(candles: candles)
+      rsiCandles = candles
+    }
+    return rsiValues
+  }
+
+  func macd(_ candles: [Candle]) -> [TradeMacdPoint] {
+    if macdCandles != candles {
+      macdValues = TradePresentationKt.computeMacdSeries(candles: candles)
+      macdCandles = candles
+    }
+    return macdValues
   }
 }
 

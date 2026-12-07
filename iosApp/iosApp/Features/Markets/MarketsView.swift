@@ -28,6 +28,8 @@ struct MarketsView: View {
   /// The last list loaded for each prediction category. The catalog holds one category at a time,
   /// so without these, returning to a category briefly shows the previous one's events.
   @State private var predictionLists: [PredictionCategory: [PredictionRowItem]] = [:]
+  /// The feed `predictionLists` last came from; price ticks resend it unchanged.
+  @State private var listedPredictions: PredictionCatalogSnapshot? = nil
   /// Stars as tapped, until the shared state catches up. Saving a favorite waits on the catalog's
   /// refresh and a disk write, so the row would otherwise lag the tap.
   @State private var pendingFavorites: [String: Bool] = [:]
@@ -161,12 +163,15 @@ struct MarketsView: View {
       pendingFavorites = pendingFavorites.filter { saved[$0.key] != $0.value }
     }
     let catalog = newState.predictions
-    let fresh = !catalog.loading && !catalog.stale
-    // A feed saved from last time shows until the fresh one lands.
-    let firstList = predictionLists[catalog.category] == nil && !catalog.events.isEmpty
-    if catalog.query.isEmpty, fresh || firstList {
-      predictionLists[catalog.category] = catalog.events.map(PredictionRowItem.init)
-      if firstList { warmPredictionImages(catalog.events) }
+    if catalog !== listedPredictions {
+      listedPredictions = catalog
+      let fresh = !catalog.loading && !catalog.stale
+      // A feed saved from last time shows until the fresh one lands.
+      let firstList = predictionLists[catalog.category] == nil && !catalog.events.isEmpty
+      if catalog.query.isEmpty, fresh || firstList {
+        predictionLists[catalog.category] = catalog.events.map(PredictionRowItem.init)
+        if firstList { warmPredictionImages(catalog.events) }
+      }
     }
     if firstLoad {
       showCurrentPage()

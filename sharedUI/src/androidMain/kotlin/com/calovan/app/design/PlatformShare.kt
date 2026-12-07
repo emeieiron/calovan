@@ -13,6 +13,8 @@ interface PlatformSharer {
   fun shareImage(subject: String, text: String, pngBytes: ByteArray, fileName: String)
 }
 
+private val UnsafeFileNameChars = Regex("[^A-Za-z0-9._-]")
+
 @Composable
 fun rememberPlatformSharer(): PlatformSharer {
   val context = LocalContext.current
@@ -36,7 +38,7 @@ fun rememberPlatformSharer(): PlatformSharer {
         fileName: String,
       ) {
         val shareDir = File(context.cacheDir, "shared_cards").apply { mkdirs() }
-        val safeName = fileName.replace(Regex("[^A-Za-z0-9._-]"), "_")
+        val safeName = fileName.replace(UnsafeFileNameChars, "_")
         val file = File(shareDir, safeName).apply { writeBytes(pngBytes) }
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
         val send =

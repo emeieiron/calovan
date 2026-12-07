@@ -21,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -720,15 +721,20 @@ internal fun FlareShell(
                 }
               }
             }
-            val unifiedCatalog by
+            // Only the looked-up market recomposes this destination, not every catalog tick.
+            val unifiedCatalog =
               host.unifiedMarketsRepository.catalog.collectAsStateWithLifecycle()
             val canonical =
               remember(dest.canonicalId, activeTradeVenueId, activeTradeMarketId, unifiedCatalog) {
-                dest.canonicalId?.let { unifiedCatalog.marketByCanonicalId(it) }
-                  ?: activeTradeMarketId?.let {
-                    unifiedCatalog.marketForVenueListing(activeTradeVenueId, it)
+                  derivedStateOf {
+                    val catalog = unifiedCatalog.value
+                    dest.canonicalId?.let { catalog.marketByCanonicalId(it) }
+                      ?: activeTradeMarketId?.let {
+                        catalog.marketForVenueListing(activeTradeVenueId, it)
+                      }
                   }
-              }
+                }
+                .value
             val venueOptions =
               remember(canonical, activeTradeVenueId, venueSummaries, venueSnapshots, venues) {
                 if (canonical == null) emptyList()

@@ -86,6 +86,8 @@ fun resolveRoomMarketQuote(
     ?: baseSymbolMatches.firstOrNull()
 }
 
+private val UnsafeIdentityChars = Regex("[^A-Za-z0-9_-]")
+
 /**
  * Venue-scoped owner for the active collaborative trading room so WebSocket sync, RealtimeKit
  * voice, undo history, and presenter state survive navigating between tabs and brief background
@@ -325,7 +327,7 @@ class ActiveRoomController(
         ?: profile.ownerAddress
         ?: "trader-$fallbackNonce"
     val install = preferences.installationId().take(8)
-    val cleanBase = accountId.replace(Regex("[^A-Za-z0-9_-]"), "").take(96)
+    val cleanBase = accountId.replace(UnsafeIdentityChars, "").take(96)
     return "${cleanBase}:$install".take(120)
   }
 

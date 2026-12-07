@@ -20,6 +20,8 @@ enum class SwapAmountKind {
   EXACT_OUTPUT,
 }
 
+private val PositiveInteger = Regex("[1-9][0-9]*")
+
 /** All quantities are unsigned integer base units, never formatted decimal amounts. */
 @Serializable
 data class SwapRequest(
@@ -33,7 +35,7 @@ data class SwapRequest(
   init {
     require(owner.isNotBlank())
     require(input.network == output.network && input.address != output.address)
-    require(amount.matches(Regex("[1-9][0-9]*")) && amount.toULongOrNull() != null)
+    require(amount.matches(PositiveInteger) && amount.toULongOrNull() != null)
     require(slippageBps in 1..100)
   }
 }

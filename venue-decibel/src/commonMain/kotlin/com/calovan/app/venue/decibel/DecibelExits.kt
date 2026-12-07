@@ -44,8 +44,10 @@ internal fun OpenOrder.ownTrigger(): Double? {
   }
 }
 
+private val ConditionNumber = Regex("""\d[\d,]*(?:\.\d+)?""")
+
 private fun conditionPrice(condition: String): Double? =
-  Regex("""\d[\d,]*(?:\.\d+)?""")
+  ConditionNumber
     .findAll(condition)
     .lastOrNull()
     ?.value

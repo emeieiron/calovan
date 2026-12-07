@@ -12,6 +12,8 @@ import xyz.mcxross.kaptos.model.AccountAddress
 import xyz.mcxross.kaptos.model.TypeTag
 import xyz.mcxross.kaptos.move.MoveArgument
 
+private val RouterInteger = Regex("0|[1-9][0-9]*")
+
 /** Schema pinned to Panora's deployed router_entry ABI. Unknown shapes are rejected. */
 internal object PanoraRoute {
   val typeArguments = List(32) { TypeTag.fromString("0x1::string::String") }
@@ -115,7 +117,7 @@ internal object PanoraRoute {
   }
 
   private fun unsigned(value: JsonPrimitive): ULong {
-    require(value.content.matches(Regex("0|[1-9][0-9]*"))) { "Invalid router integer" }
+    require(value.content.matches(RouterInteger)) { "Invalid router integer" }
     return value.content.toULong()
   }
 }

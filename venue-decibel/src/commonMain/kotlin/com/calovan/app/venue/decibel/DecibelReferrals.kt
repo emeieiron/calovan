@@ -198,9 +198,11 @@ class DecibelReferrals(
   }
 }
 
+private val ReferralCodePattern = Regex("[A-Za-z0-9_-]{1,128}")
+
 private fun normalizeCode(value: String): String =
   value.trim().also {
-    require(Regex("[A-Za-z0-9_-]{1,128}").matches(it)) { "Code unavailable" }
+    require(ReferralCodePattern.matches(it)) { "Code unavailable" }
   }
 
 @Serializable

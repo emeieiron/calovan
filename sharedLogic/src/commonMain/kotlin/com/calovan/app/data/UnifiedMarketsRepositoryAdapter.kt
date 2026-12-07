@@ -25,17 +25,34 @@ class UnifiedMarketsRepositoryAdapter(
 ) : MarketsRepository {
   private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
+  /** Each market's last quote, reused while the market is the same instance so its row skips. */
+  private var quotes: Map<String, Pair<CanonicalMarket, MarketQuote>> = emptyMap()
+
   override val catalog: StateFlow<MarketCatalog> =
     unified.catalog
       .map { snap ->
         MarketCatalog(
-          quotes = snap.markets.map(CanonicalMarket::toDisplayQuote),
+          quotes = displayQuotes(snap.markets),
           updatedAtMs = snap.updatedAtMs,
           stale = snap.stale,
           error = snap.error,
         )
       }
       .stateIn(scope, SharingStarted.Eagerly, MarketCatalog(stale = true))
+
+  private fun displayQuotes(markets: List<CanonicalMarket>): List<MarketQuote> {
+    val previous = quotes
+    val next = HashMap<String, Pair<CanonicalMarket, MarketQuote>>(markets.size)
+    val result =
+      markets.map { market ->
+        val cached = previous[market.canonicalId]?.takeIf { it.first === market }
+        val entry = cached ?: (market to market.toDisplayQuote())
+        next[market.canonicalId] = entry
+        entry.second
+      }
+    quotes = next
+    return result
+  }
 
   override suspend fun refresh() = unified.refresh()
 

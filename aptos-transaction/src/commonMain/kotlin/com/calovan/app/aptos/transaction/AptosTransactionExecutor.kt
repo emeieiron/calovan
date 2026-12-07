@@ -65,6 +65,8 @@ data class AptosSimulationIdentity(
   val publicKey: xyz.mcxross.kaptos.core.crypto.PublicKey,
 )
 
+private val TransactionHash = Regex("^0x[0-9a-fA-F]{64}$")
+
 /**
  * Builds, simulates and submits one Aptos transaction; callers own authorization and durable
  * storage.
@@ -335,7 +337,7 @@ class AptosTransactionExecutor(private val aptos: Aptos) {
         }
         pending.hash
       }
-    if (!submittedHash.matches(Regex("^0x[0-9a-fA-F]{64}$"))) {
+    if (!submittedHash.matches(TransactionHash)) {
       emit(
         AptosTransactionState.Failed(
           "The transaction submitter returned an invalid hash",

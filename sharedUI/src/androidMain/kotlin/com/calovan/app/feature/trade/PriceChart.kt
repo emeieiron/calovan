@@ -32,6 +32,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
@@ -42,7 +43,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -172,7 +173,7 @@ fun FlarePriceChart(
     remember(candles, style, visibleIndices) {
       visiblePriceBounds(candles, visibleIndices, includeWicks = style == ChartStyle.CANDLESTICK)
     }
-  val glowAccent by
+  val glowAccent =
     animateColorAsState(
       targetValue = if (rising) FlareColors.Positive else FlareColors.Negative,
       animationSpec = tween(durationMillis = 450),
@@ -181,7 +182,7 @@ fun FlarePriceChart(
   val latestClose = candles.last().close
   val priceSpan = (bounds.endInclusive - bounds.start).takeIf { it > 0.0 } ?: 1.0
   val rawYFraction = (1.0 - (latestClose - bounds.start) / priceSpan).toFloat().coerceIn(0f, 1f)
-  val liveYFraction by
+  val liveYFraction =
     animateFloatAsState(
       targetValue = rawYFraction.coerceIn(0.32f, 0.68f),
       animationSpec = tween(durationMillis = 350),
@@ -458,51 +459,54 @@ fun FlarePriceChart(
 }
 
 private fun Modifier.chartAmbientGlow(
-  accent: Color,
+  accent: State<Color>,
   style: ChartStyle,
-  liveYFraction: Float,
-): Modifier = drawBehind {
-  if (size.width <= 0f || size.height <= 0f) return@drawBehind
+  liveYFraction: State<Float>,
+): Modifier = drawWithCache {
+  if (size.width <= 0f || size.height <= 0f) return@drawWithCache onDrawBehind {}
+  val color = accent.value
 
   val primaryCenter = Offset(size.width * 0.54f, size.height * 0.48f)
   val primaryRadius = size.height * 0.49f
   val primaryBrush =
     if (style == ChartStyle.CANDLESTICK) {
       Brush.radialGradient(
-        0.00f to accent.copy(alpha = 0.14f),
-        0.38f to accent.copy(alpha = 0.075f),
-        0.72f to accent.copy(alpha = 0.025f),
+        0.00f to color.copy(alpha = 0.14f),
+        0.38f to color.copy(alpha = 0.075f),
+        0.72f to color.copy(alpha = 0.025f),
         1.00f to Color.Transparent,
         center = primaryCenter,
         radius = primaryRadius,
       )
     } else {
       Brush.radialGradient(
-        0.00f to accent.copy(alpha = 0.085f),
-        0.42f to accent.copy(alpha = 0.04f),
-        0.75f to accent.copy(alpha = 0.012f),
+        0.00f to color.copy(alpha = 0.085f),
+        0.42f to color.copy(alpha = 0.04f),
+        0.75f to color.copy(alpha = 0.012f),
         1.00f to Color.Transparent,
         center = primaryCenter,
         radius = primaryRadius,
       )
     }
 
-  withTransform({ scale(scaleX = 1.65f, scaleY = 1f, pivot = primaryCenter) }) {
-    drawCircle(brush = primaryBrush, radius = primaryRadius, center = primaryCenter)
-  }
-
-  val liveCenter = Offset(size.width * 0.86f, size.height * liveYFraction)
+  val liveCenter = Offset(size.width * 0.86f, size.height * liveYFraction.value)
   val liveRadius = size.height * 0.30f
   val liveBrush =
     Brush.radialGradient(
-      0.00f to accent.copy(alpha = 0.11f),
-      0.50f to accent.copy(alpha = 0.035f),
+      0.00f to color.copy(alpha = 0.11f),
+      0.50f to color.copy(alpha = 0.035f),
       1.00f to Color.Transparent,
       center = liveCenter,
       radius = liveRadius,
     )
-  withTransform({ scale(scaleX = 1.15f, scaleY = 1f, pivot = liveCenter) }) {
-    drawCircle(brush = liveBrush, radius = liveRadius, center = liveCenter)
+
+  onDrawBehind {
+    withTransform({ scale(scaleX = 1.65f, scaleY = 1f, pivot = primaryCenter) }) {
+      drawCircle(brush = primaryBrush, radius = primaryRadius, center = primaryCenter)
+    }
+    withTransform({ scale(scaleX = 1.15f, scaleY = 1f, pivot = liveCenter) }) {
+      drawCircle(brush = liveBrush, radius = liveRadius, center = liveCenter)
+    }
   }
 }
 

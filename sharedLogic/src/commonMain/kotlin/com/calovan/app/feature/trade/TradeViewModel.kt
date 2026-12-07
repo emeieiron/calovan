@@ -368,15 +368,16 @@ class TradeViewModel(
         baseBalanceJob?.cancel()
         mutableUiState.update { it.copy(baseBalance = null, quoteBalance = null) }
         baseBalanceJob = viewModelScope.launch {
-          val availableBase = runSuspendCatching {
-            trading.baseAssetBalance(subaccount, quote.market.symbol)
-          }
-            .getOrNull()
-          val cash = runSuspendCatching { trading.baseAssetBalance(subaccount, "USDC") }.getOrNull()
+          val balances =
+            runSuspendCatching {
+                trading.baseAssetBalances(subaccount, listOf(quote.market.symbol, "USDC"))
+              }
+              .getOrNull()
+              .orEmpty()
           mutableUiState.update {
             it.copy(
-              baseBalance = availableBase,
-              quoteBalance = cash?.plus(snapshot.overview?.withdrawable ?: 0.0),
+              baseBalance = balances[quote.market.symbol],
+              quoteBalance = balances["USDC"]?.plus(snapshot.overview?.withdrawable ?: 0.0),
             )
           }
         }

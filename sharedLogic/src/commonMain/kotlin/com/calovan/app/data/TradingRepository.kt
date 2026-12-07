@@ -1,5 +1,6 @@
 package com.calovan.app.data
 
+import com.calovan.app.core.runSuspendCatching
 import com.calovan.app.security.VaultPrompt
 import com.calovan.app.venue.model.ActionState
 import com.calovan.app.venue.model.MarketKind
@@ -139,6 +140,14 @@ interface TradingRepository {
     error("Exact asset balances are unavailable")
 
   suspend fun baseAssetBalance(accountAddress: String, symbol: String): Double = 0.0
+
+  /** [baseAssetBalance] for each of [symbols]; a symbol whose read fails is left out. */
+  suspend fun baseAssetBalances(accountAddress: String, symbols: List<String>): Map<String, Double> =
+    symbols
+      .mapNotNull { symbol ->
+        runSuspendCatching { symbol to baseAssetBalance(accountAddress, symbol) }.getOrNull()
+      }
+      .toMap()
 
   /** Sends [amount] of the fee token from the owner wallet to the device trading key. */
   fun topUpTradingKey(amount: ULong, prompt: VaultPrompt): Flow<ActionState>

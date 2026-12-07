@@ -7,6 +7,8 @@ import xyz.mcxross.fastkrypto.mnemonicDerivePrivateKey
 import xyz.mcxross.fastkrypto.mnemonicGenerate
 import xyz.mcxross.fastkrypto.mnemonicValidate
 
+private val Whitespace = Regex("\\s+")
+
 /**
  * Solana key derivation, parsing, and canonicalization powered by `fastkrypto`.
  *
@@ -32,7 +34,7 @@ object SolanaKeys {
     .getOrDefault(false)
 
   fun normalizeMnemonic(phrase: String): String =
-    phrase.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }.joinToString(" ")
+    phrase.trim().split(Whitespace).filter { it.isNotEmpty() }.joinToString(" ")
 
   /**
    * Derives a 32-byte Ed25519 private seed from a BIP-39 mnemonic at

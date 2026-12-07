@@ -158,6 +158,8 @@ internal fun Order.toOrderHistoryEntry(): OrderHistoryEntry =
     status = cancellationNote()?.let { "$status: $it" } ?: status,
   )
 
+private val CamelBoundary = Regex("([a-z])([A-Z])")
+
 /**
  * Why Decibel cancelled the order, in a few words; null when it didn't or the person did. An order
  * the account couldn't pay for is cancelled after its transaction confirms, with only this to say
@@ -177,7 +179,7 @@ private fun Order.cancellationNote(): String? {
     reason == "disallowedselftrading" -> "self-trade"
     reason == "deadmansswitchexpired" -> "scheduled"
     detail.isNotEmpty() -> detail.replaceFirstChar(Char::lowercase)
-    else -> cancellationReason.replace(Regex("([a-z])([A-Z])"), "$1 $2").lowercase()
+    else -> cancellationReason.replace(CamelBoundary, "$1 $2").lowercase()
   }
 }
 

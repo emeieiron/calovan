@@ -51,6 +51,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.calovan.app.data.formatPrice
@@ -86,9 +88,10 @@ fun TradeRoomChartVisuals(
   val metrics = window.plotMetrics ?: return
   val density = LocalDensity.current
   val handleRadiusPx = with(density) { 5.5.dp.toPx() }
-  val dash = remember(density) { with(density) { floatArrayOf(5.dp.toPx(), 4.dp.toPx()) } }
-  val fibDash = remember(density) { with(density) { floatArrayOf(4.dp.toPx(), 4.dp.toPx()) } }
-  val positionDash = remember(density) { with(density) { floatArrayOf(3.dp.toPx(), 4.dp.toPx()) } }
+  val dash = remember(density) { density.dashEffect(5.dp, 4.dp) }
+  val fibDash = remember(density) { density.dashEffect(4.dp, 4.dp) }
+  val positionDash = remember(density) { density.dashEffect(3.dp, 4.dp) }
+  val diamond = remember { Path() }
   val lineStrokePx = with(density) { 1.75.dp.toPx() }
   val thinStrokePx = with(density) { 1.25.dp.toPx() }
   val handleStrokePx = with(density) { 2.dp.toPx() }
@@ -173,14 +176,14 @@ fun TradeRoomChartVisuals(
               start = Offset(leftX, yTarget),
               end = Offset(rightX, yTarget),
               strokeWidth = thinStrokePx,
-              pathEffect = PathEffect.dashPathEffect(dash),
+              pathEffect = dash,
             )
             drawLine(
               color = FlareColors.Negative,
               start = Offset(leftX, yStop),
               end = Offset(rightX, yStop),
               strokeWidth = thinStrokePx,
-              pathEffect = PathEffect.dashPathEffect(dash),
+              pathEffect = dash,
             )
             drawLine(
               color = if (drawing.isLong) FlareColors.Positive else FlareColors.Negative,
@@ -214,7 +217,7 @@ fun TradeRoomChartVisuals(
                 start = Offset(metrics.left, y),
                 end = Offset(metrics.right, y),
                 strokeWidth = lineStrokePx,
-                pathEffect = PathEffect.dashPathEffect(dash),
+                pathEffect = dash,
               )
               if (showHandles) {
                 val handleCenter =
@@ -292,8 +295,7 @@ fun TradeRoomChartVisuals(
                 start = Offset(leftX, y),
                 end = Offset(rightX, y),
                 strokeWidth = thinStrokePx,
-                pathEffect =
-                  if (ratio == 0f || ratio == 1f) null else PathEffect.dashPathEffect(fibDash),
+                pathEffect = if (ratio == 0f || ratio == 1f) null else fibDash,
               )
             }
             if (showHandles) {
@@ -349,7 +351,7 @@ fun TradeRoomChartVisuals(
             start = Offset(metrics.left, rawY),
             end = Offset(metrics.right, rawY),
             strokeWidth = thinStrokePx,
-            pathEffect = PathEffect.dashPathEffect(positionDash),
+            pathEffect = positionDash,
           )
         }
       }
@@ -370,14 +372,14 @@ fun TradeRoomChartVisuals(
             radius = markerRadius * 1.9f,
             center = Offset(cx, cy),
           )
-          val diamond =
-            Path().apply {
-              moveTo(cx, cy - markerRadius)
-              lineTo(cx + markerRadius, cy)
-              lineTo(cx, cy + markerRadius)
-              lineTo(cx - markerRadius, cy)
-              close()
-            }
+          diamond.apply {
+            reset()
+            moveTo(cx, cy - markerRadius)
+            lineTo(cx + markerRadius, cy)
+            lineTo(cx, cy + markerRadius)
+            lineTo(cx - markerRadius, cy)
+            close()
+          }
           drawPath(path = diamond, color = tint)
         }
       }
@@ -1031,3 +1033,6 @@ private fun SyncedPositionChip(
     )
   }
 }
+
+private fun Density.dashEffect(on: Dp, off: Dp): PathEffect =
+  PathEffect.dashPathEffect(floatArrayOf(on.toPx(), off.toPx()))

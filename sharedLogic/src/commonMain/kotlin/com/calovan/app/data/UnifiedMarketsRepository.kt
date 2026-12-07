@@ -59,6 +59,12 @@ class UnifiedMarketsRepository(
   private val appStateFlow =
     appStatePreferences?.values ?: MutableStateFlow(com.calovan.app.store.FlareAppState())
 
+  /** Each market's last projection, reused while it and the venues and favorites are unchanged. */
+  private var projections: Map<String, Projection> = emptyMap()
+  private var projectionInputs: Pair<Set<String>, Set<String>>? = null
+
+  private class Projection(val source: CanonicalMarket, val projected: CanonicalMarket?)
+
   val catalog: StateFlow<UnifiedMarketCatalog> =
     combine(rawSnapshot, supplementaryListings, statusState, appStateFlow) {
         snapshot,
@@ -292,26 +298,20 @@ class UnifiedMarketsRepository(
         .flatten()
 
     if (extraListings.isEmpty()) {
-      return snapshot.markets.mapNotNull { market ->
-        val filteredListings = market.listings.filter { it.venueId.lowercase() in enabledVenues }
-        if (filteredListings.isEmpty()) return@mapNotNull null
-        val refListing =
-          filteredListings.firstOrNull {
-            it.venueId.equals(market.referenceVenue, ignoreCase = true)
-          } ?: filteredListings.first()
-        market.copy(
-          referenceVenue = refListing.venueId,
-          markPrice = refListing.markPrice,
-          changePercent24h = refListing.changePercent24h,
-          totalVolume24h = filteredListings.sumOf { maxOf(0.0, it.volume24h) },
-          totalOpenInterest = filteredListings.sumOf { maxOf(0.0, it.openInterest) },
-          bestMaxLeverage = filteredListings.maxOf { maxOf(1, it.maxLeverage) },
-          priceDecimals = refListing.priceDecimals,
-          sizeDecimals = refListing.sizeDecimals,
-          listings = filteredListings,
-          favorite = market.canonicalId in favorites,
-        )
-      }
+      val inputs = enabledVenues to favorites
+      val previous = if (inputs == projectionInputs) projections else emptyMap()
+      val next = HashMap<String, Projection>(snapshot.markets.size)
+      val projected =
+        snapshot.markets.mapNotNull { market ->
+          val cached = previous[market.canonicalId]?.takeIf { it.source === market }
+          val projection =
+            cached ?: Projection(market, projectMarket(market, enabledVenues, favorites))
+          next[market.canonicalId] = projection
+          projection.projected
+        }
+      projections = next
+      projectionInputs = inputs
+      return projected
     }
 
     // Re-merge edge listings + supplementary local venue listings cleanly using shared canonical
@@ -319,6 +319,30 @@ class UnifiedMarketsRepository(
     val edgeListings =
       snapshot.markets.flatMap { it.listings }.filter { it.venueId.lowercase() in enabledVenues }
     return mergeListingsIntoCanonicalMarkets(edgeListings + extraListings, favorites = favorites)
+  }
+
+  private fun projectMarket(
+    market: CanonicalMarket,
+    enabledVenues: Set<String>,
+    favorites: Set<String>,
+  ): CanonicalMarket? {
+    val filteredListings = market.listings.filter { it.venueId.lowercase() in enabledVenues }
+    if (filteredListings.isEmpty()) return null
+    val refListing =
+      filteredListings.firstOrNull { it.venueId.equals(market.referenceVenue, ignoreCase = true) }
+        ?: filteredListings.first()
+    return market.copy(
+      referenceVenue = refListing.venueId,
+      markPrice = refListing.markPrice,
+      changePercent24h = refListing.changePercent24h,
+      totalVolume24h = filteredListings.sumOf { maxOf(0.0, it.volume24h) },
+      totalOpenInterest = filteredListings.sumOf { maxOf(0.0, it.openInterest) },
+      bestMaxLeverage = filteredListings.maxOf { maxOf(1, it.maxLeverage) },
+      priceDecimals = refListing.priceDecimals,
+      sizeDecimals = refListing.sizeDecimals,
+      listings = filteredListings,
+      favorite = market.canonicalId in favorites,
+    )
   }
 
   private fun nowMs(): Long = Clock.System.now().toEpochMilliseconds()

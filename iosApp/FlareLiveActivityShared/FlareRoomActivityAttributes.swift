@@ -130,6 +130,24 @@ public enum FlareRoomActivityFormatter {
   /// Full tabular mark price for Lock Screen and expanded Dynamic Island.
   public static func markPrice(_ value: Double) -> String {
     guard value.isFinite, value > 0 else { return "" }
+    let formatter: NumberFormatter
+    switch value {
+    case 1_000...: formatter = thousandsPriceFormatter
+    case 10...: formatter = tensPriceFormatter
+    case 1...: formatter = unitPriceFormatter
+    case 0.01...: formatter = centsPriceFormatter
+    default: formatter = subCentPriceFormatter
+    }
+    return formatter.string(from: NSNumber(value: value)) ?? compactPrice(value)
+  }
+
+  private static let thousandsPriceFormatter = priceFormatter(fractionDigits: 2...2)
+  private static let tensPriceFormatter = priceFormatter(fractionDigits: 2...3)
+  private static let unitPriceFormatter = priceFormatter(fractionDigits: 3...4)
+  private static let centsPriceFormatter = priceFormatter(fractionDigits: 4...5)
+  private static let subCentPriceFormatter = priceFormatter(fractionDigits: 5...6)
+
+  private static func priceFormatter(fractionDigits: ClosedRange<Int>) -> NumberFormatter {
     let formatter = NumberFormatter()
     formatter.numberStyle = .currency
     formatter.currencySymbol = "$"
@@ -137,24 +155,9 @@ public enum FlareRoomActivityFormatter {
     formatter.usesGroupingSeparator = true
     formatter.groupingSeparator = ","
     formatter.decimalSeparator = "."
-    switch value {
-    case 1_000...:
-      formatter.minimumFractionDigits = 2
-      formatter.maximumFractionDigits = 2
-    case 10...:
-      formatter.minimumFractionDigits = 2
-      formatter.maximumFractionDigits = 3
-    case 1...:
-      formatter.minimumFractionDigits = 3
-      formatter.maximumFractionDigits = 4
-    case 0.01...:
-      formatter.minimumFractionDigits = 4
-      formatter.maximumFractionDigits = 5
-    default:
-      formatter.minimumFractionDigits = 5
-      formatter.maximumFractionDigits = 6
-    }
-    return formatter.string(from: NSNumber(value: value)) ?? compactPrice(value)
+    formatter.minimumFractionDigits = fractionDigits.lowerBound
+    formatter.maximumFractionDigits = fractionDigits.upperBound
+    return formatter
   }
 
   public static func signedPercent(_ value: Double, compact: Bool = false) -> String {

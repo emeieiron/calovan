@@ -42,7 +42,7 @@ fun Modifier.roomChartGestures(
   onMoveLaserPointer: (Long?, Double?) -> Unit = { _, _ -> },
 ): Modifier {
   val latestRoom by rememberUpdatedState(room)
-  val latestMetrics by rememberUpdatedState(window.plotMetrics)
+  val latestWindow by rememberUpdatedState(window)
   val latestCandles by rememberUpdatedState(candles)
   val latestSelectedDrawingId by rememberUpdatedState(selectedDrawingId)
   val latestEnterEdit by rememberUpdatedState(onEnterEditMode)
@@ -66,7 +66,7 @@ fun Modifier.roomChartGestures(
   return pointerInput(localAuthorId) {
     awaitEachGesture {
       val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-      val m = latestMetrics ?: return@awaitEachGesture
+      val m = latestWindow.plotMetrics ?: return@awaitEachGesture
       val current = latestRoom
       if (current.editingDrawings && current.activeTool == ChartDrawTool.POINTER) {
         down.consume()

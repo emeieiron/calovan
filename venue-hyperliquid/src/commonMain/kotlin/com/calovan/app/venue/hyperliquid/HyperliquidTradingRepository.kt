@@ -1,5 +1,6 @@
 package com.calovan.app.venue.hyperliquid
 
+import com.calovan.app.core.runSuspendCatching
 import com.calovan.app.data.CancelOrdersUpdate
 import com.calovan.app.data.ExactAssetBalance
 import com.calovan.app.data.FeePayment
@@ -15,6 +16,7 @@ import com.calovan.app.hyperliquid.model.CancelRequest
 import com.calovan.app.hyperliquid.model.Cloid
 import com.calovan.app.hyperliquid.model.HyperliquidAsset
 import com.calovan.app.hyperliquid.model.L1Action
+import com.calovan.app.hyperliquid.model.SpotBalance
 import com.calovan.app.hyperliquid.model.UpdateLeverage
 import com.calovan.app.security.VaultPrompt
 import com.calovan.app.strategies.AutoAmounts
@@ -323,11 +325,22 @@ class HyperliquidTradingRepository(
   /**
    * The spot balance free to trade: what [accountAddress] holds of [symbol], less what orders hold.
    */
-  override suspend fun baseAssetBalance(accountAddress: String, symbol: String): Double {
-    val balance =
-      client.info.spotClearinghouseState(accountAddress).balances.firstOrNull {
-        it.coin.trim().equals(symbol, ignoreCase = true)
-      } ?: return 0.0
+  override suspend fun baseAssetBalance(accountAddress: String, symbol: String): Double =
+    client.info.spotClearinghouseState(accountAddress).balances.freeBalance(symbol)
+
+  /** One spot state read for every symbol. */
+  override suspend fun baseAssetBalances(
+    accountAddress: String,
+    symbols: List<String>,
+  ): Map<String, Double> {
+    val balances =
+      runSuspendCatching { client.info.spotClearinghouseState(accountAddress).balances }
+        .getOrNull() ?: return emptyMap()
+    return symbols.associateWith { balances.freeBalance(it) }
+  }
+
+  private fun List<SpotBalance>.freeBalance(symbol: String): Double {
+    val balance = firstOrNull { it.coin.trim().equals(symbol, ignoreCase = true) } ?: return 0.0
     return (balance.total.toDoubleOrZero() - balance.hold.toDoubleOrZero()).coerceAtLeast(0.0)
   }
 

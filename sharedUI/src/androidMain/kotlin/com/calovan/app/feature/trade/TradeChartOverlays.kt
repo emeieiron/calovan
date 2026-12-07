@@ -69,7 +69,6 @@ internal fun Modifier.tradePositionChartGestures(
   val latestOrders by rememberUpdatedState(marketOpenOrders)
   val latestCandles by rememberUpdatedState(candles)
   val latestBusy by rememberUpdatedState(chartBusy)
-  val latestMetrics by rememberUpdatedState(window.plotMetrics)
   val latestOnStart by rememberUpdatedState(onStartDrag)
   val latestOnUpdate by rememberUpdatedState(onUpdateDrag)
   val latestOnFinish by rememberUpdatedState(onFinishDrag)
@@ -85,7 +84,7 @@ internal fun Modifier.tradePositionChartGestures(
     val dragSlop = viewConfiguration.touchSlop
     awaitEachGesture {
       val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-      val m = latestMetrics ?: return@awaitEachGesture
+      val m = window.plotMetrics ?: return@awaitEachGesture
       if (latestStage != TradeStage.MARKET || latestBusy) return@awaitEachGesture
       val r = latestRoom
       if (r?.editingDrawings == true) return@awaitEachGesture
@@ -222,8 +221,6 @@ internal fun TradePositionChartVisuals(
 
   BoxWithConstraints(modifier.fillMaxSize()) {
     Canvas(Modifier.fillMaxSize()) {
-      val fineDash = PathEffect.dashPathEffect(floatArrayOf(10f, 8f))
-      val denseDash = PathEffect.dashPathEffect(floatArrayOf(5f, 6f))
       val strokeW = 1.3.dp.toPx()
 
       // 1. Enabled price alerts (amber dashed horizontal lines).
@@ -237,7 +234,7 @@ internal fun TradePositionChartVisuals(
               start = Offset(metrics.left, y),
               end = Offset(metrics.right, y),
               strokeWidth = strokeW,
-              pathEffect = denseDash,
+              pathEffect = DenseDash,
             )
           }
         }
@@ -254,7 +251,7 @@ internal fun TradePositionChartVisuals(
                 start = Offset(metrics.left, y),
                 end = Offset(metrics.right, y),
                 strokeWidth = strokeW,
-                pathEffect = fineDash,
+                pathEffect = FineDash,
               )
             }
           }
@@ -268,7 +265,7 @@ internal fun TradePositionChartVisuals(
                 start = Offset(metrics.left, y),
                 end = Offset(metrics.right, y),
                 strokeWidth = strokeW,
-                pathEffect = fineDash,
+                pathEffect = FineDash,
               )
             }
           }
@@ -282,7 +279,7 @@ internal fun TradePositionChartVisuals(
                 start = Offset(metrics.left, y),
                 end = Offset(metrics.right, y),
                 strokeWidth = strokeW,
-                pathEffect = fineDash,
+                pathEffect = FineDash,
               )
             }
           }
@@ -296,7 +293,7 @@ internal fun TradePositionChartVisuals(
                 start = Offset(metrics.left, y),
                 end = Offset(metrics.right, y),
                 strokeWidth = strokeW,
-                pathEffect = denseDash,
+                pathEffect = DenseDash,
               )
             }
           }
@@ -327,7 +324,7 @@ internal fun TradePositionChartVisuals(
                   start = Offset(metrics.left, liqY),
                   end = Offset(metrics.right, liqY),
                   strokeWidth = 1.2.dp.toPx(),
-                  pathEffect = denseDash,
+                  pathEffect = DenseDash,
                 )
               }
             }
@@ -347,7 +344,7 @@ internal fun TradePositionChartVisuals(
                   start = Offset(metrics.left, tpY),
                   end = Offset(metrics.right, tpY),
                   strokeWidth = 1.5.dp.toPx(),
-                  pathEffect = fineDash,
+                  pathEffect = FineDash,
                 )
                 drawCircle(
                   color = FlareColors.Positive,
@@ -372,7 +369,7 @@ internal fun TradePositionChartVisuals(
                   start = Offset(metrics.left, slY),
                   end = Offset(metrics.right, slY),
                   strokeWidth = 1.5.dp.toPx(),
-                  pathEffect = fineDash,
+                  pathEffect = FineDash,
                 )
                 drawCircle(
                   color = FlareColors.Negative,
@@ -405,7 +402,7 @@ internal fun TradePositionChartVisuals(
                 start = Offset(metrics.left, y),
                 end = Offset(metrics.right, y),
                 strokeWidth = 1.3.dp.toPx(),
-                pathEffect = fineDash,
+                pathEffect = FineDash,
               )
               drawCircle(
                 color = accent,
@@ -721,3 +718,6 @@ private fun ChartLineTag(
     )
   }
 }
+
+private val FineDash = PathEffect.dashPathEffect(floatArrayOf(10f, 8f))
+private val DenseDash = PathEffect.dashPathEffect(floatArrayOf(5f, 6f))
