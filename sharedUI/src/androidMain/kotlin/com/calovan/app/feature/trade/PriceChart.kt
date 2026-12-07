@@ -34,8 +34,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,6 +49,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -129,6 +133,7 @@ fun FlarePriceChart(
   window: ChartWindow,
   modifier: Modifier = Modifier,
   syncedViewport: RoomViewportSyncTarget? = null,
+  futureWhitespaceSlots: Long = 0L,
   onViewportChanged:
     ((rightTimeMs: Long, visibleCandles: Double, isUserGesture: Boolean) -> Unit)? =
     null,
@@ -183,14 +188,21 @@ fun FlarePriceChart(
       label = "chartGlowAnchorY",
     )
   // A short history keeps its candles at their usual width, sitting at the latest end, rather than
-  // stretching to fill the chart.
+  // stretching to fill the chart. In a live room, optional future whitespace lets desktop setups
+  // projected past the latest candle render and scroll cleanly on phones.
+  val safeFutureSlots = futureWhitespaceSlots.coerceAtLeast(0L)
   val minX = minOf(slots.first(), slots.last() - (INITIAL_CANDLES - 1)).toDouble()
+  val maxX = (slots.last() + safeFutureSlots).toDouble()
+  val latestCandleSlotState = rememberUpdatedState(slots.last().toDouble())
+  val density = LocalDensity.current
+  var measuredPlotWidthDp by remember { mutableFloatStateOf(0f) }
   val model =
-    remember(baseModel, bounds, minX) {
+    remember(baseModel, bounds, minX, maxX) {
       baseModel.copy(
         MutableExtraStore().apply {
           this[BoundsKey] = bounds
           this[MinXKey] = minX
+          this[MaxXKey] = maxX
         },
       )
     }
@@ -198,6 +210,9 @@ fun FlarePriceChart(
     object : CartesianLayerRangeProvider {
       override fun getMinX(minX: Double, maxX: Double, extraStore: ExtraStore): Double =
         extraStore.getOrNull(MinXKey) ?: minX
+
+      override fun getMaxX(minX: Double, maxX: Double, extraStore: ExtraStore): Double =
+        extraStore.getOrNull(MaxXKey) ?: maxX
 
       override fun getMinY(minY: Double, maxY: Double, extraStore: ExtraStore): Double =
         extraStore.getOrNull(BoundsKey)?.start ?: minY
@@ -297,12 +312,22 @@ fun FlarePriceChart(
       syncedViewport?.rightTimeMs,
       candles.firstOrNull()?.openTimeMs,
       candles.lastOrNull()?.openTimeMs,
+      safeFutureSlots,
+      measuredPlotWidthDp,
     ) {
       val target = syncedViewport ?: return@LaunchedEffect
       val firstOpen = candles.firstOrNull()?.openTimeMs ?: return@LaunchedEffect
       val lastOpen = candles.lastOrNull()?.openTimeMs ?: return@LaunchedEffect
+      val effectiveWidthDp =
+        window.plotMetrics?.width?.let { it / density.density }?.takeIf { it >= 120f }
+          ?: measuredPlotWidthDp
       val desiredVisibleCount =
-        (target.visibleCandles ?: INITIAL_CANDLES.toDouble()).toLong().coerceAtLeast(12L)
+        adaptVisibleCandlesForWidth(
+            requestedCandles = target.visibleCandles ?: INITIAL_CANDLES.toDouble(),
+            plotWidthDp = effectiveWidthDp,
+          )
+          .toLong()
+          .coerceAtLeast(12L)
       val desiredLeftMs = target.rightTimeMs - desiredVisibleCount * intervalMs
       if (
         target.rightTimeMs < firstOpen + intervalMs * 20L ||
@@ -316,12 +341,19 @@ fun FlarePriceChart(
         val currentCount =
           window.slots?.let { (it.last - it.first + 1).coerceAtLeast(1).toDouble() }
             ?: INITIAL_CANDLES.toDouble()
-        val bounded = desiredCandles.coerceIn(12.0, 240.0)
+        val bounded = adaptVisibleCandlesForWidth(desiredCandles, effectiveWidthDp)
         if (abs(currentCount - bounded) / bounded > 0.08) {
           runCatching { zoomState.zoom(Zoom.max(Zoom.Content, Zoom.x(bounded))) }
         }
       }
-      val clampedTimeMs = target.rightTimeMs.coerceIn(firstOpen, lastOpen)
+      val clampedTimeMs =
+        clampSyncedRightTimeMs(
+          targetRightTimeMs = target.rightTimeMs,
+          firstCandleOpenMs = firstOpen,
+          lastCandleOpenMs = lastOpen,
+          intervalMs = intervalMs,
+          futureSlots = safeFutureSlots,
+        )
       val targetSlot = clampedTimeMs.toDouble() / intervalMs.coerceAtLeast(1L).toDouble()
       runCatching {
         if (target.animate) {
@@ -345,7 +377,9 @@ fun FlarePriceChart(
               context.ranges.minX +
                 (scrollOffset - context.layerDimensions.startPadding) / spacing * xStep
             val lastX = firstX + context.layerBounds.width / spacing * xStep
-            follow.atLatest = lastX >= context.ranges.maxX - xStep / 2
+            follow.atLatest =
+              lastX >= latestCandleSlotState.value - xStep / 2 &&
+                lastX >= context.ranges.maxX - xStep * 2
             val visible = floor(firstX).toLong()..ceil(lastX).toLong()
             viewportFlow.value = visible
             val yRange = context.ranges.getYRange(null)
@@ -384,6 +418,12 @@ fun FlarePriceChart(
       modifier =
         modifier
           .fillMaxSize()
+          .onSizeChanged { sz ->
+            val wDp = sz.width / density.density
+            if (wDp >= 120f && abs(wDp - measuredPlotWidthDp) >= 2f) {
+              measuredPlotWidthDp = wDp
+            }
+          }
           .chartAmbientGlow(accent = glowAccent, style = style, liveYFraction = liveYFraction)
           .pointerInput(touchTracker) {
             awaitEachGesture {
@@ -484,6 +524,7 @@ private val CANDLE_WIDTH = 6.dp
 private val CANDLE_SPACING = 10.dp
 private val BoundsKey = ExtraStore.Key<ClosedFloatingPointRange<Double>>()
 private val MinXKey = ExtraStore.Key<Double>()
+private val MaxXKey = ExtraStore.Key<Double>()
 
 // Zoom and padding are keys of the chart's saved state, so each must stay the same instance.
 private val InitialZoom = Zoom.max(Zoom.Content, Zoom.x(INITIAL_CANDLES.toDouble()))

@@ -359,4 +359,41 @@ class TradeRoomStateTest {
     assertEquals("71.456", formatEditablePrice(71.456, 3))
     assertEquals("67000", formatEditablePrice(67_000.0, 2))
   }
+
+  @Test
+  fun candleOpenSnappingAlignsMidCandleDragsToExactBarCenters() {
+    val fiveMin = 300_000L
+    assertEquals(900_000L, snapTimeMsToCandleOpen(980_000L, fiveMin))
+    assertEquals(1_200_000L, snapTimeMsToCandleOpen(1_100_000L, fiveMin))
+    // Weekly/monthly intervals preserve calendar boundaries untouched
+    assertEquals(1_765_012_345_000L, snapTimeMsToCandleOpen(1_765_012_345_000L, 604_800_000L))
+
+    val metrics5m = sampleMetrics().copy(intervalMs = fiveMin)
+    val line =
+      SyncedChartDrawing.TrendLine("t-snap", 900_000L, 120.0, 2_100_000L, 160.0, "self", 1L)
+    val draggedEnd =
+      applyDragTarget(
+        currentDrawings = listOf(line),
+        target = DragTarget.TrendEnd(line),
+        timeMs = 2_480_000L, // mid-candle between 2_400_000 and 2_700_000
+        price = 165.0,
+        intervalMs = metrics5m.intervalMs,
+      )
+        as SyncedChartDrawing.TrendLine
+    assertEquals(2_400_000L, draggedEnd.endTimeMs)
+
+    // Whole-drawing moves keep endpoints snapped to exact bar opens even with mid-candle touch
+    // anchor
+    val moved =
+      applyDragTarget(
+        currentDrawings = listOf(line),
+        target = DragTarget.MoveTrendLine(line, anchorTimeMs = 1_540_000L, anchorPrice = 140.0),
+        timeMs = 1_890_000L,
+        price = 145.0,
+        intervalMs = metrics5m.intervalMs,
+      )
+        as SyncedChartDrawing.TrendLine
+    assertEquals(1_200_000L, moved.startTimeMs)
+    assertEquals(2_400_000L, moved.endTimeMs)
+  }
 }

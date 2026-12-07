@@ -323,6 +323,29 @@ internal fun MarketContext(
                   Modifier
                 },
               )
+          val futureWhitespaceSlots =
+            remember(
+              state.candles.lastOrNull()?.openTimeMs,
+              state.timeframe,
+              room?.roomId,
+              room?.drawings,
+              state.roomViewportSyncTarget?.rightTimeMs,
+            ) {
+              val lastCandle = state.candles.lastOrNull()
+              if (lastCandle == null || room == null) {
+                0L
+              } else {
+                val stepMs =
+                  (lastCandle.timeframe?.durationMs ?: state.timeframe.durationMs).coerceAtLeast(1L)
+                computeFutureWhitespaceSlots(
+                  lastCandleSlot = lastCandle.openTimeMs / stepMs,
+                  drawings = room.drawings,
+                  intervalMs = stepMs,
+                  inRoom = true,
+                  syncedRightTimeMs = state.roomViewportSyncTarget?.rightTimeMs,
+                )
+              }
+            }
           Box(chartContainerModifier) {
             FlarePriceChart(
               state.candles,
@@ -331,6 +354,7 @@ internal fun MarketContext(
               window = window,
               modifier = Modifier.fillMaxSize(),
               syncedViewport = if (room != null) state.roomViewportSyncTarget else null,
+              futureWhitespaceSlots = futureWhitespaceSlots,
               onViewportChanged = onViewportChanged,
               onReachHistoryStart = onReachHistoryStart,
             )

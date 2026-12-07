@@ -474,14 +474,21 @@ fun createDraftTarget(
 ): DragTarget {
   val now = Clock.System.now().toEpochMilliseconds()
   val tag = "${authorId.hashCode().toUInt().toString(16)}-$now"
-  val startTimeMs = metrics.xToTimeMs(start.x.coerceIn(metrics.left, metrics.right))
+  val stepMs = metrics.intervalMs.coerceAtLeast(1_000L)
+  val startTimeMs =
+    snapTimeMsToCandleOpen(
+      metrics.xToTimeMs(start.x.coerceIn(metrics.left, metrics.right)),
+      metrics.intervalMs,
+    )
   val price = metrics.yToPrice(start.y.coerceIn(metrics.top, metrics.bottom)).coerceAtLeast(1e-6)
   val visibleCandles =
     if (metrics.xSpacing > 0f) (metrics.width / metrics.xSpacing).toDouble() else 60.0
   val defaultSpanMs =
-    (visibleCandles * 0.28 * metrics.intervalMs.coerceAtLeast(1_000L))
-      .roundToLong()
-      .coerceAtLeast(metrics.intervalMs.coerceAtLeast(1_000L) * 3L)
+    snapTimeMsToCandleOpen(
+        (visibleCandles * 0.28 * stepMs).roundToLong().coerceAtLeast(stepMs * 3L),
+        metrics.intervalMs,
+      )
+      .coerceAtLeast(stepMs * 3L)
   val priceSpan = (metrics.maxY - metrics.minY).takeIf { it > 0.0 } ?: (price * 0.02)
 
   return when (tool) {
@@ -560,9 +567,14 @@ fun applyDragTarget(
   intervalMs: Long = 60_000L,
 ): SyncedChartDrawing? {
   val now = Clock.System.now().toEpochMilliseconds()
-  val safeTimeMs = timeMs.coerceAtLeast(0L)
+  val safeTimeMs = snapTimeMsToCandleOpen(timeMs.coerceAtLeast(0L), intervalMs)
   val safePrice = price.coerceAtLeast(1e-6)
   val latest = currentDrawings.firstOrNull { it.id == target.drawing.id } ?: target.drawing
+  fun snappedDeltaMs(anchorTimeMs: Long, minOriginTimeMs: Long): Long =
+    clampTimeDelta(
+      safeTimeMs - snapTimeMsToCandleOpen(anchorTimeMs.coerceAtLeast(0L), intervalMs),
+      minOriginTimeMs,
+    )
   return when (target) {
     is DragTarget.TrendStart ->
       (latest as? SyncedChartDrawing.TrendLine)?.copy(
@@ -578,10 +590,7 @@ fun applyDragTarget(
       )
     is DragTarget.MoveTrendLine -> {
       val dt =
-        clampTimeDelta(
-          safeTimeMs - target.anchorTimeMs,
-          min(target.origin.startTimeMs, target.origin.endTimeMs),
-        )
+        snappedDeltaMs(target.anchorTimeMs, min(target.origin.startTimeMs, target.origin.endTimeMs))
       val dp =
         clampPriceDelta(
           safePrice - target.anchorPrice,
@@ -635,10 +644,7 @@ fun applyDragTarget(
       }
     is DragTarget.MovePositionSetup -> {
       val dt =
-        clampTimeDelta(
-          safeTimeMs - target.anchorTimeMs,
-          min(target.origin.startTimeMs, target.origin.endTimeMs),
-        )
+        snappedDeltaMs(target.anchorTimeMs, min(target.origin.startTimeMs, target.origin.endTimeMs))
       val minP =
         min(target.origin.entryPrice, min(target.origin.targetPrice, target.origin.stopPrice))
       val dp = clampPriceDelta(safePrice - target.anchorPrice, minP)
@@ -665,10 +671,7 @@ fun applyDragTarget(
       )
     is DragTarget.MoveRectangle -> {
       val dt =
-        clampTimeDelta(
-          safeTimeMs - target.anchorTimeMs,
-          min(target.origin.startTimeMs, target.origin.endTimeMs),
-        )
+        snappedDeltaMs(target.anchorTimeMs, min(target.origin.startTimeMs, target.origin.endTimeMs))
       val dp =
         clampPriceDelta(
           safePrice - target.anchorPrice,
@@ -698,10 +701,7 @@ fun applyDragTarget(
       )
     is DragTarget.MoveFib -> {
       val dt =
-        clampTimeDelta(
-          safeTimeMs - target.anchorTimeMs,
-          min(target.origin.startTimeMs, target.origin.endTimeMs),
-        )
+        snappedDeltaMs(target.anchorTimeMs, min(target.origin.startTimeMs, target.origin.endTimeMs))
       val dp =
         clampPriceDelta(
           safePrice - target.anchorPrice,
@@ -729,10 +729,7 @@ fun applyDragTarget(
       )
     is DragTarget.MovePriceRange -> {
       val dt =
-        clampTimeDelta(
-          safeTimeMs - target.anchorTimeMs,
-          min(target.origin.startTimeMs, target.origin.endTimeMs),
-        )
+        snappedDeltaMs(target.anchorTimeMs, min(target.origin.startTimeMs, target.origin.endTimeMs))
       val dp =
         clampPriceDelta(
           safePrice - target.anchorPrice,

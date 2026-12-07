@@ -36,7 +36,9 @@ final class TradeChartWindow {
   func applySyncedViewport(
     _ target: RoomViewportSyncTarget,
     candles: [Candle],
-    intervalMs: Int64
+    intervalMs: Int64,
+    plotWidthPt: CGFloat = 0,
+    futureWhitespaceSlots: Int64 = 0
   ) {
     guard !candles.isEmpty, target.generation != lastAppliedSyncGeneration else { return }
     lastAppliedSyncGeneration = target.generation
@@ -45,19 +47,36 @@ final class TradeChartWindow {
     programmaticSyncUntilMs = nowMs + 900
 
     if let desired = target.visibleCandles?.doubleValue {
-      visibleCandleCount = min(Self.maxVisibleCandles, max(Self.minVisibleCandles, desired))
+      visibleCandleCount = ChartViewportKt.adaptVisibleCandlesForWidth(
+        requestedCandles: desired,
+        plotWidthDp: Float(plotWidthPt),
+        minCandles: Self.minVisibleCandles,
+        maxCandles: Self.maxVisibleCandles,
+        minPitchDp: ChartViewportKt.MIN_READABLE_CANDLE_PITCH_DP,
+        maxPitchDp: ChartViewportKt.MAX_READABLE_CANDLE_PITCH_DP
+      )
     }
 
-    let firstSlot = Double(candles.first!.openTimeMs) / Double(safeInterval)
-    let lastSlot = Double(candles.last!.openTimeMs) / Double(safeInterval)
-    let targetSlot = Double(target.rightTimeMs) / Double(safeInterval)
-    let clamped = min(max(targetSlot, firstSlot), lastSlot)
-    if abs(clamped - lastSlot) <= 0.6 {
+    let firstOpen = candles.first!.openTimeMs
+    let lastOpen = candles.last!.openTimeMs
+    let safeFuture = max(0, futureWhitespaceSlots)
+    let clampedMs = ChartViewportKt.clampSyncedRightTimeMs(
+      targetRightTimeMs: target.rightTimeMs,
+      firstCandleOpenMs: firstOpen,
+      lastCandleOpenMs: lastOpen,
+      intervalMs: safeInterval,
+      futureSlots: safeFuture
+    )
+    let lastSlot = Double(lastOpen) / Double(safeInterval)
+    let defaultLatestRight =
+      lastSlot + Double(min(safeFuture, ChartViewportKt.DEFAULT_ROOM_FUTURE_SLOTS))
+    let clampedSlot = Double(clampedMs) / Double(safeInterval)
+    if abs(clampedSlot - defaultLatestRight) <= 0.6 {
       followLatest = true
       rightSlot = nil
     } else {
       followLatest = false
-      rightSlot = clamped
+      rightSlot = clampedSlot
     }
   }
 }

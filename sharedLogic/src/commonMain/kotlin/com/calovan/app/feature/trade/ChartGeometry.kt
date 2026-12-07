@@ -95,6 +95,17 @@ data class ChartPlotMetrics(
   }
 }
 
+/**
+ * Quantizes a timestamp onto the nearest UTC candle-open boundary (for 1m..1D timeframes) so mobile
+ * touch drags land on the exact same discrete bar centers as desktop TradingView charts.
+ */
+fun snapTimeMsToCandleOpen(timeMs: Long, intervalMs: Long): Long {
+  if (timeMs <= 0L) return 0L
+  if (intervalMs <= 0L || intervalMs > 86_400_000L) return timeMs
+  val step = intervalMs.toDouble()
+  return ((timeMs.toDouble() / step).roundToLong() * intervalMs).coerceAtLeast(0L)
+}
+
 data class ChartSnapResult(
   val price: Double,
   val snapped: Boolean,

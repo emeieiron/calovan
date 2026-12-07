@@ -65,4 +65,101 @@ class ChartViewportTest {
       visiblePriceBounds(candles, 0..1, includeWicks = true),
     )
   }
+
+  @Test
+  fun futureWhitespaceExpandsForProjectedDesktopRoomDrawingsAndStaysZeroSolo() {
+    val intervalMs = 300_000L // 5m
+    val lastSlot = 1_000L
+
+    // Solo charts keep zero future padding
+    assertEquals(
+      0L,
+      computeFutureWhitespaceSlots(
+        lastCandleSlot = lastSlot,
+        drawings = emptyList(),
+        intervalMs = intervalMs,
+        inRoom = false,
+      ),
+    )
+
+    // In-room default reserves comfortable right margin for live collaboration
+    assertEquals(
+      DEFAULT_ROOM_FUTURE_SLOTS,
+      computeFutureWhitespaceSlots(
+        lastCandleSlot = lastSlot,
+        drawings = emptyList(),
+        intervalMs = intervalMs,
+        inRoom = true,
+      ),
+    )
+
+    // Desktop setup projected 40 bars into the future expands whitespace + 4-bar margin
+    val projectedSetup =
+      SyncedChartDrawing.PositionSetup(
+        id = "tv-proj",
+        startTimeMs = (lastSlot - 2L) * intervalMs,
+        endTimeMs = (lastSlot + 40L) * intervalMs,
+        entryPrice = 100.0,
+        targetPrice = 110.0,
+        stopPrice = 95.0,
+        authorId = "desktop",
+      )
+    assertEquals(
+      44L,
+      computeFutureWhitespaceSlots(
+        lastCandleSlot = lastSlot,
+        drawings = listOf(projectedSetup),
+        intervalMs = intervalMs,
+        inRoom = true,
+      ),
+    )
+
+    // Pathological far-future drawing is capped at MAX_FUTURE_WHITESPACE_SLOTS
+    val farFuture = projectedSetup.copy(endTimeMs = (lastSlot + 500L) * intervalMs)
+    assertEquals(
+      MAX_FUTURE_WHITESPACE_SLOTS,
+      computeFutureWhitespaceSlots(
+        lastCandleSlot = lastSlot,
+        drawings = listOf(farFuture),
+        intervalMs = intervalMs,
+        inRoom = true,
+      ),
+    )
+  }
+
+  @Test
+  fun adaptVisibleCandlesForWidthPreventsDesktopZoomFromSquishingPhoneCharts() {
+    // 360dp phone: 220 desktop bars clamps to 80 readable candles (4.5dp pitch)
+    assertEquals(80.0, adaptVisibleCandlesForWidth(220.0, plotWidthDp = 360f), 1e-6)
+    // Reasonable zoom (45 candles) passes through untouched on a 360dp phone
+    assertEquals(45.0, adaptVisibleCandlesForWidth(45.0, plotWidthDp = 360f), 1e-6)
+    // Wide tablet (900dp) expands tiny 18-bar view to >= 34 bars (26dp max pitch)
+    assertEquals(34.0, adaptVisibleCandlesForWidth(18.0, plotWidthDp = 900f), 1e-6)
+    // Unmeasured width (< 120dp) safely clamps within global bounds
+    assertEquals(240.0, adaptVisibleCandlesForWidth(400.0, plotWidthDp = 0f), 1e-6)
+  }
+
+  @Test
+  fun clampSyncedRightTimeMsAllowsScrollingIntoFutureWhitespace() {
+    val intervalMs = 300_000L
+    val firstOpen = 100L * intervalMs
+    val lastOpen = 200L * intervalMs
+    val futureTarget = 220L * intervalMs
+
+    // With 30 future slots, future target is preserved verbatim
+    assertEquals(
+      futureTarget,
+      clampSyncedRightTimeMs(futureTarget, firstOpen, lastOpen, intervalMs, futureSlots = 30L),
+    )
+    // Beyond active future buffer, clamps to max buffer edge
+    assertEquals(
+      230L * intervalMs,
+      clampSyncedRightTimeMs(260L * intervalMs, firstOpen, lastOpen, intervalMs, futureSlots = 30L),
+    )
+    // Earlier than loaded history clamps to firstOpen
+    assertEquals(
+      firstOpen,
+      clampSyncedRightTimeMs(50L * intervalMs, firstOpen, lastOpen, intervalMs, futureSlots = 30L),
+    )
+  }
 }

@@ -151,12 +151,29 @@ struct TradeMarketContextView<RoomOverlay: View>: View {
             if state.chartLoading {
               chartSkeleton
             } else {
+              let futureWhitespaceSlots: Int64 = {
+                guard let room = state.room, let lastCandle = state.candles.last else { return 0 }
+                let stepMs = max(1, lastCandle.timeframe?.durationMs ?? state.timeframe.durationMs)
+                return ChartViewportKt.computeFutureWhitespaceSlots(
+                  lastCandleSlot: lastCandle.openTimeMs / stepMs,
+                  drawings: room.drawings,
+                  intervalMs: stepMs,
+                  inRoom: true,
+                  syncedRightTimeMs: state.roomViewportSyncTarget.map {
+                    KotlinLong(value: $0.rightTimeMs)
+                  },
+                  minRoomSlots: ChartViewportKt.DEFAULT_ROOM_FUTURE_SLOTS,
+                  maxFutureSlots: ChartViewportKt.MAX_FUTURE_WHITESPACE_SLOTS
+                )
+              }()
+
               TradePriceChartView(
                 candles: state.candles,
                 style: state.chartStyle,
                 rising: quote.changePercent24h >= 0,
                 window: window,
                 syncedViewport: state.room != nil ? state.roomViewportSyncTarget : nil,
+                futureWhitespaceSlots: futureWhitespaceSlots,
                 panDisabled: stage == .market && state.room?.editingDrawings == true,
                 onViewportChanged: onViewportChanged,
                 onReachHistoryStart: onReachHistoryStart,

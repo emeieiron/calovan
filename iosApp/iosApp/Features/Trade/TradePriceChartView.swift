@@ -7,6 +7,7 @@ struct TradePriceChartView: View {
   let rising: Bool
   let window: TradeChartWindow
   var syncedViewport: RoomViewportSyncTarget? = nil
+  var futureWhitespaceSlots: Int64 = 0
   var panDisabled: Bool = false
   var onViewportChanged: ((Int64, Double, Bool) -> Void)? = nil
   var onReachHistoryStart: (() -> Void)? = nil
@@ -134,13 +135,19 @@ struct TradePriceChartView: View {
         }
         .onChange(of: syncedViewport?.generation) { _, _ in
           if let target = syncedViewport {
+            let plotWidthPt = max(1, size.width - plotInsets.leading - plotInsets.trailing)
             window.applySyncedViewport(
               target,
               candles: candles,
-              intervalMs: snapshot.intervalMs
+              intervalMs: snapshot.intervalMs,
+              plotWidthPt: plotWidthPt,
+              futureWhitespaceSlots: futureWhitespaceSlots
             )
             publishViewport(snapshot: computeViewportSnapshot(size: size))
           }
+        }
+        .onChange(of: futureWhitespaceSlots) { _, _ in
+          publishViewport(snapshot: computeViewportSnapshot(size: size))
         }
       }
       .animation(.easeInOut(duration: 0.45), value: rising)
@@ -156,6 +163,7 @@ struct TradePriceChartView: View {
     let intervalMs: Int64
     let minSlotAvailable: Double
     let maxSlotAvailable: Double
+    let defaultLatestRightSlot: Double
     let leftSlot: Double
     let rightSlot: Double
     let visibleRange: ClosedRange<Int>
@@ -207,13 +215,17 @@ struct TradePriceChartView: View {
     let intervalMs = max(1, candles.first?.timeframe?.durationMs ?? 60_000)
     let firstSlot = Double(candles.first!.openTimeMs) / Double(intervalMs)
     let lastSlot = Double(candles.last!.openTimeMs) / Double(intervalMs)
+    let safeFuture = max(0, futureWhitespaceSlots)
+    let maxSlot = lastSlot + Double(safeFuture)
+    let defaultLatestRight =
+      lastSlot + Double(min(safeFuture, ChartViewportKt.DEFAULT_ROOM_FUTURE_SLOTS))
     let span = max(TradeChartWindow.minVisibleCandles, window.visibleCandleCount) - 1.0
 
     let effectiveRight: Double = {
       if window.followLatest || window.rightSlot == nil {
-        return lastSlot
+        return defaultLatestRight
       }
-      return min(max(window.rightSlot!, firstSlot + min(span, lastSlot - firstSlot)), lastSlot)
+      return min(max(window.rightSlot!, firstSlot + min(span, maxSlot - firstSlot)), maxSlot)
     }()
 
     let effectiveLeft = effectiveRight - span
@@ -221,7 +233,8 @@ struct TradePriceChartView: View {
     let lastVisibleSlot = Int64(ceil(effectiveRight))
 
     let firstIdx =
-      candles.firstIndex(where: { $0.openTimeMs / intervalMs >= firstVisibleSlot }) ?? 0
+      candles.firstIndex(where: { $0.openTimeMs / intervalMs >= firstVisibleSlot })
+      ?? (candles.count - 1)
     let lastIdx =
       candles.lastIndex(where: { $0.openTimeMs / intervalMs <= lastVisibleSlot })
       ?? (candles.count - 1)
@@ -243,7 +256,8 @@ struct TradePriceChartView: View {
       plotBottom: max(plotInsets.top + 1, size.height - plotInsets.bottom),
       intervalMs: intervalMs,
       minSlotAvailable: firstSlot,
-      maxSlotAvailable: lastSlot,
+      maxSlotAvailable: maxSlot,
+      defaultLatestRightSlot: defaultLatestRight,
       leftSlot: effectiveLeft,
       rightSlot: effectiveRight,
       visibleRange: safeStart...safeEnd,
@@ -491,7 +505,11 @@ struct TradePriceChartView: View {
       snapshot.minSlotAvailable
       + min(snapshot.span, snapshot.maxSlotAvailable - snapshot.minSlotAvailable)
     let nextRight = min(snapshot.maxSlotAvailable, max(minAllowedRight, target))
-    window.followLatest = (snapshot.maxSlotAvailable - nextRight) < 0.6
+    if futureWhitespaceSlots > 0 {
+      window.followLatest = abs(nextRight - snapshot.defaultLatestRightSlot) < 0.6
+    } else {
+      window.followLatest = (snapshot.maxSlotAvailable - nextRight) < 0.6
+    }
     window.rightSlot = window.followLatest ? nil : nextRight
     return nextRight != target || window.followLatest
   }
