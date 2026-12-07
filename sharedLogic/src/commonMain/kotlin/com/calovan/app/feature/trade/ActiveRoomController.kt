@@ -8,7 +8,6 @@ import com.calovan.app.data.WalletRepository
 import com.calovan.app.store.AppPreferences
 import com.calovan.app.venue.VenueDescriptor
 import com.calovan.app.venue.model.ChartTimeframe
-import com.calovan.app.venue.model.MarketKind
 import kotlin.time.Clock
 import kotlin.time.Instant
 import kotlinx.coroutines.CancellationException
@@ -39,51 +38,6 @@ internal sealed interface RoomUndoEntry {
     RoomUndoEntry
 
   data class Deleted(val drawing: SyncedChartDrawing) : RoomUndoEntry
-}
-
-private fun normalizeBaseSymbol(raw: String): String =
-  raw.trim().uppercase().substringBefore('-').substringBefore('/').substringBefore('_')
-
-/**
- * Resolves a room's [marketId] or [marketSymbol] onto the current venue's market catalog so cross-
- * venue invites still land on the matching instrument cleanly.
- */
-fun resolveRoomMarketQuote(
-  quotes: List<MarketQuote>,
-  marketId: String?,
-  marketSymbol: String?,
-): MarketQuote? {
-  if (quotes.isEmpty()) return null
-  if (!marketId.isNullOrBlank()) {
-    quotes
-      .firstOrNull { it.market.id == marketId }
-      ?.let {
-        return it
-      }
-    quotes
-      .firstOrNull { it.market.id.equals(marketId, ignoreCase = true) }
-      ?.let {
-        return it
-      }
-  }
-  val candidateSymbol =
-    marketSymbol?.trim()?.takeIf { it.isNotEmpty() }
-      ?: marketId?.trim()?.let(::normalizeBaseSymbol)?.takeIf { it.isNotEmpty() }
-      ?: return null
-  val exactSymbolMatches = quotes.filter {
-    it.market.symbol.equals(candidateSymbol, ignoreCase = true)
-  }
-  if (exactSymbolMatches.isNotEmpty()) {
-    return exactSymbolMatches.firstOrNull { it.market.kind == MarketKind.PERP }
-      ?: exactSymbolMatches.firstOrNull()
-  }
-  val normalizedTarget = normalizeBaseSymbol(candidateSymbol)
-  if (normalizedTarget.isEmpty()) return null
-  val baseSymbolMatches = quotes.filter {
-    normalizeBaseSymbol(it.market.symbol) == normalizedTarget
-  }
-  return baseSymbolMatches.firstOrNull { it.market.kind == MarketKind.PERP }
-    ?: baseSymbolMatches.firstOrNull()
 }
 
 private val UnsafeIdentityChars = Regex("[^A-Za-z0-9_-]")

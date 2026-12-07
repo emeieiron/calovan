@@ -208,7 +208,7 @@ final class FlareAppStore {
   private func syncLiveActivity(quotes: [MarketQuote]) {
     let room = shellState.activeRoom
     let quote: MarketQuote? = room.flatMap { active in
-      ActiveRoomControllerKt.resolveRoomMarketQuote(
+      RoomMarketQuotesKt.resolveRoomMarketQuote(
         quotes: quotes,
         marketId: active.marketId,
         marketSymbol: active.marketSymbol

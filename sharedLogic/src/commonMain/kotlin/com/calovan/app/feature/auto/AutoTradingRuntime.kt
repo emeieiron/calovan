@@ -18,7 +18,6 @@ import com.calovan.app.strategies.DecisionModel
 import com.calovan.app.strategies.JevConfluence
 import com.calovan.app.strategies.PaperSimulator
 import com.calovan.app.strategies.PaperState
-import com.calovan.app.strategies.StrategyBook
 import com.calovan.app.strategies.StrategyDirection
 import com.calovan.app.strategies.StrategyEngine
 import com.calovan.app.strategies.StrategyMarketFeed
@@ -31,8 +30,6 @@ import com.calovan.app.venue.model.ActionState
 import com.calovan.app.venue.model.MarginMode
 import com.calovan.app.venue.model.Market
 import com.calovan.app.venue.model.MarketKind
-import com.calovan.app.venue.model.OrderBook
-import com.calovan.app.venue.model.OrderBookLevel
 import com.calovan.app.venue.model.OrderCheck
 import com.calovan.app.venue.model.OrderRequest
 import com.calovan.app.venue.model.OrderSide
@@ -299,18 +296,6 @@ class AutoTradingRuntime(
       return "Complete trading account setup first."
     return null
   }
-
-  private class RunContext(
-    val expected: Long,
-    val authorization: Long,
-    val profile: Pair<String, String?>,
-    val revision: Long,
-    val real: Boolean,
-    val key: StrategyMarketKey,
-    val market: Market,
-    val config: AutoRunConfig,
-    val useJev: Boolean,
-  )
 
   private fun start() {
     if (busy()) return
@@ -966,35 +951,3 @@ class AutoTradingRuntime(
     const val LATE_ORDER = "Late · the candle expired before the order"
   }
 }
-
-private val ActionState.Failed.definite: Boolean
-  get() = committed || definitelyNotSubmitted
-
-/** An order against an open position only closes it, never flips it in one step. */
-internal fun exitSize(
-  held: String,
-  direction: StrategyDirection,
-  orderSize: String,
-  perp: Boolean,
-): String {
-  if (!perp || !opposes(held, direction)) return orderSize
-  val absolute = held.trim().removePrefix("-")
-  return if (AutoAmounts.compare(absolute, orderSize) < 0) AutoAmounts.normalize(absolute)
-  else orderSize
-}
-
-private fun opposes(held: String, direction: StrategyDirection): Boolean {
-  val sign = AutoAmounts.compare(held.trim(), "0")
-  return sign != 0 && (sign > 0) == (direction == StrategyDirection.SELL)
-}
-
-private fun StrategyBook.toOrderBook(marketId: String) =
-  OrderBook(
-    marketId,
-    bids.map { OrderBookLevel(it.price, it.size) },
-    asks.map { OrderBookLevel(it.price, it.size) },
-  )
-
-private fun StrategyDirection.word() = name.lowercase()
-
-private fun percent(value: Double) = "${(value * 100).toInt()}%"

@@ -356,7 +356,7 @@ struct MarketsView: View {
     HStack(spacing: 10) {
       Button {
         let resolvedMarketId =
-          ActiveRoomControllerKt.resolveRoomMarketQuote(
+          RoomMarketQuotesKt.resolveRoomMarketQuote(
             quotes: state.quotes,
             marketId: banner.marketId,
             marketSymbol: banner.marketSymbol
@@ -474,7 +474,7 @@ struct MarketsView: View {
         joiningRoom = false
         showJoinRoomSheet = false
         let resolvedMarketId =
-          ActiveRoomControllerKt.resolveRoomMarketQuote(
+          RoomMarketQuotesKt.resolveRoomMarketQuote(
             quotes: state.quotes,
             marketId: meta?.marketId,
             marketSymbol: meta?.marketSymbol

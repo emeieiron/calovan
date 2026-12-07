@@ -64,14 +64,12 @@ import com.calovan.app.core.FlareRuntimeConfig
 import com.calovan.app.data.AssetCatalogRepository
 import com.calovan.app.data.PriceAlertMonitor
 import com.calovan.app.data.assetKey
-import com.calovan.app.data.formatCompact
 import com.calovan.app.data.formatPrice
 import com.calovan.app.data.formatQuantity
 import com.calovan.app.data.formatSignedBalance
 import com.calovan.app.design.ActionNotice
 import com.calovan.app.design.ActionRow
 import com.calovan.app.design.AssetIcon
-import com.calovan.app.design.DetailRow
 import com.calovan.app.design.EmptyState
 import com.calovan.app.design.FlareButton
 import com.calovan.app.design.FlareColors
@@ -81,7 +79,6 @@ import com.calovan.app.design.LocalFinishSetup
 import com.calovan.app.design.LocalTransactionExplorer
 import com.calovan.app.design.LocalVenue
 import com.calovan.app.design.NoticeTone
-import com.calovan.app.design.SectionLabel
 import com.calovan.app.design.TradeScreenSkeleton
 import com.calovan.app.design.TradeVenueHeaderChip
 import com.calovan.app.design.TradeVenuePickerSheet
@@ -93,8 +90,6 @@ import com.calovan.app.feature.strategies.StrategiesRoute
 import com.calovan.app.venue.model.ActionKind
 import com.calovan.app.venue.model.ActionState
 import com.calovan.app.venue.model.MarketKind
-import com.calovan.app.venue.model.MarketTrade
-import com.calovan.app.venue.model.OrderBookLevel
 import com.calovan.app.venue.model.OrderSide
 import com.calovan.app.venue.model.OrderType
 import kotlinx.coroutines.delay
@@ -1158,170 +1153,6 @@ fun TradeScreen(
         showRoomSheet = false
       },
     )
-  }
-}
-
-@Composable
-private fun CompactMicButton(
-  muted: Boolean,
-  onClick: () -> Unit,
-  modifier: Modifier = Modifier,
-) {
-  Box(
-    modifier =
-      modifier
-        .size(36.dp)
-        .clip(CircleShape)
-        .background(if (muted) FlareColors.Elevated else FlareColors.Positive)
-        .then(
-          if (muted) Modifier.border(1.dp, FlareColors.BorderDefault, CircleShape) else Modifier,
-        )
-        .clickable(onClick = onClick)
-        .semantics { contentDescription = if (muted) "Unmute microphone" else "Mute microphone" },
-    contentAlignment = Alignment.Center,
-  ) {
-    Icon(
-      if (muted) FlareIcons.MicOff else FlareIcons.Mic,
-      contentDescription = null,
-      modifier = Modifier.size(16.dp),
-      tint = if (muted) FlareColors.TextPrimary else Color.Black,
-    )
-  }
-}
-
-@Composable
-private fun MarketInformation(state: TradeUiState, showBook: Boolean, onToggleBook: () -> Unit) {
-  val quote = state.quote ?: return
-  val isSpot = quote.market.kind == MarketKind.SPOT
-  SectionLabel("Market stats")
-  if (isSpot) {
-    DetailRow("24h volume", formatCompact(quote.volume24h))
-    DetailRow("Base asset", quote.market.symbol)
-    DetailRow("Quote asset", quote.market.displayName.substringAfter('/', "USDC").trim())
-  } else {
-    DetailRow("24h volume", formatCompact(quote.volume24h))
-    DetailRow("Open interest", formatCompact(quote.openInterest))
-    DetailRow(
-      "Funding rate",
-      quote.fundingRateBps?.let {
-        "${formatQuantity(it / 100.0, 4)}%"
-      } ?: "—",
-    )
-    DetailRow("Maximum leverage", "${quote.market.maxLeverage}×")
-  }
-  TextButton(onToggleBook, Modifier.fillMaxWidth().padding(top = 12.dp)) {
-    Text(if (showBook) "Hide order book" else "Order book & recent trades")
-  }
-  if (showBook) {
-    Text(
-      if (state.marketDetails.stale || state.marketDetails.orderBook == null) {
-        "Order book unavailable"
-      } else {
-        "Live order book · best bid ${state.marketDetails.orderBook?.bestBid?.toDoubleOrNull()?.let(::formatPrice) ?: "—"} · best ask ${state.marketDetails.orderBook?.bestAsk?.toDoubleOrNull()?.let(::formatPrice) ?: "—"}"
-      },
-      color = FlareColors.TextSecondary,
-      style = MaterialTheme.typography.bodyMedium,
-    )
-    Row(
-      modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
-      horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-      OrderBookSide(
-        label = "Bids",
-        levels = state.marketDetails.orderBook?.bids.orEmpty().take(5),
-        modifier = Modifier.weight(1f),
-      )
-      OrderBookSide(
-        label = "Asks",
-        levels = state.marketDetails.orderBook?.asks.orEmpty().take(5),
-        modifier = Modifier.weight(1f),
-      )
-    }
-    Text(
-      "Recent trades",
-      modifier = Modifier.padding(top = 20.dp),
-      style = MaterialTheme.typography.labelMedium,
-    )
-    if (state.marketDetails.recentTrades.isEmpty()) {
-      Text(
-        "No recent trades",
-        modifier = Modifier.padding(top = 8.dp),
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        style = MaterialTheme.typography.labelSmall,
-      )
-    } else {
-      state.marketDetails.recentTrades.take(8).forEach { trade ->
-        RecentTradeRow(trade)
-      }
-    }
-  }
-}
-
-@Composable
-private fun RecentTradeRow(trade: MarketTrade) {
-  val isBuy = trade.isBuy
-  Row(
-    modifier = Modifier.fillMaxWidth().padding(top = 7.dp),
-    horizontalArrangement = Arrangement.SpaceBetween,
-  ) {
-    Text(
-      if (isBuy) "B · Buy" else "S · Sell",
-      modifier = Modifier.weight(1f),
-      color = if (isBuy) FlareColors.Positive else FlareColors.Negative,
-      style = MaterialTheme.typography.labelSmall,
-    )
-    Text(
-      formatPrice(trade.price),
-      modifier = Modifier.weight(1f),
-      style = MaterialTheme.typography.labelSmall,
-    )
-    Text(
-      formatQuantity(trade.size),
-      modifier = Modifier.weight(1f),
-      color = MaterialTheme.colorScheme.onSurfaceVariant,
-      style = MaterialTheme.typography.labelSmall,
-    )
-  }
-}
-
-@Composable
-private fun OrderBookSide(
-  label: String,
-  levels: List<OrderBookLevel>,
-  modifier: Modifier = Modifier,
-) {
-  Column(modifier) {
-    Text(label, style = MaterialTheme.typography.labelMedium)
-    Row(
-      Modifier.fillMaxWidth().padding(top = 8.dp),
-      horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
-      Text("Price", style = MaterialTheme.typography.labelSmall, color = FlareColors.TextSecondary)
-      Text("Size", style = MaterialTheme.typography.labelSmall, color = FlareColors.TextSecondary)
-    }
-    levels.forEach { level ->
-      Row(
-        modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-      ) {
-        Text(
-          level.price.toDoubleOrNull()?.let(::formatPrice) ?: "—",
-          style = MaterialTheme.typography.labelSmall,
-        )
-        Text(
-          level.size.toDoubleOrNull()?.let { formatQuantity(it) } ?: "—",
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-          style = MaterialTheme.typography.labelSmall,
-        )
-      }
-    }
-    if (levels.isEmpty()) {
-      Text(
-        "—",
-        modifier = Modifier.padding(top = 6.dp),
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-      )
-    }
   }
 }
 
