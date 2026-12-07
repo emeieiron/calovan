@@ -38,7 +38,6 @@ import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -63,14 +62,6 @@ import com.calovan.app.design.LocalTransactionExplorer
 import com.calovan.app.design.LocalVenue
 import com.calovan.app.design.TransactionExplorer
 import com.calovan.app.design.compactPortfolioBalance
-import com.calovan.app.design.pagePopEnter
-import com.calovan.app.design.pagePopExit
-import com.calovan.app.design.pagePredictivePopEnter
-import com.calovan.app.design.pagePredictivePopExit
-import com.calovan.app.design.pagePushEnter
-import com.calovan.app.design.pagePushExit
-import com.calovan.app.design.pageTabEnter
-import com.calovan.app.design.pageTabExit
 import com.calovan.app.di.FlareAppHost
 import com.calovan.app.di.VenueSetupStatus
 import com.calovan.app.di.VenueSummary
@@ -184,63 +175,17 @@ internal fun FlareShell(
     preferredVenueId: String? = null,
     roomId: String? = null,
   ) {
-    if (canonicalIdOrMarketId.isNullOrBlank()) {
-      navController.navigate(
-        TradeDestination(
-          marketAddress = canonicalIdOrMarketId,
-          roomId = roomId,
-          venueId = preferredVenueId ?: venueId,
-        ),
-      ) {
-        launchSingleTop = true
-      }
-      return
-    }
-    val catalog = host.unifiedMarketsRepository.catalog.value
-    val market =
-      catalog.marketByCanonicalId(canonicalIdOrMarketId)
-        ?: preferredVenueId?.let { catalog.marketForVenueListing(it, canonicalIdOrMarketId) }
-        ?: catalog.markets.firstOrNull { m ->
-          m.listings.any { it.marketId.equals(canonicalIdOrMarketId, ignoreCase = true) }
-        }
-    if (market == null) {
-      navController.navigate(
-        TradeDestination(
-          marketAddress = canonicalIdOrMarketId,
-          roomId = roomId,
-          venueId = preferredVenueId ?: unifiedSettingsState.defaultVenueId,
-        ),
-      ) {
-        launchSingleTop = true
-      }
-      return
-    }
-    val enabled = unifiedSettingsState.enabledVenueIds.ifEmpty { DEFAULT_ENABLED_VENUE_IDS }
-    val explicit = preferredVenueId?.let { market.listingFor(it) }
-    val target =
-      if (explicit != null) {
-        Triple(market.canonicalId, explicit.venueId.lowercase(), explicit.marketId)
-      } else {
-        val resolved =
-          TradeVenueResolver.resolveInitialTarget(
-            market = market,
-            defaultVenueId = unifiedSettingsState.defaultVenueId,
-            enabledVenueIds = enabled,
-            summaries = venueSummaries,
-            snapshots = venueSnapshots,
-          )
-        Triple(resolved.canonicalId, resolved.venueId, resolved.marketId)
-      }
-    navController.navigate(
-      TradeDestination(
-        marketAddress = target.third,
-        roomId = roomId,
-        canonicalId = target.first,
-        venueId = target.second,
-      ),
-    ) {
-      launchSingleTop = true
-    }
+    navigateToTradeTarget(
+      navController,
+      host,
+      venueId,
+      venueSummaries,
+      venueSnapshots,
+      unifiedSettingsState,
+      canonicalIdOrMarketId,
+      preferredVenueId,
+      roomId,
+    )
   }
   val incomingInvite by
     (pendingRoomInvite?.collectAsStateWithLifecycle() ?: remember { mutableStateOf(null) })
@@ -522,68 +467,12 @@ internal fun FlareShell(
           navController = navController,
           startDestination = tabRoute(firstTab),
           modifier = Modifier.fillMaxSize().clipToBounds(),
-          enterTransition = {
-            val fromTab = initialState.destination.tabOrder()
-            val toTab = targetState.destination.tabOrder()
-            when {
-              targetState.destination.isDetailPage() -> pagePushEnter()
-              fromTab != null && toTab != null && fromTab != toTab ->
-                pageTabEnter(forward = toTab > fromTab)
-              else -> EnterTransition.None
-            }
-          },
-          exitTransition = {
-            val fromTab = initialState.destination.tabOrder()
-            val toTab = targetState.destination.tabOrder()
-            when {
-              targetState.destination.hasRoute<AccountSetupDestination>() -> ExitTransition.None
-              targetState.destination.isDetailPage() -> pagePushExit()
-              fromTab != null && toTab != null && fromTab != toTab ->
-                pageTabExit(forward = toTab > fromTab)
-              else -> ExitTransition.None
-            }
-          },
-          popEnterTransition = {
-            val fromTab = initialState.destination.tabOrder()
-            val toTab = targetState.destination.tabOrder()
-            when {
-              initialState.destination.hasRoute<AccountSetupDestination>() -> EnterTransition.None
-              initialState.destination.isDetailPage() -> pagePopEnter()
-              fromTab != null && toTab != null && fromTab != toTab ->
-                pageTabEnter(forward = toTab > fromTab)
-              else -> EnterTransition.None
-            }
-          },
-          popExitTransition = {
-            val fromTab = initialState.destination.tabOrder()
-            val toTab = targetState.destination.tabOrder()
-            when {
-              initialState.destination.isDetailPage() -> pagePopExit()
-              fromTab != null && toTab != null && fromTab != toTab ->
-                pageTabExit(forward = toTab > fromTab)
-              else -> ExitTransition.None
-            }
-          },
-          predictivePopEnterTransition = { edge ->
-            val fromTab = initialState.destination.tabOrder()
-            val toTab = targetState.destination.tabOrder()
-            when {
-              initialState.destination.isDetailPage() -> pagePredictivePopEnter(edge)
-              fromTab != null && toTab != null && fromTab != toTab ->
-                pageTabEnter(forward = toTab > fromTab)
-              else -> EnterTransition.None
-            }
-          },
-          predictivePopExitTransition = { edge ->
-            val fromTab = initialState.destination.tabOrder()
-            val toTab = targetState.destination.tabOrder()
-            when {
-              initialState.destination.isDetailPage() -> pagePredictivePopExit(edge)
-              fromTab != null && toTab != null && fromTab != toTab ->
-                pageTabExit(forward = toTab > fromTab)
-              else -> ExitTransition.None
-            }
-          },
+          enterTransition = { shellEnterTransition() },
+          exitTransition = { shellExitTransition() },
+          popEnterTransition = { shellPopEnterTransition() },
+          popExitTransition = { shellPopExitTransition() },
+          predictivePopEnterTransition = { edge -> shellPredictivePopEnterTransition(edge) },
+          predictivePopExitTransition = { edge -> shellPredictivePopExitTransition(edge) },
           sizeTransform = { null },
         ) {
           composable<PortfolioDestination> {
@@ -982,19 +871,3 @@ internal fun FlareShell(
     }
   }
 }
-
-private fun NavDestination.tabOrder(): Int? =
-  when {
-    hasRoute<MarketsDestination>() -> 0
-    hasRoute<PortfolioDestination>() -> 1
-    else -> null
-  }
-
-private fun NavDestination.isDetailPage(): Boolean =
-  hasRoute<TradeDestination>() ||
-    hasRoute<PredictionDetailDestination>() ||
-    hasRoute<PositionDestination>() ||
-    hasRoute<OrdersDestination>() ||
-    hasRoute<AccountDestination>() ||
-    hasRoute<SettingsDestination>() ||
-    hasRoute<AccountSetupDestination>()

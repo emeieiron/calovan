@@ -25,10 +25,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -51,25 +49,17 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import com.calovan.app.core.FlareRuntimeConfig
-import com.calovan.app.data.AssetCatalogRepository
-import com.calovan.app.data.PriceAlertMonitor
 import com.calovan.app.data.assetKey
 import com.calovan.app.data.formatPrice
 import com.calovan.app.data.formatQuantity
 import com.calovan.app.data.formatSignedBalance
 import com.calovan.app.design.ActionNotice
 import com.calovan.app.design.ActionRow
-import com.calovan.app.design.AssetIcon
 import com.calovan.app.design.EmptyState
 import com.calovan.app.design.FlareButton
 import com.calovan.app.design.FlareColors
@@ -80,107 +70,15 @@ import com.calovan.app.design.LocalTransactionExplorer
 import com.calovan.app.design.LocalVenue
 import com.calovan.app.design.NoticeTone
 import com.calovan.app.design.TradeScreenSkeleton
-import com.calovan.app.design.TradeVenueHeaderChip
-import com.calovan.app.design.TradeVenuePickerSheet
 import com.calovan.app.design.rememberPlatformSharer
 import com.calovan.app.design.resolveMarketIdentity
 import com.calovan.app.di.VenueSetupStatus
-import com.calovan.app.feature.auto.AutoTradingRoute
-import com.calovan.app.feature.strategies.StrategiesRoute
 import com.calovan.app.venue.model.ActionKind
 import com.calovan.app.venue.model.ActionState
 import com.calovan.app.venue.model.MarketKind
 import com.calovan.app.venue.model.OrderSide
 import com.calovan.app.venue.model.OrderType
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
-import org.koin.compose.currentKoinScope
-import org.koin.compose.koinInject
-import org.koin.compose.viewmodel.koinViewModel
-
-@Composable
-fun TradeRoute(
-  marketAddress: String?,
-  modifier: Modifier = Modifier,
-  roomId: String? = null,
-  isGuestMode: Boolean = false,
-  onBack: () -> Unit = {},
-  onOpenSetup: () -> Unit = {},
-  onOpenActivity: (() -> Unit)? = null,
-  venueOptions: List<TradeVenueOption> = emptyList(),
-  activeVenueStatus: VenueSetupStatus = VenueSetupStatus.NOT_CONFIGURED,
-  onSwitchVenue: ((TradeVenueOption) -> Unit)? = null,
-  viewModel: TradeViewModel = koinViewModel(),
-) {
-  val state by viewModel.uiState.collectAsStateWithLifecycle()
-  var showStrategies by rememberSaveable { mutableStateOf(false) }
-  var showAuto by rememberSaveable { mutableStateOf(false) }
-  val assetCatalog: AssetCatalogRepository = koinInject()
-  val runtime: FlareRuntimeConfig = koinInject()
-  val koinScope = currentKoinScope()
-  val alertMonitor = remember(koinScope) { koinScope.getOrNull<PriceAlertMonitor>() }
-  val activeRoomController = remember(koinScope) { koinScope.getOrNull<ActiveRoomController>() }
-  val venue = LocalVenue.current
-  val assets by assetCatalog.assets.collectAsStateWithLifecycle()
-  val alertBanner = alertMonitor?.latestBanner?.collectAsStateWithLifecycle()?.value
-  val roomRecap = activeRoomController?.lastRoomRecap?.collectAsStateWithLifecycle()?.value
-  LaunchedEffect(marketAddress) { viewModel.onIntent(TradeIntent.SelectMarket(marketAddress)) }
-  LaunchedEffect(roomId) {
-    if (roomId != null) viewModel.onIntent(TradeIntent.JoinRoom(roomId))
-  }
-  val lifecycleOwner = LocalLifecycleOwner.current
-  LaunchedEffect(lifecycleOwner, viewModel) {
-    lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-      launch { viewModel.followLiveChart() }
-      launch { viewModel.followMarketDetails() }
-    }
-  }
-  TradeScreen(
-    state,
-    viewModel::onIntent,
-    assets,
-    modifier,
-    onBack,
-    onOpenSetup,
-    onOpenActivity,
-    onOpenStrategies = if (isGuestMode) null else ({ showStrategies = true }),
-    roomBaseUrl = runtime.roomBaseUrl,
-    currentVenueId = venue.id,
-    isGuestMode = isGuestMode,
-    activeAlertBanner = alertBanner,
-    onDismissAlertBanner = { alertMonitor?.dismissBanner() },
-    recentRoomRecap = roomRecap,
-    onDismissRoomRecap = { activeRoomController?.dismissLastRoomRecap() },
-    venueOptions = venueOptions,
-    activeVenueStatus = activeVenueStatus,
-    onSwitchVenue = onSwitchVenue,
-  )
-  val market = state.quote?.market
-  if (showStrategies && market != null) {
-    StrategiesRoute(
-      market.id,
-      market.symbol,
-      state.timeframe.durationMs,
-      state.tradingAccountAddress ?: state.tradingKeyAddress,
-      onDismiss = { showStrategies = false },
-      onOpenAuto = {
-        showStrategies = false
-        showAuto = true
-      },
-    )
-  }
-  if (showAuto && market != null)
-    AutoTradingRoute(
-      market,
-      state.timeframe.durationMs,
-      state.tradingAccountAddress ?: state.tradingKeyAddress,
-      onDismiss = { showAuto = false },
-      onOpenSetup = {
-        showAuto = false
-        onOpenSetup()
-      },
-    )
-}
 
 internal enum class TradeStage {
   MARKET,
@@ -214,7 +112,7 @@ fun TradeScreen(
   val quote = state.quote
   val currentVenue = LocalVenue.current
   val sharer = rememberPlatformSharer()
-  var showVenuePicker by rememberSaveable { mutableStateOf(false) }
+  val showVenuePickerState = rememberSaveable { mutableStateOf(false) }
   var showBook by rememberSaveable(quote?.market?.id) { mutableStateOf(false) }
   var trading by rememberSaveable(quote?.market?.id) { mutableStateOf(false) }
   var side by rememberSaveable(quote?.market?.id) { mutableStateOf(OrderSide.BUY) }
@@ -222,11 +120,16 @@ fun TradeScreen(
     rememberSaveable(quote?.market?.id) {
       mutableStateOf(state.takeProfitInput.isNotBlank() || state.stopLossInput.isNotBlank())
     }
-  var showTimeframes by rememberSaveable { mutableStateOf(false) }
-  var showRoomSheet by rememberSaveable { mutableStateOf(false) }
-  var showAlertsSheet by rememberSaveable { mutableStateOf(false) }
-  var alertPrefillPrice by remember { mutableStateOf<Double?>(null) }
-  var autoDismissOnJoin by remember { mutableStateOf(false) }
+  val showTimeframesState = rememberSaveable { mutableStateOf(false) }
+  var showTimeframes by showTimeframesState
+  val showRoomSheetState = rememberSaveable { mutableStateOf(false) }
+  var showRoomSheet by showRoomSheetState
+  val showAlertsSheetState = rememberSaveable { mutableStateOf(false) }
+  var showAlertsSheet by showAlertsSheetState
+  val alertPrefillPriceState = remember { mutableStateOf<Double?>(null) }
+  var alertPrefillPrice by alertPrefillPriceState
+  val autoDismissOnJoinState = remember { mutableStateOf(false) }
+  var autoDismissOnJoin by autoDismissOnJoinState
   LaunchedEffect(state.room?.roomId) {
     if (autoDismissOnJoin && state.room != null) {
       showRoomSheet = false
@@ -235,7 +138,7 @@ fun TradeScreen(
   }
   // Shared by the price chart and the indicators under it; a new market or timeframe starts over.
   val chartWindow = remember(quote?.market?.id, state.timeframe) { ChartWindow() }
-  var reviewing by
+  val reviewingState =
     rememberSaveable(
       quote?.market?.id,
       state.sizeInput,
@@ -250,6 +153,7 @@ fun TradeScreen(
     ) {
       mutableStateOf(false)
     }
+  var reviewing by reviewingState
   val stage =
     when {
       state.orderSent -> TradeStage.RESULT
@@ -317,160 +221,23 @@ fun TradeScreen(
   val identity = quote?.let { resolveMarketIdentity(it.market, assets[assetKey(it.market.symbol)]) }
   val kindLabel = if (quote?.market?.kind == MarketKind.SPOT) "Spot" else "Perp"
   Column(modifier.fillMaxSize().background(FlareColors.Canvas).imePadding()) {
-    // Static asset identity right of the chevron with the venue switcher left of the room icon,
-    // keeping one unbroken surface as the chart collapses/expands for order placement.
-    Row(
-      Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = 8.dp, end = 12.dp),
-      verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-      IconButton(
-        onClick = back,
-        Modifier.semantics { contentDescription = "Back" },
-        enabled = !state.orderBusy,
-      ) {
-        Icon(
-          FlareIcons.ArrowBack,
-          null,
-          tint = if (!state.orderBusy) FlareColors.TextPrimary else FlareColors.TextDisabled,
-        )
-      }
-
-      if (stage == TradeStage.REVIEW) {
-        Text(
-          if (state.orderBusy) "Submitting order" else "Review order",
-          Modifier.weight(1f),
-          style = MaterialTheme.typography.titleMedium,
-          color = FlareColors.TextPrimary,
-          maxLines = 1,
-          overflow = TextOverflow.Ellipsis,
-        )
-      } else if (identity != null) {
-        Row(
-          Modifier.weight(1f),
-          verticalAlignment = Alignment.CenterVertically,
-          horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-          AssetIcon(identity, 32.dp)
-          Column(Modifier.weight(1f)) {
-            Text(
-              identity.name,
-              style = MaterialTheme.typography.titleMedium,
-              color = FlareColors.TextPrimary,
-              maxLines = 1,
-              overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-              "${identity.symbol} · $kindLabel",
-              style = MaterialTheme.typography.labelSmall,
-              color = FlareColors.TextSecondary,
-              maxLines = 1,
-            )
-          }
-        }
-      } else {
-        Text(
-          "Market",
-          Modifier.weight(1f),
-          style = MaterialTheme.typography.titleMedium,
-          color = FlareColors.TextPrimary,
-          maxLines = 1,
-        )
-      }
-
-      val activeRoom = state.room
-      val activeElsewhere = state.activeRoomElsewhere
-      if (stage == TradeStage.REVIEW && !state.orderBusy) {
-        Row(
-          verticalAlignment = Alignment.CenterVertically,
-          horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-          if (activeRoom != null) {
-            CompactMicButton(
-              muted = activeRoom.micMuted,
-              onClick = { onIntent(TradeIntent.ToggleRoomMic) },
-            )
-          }
-          TextButton({
-            clearFocus()
-            reviewing = false
-          }) {
-            Text("Edit")
-          }
-        }
-      } else if (stage != TradeStage.REVIEW) {
-        Row(
-          verticalAlignment = Alignment.CenterVertically,
-          horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-          if (quote != null && (venueOptions.isNotEmpty() || onSwitchVenue != null)) {
-            TradeVenueHeaderChip(
-              venueName = currentVenue.displayName,
-              status = activeVenueStatus,
-              canSwitch = venueOptions.size > 1 && onSwitchVenue != null,
-              onClick = { showVenuePicker = true },
-            )
-          }
-
-          when {
-            stage == TradeStage.MARKET && activeRoom != null -> {
-              val participants =
-                activeRoom.participants.ifEmpty {
-                  listOf(
-                    RoomParticipant(activeRoom.participantId, activeRoom.participantId.hashCode()),
-                  )
-                }
-              Row(
-                Modifier.heightIn(min = 44.dp)
-                  .clip(CircleShape)
-                  .clickable { showRoomSheet = true }
-                  .padding(horizontal = 6.dp, vertical = 8.dp)
-                  .semantics { contentDescription = "Manage live room" },
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-              ) {
-                RoomLiveDot(activeRoom.connected)
-                RoomAvatarStack(participants, activeSpeakerId = activeRoom.activeSpeakerId)
-              }
-            }
-            stage == TradeStage.MARKET && activeElsewhere != null -> {
-              Row(
-                Modifier.heightIn(min = 40.dp)
-                  .clip(CircleShape)
-                  .clickable { showRoomSheet = true }
-                  .padding(horizontal = 8.dp, vertical = 6.dp)
-                  .semantics { contentDescription = "Manage live room" },
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-              ) {
-                RoomLiveDot(activeElsewhere.connected)
-                Text(
-                  activeElsewhere.marketSymbol ?: "Live room",
-                  style = MaterialTheme.typography.labelSmall,
-                  color = FlareColors.TextPrimary,
-                  maxLines = 1,
-                )
-              }
-            }
-            stage != TradeStage.MARKET && activeRoom != null -> {
-              CompactMicButton(
-                muted = activeRoom.micMuted,
-                onClick = { onIntent(TradeIntent.ToggleRoomMic) },
-              )
-            }
-            else -> {
-              IconButton(
-                onClick = { showRoomSheet = true },
-                modifier =
-                  Modifier.size(44.dp).semantics { contentDescription = "Start or join live room" },
-              ) {
-                Icon(FlareIcons.Room, null, tint = FlareColors.TextPrimary)
-              }
-            }
-          }
-        }
-      }
-    }
+    TradeScreenHeader(
+      state = state,
+      stage = stage,
+      quote = quote,
+      identity = identity,
+      kindLabel = kindLabel,
+      currentVenue = currentVenue,
+      venueOptions = venueOptions,
+      activeVenueStatus = activeVenueStatus,
+      onSwitchVenue = onSwitchVenue,
+      onIntent = onIntent,
+      back = back,
+      clearFocus = clearFocus,
+      reviewingState = reviewingState,
+      showVenuePickerState = showVenuePickerState,
+      showRoomSheetState = showRoomSheetState,
+    )
     if (quote == null) {
       if (state.error != null) EmptyState("Market data unavailable", "")
       else
@@ -1047,113 +814,21 @@ fun TradeScreen(
       },
     )
   }
-  if (showVenuePicker && venueOptions.isNotEmpty() && onSwitchVenue != null) {
-    TradeVenuePickerSheet(
-      symbol = quote?.market?.symbol ?: "Market",
-      options = venueOptions,
-      onSelect = { option ->
-        showVenuePicker = false
-        onSwitchVenue(option)
-      },
-      onDismiss = { showVenuePicker = false },
-    )
-  }
-  if (showTimeframes) {
-    ChartTimeframeSheet(
-      state.timeframe,
-      onSelect = {
-        onIntent(TradeIntent.SelectTimeframe(it))
-        showTimeframes = false
-      },
-      onDismiss = { showTimeframes = false },
-    )
-  }
-  if (showAlertsSheet && quote != null) {
-    PriceAlertsSheet(
-      currentMarketId = quote.market.id,
-      symbol = quote.market.symbol,
-      markPrice = quote.markPrice,
-      priceDecimals = quote.market.priceDecimals,
-      initialPrice = alertPrefillPrice,
-      inLiveRoom = state.room != null,
-      alerts = state.marketAlerts,
-      activeAlerts = state.activeAlerts,
-      maxActiveAlerts = state.maxActiveAlerts,
-      alertBusy = state.alertBusy,
-      alertError = state.alertError,
-      alertCreatedSeq = state.alertCreatedSeq,
-      onClearError = { onIntent(TradeIntent.ClearAlertError) },
-      onCreateAlert = { targetPrice, notifyRoom ->
-        onIntent(TradeIntent.CreatePriceAlert(targetPrice, notifyRoom))
-      },
-      onDeleteAlert = { alertId -> onIntent(TradeIntent.DeletePriceAlert(alertId)) },
-      onDismiss = {
-        onIntent(TradeIntent.ClearAlertError)
-        showAlertsSheet = false
-        alertPrefillPrice = null
-      },
-    )
-  }
-  if (showRoomSheet) {
-    TradeRoomSheet(
-      room = state.room,
-      activeRoomElsewhere = state.activeRoomElsewhere,
-      marketSymbol = quote?.market?.symbol ?: "market",
-      isSpot = quote?.market?.kind == MarketKind.SPOT,
-      roomBaseUrl = roomBaseUrl,
-      currentVenueId = currentVenueId,
-      roomBusy = state.roomBusy,
-      roomError = state.roomError,
-      onStartRoom = {
-        autoDismissOnJoin = false
-        onIntent(TradeIntent.StartRoom)
-      },
-      onJoinRoom = { codeOrLink ->
-        autoDismissOnJoin = true
-        onIntent(TradeIntent.JoinRoom(codeOrLink))
-      },
-      onLeaveRoom = {
-        autoDismissOnJoin = false
-        showRoomSheet = false
-        onIntent(TradeIntent.LeaveRoom)
-      },
-      onEndRoomForEveryone = {
-        autoDismissOnJoin = false
-        showRoomSheet = false
-        onIntent(TradeIntent.EndRoomForEveryone)
-      },
-      onReturnToActiveRoom = {
-        showRoomSheet = false
-        state.activeRoomElsewhere?.marketId?.let { targetMarket ->
-          onIntent(TradeIntent.SelectMarket(targetMarket))
-        }
-      },
-      onMoveRoomHere = {
-        showRoomSheet = false
-        onIntent(TradeIntent.SwitchRoomToCurrentMarket)
-      },
-      onSetPresenter = { onIntent(TradeIntent.SetRoomPresenter(it)) },
-      onFollowPresenter = {
-        showRoomSheet = false
-        onIntent(TradeIntent.FollowRoomPresenter)
-      },
-      onSetHostOnlyDraw = { onIntent(TradeIntent.SetRoomHostOnlyDraw(it)) },
-      onSetRoomLocked = { onIntent(TradeIntent.SetRoomLocked(it)) },
-      onClearDrawings = { onIntent(TradeIntent.ClearRoomDrawings) },
-      onMuteParticipant = { onIntent(TradeIntent.MuteRoomParticipant(it)) },
-      onKickParticipant = { onIntent(TradeIntent.KickRoomParticipant(it)) },
-      onUpdateDisplayName = { onIntent(TradeIntent.UpdateRoomDisplayName(it)) },
-      onSetSharePosition = { onIntent(TradeIntent.SetRoomSharePosition(it)) },
-      onSetHidePositionSize = { onIntent(TradeIntent.SetRoomHidePositionSize(it)) },
-      onSelectAudioDevice = { onIntent(TradeIntent.SelectRoomAudioDevice(it)) },
-      onClearError = { onIntent(TradeIntent.ClearRoomError) },
-      onDismiss = {
-        autoDismissOnJoin = false
-        onIntent(TradeIntent.ClearRoomError)
-        showRoomSheet = false
-      },
-    )
-  }
+  TradeScreenSheets(
+    state = state,
+    quote = quote,
+    onIntent = onIntent,
+    venueOptions = venueOptions,
+    onSwitchVenue = onSwitchVenue,
+    roomBaseUrl = roomBaseUrl,
+    currentVenueId = currentVenueId,
+    showVenuePickerState = showVenuePickerState,
+    showTimeframesState = showTimeframesState,
+    showAlertsSheetState = showAlertsSheetState,
+    alertPrefillPriceState = alertPrefillPriceState,
+    showRoomSheetState = showRoomSheetState,
+    autoDismissOnJoinState = autoDismissOnJoinState,
+  )
 }
 
 /** How long an edited order rests before its fee is reviewed in the background. */
