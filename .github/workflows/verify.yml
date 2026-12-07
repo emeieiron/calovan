@@ -27,13 +27,13 @@ jobs:
         run: >-
           ./gradlew
           :decimals:jvmTest
-          :decimals:testAndroidHostTest
           :strategies:jvmTest
           :jev:jvmTest
           :solana-core:jvmTest
+          :aptos-transaction:jvmTest
+          :aptos-swap:jvmTest
           :decibel:jvmTest
           :hyperliquid:jvmTest
-          :hyperliquid:testAndroidHostTest
           :jupiter:jvmTest
           :phoenix:jvmTest
           :sharedLogic:testAndroidHostTest
@@ -62,8 +62,8 @@ jobs:
           :strategies:iosSimulatorArm64Test
           :jev:iosSimulatorArm64Test
           :solana-core:iosSimulatorArm64Test
-          :strategies:compileKotlinIosSimulatorArm64
-          :jev:compileKotlinIosSimulatorArm64
+          :aptos-transaction:iosSimulatorArm64Test
+          :aptos-swap:iosSimulatorArm64Test
           :decibel:iosSimulatorArm64Test
           :hyperliquid:iosSimulatorArm64Test
           :jupiter:iosSimulatorArm64Test

@@ -34,15 +34,12 @@ kotlin {
       implementation(libs.koin.core)
       implementation(libs.ktor.client.core)
       // The market cache lives in the app's database.
-      implementation(libs.androidx.room3.runtime)
       implementation(libs.kotlinx.serialization.json)
     }
     commonTest.dependencies {
       implementation(libs.kotlin.test)
       implementation(libs.kotlinx.coroutines.test)
       implementation(libs.ktor.client.mock)
-      implementation(libs.ktor.client.content.negotiation)
-      implementation(libs.ktor.serialization.kotlinx.json)
       implementation(libs.ktor.client.websockets)
       implementation(libs.androidx.datastore.preferences)
     }

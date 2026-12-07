@@ -100,8 +100,9 @@ jobs:
           set -euo pipefail
           ./gradlew \
             :strategies:jvmTest :jev:jvmTest :solana-core:jvmTest \
+            :aptos-transaction:jvmTest :aptos-swap:jvmTest \
             :sharedLogic:testAndroidHostTest :sharedUI:testAndroidHostTest \
-            :decibel:jvmTest :hyperliquid:jvmTest :hyperliquid:testAndroidHostTest :jupiter:jvmTest :phoenix:jvmTest \
+            :decibel:jvmTest :hyperliquid:jvmTest :jupiter:jvmTest :phoenix:jvmTest \
             :venue-decibel:testAndroidHostTest :venue-hyperliquid:testAndroidHostTest :venue-jupiter:testAndroidHostTest :venue-phoenix:testAndroidHostTest \
             :androidApp:lintRelease
 

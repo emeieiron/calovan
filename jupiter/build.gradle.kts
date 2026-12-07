@@ -29,10 +29,8 @@ kotlin {
 
   sourceSets {
     commonMain.dependencies {
-      implementation(project(":decimals"))
       api(project(":solana-core"))
       api(libs.kotlinx.coroutines.core)
-      implementation(libs.kotlinx.datetime)
       implementation(libs.kotlinx.serialization.json)
       implementation(libs.ktor.client.content.negotiation)
       implementation(libs.ktor.client.core)

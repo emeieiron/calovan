@@ -100,11 +100,9 @@ dependencies {
   implementation(project(":venue-phoenix"))
 
   implementation(libs.androidx.activity.compose)
-  implementation(libs.androidx.core.ktx)
   implementation(libs.androidx.core.splashscreen)
   implementation(libs.androidx.datastore.preferences)
   implementation(libs.androidx.fragment)
-  implementation(libs.androidx.room3.runtime)
   implementation(libs.coil.compose)
   implementation(libs.kotlinx.coroutines.core)
   // Keep kotlinx-datetime on the 0.6.x binary-compat artifact required by Cloudflare RealtimeKit
@@ -122,8 +120,6 @@ dependencies {
 
   implementation(libs.compose.uiToolingPreview)
   debugImplementation(libs.compose.uiTooling)
-  debugImplementation(libs.compose.material3)
-  debugImplementation(libs.compose.foundation)
 
   androidTestImplementation(libs.androidx.testExt.junit)
   androidTestImplementation(libs.androidx.espresso.core)

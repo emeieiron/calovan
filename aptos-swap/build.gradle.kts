@@ -32,11 +32,8 @@ kotlin {
       implementation(project(":decimals"))
       api(libs.kaptos)
       api(libs.kotlinx.coroutines.core)
-      implementation(libs.kotlinx.datetime)
       implementation(libs.kotlinx.serialization.json)
-      implementation(libs.ktor.client.content.negotiation)
       implementation(libs.ktor.client.core)
-      implementation(libs.ktor.serialization.kotlinx.json)
     }
     commonTest.dependencies {
       implementation(libs.kotlin.test)

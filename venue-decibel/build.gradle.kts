@@ -37,7 +37,6 @@ kotlin {
       implementation(libs.koin.core)
       implementation(libs.ktor.client.core)
       // The trading repository journals actions in the app's database.
-      implementation(libs.androidx.room3.runtime)
       implementation(libs.kotlinx.serialization.json)
     }
     commonTest.dependencies {

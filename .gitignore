@@ -22,3 +22,4 @@ DESIGN.md
 .claude/
 .delta/
 /content/
+.swiftpm-locks/
