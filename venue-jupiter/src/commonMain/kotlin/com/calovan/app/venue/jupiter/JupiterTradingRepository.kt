@@ -29,8 +29,6 @@ import com.calovan.app.jupiter.model.TriggerOrderCreateRequest
 import com.calovan.app.jupiter.model.TriggerOrderParams
 import com.calovan.app.security.VaultPrompt
 import com.calovan.app.solana.SolanaAddress
-import com.calovan.app.solana.SolanaProgramIds
-import com.calovan.app.solana.SolanaTransactionCodec
 import com.calovan.app.solana.userFacingSolanaError
 import com.calovan.app.store.AppPreferences
 import com.calovan.app.store.PendingTransactionEntity
@@ -115,20 +113,7 @@ internal class JupiterTradingRepository(
           is TradeAction.CancelOrders -> cancelMany(action.account, action.orders, prompt)
           is TradeAction.SetPositionTpSl -> setPositionTpSl(action, prompt)
           is TradeAction.ConfigureMarket -> configureMarket(action, prompt)
-          is TradeAction.Withdraw ->
-            unavailable("Enter a Solana recipient with Send USDC to transfer funds off-wallet.")
-          is TradeAction.Transfer ->
-            sendUsdc(action.account, action.destination, action.amount, prompt)
-          is TradeAction.Deposit -> unavailable("Send SOL or USDC directly to your Solana address.")
-          is TradeAction.MovePerpSpot,
-          is TradeAction.VaultDeposit,
-          is TradeAction.VaultWithdraw,
-          is TradeAction.CancelTwapOrder,
-          is TradeAction.EnableTrading,
-          is TradeAction.RevokeTrading,
-          is TradeAction.ApproveBuilderFee,
-          is TradeAction.RevokeBuilderFee,
-          TradeAction.CreateTradingAccount -> unavailable("This action is not used on Jupiter.")
+          is TradeAction.MovePerpSpot -> unavailable("This action is not used on Jupiter.")
         }
       } catch (cancelled: CancellationException) {
         throw cancelled
@@ -189,8 +174,6 @@ internal class JupiterTradingRepository(
       else -> ActionState.Pending(reference)
     }
   }
-
-  override suspend fun tradingKeyFeeBalance(): ULong = ownerFeeBalance()
 
   override suspend fun ownerFeeBalance(): ULong {
     val owner = accounts.snapshot.value.account?.takeIf { it.isNotBlank() } ?: return 0uL
@@ -767,44 +750,6 @@ internal class JupiterTradingRepository(
       if (result is ActionState.Committed) lastSig = result.reference
     }
     return ActionState.Committed(lastSig)
-  }
-
-  private suspend fun sendUsdc(
-    account: String,
-    destination: String?,
-    amount: String,
-    prompt: VaultPrompt,
-  ): ActionState {
-    val owner = SolanaAddress.parse(account)
-    val dest =
-      destination?.trim()?.let { runCatching { SolanaAddress.parse(it) }.getOrNull() }
-        ?: return unavailable("Enter a valid Solana destination address")
-    val parsedAmount =
-      amount.toDoubleOrNull()?.takeIf { it.isFinite() && it > 0.0 }
-        ?: return unavailable("Enter a valid USDC amount")
-    val rawAmount = (parsedAmount * 10.0.pow(USDC_DECIMALS)).roundToLong()
-    val blockhash = client.rpc.getLatestBlockhash().blockhash
-    val executed =
-      executor.signAndSendLocalTransaction(
-        prompt = prompt,
-        buildSignedBase64 = { signer ->
-          val tx =
-            SolanaTransactionCodec.buildAndSignSplTransfer(
-              signer = signer,
-              destinationOwner = dest,
-              mint = SolanaAddress.parse(SolanaProgramIds.USDC_MINT),
-              amountRaw = rawAmount,
-              decimals = USDC_DECIMALS,
-              recentBlockhash = blockhash,
-            )
-          SolanaTransactionCodec.encodeBase64(tx)
-        },
-        allowedProgramIds = SolanaProgramIds.CORE_PROGRAMS,
-        expectedSigner = owner,
-      )
-    recordJournal(executed.signature, "TRANSFER_USDC", "confirmed")
-    accounts.refresh()
-    return ActionState.Committed(executed.signature, executed.confirmationNote)
   }
 
   private suspend fun recordJournal(hash: String, operation: String, state: String) {

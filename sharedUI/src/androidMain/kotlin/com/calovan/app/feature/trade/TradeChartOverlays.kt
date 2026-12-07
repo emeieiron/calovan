@@ -55,7 +55,6 @@ internal fun Modifier.tradePositionChartGestures(
   candles: List<Candle>,
   window: ChartWindow,
   chartBusy: Boolean,
-  activeDrag: ChartEditableLine?,
   onStartDrag: (ChartEditableLine, Double) -> Unit,
   onUpdateDrag: (Double, ChartSnapResult) -> Unit,
   onFinishDrag: (ChartEditableLine, Double) -> Unit,
@@ -71,7 +70,6 @@ internal fun Modifier.tradePositionChartGestures(
   val latestCandles by rememberUpdatedState(candles)
   val latestBusy by rememberUpdatedState(chartBusy)
   val latestMetrics by rememberUpdatedState(window.plotMetrics)
-  val latestActiveDrag by rememberUpdatedState(activeDrag)
   val latestOnStart by rememberUpdatedState(onStartDrag)
   val latestOnUpdate by rememberUpdatedState(onUpdateDrag)
   val latestOnFinish by rememberUpdatedState(onFinishDrag)

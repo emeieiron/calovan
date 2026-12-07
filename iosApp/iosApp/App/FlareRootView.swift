@@ -11,8 +11,6 @@ struct FlareRootView: View {
       FlareColors.canvas.ignoresSafeArea()
 
       switch store.shellState.stage {
-      case .onboarding:
-        onboardingOrGuestView
       case .ready:
         mainShellView
       case .loading, .locked:
@@ -27,7 +25,6 @@ struct FlareRootView: View {
       } else if store.showFirstInstallIntro == false || store.shellState.stage == .locked {
         LaunchCurtainView(
           stage: store.shellState.stage,
-          finishedSetup: store.shellState.finishedSetup,
           locked: store.shellState.unlockError != nil,
           skipInitialCurtain: store.introPlayedThisSession,
           onUnlock: store.retryUnlock
@@ -48,41 +45,6 @@ struct FlareRootView: View {
       case .background: store.setForeground(false)
       default: break
       }
-    }
-  }
-
-  @ViewBuilder
-  private var onboardingOrGuestView: some View {
-    if let invite = store.guestRoomInvite {
-      let guestVenue = store.guestVenueId ?? store.defaultVenueId
-      TradeView(
-        sessionHost: store.sessionHost,
-        initialVenueId: guestVenue,
-        canonicalId: nil,
-        marketAddress: store.guestMarketAddress,
-        roomId: invite.roomId,
-        isGuestMode: true,
-        onBack: {
-          store.runtimeFor(venueId: guestVenue).activeRoomController.leaveRoom()
-          store.guestRoomInvite = nil
-        },
-        onOpenSetup: { _ in
-          store.runtimeFor(venueId: guestVenue).activeRoomController.leaveRoom()
-          store.guestRoomInvite = nil
-        },
-        onOpenActivity: nil,
-        onFinishSetup: { venueId, need in store.finishSetup(venueId: venueId, need) }
-      )
-    } else {
-      OnboardingRouteView(
-        runtime: store.runtime,
-        initialMode: store.shellState.resumedSetupProfileId != nil
-          ? OnboardingContractKt.RESUME : nil,
-        profileId: store.shellState.resumedSetupProfileId,
-        onExplore: { store.allowBrowsing() },
-        onCompleted: {},
-        onBack: nil
-      )
     }
   }
 

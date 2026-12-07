@@ -17,14 +17,10 @@ import com.calovan.app.data.WalletRepository
 import com.calovan.app.data.gatedBy
 import com.calovan.app.design.actionFailure
 import com.calovan.app.design.shortAddress
-import com.calovan.app.security.VaultPrompt
 import com.calovan.app.security.isAuthorizationCancelled
 import com.calovan.app.store.AppPreferences
-import com.calovan.app.store.SessionRecapDao
 import com.calovan.app.venue.VenueDescriptor
 import com.calovan.app.venue.model.MarketKind
-import com.calovan.app.venue.model.PortfolioChartRange
-import com.calovan.app.venue.model.PortfolioMetric
 import kotlin.math.pow
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
@@ -55,7 +51,6 @@ class PortfolioViewModel(
   setupGate: AccountSetupGate? = null,
   swaps: SwapRepository? = null,
   private val predictionsRepository: PredictionsRepository? = null,
-  sessionRecapDao: SessionRecapDao? = null,
 ) : ViewModel() {
   private val capabilities = venue.capabilities
   private val feePolicy = venue.feePolicy
@@ -74,9 +69,7 @@ class PortfolioViewModel(
         predictionsAvailable = predictionsEnabled,
       ),
     )
-  private var chartJob: Job? = null
   private var rewardsJob: Job? = null
-  private var chartKey: Pair<PortfolioChartRange, PortfolioMetric>? = null
   private var actionAttempt = 0L
 
   private val positions =
@@ -92,7 +85,6 @@ class PortfolioViewModel(
       local = local,
       uiStateProvider = { uiState },
       launchAction = ::launchAction,
-      sessionRecapDao = sessionRecapDao,
     )
 
   private val funding =
@@ -114,12 +106,9 @@ class PortfolioViewModel(
 
   private val vaults =
     PortfolioVaultsController(
-      accounts = accounts,
       vaultsRepository = vaultsRepository,
-      vaultPolicy = venue.vaults,
       scope = viewModelScope,
       local = local,
-      launchAction = ::launchAction,
     )
 
   init {
@@ -157,7 +146,6 @@ class PortfolioViewModel(
         .distinctUntilChanged()
         .collect { subaccount ->
           funding.fetchSpotBalances(subaccount)
-          if (local.value.historyVisible) fetchPortfolioChart()
           fetchRewards()
           vaults.onSubaccountChanged()
           if (predictionsEnabled) {
@@ -353,39 +341,6 @@ class PortfolioViewModel(
 
   fun onIntent(intent: PortfolioIntent) {
     when (intent) {
-      is PortfolioIntent.SetHistoryVisible -> {
-        local.update { it.copy(historyVisible = intent.visible) }
-        if (intent.visible && chartJob?.isActive != true) fetchPortfolioChart()
-        if (!intent.visible) {
-          chartJob?.cancel()
-          local.update { it.copy(chartLoading = false) }
-        }
-      }
-      is PortfolioIntent.SelectChartRange -> {
-        local.update { it.copy(chartRange = intent.range) }
-        fetchPortfolioChart()
-      }
-      is PortfolioIntent.SelectChartMetric -> {
-        local.update { it.copy(chartMetric = intent.metric) }
-        fetchPortfolioChart()
-      }
-      PortfolioIntent.Refresh ->
-        viewModelScope.launch {
-          runSuspendCatching {
-            accounts.refresh()
-            markets.refresh()
-            accounts.snapshot.value.account?.let { funding.fetchSpotBalances(it) }
-            uiState.value.profile.ownerAddress?.let { funding.fetchPrimaryUsdcBalance(it) }
-            fetchPortfolioChart()
-            fetchRewards()
-            vaults.refreshVaults()
-            if (predictionsEnabled) {
-              predictionsRepository?.refreshPositions()
-            }
-          }
-        }
-      is PortfolioIntent.ChangeWithdrawalDestination ->
-        funding.changeWithdrawalDestination(intent.value)
       is PortfolioIntent.OpenFunding -> funding.openFunding(intent.mode)
       is PortfolioIntent.SelectFundingMode -> funding.selectFundingMode(intent.mode)
       is PortfolioIntent.ChangeFundingAmount ->
@@ -398,8 +353,6 @@ class PortfolioViewModel(
       PortfolioIntent.ConfirmSwap -> funding.confirmSwap()
       PortfolioIntent.ConfirmSwapSelfPay -> funding.confirmSwap(selfPay = true)
       PortfolioIntent.BackFromSwap -> funding.backFromSwap()
-      PortfolioIntent.RefreshFundingWallet -> funding.refreshFundingWallet()
-      PortfolioIntent.ReconcileSwap -> funding.reconcileSwap()
       is PortfolioIntent.ManagePosition -> positions.managePosition(intent.market)
       PortfolioIntent.DismissPositionManagement -> positions.dismissPositionManagement()
       is PortfolioIntent.PrepareClose -> positions.prepareCloseRequest(intent.market)
@@ -409,57 +362,6 @@ class PortfolioViewModel(
       is PortfolioIntent.ChangeTakeProfit -> positions.changeTakeProfit(intent.value)
       is PortfolioIntent.ChangeStopLoss -> positions.changeStopLoss(intent.value)
       PortfolioIntent.SubmitTpSl -> positions.setTpSl()
-      is PortfolioIntent.OpenVaultAction -> vaults.openVaultAction(intent.vault, intent.mode)
-      is PortfolioIntent.ChangeVaultAmount -> vaults.changeVaultAmount(intent.value)
-      PortfolioIntent.SubmitVaultAction -> vaults.submitVaultAction()
-      PortfolioIntent.DismissVaultAction -> vaults.dismissVaultAction()
-      PortfolioIntent.RefreshVaults -> vaults.refreshVaults()
-      is PortfolioIntent.InspectVaultCollateral ->
-        vaults.inspectVaultCollateral(intent.vaultAddress)
-      is PortfolioIntent.ClosePrediction -> closePrediction(intent.positionId)
-      is PortfolioIntent.ClaimPrediction -> claimPrediction(intent.positionId)
-    }
-  }
-
-  private fun closePrediction(positionId: String) {
-    val repo = predictionsRepository ?: return
-    launchAction("Prediction position wasn't sold.") {
-      local.update {
-        it.copy(
-          closingPredictionIds = it.closingPredictionIds + positionId,
-          predictionNotice = null,
-        )
-      }
-      try {
-        repo.closePosition(
-          positionId = positionId,
-          prompt = VaultPrompt("Sell prediction", "Confirm to sell prediction position"),
-        )
-        repo.refreshPositions()
-      } finally {
-        local.update { it.copy(closingPredictionIds = it.closingPredictionIds - positionId) }
-      }
-    }
-  }
-
-  private fun claimPrediction(positionId: String) {
-    val repo = predictionsRepository ?: return
-    launchAction("Payout wasn't claimed.") {
-      local.update {
-        it.copy(
-          claimingPredictionIds = it.claimingPredictionIds + positionId,
-          predictionNotice = null,
-        )
-      }
-      try {
-        repo.claimPosition(
-          positionId = positionId,
-          prompt = VaultPrompt("Claim payout", "Confirm to claim prediction payout"),
-        )
-        repo.refreshPositions()
-      } finally {
-        local.update { it.copy(claimingPredictionIds = it.claimingPredictionIds - positionId) }
-      }
     }
   }
 
@@ -480,19 +382,13 @@ class PortfolioViewModel(
             snapshot.error != null ||
             local.value.vaultsError != null ||
             local.value.rewardsError ||
-            local.value.holdingsError != null ||
-            (local.value.historyVisible && local.value.chartError != null)
+            local.value.holdingsError != null
         if (
           snapshot.account != null &&
             (snapshot.stale || snapshot.error != null) &&
             !snapshot.loading
         ) {
           runSuspendCatching { accounts.restoreTrading() }
-        }
-        if (
-          local.value.historyVisible && local.value.chartError != null && chartJob?.isActive != true
-        ) {
-          fetchPortfolioChart()
         }
         vaults.refreshIfErrored()
         if (local.value.rewardsError && rewardsJob?.isActive != true) fetchRewards()
@@ -503,43 +399,6 @@ class PortfolioViewModel(
       }
     } finally {
       funding.onVisibilityChanged(false)
-    }
-  }
-
-  private fun fetchPortfolioChart() {
-    chartJob?.cancel()
-    val range = local.value.chartRange
-    val metric = local.value.chartMetric
-    val sameSelection = chartKey == (range to metric)
-    chartKey = range to metric
-    chartJob = viewModelScope.launch {
-      local.update {
-        it.copy(
-          chartLoading = true,
-          chartPoints = if (sameSelection) it.chartPoints else emptyList(),
-          chartLoaded = sameSelection && it.chartLoaded,
-          chartError = if (sameSelection) it.chartError else null,
-        )
-      }
-      runSuspendCatching { accounts.portfolioChart(range, metric) }
-        .onSuccess { points ->
-          local.update {
-            it.copy(
-              chartPoints = points,
-              chartLoading = false,
-              chartLoaded = true,
-              chartError = null,
-            )
-          }
-        }
-        .onFailure {
-          local.update {
-            it.copy(
-              chartLoading = false,
-              chartError = "History is temporarily unavailable. Reconnecting automatically.",
-            )
-          }
-        }
     }
   }
 
@@ -584,6 +443,4 @@ class PortfolioViewModel(
       }
     }
   }
-
-  fun refreshVaults() = vaults.refreshVaults()
 }

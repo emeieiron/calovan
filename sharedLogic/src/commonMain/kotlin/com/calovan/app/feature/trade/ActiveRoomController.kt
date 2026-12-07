@@ -6,8 +6,6 @@ import com.calovan.app.data.MarketQuote
 import com.calovan.app.data.MarketsRepository
 import com.calovan.app.data.WalletRepository
 import com.calovan.app.store.AppPreferences
-import com.calovan.app.store.SessionRecapDao
-import com.calovan.app.store.SessionRecapEntity
 import com.calovan.app.venue.VenueDescriptor
 import com.calovan.app.venue.model.ChartTimeframe
 import com.calovan.app.venue.model.MarketKind
@@ -100,15 +98,14 @@ class ActiveRoomController(
   private val wallets: WalletRepository,
   private val preferences: AppPreferences,
   private val venue: VenueDescriptor,
-  private val recaps: SessionRecapDao? = null,
 ) {
   private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
   private val mutableRoom = MutableStateFlow<TradeRoomState?>(null)
   val room: StateFlow<TradeRoomState?> = mutableRoom.asStateFlow()
 
-  private val mutableLastRoomRecap = MutableStateFlow<SessionRecapEntity?>(null)
-  val lastRoomRecap: StateFlow<SessionRecapEntity?> = mutableLastRoomRecap.asStateFlow()
+  private val mutableLastRoomRecap = MutableStateFlow<SessionRecap?>(null)
+  val lastRoomRecap: StateFlow<SessionRecap?> = mutableLastRoomRecap.asStateFlow()
 
   private val mutableBusy = MutableStateFlow(false)
   val roomBusy: StateFlow<Boolean> = mutableBusy.asStateFlow()
@@ -1499,8 +1496,8 @@ class ActiveRoomController(
     if (durationSec < MIN_RECAP_DURATION_SEC && room.drawings.isEmpty() && participants <= 1) {
       return
     }
-    val entity =
-      SessionRecapEntity(
+    mutableLastRoomRecap.value =
+      SessionRecap(
         id = "room_${room.roomId}_$now",
         kind = "ROOM",
         symbol = room.marketSymbol ?: room.marketId ?: "Market",
@@ -1519,10 +1516,6 @@ class ActiveRoomController(
         durationSeconds = durationSec,
         createdAtMs = now,
       )
-    mutableLastRoomRecap.value = entity
-    recaps?.let { dao ->
-      scope.launch { runSuspendCatching { dao.upsert(entity) } }
-    }
   }
 
   private companion object {

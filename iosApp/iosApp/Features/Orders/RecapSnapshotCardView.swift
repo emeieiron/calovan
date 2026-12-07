@@ -11,7 +11,7 @@ struct RecapSharePayload {
   let footer: String
 }
 
-func buildRecapSharePayload(from recap: SessionRecapEntity) -> RecapSharePayload {
+func buildRecapSharePayload(from recap: SessionRecap) -> RecapSharePayload {
   if recap.kind == "ROOM" {
     let dur = recap.durationSeconds?.int64Value ?? 0
     let mins = dur / 60

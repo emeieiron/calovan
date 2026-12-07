@@ -26,9 +26,6 @@ final class FlareAppStore {
   /// floating portal dock steps aside cleanly without overlapping primary buttons or secrets.
   var isPortfolioInlineSetupActive: Bool = false
   var pendingInvite: RoomInvite? = nil
-  var guestRoomInvite: RoomInvite? = nil
-  var guestMarketAddress: String? = nil
-  var guestVenueId: String? = nil
   /// Combined USD equity across all configured venues for the portal pill; nil until loaded.
   var accountValue: Double? = nil
   /// A trade just placed, which the portal pill shows briefly before the balance returns.
@@ -166,14 +163,7 @@ final class FlareAppStore {
       guard !Task.isCancelled, self.runtime === observedRuntime else { return }
       self.shellState = state
       self.syncLiveActivity(quotes: self.sessionHost.unifiedMarketsViewModel.uiState.value.quotes)
-      if state.stage == .ready, self.guestRoomInvite != nil {
-        self.guestRoomInvite = nil
-      }
     }
-  }
-
-  func allowBrowsing() {
-    sessionHost.allowBrowsing()
   }
 
   func markIntroSeen() {
@@ -428,16 +418,7 @@ final class FlareAppStore {
     let targetVenue =
       (try? await sessionHost.resolveInviteVenueId(invite: invite)) ?? defaultVenueId
     let rt = focusVenue(targetVenue)
-    if shellState.stage == .onboarding {
-      guestRoomInvite = invite
-      guestVenueId = targetVenue
-      guestMarketAddress = invite.marketId
-      IosRoomInviteBridge.shared.consumePendingInvite()
-      let resolved = try? await rt.resolveRoomInviteMarketId(invite: invite)
-      if let resolved {
-        guestMarketAddress = resolved
-      }
-    } else if shellState.stage == .ready {
+    if shellState.stage == .ready {
       // Returning via Live Activity deep link while already in this room avoids stacking a duplicate Trade route.
       if let active = shellState.activeRoom,
         active.roomId.caseInsensitiveCompare(invite.roomId) == .orderedSame

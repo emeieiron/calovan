@@ -458,11 +458,6 @@ internal class FundingSwapController(
     }
   }
 
-  fun reconcile() {
-    statusJob?.cancel()
-    pollStatus(immediate = true)
-  }
-
   /** Reconciliation only reads status; it never executes a quote or holds the sheet busy. */
   private fun pollStatus(immediate: Boolean = false) {
     val key = context ?: return

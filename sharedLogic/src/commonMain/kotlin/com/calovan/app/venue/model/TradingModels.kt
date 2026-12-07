@@ -127,64 +127,6 @@ sealed interface TradeAction {
     val leverage: Int,
   ) : TradeAction
 
-  data class CancelTwapOrder(
-    override val account: String,
-    val marketId: String,
-    val twapId: String,
-  ) : TradeAction
-
-  /** Lets [tradingKey] trade for the account. */
-  data class EnableTrading(
-    override val account: String,
-    val tradingKey: String,
-    val expiresAtSeconds: Long? = null,
-  ) : TradeAction
-
-  data class RevokeTrading(override val account: String, val tradingKey: String) : TradeAction
-
-  /** Lets [builder] charge up to [maxFeeBps] on [kind] orders. */
-  data class ApproveBuilderFee(
-    override val account: String,
-    val builder: String,
-    val maxFeeBps: Int,
-    val kind: MarketKind = MarketKind.PERP,
-  ) : TradeAction
-
-  data class RevokeBuilderFee(
-    override val account: String,
-    val builder: String,
-    val kind: MarketKind = MarketKind.PERP,
-  ) : TradeAction
-
-  /** Moves USDC from the owner wallet into the account. */
-  data class Deposit(override val account: String, val amount: String) : TradeAction
-
-  /** Moves USDC from the account back to the owner wallet. */
-  data class Withdraw(override val account: String, val amount: String) : TradeAction
-
-  /** Sends USDC from the account to [destination]. */
-  data class Transfer(
-    override val account: String,
-    val destination: String,
-    val amount: String,
-  ) : TradeAction
-
-  data class VaultDeposit(
-    override val account: String,
-    val vault: String,
-    val amount: String,
-  ) : TradeAction
-
-  data class VaultWithdraw(
-    override val account: String,
-    val vault: String,
-    val shares: String,
-  ) : TradeAction
-
-  data object CreateTradingAccount : TradeAction {
-    override val account: String? = null
-  }
-
   /**
    * Moves USDC between perpetuals and spot margin, where an exchange keeps them apart. Only venues
    * with [com.calovan.app.venue.VenueCapabilities.perpSpotTransfer] accept it.
@@ -216,23 +158,12 @@ val TradeAction.actionKind: ActionKind
     when (this) {
       is TradeAction.PlaceOrder ->
         if (order.type == OrderType.TWAP) ActionKind.TWAP else ActionKind.TRADING
-      is TradeAction.CancelTwapOrder -> ActionKind.TWAP
       is TradeAction.CancelOrder,
       is TradeAction.CancelOrders,
       is TradeAction.SetPositionTpSl,
       is TradeAction.CancelPositionTpSl,
       is TradeAction.ConfigureMarket -> ActionKind.TRADING
-      is TradeAction.Deposit,
-      is TradeAction.Withdraw,
-      is TradeAction.Transfer,
-      is TradeAction.VaultDeposit,
-      is TradeAction.VaultWithdraw,
       is TradeAction.MovePerpSpot -> ActionKind.FUNDS
-      is TradeAction.EnableTrading,
-      is TradeAction.RevokeTrading,
-      is TradeAction.ApproveBuilderFee,
-      is TradeAction.RevokeBuilderFee,
-      TradeAction.CreateTradingAccount -> ActionKind.SETUP
     }
 
 /**

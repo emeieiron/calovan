@@ -67,16 +67,6 @@ data class ChartPlotMetrics(
     return minY + fraction * span
   }
 
-  fun viewportXToPx(fraction: Double): Float = left + (fraction.toFloat() * width)
-
-  fun pxToViewportX(x: Float): Double = ((x - left) / width).toDouble()
-
-  fun viewportYToPx(fraction: Double): Float = top + (fraction.toFloat() * height)
-
-  fun pxToViewportY(y: Float): Double = ((y - top) / height).toDouble()
-
-  fun viewportYToPrice(fraction: Double): Double = yToPrice(viewportYToPx(fraction))
-
   fun approxEquals(other: ChartPlotMetrics?): Boolean {
     if (other == null) return false
     return abs(left - other.left) < 0.25f &&

@@ -1,5 +1,6 @@
 package com.calovan.app.hyperliquid.model
 
+import com.calovan.app.hyperliquid.signing.toHex0x
 import kotlin.jvm.JvmInline
 import kotlin.random.Random
 
@@ -37,16 +38,9 @@ value class Cloid private constructor(val hex: String) {
     }
 
     fun random(random: Random = Random.Default): Cloid =
-      Cloid("0x" + random.nextBytes(16).joinToString("") { byteToHex(it) })
+      Cloid(random.nextBytes(16).toHex0x())
   }
 }
 
 private fun isHexDigit(char: Char): Boolean =
   char in '0'..'9' || char in 'a'..'f' || char in 'A'..'F'
-
-private fun byteToHex(byte: Byte): String {
-  val value = byte.toInt() and 0xff
-  return HEX_DIGITS[value ushr 4].toString() + HEX_DIGITS[value and 0x0f]
-}
-
-private const val HEX_DIGITS = "0123456789abcdef"

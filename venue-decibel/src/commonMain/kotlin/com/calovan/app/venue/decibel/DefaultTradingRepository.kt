@@ -136,7 +136,7 @@ class DefaultTradingRepository(
   ): Flow<ActionState> = flow {
     val command =
       try {
-        action.toDecibelCommand(client.config.deployment.usdcMetadataAddress)
+        action.toDecibelCommand()
       } catch (cancelled: CancellationException) {
         throw cancelled
       } catch (error: Exception) {
@@ -232,8 +232,6 @@ class DefaultTradingRepository(
 
   override suspend fun transactionStatus(reference: String): ActionState =
     reconciler.transactionStatus(reference)
-
-  override suspend fun tradingKeyFeeBalance(): ULong = topUp.tradingKeyFeeBalance()
 
   override suspend fun ownerFeeBalance(): ULong = topUp.ownerFeeBalance()
 

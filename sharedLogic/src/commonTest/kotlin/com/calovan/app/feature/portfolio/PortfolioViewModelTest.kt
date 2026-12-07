@@ -44,20 +44,15 @@ import com.calovan.app.venue.model.MarketKind
 import com.calovan.app.venue.model.NetworkFee
 import com.calovan.app.venue.model.OrderBook
 import com.calovan.app.venue.model.OrderBookLevel
-import com.calovan.app.venue.model.PortfolioChartRange
-import com.calovan.app.venue.model.PortfolioMetric
 import com.calovan.app.venue.model.Position
 import com.calovan.app.venue.model.RewardPart
 import com.calovan.app.venue.model.RewardPoints
 import com.calovan.app.venue.model.RewardTier
 import com.calovan.app.venue.model.Rewards
 import com.calovan.app.venue.model.SelfPayOffer
-import com.calovan.app.venue.model.SeriesPoint
 import com.calovan.app.venue.model.SpotBalance
 import com.calovan.app.venue.model.SpotBalances
 import com.calovan.app.venue.model.TradeAction
-import com.calovan.app.venue.model.VaultCollateral
-import com.calovan.app.venue.model.VaultPosition
 import com.calovan.app.venue.model.VaultSummary
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -72,10 +67,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
@@ -219,8 +211,6 @@ class PortfolioViewModelTest {
         }
       return outcome?.let { flowOf(it) } ?: emptyFlow()
     }
-
-    override suspend fun tradingKeyFeeBalance(): ULong = 100_000_000uL
 
     override suspend fun baseAssetBalance(accountAddress: String, symbol: String): Double =
       spotBalances[symbol] ?: 0.0
@@ -474,53 +464,6 @@ class PortfolioViewModelTest {
   }
 
   @Test
-  fun historyRecoversAutomaticallyAndRetainsCachedPoints() = runTest {
-    var unavailable = true
-    var reads = 0
-    val point = SeriesPoint(timeMs = 1, value = 25.0)
-    val accounts =
-      object : FakeAccountRepository(AccountSnapshot(account = "0xsubaccount", stale = false)) {
-        override suspend fun portfolioChart(
-          range: PortfolioChartRange,
-          metric: PortfolioMetric,
-        ): List<SeriesPoint> {
-          reads++
-          check(!unavailable) { "Offline" }
-          return listOf(point)
-        }
-      }
-    val vm =
-      PortfolioViewModel(
-        accounts,
-        FakeWalletRepository(),
-        AppPreferences(MemoryPreferences()),
-        FakeTradingRepository(),
-        FakeMarketsRepository(quotes),
-        FakeMarketDetailsRepository(),
-        testVenue(),
-      )
-    backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect() }
-    vm.onIntent(PortfolioIntent.SetHistoryVisible(true))
-    assertTrue(vm.uiState.value.chartError != null)
-    val recovery = backgroundScope.launch { vm.refreshWhileVisible() }
-    runCurrent()
-    unavailable = false
-    advanceTimeBy(2_001)
-    assertEquals(listOf(point), vm.uiState.value.chartPoints)
-    assertEquals(null, vm.uiState.value.chartError)
-
-    unavailable = true
-    vm.onIntent(PortfolioIntent.SelectChartRange(PortfolioChartRange.DAY_1))
-    assertTrue(vm.uiState.value.chartError != null)
-    assertEquals(listOf(point), vm.uiState.value.chartPoints)
-    vm.onIntent(PortfolioIntent.SetHistoryVisible(false))
-    val readsWhenHidden = reads
-    advanceTimeBy(30_001)
-    assertEquals(readsWhenHidden, reads)
-    recovery.cancel()
-  }
-
-  @Test
   fun spotMarketsAreFilteredOutOfPerpPositions() = runTest {
     val perpPos =
       Position("0xbtc_perp", "0.1", 10, 68000.0, isolated = false, liquidationPrice = 60000.0)
@@ -543,96 +486,6 @@ class PortfolioViewModelTest {
     val state = vm.uiState.first { it.account.positions.isNotEmpty() }
     assertEquals(1, state.account.positions.size)
     assertEquals("0xbtc_perp", state.account.positions.first().marketId)
-  }
-
-  @Test
-  fun vaultsAndActionFlow() = runTest {
-    val snapshot = AccountSnapshot(account = "0xsubaccount", stale = false)
-    val testVault =
-      VaultSummary(
-        address = "0xvault1",
-        name = "Decibel Liquidity Pool",
-        totalValue = 500_000.0,
-        sharePrice = 1.05,
-      )
-    val fakeAccounts =
-      object : FakeAccountRepository(snapshot) {
-        override suspend fun vaults(limit: Int): List<VaultSummary> = listOf(testVault)
-
-        override suspend fun vaultPositions(): List<VaultPosition> =
-          listOf(
-            VaultPosition(vault = testVault, shares = 100.0, value = 105.0, returnPercent = 5.0),
-          )
-      }
-
-    val vm =
-      PortfolioViewModel(
-        accounts = fakeAccounts,
-        wallets = FakeWalletRepository(),
-        preferences = AppPreferences(MemoryPreferences()),
-        trading = FakeTradingRepository(),
-        markets = FakeMarketsRepository(quotes),
-        marketDetails = FakeMarketDetailsRepository(),
-        venue = testVenue(),
-        vaultsRepository = fakeAccounts,
-        assetCatalog = FakeAssetCatalogRepository(),
-      )
-    backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect() }
-
-    val vaultsState = vm.uiState.first { it.vaults.isNotEmpty() }
-    assertEquals(1, vaultsState.vaults.size)
-    assertEquals("Decibel Liquidity Pool", vaultsState.vaults.first().name)
-    assertEquals(1, vaultsState.accountVaults.size)
-    assertEquals(105.0, vaultsState.accountVaults.first().value)
-
-    // Test opening deposit action
-    vm.onIntent(PortfolioIntent.OpenVaultAction(testVault, VaultActionMode.DEPOSIT))
-    val depositSheetState = vm.uiState.first { it.selectedVault != null }
-    assertEquals("0xvault1", depositSheetState.selectedVault?.address)
-    assertEquals(VaultActionMode.DEPOSIT, depositSheetState.vaultAction)
-
-    vm.onIntent(PortfolioIntent.ChangeVaultAmount("5.0"))
-    vm.onIntent(PortfolioIntent.SubmitVaultAction)
-    assertEquals(
-      "The minimum deposit for DLP vaults is 10 USDC.",
-      vm.uiState.first().actionError,
-    )
-
-    vm.onIntent(PortfolioIntent.ChangeVaultAmount("50.0"))
-    assertEquals("50.0", vm.uiState.first().vaultAmountInput)
-
-    vm.onIntent(PortfolioIntent.DismissVaultAction)
-    val dismissedState = vm.uiState.first { it.selectedVault == null }
-    kotlin.test.assertNull(dismissedState.selectedVault)
-    kotlin.test.assertNull(dismissedState.vaultAction)
-
-    // Test opening redeem action
-    vm.onIntent(PortfolioIntent.OpenVaultAction(testVault, VaultActionMode.REDEEM))
-    val redeemSheetState = vm.uiState.first { it.selectedVault != null }
-    assertEquals("0xvault1", redeemSheetState.selectedVault?.address)
-    assertEquals(VaultActionMode.REDEEM, redeemSheetState.vaultAction)
-
-    // Below 5 shares minimum
-    vm.onIntent(PortfolioIntent.ChangeVaultAmount("2.0"))
-    vm.onIntent(PortfolioIntent.SubmitVaultAction)
-    assertEquals(
-      "The minimum redemption for DLP vaults is 5 shares.",
-      vm.uiState.first().actionError,
-    )
-
-    // Exceeds available shares (100)
-    vm.onIntent(PortfolioIntent.ChangeVaultAmount("150.0"))
-    vm.onIntent(PortfolioIntent.SubmitVaultAction)
-    assertEquals(
-      "You cannot redeem more than your balance of 100.00 shares.",
-      vm.uiState.first().actionError,
-    )
-
-    // Valid share amount
-    vm.onIntent(PortfolioIntent.ChangeVaultAmount("50.0"))
-    assertEquals("50.0", vm.uiState.first().vaultAmountInput)
-
-    vm.onIntent(PortfolioIntent.DismissVaultAction)
   }
 
   @Test
@@ -941,8 +794,6 @@ class PortfolioViewModelTest {
     val vm = portfolio(accounts, BareCapabilities, vaults = null, rewards = null)
     backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect() }
 
-    vm.onIntent(PortfolioIntent.Refresh)
-    vm.onIntent(PortfolioIntent.RefreshVaults)
     val state = vm.uiState.value
     assertEquals(BareCapabilities, state.capabilities)
     assertEquals(0, accounts.rewardReads)
@@ -954,139 +805,6 @@ class PortfolioViewModelTest {
     // Without in-app deposits, a transfer can only go out to the wallet.
     vm.onIntent(PortfolioIntent.OpenFunding(FundingMode.DEPOSIT))
     assertEquals(FundingMode.WITHDRAW, vm.uiState.value.fundingMode)
-  }
-
-  @Test
-  fun aPledgeIsBoundedByWhatIsOutsideTheVaultsLockup() = runTest {
-    val vault = VaultSummary(address = "0xdlp", name = "DLP", totalValue = 1.0)
-    var submitted: Pair<String, Boolean>? = null
-    val accounts =
-      object : FakeAccountRepository(AccountSnapshot(account = "0xsubaccount", stale = false)) {
-        override suspend fun vaults(limit: Int) = listOf(vault)
-
-        // A 500-share stake of which only 120.5 is outside the lockup.
-        override suspend fun collateral(vaultAddress: String) =
-          VaultCollateral(pledgeable = 120.5, pledged = 40.0, creditPercent = 90.0)
-
-        override fun setCollateral(
-          vaultAddress: String,
-          shares: String,
-          pledge: Boolean,
-          prompt: VaultPrompt,
-          feePayment: FeePayment,
-        ): Flow<ActionState> {
-          submitted = shares to pledge
-          return flowOf(ActionState.Committed("0xhash"))
-        }
-      }
-    val vm = portfolio(accounts)
-    backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect() }
-    vm.onIntent(PortfolioIntent.InspectVaultCollateral(vault.address))
-    vm.uiState.first { it.vaultCollateral != null }
-
-    // Locked shares cannot be pledged, and the refusal says why.
-    vm.onIntent(PortfolioIntent.OpenVaultAction(vault, VaultActionMode.PLEDGE))
-    vm.onIntent(PortfolioIntent.ChangeVaultAmount("200"))
-    vm.onIntent(PortfolioIntent.SubmitVaultAction)
-    val refused = vm.uiState.value
-    assertTrue(refused.actionError.orEmpty().contains("lockup"), refused.actionError.orEmpty())
-    assertNull(submitted)
-
-    // Within the unlocked amount it goes through, as a pledge rather than a release.
-    vm.onIntent(PortfolioIntent.ChangeVaultAmount("100"))
-    vm.onIntent(PortfolioIntent.SubmitVaultAction)
-    vm.uiState.first { it.vaultTransaction is ActionState.Committed }
-    assertEquals("100" to true, submitted)
-
-    // Releasing more than is pledged is refused too.
-    vm.onIntent(PortfolioIntent.OpenVaultAction(vault, VaultActionMode.RELEASE))
-    vm.onIntent(PortfolioIntent.ChangeVaultAmount("41"))
-    vm.onIntent(PortfolioIntent.SubmitVaultAction)
-    assertTrue(vm.uiState.value.actionError.orEmpty().contains("40"))
-  }
-
-  @Test
-  fun aCollateralReadingBelongsToOneVaultAndOneAccount() = runTest {
-    val slow = VaultSummary(address = "0xslow", name = "Slow", totalValue = 1.0)
-    val quick = VaultSummary(address = "0xquick", name = "Quick", totalValue = 1.0)
-    val selected = MutableStateFlow(AccountSnapshot(account = "0xfirst", stale = false))
-    val accounts =
-      object : FakeAccountRepository(selected.value) {
-        override val snapshot: StateFlow<AccountSnapshot> = selected
-
-        override suspend fun vaults(limit: Int) = listOf(slow, quick)
-
-        override suspend fun collateral(vaultAddress: String): VaultCollateral {
-          if (vaultAddress == slow.address) delay(50)
-          return VaultCollateral(
-            pledgeable = if (vaultAddress == slow.address) 500.0 else 1.0,
-            pledged = if (selected.value.account == "0xfirst") 10.0 else 0.0,
-          )
-        }
-      }
-    val vm = portfolio(accounts)
-    backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect() }
-
-    // Opening one vault and then another leaves the first read still in flight.
-    vm.onIntent(PortfolioIntent.InspectVaultCollateral(slow.address))
-    vm.onIntent(PortfolioIntent.InspectVaultCollateral(quick.address))
-    runCurrent()
-    assertEquals(1.0, vm.uiState.value.collateralFor(quick.address)?.pledgeable)
-    assertEquals(10.0, vm.uiState.value.collateralFor(quick.address)?.pledged)
-
-    // The slower answer lands last, and is dropped rather than shown as this vault's.
-    advanceTimeBy(100)
-    runCurrent()
-    assertEquals(1.0, vm.uiState.value.collateralFor(quick.address)?.pledgeable)
-    assertNull(vm.uiState.value.collateralFor(slow.address))
-
-    // Pledged shares belong to one account, so a switch re-reads instead of carrying them over.
-    selected.value = AccountSnapshot(account = "0xsecond", stale = false)
-    advanceTimeBy(100)
-    runCurrent()
-    assertEquals(0.0, vm.uiState.value.collateralFor(quick.address)?.pledged)
-  }
-
-  @Test
-  fun aDepositRereadsWhatIsFreeToPledge() = runTest {
-    val vault = VaultSummary(address = "0xdlp", name = "DLP", totalValue = 1.0)
-    var reads = 0
-    val accounts =
-      object : FakeAccountRepository(AccountSnapshot(account = "0xsubaccount", stale = false)) {
-        override suspend fun vaults(limit: Int) = listOf(vault)
-
-        // Nothing is free to pledge until the contribution lands.
-        override suspend fun collateral(vaultAddress: String): VaultCollateral {
-          reads++
-          return VaultCollateral(pledgeable = if (reads > 1) 25.0 else 0.0, pledged = 0.0)
-        }
-
-        override fun contribute(
-          vaultAddress: String,
-          amount: String,
-          prompt: VaultPrompt,
-          feePayment: FeePayment,
-        ): Flow<ActionState> = flowOf(ActionState.Committed("0xhash"))
-      }
-    val vm = portfolio(accounts)
-    backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect() }
-    vm.onIntent(PortfolioIntent.InspectVaultCollateral(vault.address))
-    vm.uiState.first { it.collateralFor(vault.address) != null }
-    assertEquals(0.0, vm.uiState.value.collateralFor(vault.address)?.pledgeable)
-
-    vm.onIntent(PortfolioIntent.OpenVaultAction(vault, VaultActionMode.DEPOSIT))
-    vm.onIntent(PortfolioIntent.ChangeVaultAmount("100"))
-    vm.onIntent(PortfolioIntent.SubmitVaultAction)
-    vm.uiState.first { it.vaultTransaction is ActionState.Committed }
-
-    // The shares the deposit freed are offered as margin without leaving the page.
-    assertEquals(
-      25.0,
-      vm.uiState
-        .first { it.collateralFor(vault.address)?.pledgeable == 25.0 }
-        .collateralFor(vault.address)
-        ?.pledgeable,
-    )
   }
 
   @Test
@@ -1376,7 +1094,11 @@ class PortfolioViewModelTest {
         override suspend fun rewards(): Rewards? {
           reads++
           return if (reads == 1) {
-            Rewards(points = RewardPoints(total = 1_500.0), tier = RewardTier("Silver"))
+            Rewards(
+              points = RewardPoints(total = 1_500.0),
+              tier = RewardTier("Silver"),
+              unavailable = setOf(RewardPart.STREAK),
+            )
           } else {
             Rewards(tier = RewardTier("Gold"), unavailable = setOf(RewardPart.POINTS))
           }
@@ -1385,9 +1107,11 @@ class PortfolioViewModelTest {
     val vm = portfolio(accounts)
     backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect() }
     assertEquals(1_500.0, vm.uiState.value.rewards?.points?.total)
-    assertFalse(vm.uiState.value.rewardsError)
+    assertTrue(vm.uiState.value.rewardsError)
 
-    vm.onIntent(PortfolioIntent.Refresh)
+    val retries = backgroundScope.launch { vm.refreshWhileVisible() }
+    advanceTimeBy(2_001)
+    retries.cancel()
 
     val state = vm.uiState.value
     assertEquals(2, reads)

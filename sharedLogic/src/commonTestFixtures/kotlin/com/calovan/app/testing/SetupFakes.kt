@@ -1,6 +1,5 @@
 package com.calovan.app.testing
 
-import com.calovan.app.data.AccountHistoryKind
 import com.calovan.app.data.AccountHistorySnapshot
 import com.calovan.app.data.AccountRepository
 import com.calovan.app.data.AccountSnapshot
@@ -243,8 +242,6 @@ open class SetupAccounts(
 
   override suspend fun refreshHistory() {}
 
-  override suspend fun loadMoreHistory(kind: AccountHistoryKind) {}
-
   override fun startLive() {}
 }
 
@@ -259,8 +256,6 @@ object SetupTrading : TradingRepository {
   ): Flow<ActionState> = emptyFlow()
 
   override suspend fun transactionStatus(reference: String) = ActionState.Pending(reference)
-
-  override suspend fun tradingKeyFeeBalance() = 0uL
 
   override fun topUpTradingKey(amount: ULong, prompt: VaultPrompt) = emptyFlow<ActionState>()
 

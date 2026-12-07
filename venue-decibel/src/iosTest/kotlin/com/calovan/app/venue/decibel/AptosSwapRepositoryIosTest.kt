@@ -352,8 +352,6 @@ private class SwapFixture(dispatcher: CoroutineDispatcher) {
         return SessionStatus(SessionRole.API, "0x2", subaccount, now + 60000)
       }
 
-      override suspend fun useAnonymous(): SessionStatus = error("Not used")
-
       override suspend fun invalidate() = Unit
     }
   private val gas =

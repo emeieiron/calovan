@@ -327,8 +327,6 @@ private class TransferFixture(dispatcher: CoroutineDispatcher) {
         return SessionStatus(SessionRole.API, "0x3", subaccount, Long.MAX_VALUE)
       }
 
-      override suspend fun useAnonymous(): SessionStatus = error("Not used")
-
       override suspend fun invalidate() = Unit
     }
   private val gas =
@@ -423,8 +421,6 @@ private class TransferDatabase(private val journal: TransactionJournalDao) : Fla
   override fun assetCatalogDao() = generated.assetCatalogDao()
 
   override fun priceAlertDao() = generated.priceAlertDao()
-
-  override fun sessionRecapDao() = generated.sessionRecapDao()
 
   override suspend fun clearAllTables() = Unit
 }

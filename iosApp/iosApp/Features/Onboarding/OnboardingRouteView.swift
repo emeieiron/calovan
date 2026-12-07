@@ -7,7 +7,6 @@ struct OnboardingRouteView: View {
   var profileId: String? = nil
   var recoveryPhraseOnly: Bool = false
   var importTopAccessory: AnyView? = nil
-  var onExplore: (() -> Void)? = nil
   let onCompleted: () -> Void
   var onBack: (() -> Void)? = nil
   var onClose: (() -> Void)? = nil
@@ -23,7 +22,6 @@ struct OnboardingRouteView: View {
     profileId: String? = nil,
     recoveryPhraseOnly: Bool = false,
     importTopAccessory: AnyView? = nil,
-    onExplore: (() -> Void)? = nil,
     onCompleted: @escaping () -> Void,
     onBack: (() -> Void)? = nil,
     onClose: (() -> Void)? = nil
@@ -33,7 +31,6 @@ struct OnboardingRouteView: View {
     self.profileId = profileId
     self.recoveryPhraseOnly = recoveryPhraseOnly
     self.importTopAccessory = importTopAccessory
-    self.onExplore = onExplore
     self.onCompleted = onCompleted
     self.onBack = onBack
     self.onClose = onClose
@@ -83,7 +80,6 @@ struct OnboardingRouteView: View {
           },
           onCreate: { holder.viewModel.onIntent(intent: OnboardingIntentCreateOwner.shared) },
           onImport: { holder.viewModel.onIntent(intent: OnboardingIntentShowImport.shared) },
-          onExplore: onExplore,
           onBack: onBack
         )
       } else {

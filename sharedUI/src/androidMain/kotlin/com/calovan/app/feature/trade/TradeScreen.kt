@@ -210,7 +210,7 @@ fun TradeScreen(
   isGuestMode: Boolean = false,
   activeAlertBanner: com.calovan.app.data.TriggeredAlertBanner? = null,
   onDismissAlertBanner: () -> Unit = {},
-  recentRoomRecap: com.calovan.app.store.SessionRecapEntity? = null,
+  recentRoomRecap: SessionRecap? = null,
   onDismissRoomRecap: () -> Unit = {},
   venueOptions: List<TradeVenueOption> = emptyList(),
   activeVenueStatus: VenueSetupStatus = VenueSetupStatus.NOT_CONFIGURED,

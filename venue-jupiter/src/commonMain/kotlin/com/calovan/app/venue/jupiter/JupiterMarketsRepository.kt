@@ -8,6 +8,7 @@ import com.calovan.app.data.MarketsRepository
 import com.calovan.app.jupiter.JupiterClient
 import com.calovan.app.store.AppPreferences
 import com.calovan.app.store.MarketCacheDao
+import com.calovan.app.store.MarketCacheJson
 import com.calovan.app.store.MarketEntity
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -16,7 +17,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 
 @Serializable
 internal data class CachedJupiterMarket(
@@ -70,13 +70,13 @@ class JupiterMarketsRepository(
       encodeRow = { item, updatedAtMs ->
         MarketEntity(
           item.id,
-          CacheJson.encodeToString(CachedJupiterMarket.serializer(), item),
+          MarketCacheJson.encodeToString(CachedJupiterMarket.serializer(), item),
           updatedAtMs,
         )
       },
       decodeRow = { row ->
         runCatching {
-          CacheJson.decodeFromString(CachedJupiterMarket.serializer(), row.payloadJson)
+          MarketCacheJson.decodeFromString(CachedJupiterMarket.serializer(), row.payloadJson)
         }
           .getOrNull()
       },
@@ -175,6 +175,5 @@ class JupiterMarketsRepository(
     const val POLL_INTERVAL_MS = 15_000L
     val DEFAULT_PERP_WATCHLIST = setOf("SOL", "ETH", "BTC", "ZEC")
     val DEFAULT_SPOT_WATCHLIST = setOf("SOL", "JUP")
-    val CacheJson = Json { ignoreUnknownKeys = true }
   }
 }

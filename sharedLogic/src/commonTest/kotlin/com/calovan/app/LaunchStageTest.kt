@@ -17,62 +17,39 @@ class LaunchStageTest {
     active: AccountProfile? = profiles.firstOrNull(),
   ) = FlarePreferences(activeProfileId = active?.id ?: "legacy", profiles = profiles.toList())
 
+  private fun stage(
+    persisted: FlarePreferences?,
+    anyVenueHasProfiles: Boolean = persisted?.profiles?.isNotEmpty() == true,
+    walletLoaded: Boolean = true,
+    unlocked: Boolean,
+  ) = appLaunchStage(anyVenueHasProfiles, persisted, walletLoaded, unlocked)
+
   @Test
   fun waitsUntilPreferencesAndTheWalletAreRead() {
-    assertEquals(LaunchStage.LOADING, launchStage(null, walletLoaded = true, unlocked = true))
-    assertEquals(
-      LaunchStage.LOADING,
-      launchStage(saved(finished), walletLoaded = false, unlocked = true),
-    )
+    assertEquals(LaunchStage.LOADING, stage(null, anyVenueHasProfiles = true, unlocked = true))
+    assertEquals(LaunchStage.LOADING, stage(saved(finished), walletLoaded = false, unlocked = true))
   }
 
   @Test
-  fun withoutAWalletThereIsOnlySetup() {
-    assertEquals(
-      LaunchStage.ONBOARDING,
-      launchStage(saved(), walletLoaded = true, unlocked = false),
-    )
+  fun withoutAWalletMarketsOpenRightAway() {
+    assertEquals(LaunchStage.READY, stage(saved(), unlocked = false))
   }
 
   @Test
   fun anyWalletUnlocksFirst() {
     listOf(finished, deferred, unfinished).forEach {
-      assertEquals(
-        LaunchStage.LOCKED,
-        launchStage(saved(it), walletLoaded = true, unlocked = false),
-      )
+      assertEquals(LaunchStage.LOCKED, stage(saved(it), unlocked = false))
     }
+    // A wallet on another venue locks the app even when the active venue has none.
+    assertEquals(LaunchStage.LOCKED, stage(saved(), anyVenueHasProfiles = true, unlocked = false))
   }
 
   @Test
-  fun aWalletLeftWaitingForFundsOpensTheAppLikeAFinishedOne() {
-    assertEquals(
-      LaunchStage.READY,
-      launchStage(saved(finished), walletLoaded = true, unlocked = true),
-    )
-    assertEquals(
-      LaunchStage.READY,
-      launchStage(saved(deferred), walletLoaded = true, unlocked = true),
-    )
-    assertEquals(
-      LaunchStage.ONBOARDING,
-      launchStage(saved(unfinished), walletLoaded = true, unlocked = true),
-    )
-    assertEquals(
-      LaunchStage.READY,
-      launchStage(
-        saved(unfinished, deferred, active = unfinished),
-        walletLoaded = true,
-        unlocked = true,
-      ),
-    )
-  }
-
-  @Test
-  fun firstSetupResumesOnlyAWalletThatDoesntOpenTheApp() {
-    assertEquals(unfinished.id, resumedSetup(saved(unfinished)))
-    assertNull(resumedSetup(saved(deferred)))
-    assertNull(resumedSetup(saved(finished)))
+  fun unlockedWalletsOpenTheApp() {
+    listOf(finished, deferred, unfinished).forEach {
+      assertEquals(LaunchStage.READY, stage(saved(it), unlocked = true))
+    }
+    assertEquals(LaunchStage.READY, stage(saved(), anyVenueHasProfiles = true, unlocked = true))
   }
 
   @Test
@@ -90,97 +67,5 @@ class LaunchStageTest {
       shownWallet(saved(finished, deferred, unfinished, active = unfinished), deferred.id),
     )
     assertNull(shownWallet(saved(unfinished), null))
-  }
-
-  @Test
-  fun appLaunchStageRespectsGlobalLockExploreAndUnconfiguredVenueSwitching() {
-    // 1. Cold start with no wallets anywhere: onboarding unless user tapped Explore markets.
-    assertEquals(
-      LaunchStage.ONBOARDING,
-      appLaunchStage(
-        anyVenueHasProfiles = false,
-        anyVenueOpensApp = false,
-        activePersisted = saved(),
-        walletLoaded = true,
-        unlocked = false,
-        browsingAllowed = false,
-      ),
-    )
-    assertEquals(
-      LaunchStage.READY,
-      appLaunchStage(
-        anyVenueHasProfiles = false,
-        anyVenueOpensApp = false,
-        activePersisted = saved(),
-        walletLoaded = true,
-        unlocked = false,
-        browsingAllowed = true,
-      ),
-    )
-
-    // 2. Security invariant: even when active venue has NO wallet, any wallet on another venue
-    // forces LOCKED until authenticated (browsingAllowed cannot bypass the lock).
-    assertEquals(
-      LaunchStage.LOCKED,
-      appLaunchStage(
-        anyVenueHasProfiles = true,
-        anyVenueOpensApp = true,
-        activePersisted = saved(),
-        walletLoaded = true,
-        unlocked = false,
-        browsingAllowed = true,
-      ),
-    )
-
-    // 3. Once unlocked, switching to a venue with NO wallet stays READY so the user can browse
-    // markets or set up that venue's wallet from inside the shell.
-    assertEquals(
-      LaunchStage.READY,
-      appLaunchStage(
-        anyVenueHasProfiles = true,
-        anyVenueOpensApp = true,
-        activePersisted = saved(),
-        walletLoaded = true,
-        unlocked = true,
-        browsingAllowed = false,
-      ),
-    )
-
-    // 4. Interrupted very first setup (no venue opens the app yet) resumes onboarding after unlock.
-    assertEquals(
-      LaunchStage.ONBOARDING,
-      appLaunchStage(
-        anyVenueHasProfiles = true,
-        anyVenueOpensApp = false,
-        activePersisted = saved(unfinished),
-        walletLoaded = true,
-        unlocked = true,
-        browsingAllowed = false,
-      ),
-    )
-
-    // 5. Waits while preferences or wallet repository are not yet loaded.
-    assertEquals(
-      LaunchStage.LOADING,
-      appLaunchStage(
-        anyVenueHasProfiles = true,
-        anyVenueOpensApp = true,
-        activePersisted = null,
-        walletLoaded = true,
-        unlocked = true,
-        browsingAllowed = true,
-      ),
-    )
-    assertEquals(
-      LaunchStage.LOADING,
-      appLaunchStage(
-        anyVenueHasProfiles = true,
-        anyVenueOpensApp = true,
-        activePersisted = saved(finished),
-        walletLoaded = false,
-        unlocked = true,
-        browsingAllowed = true,
-      ),
-    )
   }
 }

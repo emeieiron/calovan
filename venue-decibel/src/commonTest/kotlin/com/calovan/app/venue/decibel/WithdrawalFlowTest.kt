@@ -277,8 +277,6 @@ private class WithdrawalSessions : AptosSessionRepository {
     return SessionStatus(SessionRole.API, "0x9", subaccount, Long.MAX_VALUE)
   }
 
-  override suspend fun useAnonymous(): SessionStatus = error("Not used")
-
   override suspend fun invalidate() {}
 }
 
@@ -320,8 +318,6 @@ private class WithdrawalTrading(val preferences: AppPreferences) : DecibelTradin
 
   override suspend fun transactionStatus(reference: String): ActionState =
     if (resolved) ActionState.Committed(reference) else ActionState.Pending(reference)
-
-  override suspend fun tradingKeyFeeBalance() = 0uL
 
   override fun topUpTradingKey(amount: ULong, prompt: VaultPrompt): Flow<ActionState> = emptyFlow()
 

@@ -115,7 +115,6 @@ open class FakeSessionRepository(
   override val status: MutableStateFlow<SessionStatus?> = MutableStateFlow(initial)
 
   var invalidateCalls = 0
-  var anonymousCalls = 0
 
   override fun <T> bind(status: SessionStatus, operation: Flow<T>): Flow<T> = operation
 
@@ -133,13 +132,6 @@ open class FakeSessionRepository(
 
   override suspend fun ensureTrading(subaccount: String, prompt: VaultPrompt): SessionStatus =
     status.value?.takeIf { it.role != SessionRole.ANONYMOUS } ?: authenticateApi(subaccount, prompt)
-
-  override suspend fun useAnonymous(): SessionStatus {
-    anonymousCalls++
-    return SessionStatus(SessionRole.ANONYMOUS, expiresAt = defaultExpiresAt).also {
-      status.value = it
-    }
-  }
 
   override suspend fun invalidate() {
     invalidateCalls++
@@ -260,7 +252,6 @@ open class FakeTradingRepository(
   override val pendingTransactions: Flow<List<PendingTransaction>> = mutablePending
 
   val executedActions = mutableListOf<TradeAction>()
-  var feeBalance: ULong = 0uL
   var reconciliationResult = ReconciliationResult(0, 0)
   var onExecute:
     ((TradeAction, VaultPrompt, FeePayment, suspend (String) -> Unit) -> Flow<ActionState>)? =
@@ -280,8 +271,6 @@ open class FakeTradingRepository(
 
   override suspend fun transactionStatus(reference: String): ActionState =
     onTransactionStatus?.invoke(reference) ?: ActionState.Pending(reference)
-
-  override suspend fun tradingKeyFeeBalance(): ULong = feeBalance
 
   override fun topUpTradingKey(amount: ULong, prompt: VaultPrompt): Flow<ActionState> =
     onTopUp?.invoke(amount, prompt) ?: emptyFlow()

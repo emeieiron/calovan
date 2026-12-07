@@ -66,6 +66,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
+import com.calovan.app.core.runSuspendCatching
 import com.calovan.app.data.AssetMetadata
 import com.calovan.app.data.MarketQuote
 import com.calovan.app.data.assetKey
@@ -98,10 +99,10 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
 import org.koin.compose.currentKoinScope
 import org.koin.compose.koinInject
-import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
 fun MarketsRoute(
+  viewModel: MarketsViewModel,
   onMarketClick: (String) -> Unit,
   onMarketLongPress: (IntentTradeTarget) -> Unit = {},
   onPredictionClick: (eventId: String, marketId: String?) -> Unit = { _, _ -> },
@@ -109,7 +110,6 @@ fun MarketsRoute(
   onJoinRoom: (marketAddress: String?, roomId: String) -> Unit = { _, _ -> },
   modifier: Modifier = Modifier,
   reselections: Flow<Unit> = emptyFlow(),
-  viewModel: MarketsViewModel = koinViewModel(),
 ) {
   val state by viewModel.uiState.collectAsStateWithLifecycle()
   val focus = LocalFocusManager.current
@@ -189,7 +189,7 @@ fun MarketsRoute(
         joiningRoom = true
         joinRoomError = null
         scope.launch {
-          runCatching { roomClient.peekRoom(invite.roomId) }
+          runSuspendCatching { roomClient.peekRoom(invite.roomId) }
             .onSuccess { meta ->
               joiningRoom = false
               showJoinRoomSheet = false

@@ -156,7 +156,7 @@ class DecibelOrderRulesTest {
     assertEquals("70361", checked.price)
     val placed =
       assertIs<DecibelCommand.PlaceOrder>(
-        TradeAction.PlaceOrder(ACCOUNT, market, checked).toDecibelCommand(USDC),
+        TradeAction.PlaceOrder(ACCOUNT, market, checked).toDecibelCommand(),
       )
     assertEquals(direct, placed.order)
   }
@@ -198,7 +198,7 @@ class DecibelOrderRulesTest {
     val checked = assertIs<OrderCheck.Valid>(rules.check(twap)).order
     val placed =
       assertIs<DecibelCommand.PlaceTwapOrder>(
-        TradeAction.PlaceOrder(ACCOUNT, market, checked).toDecibelCommand(USDC),
+        TradeAction.PlaceOrder(ACCOUNT, market, checked).toDecibelCommand(),
       )
     assertEquals(100_000uL, placed.order.size)
     assertEquals(120uL, placed.order.frequencySeconds)
@@ -208,7 +208,7 @@ class DecibelOrderRulesTest {
     val spot = market.copy(kind = MarketKind.SPOT, rules = spotRules)
     val spotOrder = assertIs<OrderCheck.Valid>(spotRules.check(limit)).order
     assertIs<DecibelCommand.PlaceSpotOrder>(
-      TradeAction.PlaceOrder(ACCOUNT, spot, spotOrder).toDecibelCommand(USDC),
+      TradeAction.PlaceOrder(ACCOUNT, spot, spotOrder).toDecibelCommand(),
     )
   }
 
@@ -229,7 +229,7 @@ class DecibelOrderRulesTest {
     assertEquals("70010", checked.price)
     val placed =
       assertIs<DecibelCommand.PlaceSpotOrder>(
-        TradeAction.PlaceOrder(ACCOUNT, spot, checked).toDecibelCommand(USDC),
+        TradeAction.PlaceOrder(ACCOUNT, spot, checked).toDecibelCommand(),
       )
     assertEquals(7_001_000uL, placed.order.price)
     assertEquals(100_000uL, placed.order.size)
@@ -255,7 +255,7 @@ class DecibelOrderRulesTest {
             takeProfitTrigger = "72000",
             takeProfitLimit = "72000",
           )
-          .toDecibelCommand(USDC),
+          .toDecibelCommand(),
       )
     assertEquals(7_200_000uL, command.takeProfitTrigger)
     assertEquals(7_200_000uL, command.takeProfitLimit)
@@ -263,26 +263,14 @@ class DecibelOrderRulesTest {
   }
 
   @Test
-  fun fundsMoveInUsdcUnitsAndPerpSpotMovesAreUnsupported() {
-    assertEquals(
-      DecibelCommand.Withdraw(ACCOUNT, USDC, 1_500_000uL),
-      TradeAction.Withdraw(ACCOUNT, "1.5").toDecibelCommand(USDC),
-    )
-    assertEquals(
-      DecibelCommand.ApproveMaxSpotBuilderFee(ACCOUNT, "0xb", 1_000uL),
-      TradeAction.ApproveBuilderFee(ACCOUNT, "0xb", 10, MarketKind.SPOT).toDecibelCommand(USDC),
-    )
-    assertFailsWith<IllegalArgumentException> {
-      TradeAction.Deposit(ACCOUNT, "0").toDecibelCommand(USDC)
-    }
+  fun perpSpotMovesAreUnsupported() {
     assertFailsWith<IllegalStateException> {
-      TradeAction.MovePerpSpot(ACCOUNT, "1", toSpot = true).toDecibelCommand(USDC)
+      TradeAction.MovePerpSpot(ACCOUNT, "1", toSpot = true).toDecibelCommand()
     }
   }
 
   private companion object {
     const val MARKET = "0x123"
     const val ACCOUNT = "0xabc"
-    const val USDC = "0xusdc"
   }
 }

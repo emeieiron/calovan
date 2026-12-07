@@ -197,7 +197,7 @@ class WorkerSessionRepository(
     return status
   }
 
-  override suspend fun useAnonymous(): SessionStatus = mutex.withLock {
+  internal suspend fun useAnonymous(): SessionStatus = mutex.withLock {
     createAnonymousSession(Clock.System.now().toEpochMilliseconds()).toStatus()
   }
 

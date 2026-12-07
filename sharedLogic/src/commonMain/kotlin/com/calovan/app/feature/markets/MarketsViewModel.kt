@@ -142,19 +142,6 @@ sealed interface MarketsIntent {
 
   data class ToggleFavorite(val marketAddress: String) : MarketsIntent
 
-  /** [instrument] names the page the chip lives on; null means the page in view. */
-  data class SetFavoritesOnly(
-    val enabled: Boolean,
-    val instrument: MarketInstrumentFilter? = null,
-  ) : MarketsIntent
-
-  data class SetCategory(
-    val category: String?,
-    val instrument: MarketInstrumentFilter? = null,
-  ) : MarketsIntent
-
-  data class SetInstrument(val instrument: MarketInstrumentFilter) : MarketsIntent
-
   /** A swipe settled on [key]: select its product and its chip together. */
   data class ShowPage(val key: MarketPageKey) : MarketsIntent
 }
@@ -320,29 +307,6 @@ class MarketsViewModel(
       }
       is MarketsIntent.ToggleFavorite ->
         viewModelScope.launch { repository.toggleFavorite(intent.marketAddress) }
-      is MarketsIntent.SetFavoritesOnly ->
-        filter.update { f ->
-          f.updatePage(intent.instrument) {
-            it.copy(favoritesOnly = intent.enabled, category = null)
-          }
-        }
-      is MarketsIntent.SetCategory -> {
-        filter.update { f ->
-          f.updatePage(intent.instrument) {
-            it.copy(category = intent.category, favoritesOnly = false)
-          }
-        }
-        if (predictionsEnabled && intent.instrument == MarketInstrumentFilter.PREDICTIONS) {
-          refreshPredictions(category = PredictionCategory.fromTag(intent.category), query = "")
-        }
-      }
-      is MarketsIntent.SetInstrument -> {
-        filter.update { it.copy(instrument = intent.instrument) }
-        if (predictionsEnabled && intent.instrument == MarketInstrumentFilter.PREDICTIONS) {
-          val category = filter.value.pages[MarketInstrumentFilter.PREDICTIONS]?.category
-          refreshPredictions(category = PredictionCategory.fromTag(category), query = "")
-        }
-      }
       is MarketsIntent.ShowPage -> {
         filter.update { f ->
           f.copy(instrument = intent.key.instrument).updatePage(intent.key.instrument) {

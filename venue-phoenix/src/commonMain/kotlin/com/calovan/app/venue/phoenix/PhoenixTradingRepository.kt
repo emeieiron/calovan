@@ -141,35 +141,7 @@ internal class PhoenixTradingRepository(
               detail = "Target leverage updated",
             )
           }
-          is TradeAction.Deposit -> {
-            var last: ActionState = ActionState.Failed("Deposit failed")
-            accounts.depositUsdc(action.amount, prompt, feePayment).collect { last = it }
-            last
-          }
-          is TradeAction.Withdraw -> {
-            var last: ActionState = ActionState.Failed("Withdrawal failed")
-            accounts.withdrawUsdc(action.amount, null, prompt, feePayment).collect { last = it }
-            last
-          }
-          is TradeAction.Transfer ->
-            sendSplUsdc(action.account, action.destination, action.amount, prompt)
-          is TradeAction.EnableTrading -> accounts.delegateApiWallet(prompt, feePayment)
-          is TradeAction.RevokeTrading -> accounts.revokeDelegation(action.tradingKey, prompt)
-          is TradeAction.ApproveBuilderFee ->
-            accounts.approveBuilderFee(
-              action.builder,
-              action.maxFeeBps.toUInt(),
-              prompt,
-              feePayment,
-              action.kind,
-            )
-          is TradeAction.RevokeBuilderFee ->
-            accounts.revokeBuilderFee(action.builder, prompt, feePayment, action.kind)
-          is TradeAction.MovePerpSpot,
-          is TradeAction.VaultDeposit,
-          is TradeAction.VaultWithdraw,
-          is TradeAction.CancelTwapOrder,
-          TradeAction.CreateTradingAccount ->
+          is TradeAction.MovePerpSpot ->
             ActionState.Failed(
               "This action is not available on Phoenix.",
               definitelyNotSubmitted = true,
@@ -575,38 +547,6 @@ internal class PhoenixTradingRepository(
     return ActionState.Committed(reference = executed.signature, detail = "Trigger cancelled")
   }
 
-  private suspend fun sendSplUsdc(
-    account: String,
-    destination: String,
-    amount: String,
-    prompt: VaultPrompt,
-  ): ActionState {
-    val owner = SolanaAddress.parse(account)
-    val dest = SolanaAddress.parse(destination)
-    val amountRaw = PhoenixUnits.usdToQuoteLots(amount)
-    require(amountRaw > 0L) { "Enter a USDC amount greater than zero." }
-    val bh = client.rpc.getLatestBlockhash()
-    val executed =
-      executor.signAndSendLocalTransaction(
-        withSigner = { block -> wallets.withOwnerSigner(prompt, block) },
-        buildSignedBase64 = { signer ->
-          val tx =
-            SolanaTransactionCodec.buildAndSignSplTransfer(
-              signer = signer,
-              destinationOwner = dest,
-              mint = SolanaAddress.parse(PhoenixProgramIds.USDC_MINT),
-              amountRaw = amountRaw,
-              decimals = PhoenixUnits.QUOTE_DECIMALS,
-              recentBlockhash = bh.blockhash,
-            )
-          SolanaTransactionCodec.encodeBase64(tx)
-        },
-        allowedProgramIds = SolanaProgramIds.CORE_PROGRAMS,
-        expectedSigner = owner,
-      )
-    return ActionState.Committed(reference = executed.signature, detail = "Sent $amount USDC")
-  }
-
   override suspend fun transactionStatus(reference: String): ActionState {
     val status =
       runSuspendCatching { client.rpc.getSignatureStatuses(listOf(reference)).firstOrNull() }
@@ -617,13 +557,6 @@ internal class PhoenixTradingRepository(
       status.isFinalizedOrConfirmed -> ActionState.Committed(reference)
       else -> ActionState.Pending(reference)
     }
-  }
-
-  override suspend fun tradingKeyFeeBalance(): ULong {
-    val saved = preferences.values.first()
-    val addr = saved.apiWalletAddress ?: saved.ownerAddress ?: return 0uL
-    return runSuspendCatching { client.rpc.getBalance(SolanaAddress.parse(addr)).toULong() }
-      .getOrDefault(0uL)
   }
 
   override suspend fun ownerFeeBalance(): ULong {

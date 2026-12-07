@@ -3,10 +3,6 @@ package com.calovan.app.design
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -20,7 +16,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -174,41 +169,6 @@ class FlareIgnition internal constructor(initial: Float) {
 
 @Composable
 fun rememberFlareIgnition(initial: Float = 0f): FlareIgnition = remember { FlareIgnition(initial) }
-
-/** A wide, faint light around [center], as bright as [strength]. */
-internal fun DrawScope.drawFlareAfterglow(center: Offset, radius: Float, strength: Float) {
-  if (strength <= 0f || radius <= 0f) return
-  drawCircle(
-    Brush.radialGradient(
-      0f to FlareColors.Positive.copy(alpha = 0.15f * strength),
-      0.4f to FlareColors.Positive.copy(alpha = 0.055f * strength),
-      1f to Color.Transparent,
-      center = center,
-      radius = radius,
-    ),
-    radius = radius,
-    center = center,
-  )
-}
-
-/**
- * How the afterglow breathes while it's on screen: slowly, between most and all of its strength. It
- * holds still for a person who asked for less motion.
- */
-@Composable
-fun rememberAfterglowBreath(): () -> Float {
-  if (rememberReducedMotion()) return { 1f }
-  val breath =
-    rememberInfiniteTransition(label = "Afterglow")
-      .animateFloat(
-        initialValue = 0.78f,
-        targetValue = 1f,
-        animationSpec =
-          infiniteRepeatable(tween(4_200, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-        label = "Afterglow breath",
-      )
-  return { breath.value }
-}
 
 /**
  * The app's first frame: the mark alone on black, exactly as the launch splash draws it. It stays

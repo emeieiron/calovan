@@ -514,11 +514,6 @@ class FundingSwapControllerTest {
     advanceTimeBy(601)
     runCurrent()
     assertEquals(1, f.repo.executions.size)
-    f.repo.reconciled = SwapOperationStatus.COMMITTED
-    f.controller.reconcile()
-    runCurrent()
-    assertTrue(f.controller.state.value.completed)
-    assertEquals(1, f.repo.executions.size)
   }
 
   @Test

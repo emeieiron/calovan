@@ -23,7 +23,6 @@ data class FlareAppState(
   val favoriteCanonicalIds: Set<String>? = null,
   /** Global maximum market-order slippage in basis points synced across all venues. */
   val globalSlippageBps: Int = DEFAULT_GLOBAL_SLIPPAGE_BPS,
-  val browsingAllowed: Boolean = false,
   /** True after the first-install motion intro has revealed Markets once on this device. */
   val hasSeenIntro: Boolean = false,
   val jevKeyConfigured: Boolean = false,
@@ -84,7 +83,6 @@ class AppStatePreferences(private val dataStore: DataStore<Preferences>) {
           enabledVenueIds = enabledVenues,
           favoriteCanonicalIds = favorites,
           globalSlippageBps = slippage,
-          browsingAllowed = preferences[BrowsingAllowedKey] ?: false,
           hasSeenIntro = preferences[HasSeenIntroKey] ?: false,
           jevKeyConfigured = preferences[JevKeyConfiguredKey] ?: false,
           useJevConfluence = preferences[UseJevConfluenceKey] ?: false,
@@ -166,13 +164,6 @@ class AppStatePreferences(private val dataStore: DataStore<Preferences>) {
     }
   }
 
-  suspend fun setFavoriteCanonicalIds(ids: Set<String>) {
-    dataStore.edit { prefs ->
-      prefs[FavoriteCanonicalIdsKey] =
-        ids.map(String::trim).filter(String::isNotEmpty).sorted().joinToString(",")
-    }
-  }
-
   suspend fun toggleFavoriteCanonicalId(canonicalId: String, seedDefaults: Set<String>) {
     val clean = canonicalId.trim()
     if (clean.isEmpty()) return
@@ -199,10 +190,6 @@ class AppStatePreferences(private val dataStore: DataStore<Preferences>) {
     dataStore.edit { it[GlobalSlippageBpsKey] = slippageBps }
   }
 
-  suspend fun setBrowsingAllowed(allowed: Boolean) {
-    dataStore.edit { it[BrowsingAllowedKey] = allowed }
-  }
-
   suspend fun setHasSeenIntro(seen: Boolean) {
     dataStore.edit { it[HasSeenIntroKey] = seen }
   }
@@ -218,15 +205,9 @@ class AppStatePreferences(private val dataStore: DataStore<Preferences>) {
     dataStore.edit { it[UseJevConfluenceKey] = enabled }
   }
 
-  suspend fun readCachedMarketsSnapshotJson(): String? = lastCachedSnapshot
-
-  private var lastCachedSnapshot: String? = null
-
-  val cachedMarketsSnapshotJson: Flow<String?> =
-    dataStore.data.map { it[CachedUnifiedMarketsKey] }.onEach { lastCachedSnapshot = it }
+  val cachedMarketsSnapshotJson: Flow<String?> = dataStore.data.map { it[CachedUnifiedMarketsKey] }
 
   suspend fun writeCachedMarketsSnapshotJson(json: String) {
-    lastCachedSnapshot = json
     dataStore.edit { it[CachedUnifiedMarketsKey] = json }
   }
 
@@ -237,7 +218,6 @@ class AppStatePreferences(private val dataStore: DataStore<Preferences>) {
     val VenueCatalogVersionKey = intPreferencesKey("venue_catalog_version")
     val FavoriteCanonicalIdsKey = stringPreferencesKey("favorite_canonical_ids")
     val GlobalSlippageBpsKey = intPreferencesKey("global_slippage_bps")
-    val BrowsingAllowedKey = booleanPreferencesKey("browsing_allowed")
     val HasSeenIntroKey = booleanPreferencesKey("has_seen_intro")
     val JevKeyConfiguredKey = booleanPreferencesKey("jev_key_configured")
     val UseJevConfluenceKey = booleanPreferencesKey("use_jev_confluence")

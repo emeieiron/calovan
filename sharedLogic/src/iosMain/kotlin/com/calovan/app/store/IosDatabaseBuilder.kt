@@ -9,7 +9,7 @@ import platform.Foundation.NSUserDomainMask
 
 @OptIn(ExperimentalForeignApi::class)
 fun iosDatabaseBuilder(
-  namespace: VenueStorageNamespace = VenueStorageNamespace.LegacySingleVenue,
+  namespace: VenueStorageNamespace,
 ): RoomDatabase.Builder<FlareDatabase> {
   val directory =
     checkNotNull(

@@ -278,9 +278,8 @@ class RoomLiveUpdateInstrumentedTest {
       device.wait(Until.hasObject(By.pkg(context.packageName).depth(0)), 15_000L),
     )
 
-    // Dismiss intro/onboarding if running on fresh app state.
+    // Dismiss the intro if running on fresh app state.
     device.wait(Until.findObject(By.text("Skip intro")), 2_000L)?.click()
-    device.wait(Until.findObject(By.text("Explore markets")), 2_000L)?.click()
 
     // Open BTC market from Markets feed.
     val btcRow = device.wait(Until.findObject(By.text("BTC")), 20_000L)

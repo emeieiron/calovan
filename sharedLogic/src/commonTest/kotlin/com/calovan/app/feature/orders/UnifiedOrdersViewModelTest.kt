@@ -178,16 +178,12 @@ class UnifiedOrdersViewModelTest {
       assertTrue(jupRefreshes >= 1)
       assertNull(vm.uiState.value.error)
 
-      // Failed cancel surfaces venue error message and clears on dismissError().
+      // Failed cancel surfaces venue error message.
       nextCancelUpdate =
         CancelOrdersUpdate.Failed(setOf("jup-1"), ActionState.Failed("Order already filled"))
       vm.cancelOrder(target)
       val errored = vm.uiState.first { it.error == "Order already filled" }
       assertTrue(errored.cancellingKeys.isEmpty())
-
-      vm.dismissError()
-      val dismissed = vm.uiState.first { it.error == null }
-      assertNull(dismissed.error)
     } finally {
       host.close()
     }

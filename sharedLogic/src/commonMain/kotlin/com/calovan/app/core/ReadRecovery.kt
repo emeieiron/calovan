@@ -8,7 +8,6 @@ import kotlinx.coroutines.flow.update
 enum class ReadOperation {
   FEES,
   ACTIVITY,
-  WALLET_BALANCES,
   SWAP_BALANCE,
   SWAP_STATUS,
   SWAP_QUOTE,

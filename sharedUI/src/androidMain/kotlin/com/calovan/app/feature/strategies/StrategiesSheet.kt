@@ -249,7 +249,7 @@ private fun StrategyDirection.label(): String =
     StrategyDirection.WAIT -> "Wait"
   }
 
-private fun StrategyKind.shortLabel(): String =
+internal fun StrategyKind.shortLabel(): String =
   when (this) {
     StrategyKind.MACD_CROSSOVER -> "MACD"
     StrategyKind.RSI_REVERSAL -> "RSI"

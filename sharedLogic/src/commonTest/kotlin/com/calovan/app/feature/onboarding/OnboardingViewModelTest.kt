@@ -1,18 +1,16 @@
 package com.calovan.app.feature.onboarding
 
-import com.calovan.app.LaunchStage
 import com.calovan.app.data.FeePayment
 import com.calovan.app.data.SetupTransactionException
 import com.calovan.app.feature.referrals.ReferralEligibility
 import com.calovan.app.feature.referrals.ReferralProgram
 import com.calovan.app.feature.referrals.ReferralRepository
 import com.calovan.app.feature.referrals.ReferralStatus
-import com.calovan.app.launchStage
-import com.calovan.app.resumedSetup
 import com.calovan.app.security.VaultPrompt
 import com.calovan.app.shownWallet
 import com.calovan.app.store.AccountProfile
 import com.calovan.app.store.AppPreferences
+import com.calovan.app.store.opensApp
 import com.calovan.app.store.setupPending
 import com.calovan.app.testVenue
 import com.calovan.app.testing.MemoryPreferences
@@ -206,9 +204,7 @@ class OnboardingViewModelTest {
     assertFalse(profile.onboardingComplete)
     assertEquals(OWNER, profile.selectedSubaccount)
     // The next launch unlocks straight into the app rather than setup.
-    assertEquals(LaunchStage.LOCKED, launchStage(saved, walletLoaded = true, unlocked = false))
-    assertEquals(LaunchStage.READY, launchStage(saved, walletLoaded = true, unlocked = true))
-    assertNull(resumedSetup(saved))
+    assertTrue(profile.opensApp)
     assertEquals(profile.id, shownWallet(saved, null))
   }
 
@@ -272,7 +268,7 @@ class OnboardingViewModelTest {
       vm.onIntent(OnboardingIntent.CreateOwner)
       vm.onIntent(OnboardingIntent.ReviewBackup)
       if (relock) {
-        val id = assertNotNull(resumedSetup(preferences.values.first()))
+        val id = preferences.values.first().profiles.single { !it.opensApp }.id
         vm.onIntent(OnboardingIntent.ClearSensitiveState)
         vm.onIntent(OnboardingIntent.InitializeMode(RESUME, id))
         // Unlocking twice, as when the app comes back again, keeps the place.
@@ -320,7 +316,7 @@ class OnboardingViewModelTest {
         assertFalse(vm.uiState.value.accountOpened)
       }
       if (relock) {
-        val id = assertNotNull(resumedSetup(preferences.values.first()))
+        val id = preferences.values.first().profiles.single { !it.opensApp }.id
         vm.onIntent(OnboardingIntent.ClearSensitiveState)
         vm.onIntent(OnboardingIntent.InitializeMode(RESUME, id))
         vm.onIntent(OnboardingIntent.InitializeMode(RESUME, id))
@@ -351,7 +347,7 @@ class OnboardingViewModelTest {
     backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
     vm.onIntent(OnboardingIntent.CreateOwner)
     vm.onIntent(OnboardingIntent.ReviewBackup)
-    val id = assertNotNull(resumedSetup(preferences.values.first()))
+    val id = preferences.values.first().profiles.single { !it.opensApp }.id
 
     vm.onIntent(OnboardingIntent.ClearSensitiveState)
     vm.onIntent(OnboardingIntent.InitializeMode(RESUME, id))
@@ -820,8 +816,7 @@ class OnboardingViewModelTest {
       ),
     )
     val saved = preferences.values.first()
-    assertEquals(LaunchStage.ONBOARDING, launchStage(saved, walletLoaded = true, unlocked = true))
-    val id = assertNotNull(resumedSetup(saved))
+    val id = saved.profiles.single { !it.opensApp }.id
     val vm =
       viewModel(
         SetupAccounts(preferences).apply { awaitingDeposit = true },
@@ -836,10 +831,7 @@ class OnboardingViewModelTest {
     vm.onIntent(OnboardingIntent.InitializeMode(RESUME, id))
 
     assertEquals(OnboardingEffect.Completed, completed.await())
-    assertEquals(
-      LaunchStage.READY,
-      launchStage(preferences.values.first(), walletLoaded = true, unlocked = true),
-    )
+    assertTrue(preferences.values.first().profiles.single().opensApp)
     assertTrue(preferences.values.first().profiles.single().setupPending)
   }
 

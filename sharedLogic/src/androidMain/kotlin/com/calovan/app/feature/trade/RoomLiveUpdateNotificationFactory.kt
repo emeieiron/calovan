@@ -9,9 +9,7 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Build
-import android.provider.Settings
 import androidx.core.app.NotificationCompat
-import androidx.core.app.NotificationManagerCompat
 import com.calovan.app.sharedLogic.R
 
 /**
@@ -62,28 +60,6 @@ object RoomLiveUpdateNotificationFactory {
           lockscreenVisibility = Notification.VISIBILITY_PUBLIC
         }
     manager.createNotificationChannel(channel)
-  }
-
-  fun canPostPromotedUpdates(context: Context): Boolean =
-    NotificationManagerCompat.from(context).canPostPromotedNotifications()
-
-  /**
-   * Opens Android's Live Updates settings screen for Flare on Android 16 QPR1+, falling back to
-   * standard App Notification Settings on earlier builds.
-   */
-  fun createPromotionSettingsIntent(context: Context): Intent {
-    if (Build.VERSION.SDK_INT >= 36) {
-      val promotedIntent =
-        Intent(Settings.ACTION_APP_NOTIFICATION_PROMOTION_SETTINGS)
-          .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-          .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-      if (promotedIntent.resolveActivity(context.packageManager) != null) {
-        return promotedIntent
-      }
-    }
-    return Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-      .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-      .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
   }
 
   fun build(

@@ -128,8 +128,6 @@ sealed interface OnboardingIntent {
 
   data class ChangeTradingAccount(val value: String) : OnboardingIntent
 
-  data class SelectProfile(val id: String) : OnboardingIntent
-
   data object ConfirmSetupSelfPay : OnboardingIntent
 
   /** Runs the step whose fee couldn't be covered again, asking Flare to cover it once more. */
@@ -164,8 +162,6 @@ sealed interface OnboardingIntent {
   data object OpenAccount : OnboardingIntent
 
   data object EnableTrading : OnboardingIntent
-
-  data object ContinueSetup : OnboardingIntent
 
   /** Leaves setup after reading why builder support didn't turn on. */
   data object FinishSetup : OnboardingIntent

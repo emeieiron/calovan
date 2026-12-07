@@ -12,23 +12,6 @@ const val MAX_FUTURE_WHITESPACE_SLOTS: Long = 120L
 const val MIN_READABLE_CANDLE_PITCH_DP: Float = 4.5f
 const val MAX_READABLE_CANDLE_PITCH_DP: Float = 26f
 
-/** Keep price movement readable without anchoring financial prices to zero. */
-fun priceBounds(values: List<Double>): ClosedFloatingPointRange<Double> {
-  var low = Double.POSITIVE_INFINITY
-  var high = Double.NEGATIVE_INFINITY
-  var foundFinite = false
-  for (value in values) {
-    if (value.isFinite()) {
-      if (value < low) low = value
-      if (value > high) high = value
-      foundFinite = true
-    }
-  }
-  if (!foundFinite) return 0.0..1.0
-  val padding = max((high - low) * 0.12, max(abs(high) * 0.0001, 0.000001))
-  return (low - padding)..(high + padding)
-}
-
 /** Keep price movement readable over the visible candles without intermediate list copies. */
 fun visiblePriceBounds(
   candles: List<Candle>,

@@ -43,9 +43,6 @@ class UnifiedMarketsRepositoryAdapter(
 
   override suspend fun toggleFavorite(marketAddress: String) = unified.toggleFavorite(marketAddress)
 
-  fun canonicalMarket(canonicalId: String): CanonicalMarket? =
-    unified.catalog.value.marketByCanonicalId(canonicalId)
-
   fun close() {
     scope.cancel()
   }

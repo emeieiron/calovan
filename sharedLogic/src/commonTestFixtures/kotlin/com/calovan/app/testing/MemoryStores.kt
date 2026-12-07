@@ -18,8 +18,6 @@ import com.calovan.app.store.PendingTransactionEntity
 import com.calovan.app.store.PredictionFeedDao
 import com.calovan.app.store.PredictionFeedEntity
 import com.calovan.app.store.PriceAlertDao
-import com.calovan.app.store.SessionRecapDao
-import com.calovan.app.store.SessionRecapEntity
 import com.calovan.app.store.TransactionJournalDao
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -226,22 +224,6 @@ open class MemoryAssetCatalogDao : AssetCatalogDao {
   }
 }
 
-open class MemorySessionRecapDao : SessionRecapDao {
-  val rows = MutableStateFlow<List<SessionRecapEntity>>(emptyList())
-
-  override fun observeRecent(limit: Int): Flow<List<SessionRecapEntity>> = rows.map {
-    it.take(limit)
-  }
-
-  override suspend fun upsert(recap: SessionRecapEntity) {
-    rows.value = listOf(recap) + rows.value.filterNot { it.id == recap.id }
-  }
-
-  override suspend fun delete(id: String) {
-    rows.value = rows.value.filterNot { it.id == id }
-  }
-}
-
 open class MemoryPredictionFeedDao : PredictionFeedDao {
   val rows = mutableMapOf<String, PredictionFeedEntity>()
 
@@ -257,7 +239,6 @@ open class MemoryFlareDatabase(
   val transactionJournal: TransactionJournalDao = MemoryTransactionJournalDao(),
   val assetCatalog: AssetCatalogDao = MemoryAssetCatalogDao(),
   val priceAlerts: PriceAlertDao = MemoryPriceAlertDao(),
-  val sessionRecaps: SessionRecapDao = MemorySessionRecapDao(),
   val predictionFeeds: PredictionFeedDao = MemoryPredictionFeedDao(),
 ) : FlareDatabase() {
   override fun marketCacheDao(): MarketCacheDao = marketCache
@@ -267,8 +248,6 @@ open class MemoryFlareDatabase(
   override fun assetCatalogDao(): AssetCatalogDao = assetCatalog
 
   override fun priceAlertDao(): PriceAlertDao = priceAlerts
-
-  override fun sessionRecapDao(): SessionRecapDao = sessionRecaps
 
   override fun predictionFeedDao(): PredictionFeedDao = predictionFeeds
 

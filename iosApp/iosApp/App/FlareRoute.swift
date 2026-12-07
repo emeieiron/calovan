@@ -13,8 +13,6 @@ enum FlareRoute: Hashable {
   case activity
   case account
   case settings
-
-  var isDetailPage: Bool { true }
 }
 
 struct AccountSetupPresentation: Identifiable, Hashable {

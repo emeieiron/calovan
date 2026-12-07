@@ -70,6 +70,7 @@ import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
+import com.calovan.app.core.runSuspendCatching
 import com.calovan.app.data.AccountRepository
 import com.calovan.app.data.AccountSnapshot
 import com.calovan.app.data.AssetCatalogRepository
@@ -207,10 +208,10 @@ fun IntentTradeSheetHost(
     val repo = targetContainer.koinApplication.koin.getOrNull<MarketsRepository>()
     if (repo != null) {
       if (repo.catalog.value.quotes.isEmpty()) {
-        runCatching { repo.refresh() }
+        runSuspendCatching { repo.refresh() }
       }
       if (isNonRootVenue) {
-        runCatching { repo.connectLive() }
+        runSuspendCatching { repo.connectLive() }
       }
     }
   }

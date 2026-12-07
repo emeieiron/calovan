@@ -36,18 +36,6 @@ internal class DecibelTradingKeyTopUp(
   private val preferences: AppPreferences,
   private val submissionMutex: Mutex,
 ) {
-  suspend fun tradingKeyFeeBalance(): ULong {
-    val address =
-      wallets.profile.first().apiWalletAddress ?: error("This device has no trading key")
-    return when (
-      val result =
-        aptos.accounts.getBalance(AccountAddress.fromString(address), AccountAsset.coin(APTOS_COIN))
-    ) {
-      is AptosResult.Success -> result.value
-      is AptosResult.Failure -> error(result.error.toString())
-    }
-  }
-
   suspend fun ownerFeeBalance(): ULong {
     val address = wallets.profile.first().ownerAddress ?: error("This device has no owner key")
     return when (

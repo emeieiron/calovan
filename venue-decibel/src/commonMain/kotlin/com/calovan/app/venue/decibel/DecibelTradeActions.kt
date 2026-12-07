@@ -1,17 +1,15 @@
 package com.calovan.app.venue.decibel
 
 import com.calovan.app.decibel.api.DecibelCommand
-import com.calovan.app.decibel.model.DecimalInput
 import com.calovan.app.decibel.model.MarginMode as DecibelMarginMode
-import com.calovan.app.decibel.model.toChainUnits
 import com.calovan.app.venue.model.MarginMode
 import com.calovan.app.venue.model.Market
 import com.calovan.app.venue.model.MarketKind
 import com.calovan.app.venue.model.OrderType
 import com.calovan.app.venue.model.TradeAction
 
-/** The Decibel transaction for [this] action. USDC moves through [usdcMetadata]. */
-internal fun TradeAction.toDecibelCommand(usdcMetadata: String): DecibelCommand =
+/** The Decibel transaction for [this] action. */
+internal fun TradeAction.toDecibelCommand(): DecibelCommand =
   when (this) {
     is TradeAction.PlaceOrder -> {
       val rules = market.decibelRules()
@@ -54,45 +52,8 @@ internal fun TradeAction.toDecibelCommand(usdcMetadata: String): DecibelCommand 
         leverage.toUByte(),
       )
     }
-    is TradeAction.CancelTwapOrder -> DecibelCommand.CancelTwapOrder(account, marketId, twapId)
-    is TradeAction.EnableTrading ->
-      DecibelCommand.DelegateTrading(account, tradingKey, expiresAtSeconds?.toULong())
-    is TradeAction.RevokeTrading -> DecibelCommand.RevokeDelegation(account, tradingKey)
-    is TradeAction.ApproveBuilderFee -> {
-      require(maxFeeBps in 1..10) { "Builder fee must be between 1 and 10 bps (up to 0.10%)" }
-      val units = maxFeeBps.toULong() * 100uL
-      if (kind == MarketKind.SPOT) DecibelCommand.ApproveMaxSpotBuilderFee(account, builder, units)
-      else DecibelCommand.ApproveMaxBuilderFee(account, builder, units)
-    }
-    is TradeAction.RevokeBuilderFee ->
-      if (kind == MarketKind.SPOT) DecibelCommand.RevokeMaxSpotBuilderFee(account, builder)
-      else DecibelCommand.RevokeMaxBuilderFee(account, builder)
-    is TradeAction.Deposit -> DecibelCommand.Deposit(account, usdcMetadata, usdcUnits(amount))
-    is TradeAction.Withdraw -> DecibelCommand.Withdraw(account, usdcMetadata, usdcUnits(amount))
-    is TradeAction.Transfer ->
-      DecibelCommand.TransferCollateral(account, usdcMetadata, destination, usdcUnits(amount))
-    is TradeAction.VaultDeposit ->
-      DecibelCommand.ContributeToVault(
-        account,
-        vault,
-        usdcMetadata,
-        usdcUnits(amount, "Contribution amount"),
-      )
-    is TradeAction.VaultWithdraw -> {
-      val units = DecimalInput(shares).toChainUnits("Redemption shares", 6).getOrThrow()
-      require(units > 0uL) { "Enter a share count greater than zero" }
-      DecibelCommand.RedeemFromVault(account, vault, units)
-    }
-    TradeAction.CreateTradingAccount -> DecibelCommand.CreateSubaccount
     is TradeAction.MovePerpSpot -> error("Decibel doesn’t keep perpetuals and spot margin apart")
   }
 
 private fun Market.decibelRules(): DecibelOrderRules =
   rules as? DecibelOrderRules ?: error("Market details are unavailable. Try again.")
-
-/** USDC has 6 decimals on Decibel. */
-private fun usdcUnits(amount: String, field: String = "USDC amount"): ULong {
-  val units = DecimalInput(amount).toChainUnits(field, 6).getOrThrow()
-  require(units > 0uL) { "Enter an amount greater than zero" }
-  return units
-}

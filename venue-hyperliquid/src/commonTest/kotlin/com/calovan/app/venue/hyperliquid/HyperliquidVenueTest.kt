@@ -110,7 +110,10 @@ class HyperliquidVenueTest {
     val funds = HyperliquidFunds(client, harness.actions, harness.preferences)
     val trading = HyperliquidTradingRepository(client, harness.actions, harness.setup, funds)
     val result =
-      trading.execute(TradeAction.Withdraw(owner, "5"), VaultPrompt("Test", "Test")).toList().last()
+      trading
+        .execute(TradeAction.MovePerpSpot(owner, "5", toSpot = true), VaultPrompt("Test", "Test"))
+        .toList()
+        .last()
     assertTrue(assertIs<ActionState.Failed>(result).definitelyNotSubmitted)
     assertTrue(trading.pendingTransactions.first().isEmpty())
   }

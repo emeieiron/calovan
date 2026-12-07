@@ -22,6 +22,7 @@ import com.calovan.app.store.FlareDatabaseConstructor
 import com.calovan.app.store.MarketCacheDao
 import com.calovan.app.store.PendingTransactionEntity
 import com.calovan.app.store.TransactionJournalDao
+import com.calovan.app.store.VenueStorageNamespace
 import com.calovan.app.testing.MemoryPreferences
 import com.calovan.app.venue.Network
 import io.ktor.client.HttpClient
@@ -140,7 +141,8 @@ class DecibelVenueTest {
       single<DataStore<Preferences>> { preferences }
       single { AppPreferences(preferences) }
       single { ForegroundWalletVault(UnavailableWalletVault()) }
-      single { com.calovan.app.security.VenueWalletVault(get()) }
+      single<VenueStorageNamespace> { VenueStorageNamespace.Namespaced("decibel") }
+      single { com.calovan.app.security.VenueWalletVault(get(), get()) }
     }
     return koinApplication { modules(common, venue.module()) }.koin
   }
@@ -163,8 +165,6 @@ private class UnopenedDatabase : FlareDatabase() {
   override fun assetCatalogDao(): AssetCatalogDao = generated.assetCatalogDao()
 
   override fun priceAlertDao() = generated.priceAlertDao()
-
-  override fun sessionRecapDao() = generated.sessionRecapDao()
 
   override suspend fun clearAllTables() = Unit
 }

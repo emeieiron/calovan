@@ -73,7 +73,6 @@ class DefaultAccountRepository(
   private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
   private val accountRefresh = RefreshCoordinator<String>()
   private val foreground = MutableStateFlow(true)
-  private val historyVisible = MutableStateFlow(false)
   private var streamJob: Job? = null
   // Positions as Decibel last sent them, so exits read from open orders can be joined to them
   // again.
@@ -319,9 +318,6 @@ class DefaultAccountRepository(
 
   override suspend fun refreshHistory() = historyHandler.refreshHistory()
 
-  override suspend fun loadMoreHistory(kind: AccountHistoryKind) =
-    historyHandler.loadMoreHistory(kind)
-
   override fun setForeground(active: Boolean) {
     foreground.value = active
     client.stream.setEnabled(active)
@@ -331,10 +327,6 @@ class DefaultAccountRepository(
       streamJob = null
       streamingAccount = null
     }
-  }
-
-  override fun setHistoryVisible(visible: Boolean) {
-    historyVisible.value = visible
   }
 
   override fun startLive() {
@@ -360,8 +352,6 @@ class DefaultAccountRepository(
       while (true) {
         delay(REST_FALLBACK_INTERVAL_MS)
         if (!streamConnected.value) refreshAccount()
-        // Funding and transfers have no stream topic; keep visible history current too.
-        if (historyVisible.value) historyHandler.refreshHistory(AccountHistoryKind.entries.toSet())
       }
     }
     val userTrades = UserTrades(account)
@@ -381,7 +371,7 @@ class DefaultAccountRepository(
           val now = Clock.System.now().toEpochMilliseconds()
           if (now - lastConnectionBackfillAtMs >= REST_FALLBACK_INTERVAL_MS) {
             refreshAccount(maxAgeMs = BACKFILL_INTERVAL_MS)
-            if (historyVisible.value || historyHandler.history.value.stale) {
+            if (historyHandler.history.value.stale) {
               historyHandler.refreshHistory(
                 AccountHistoryKind.entries.toSet(),
                 maxAgeMs = BACKFILL_INTERVAL_MS,

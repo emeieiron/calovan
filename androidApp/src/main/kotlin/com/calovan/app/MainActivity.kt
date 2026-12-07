@@ -66,10 +66,6 @@ class MainActivity : FragmentActivity() {
           },
           venueSummaries = venueSummaries,
           multiVenueStatus = resolvedMultiVenueStatus,
-          browsingAllowed = true,
-          onAllowBrowsing = {
-            scope.launch { app.appStatePreferences.setBrowsingAllowed(true) }
-          },
           showFirstInstallIntro = showFirstInstallIntro,
           onIntroFinished = {
             scope.launch { app.appStatePreferences.setHasSeenIntro(true) }
@@ -122,5 +118,6 @@ fun AppAndroidPreview() {
     host = host,
     venues = venues,
     activeVenueId = venues.first().descriptor.id,
+    multiVenueStatus = com.calovan.app.di.MultiVenueProfileStatus(),
   )
 }

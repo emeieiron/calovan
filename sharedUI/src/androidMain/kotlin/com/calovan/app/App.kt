@@ -10,14 +10,11 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -35,8 +32,6 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModel
@@ -47,12 +42,15 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.setSingletonImageLoaderFactory
 import com.calovan.app.core.FlareRuntimeConfig
+import com.calovan.app.core.runSuspendCatching
 import com.calovan.app.data.AccountRepository
 import com.calovan.app.data.AccountSetupGate
 import com.calovan.app.data.CanonicalMarket
 import com.calovan.app.data.CredentialParser
 import com.calovan.app.data.MarketsRepository
 import com.calovan.app.data.PriceAlertMonitor
+import com.calovan.app.data.RECONNECT_BASE_DELAY_MS
+import com.calovan.app.data.RECONNECT_MAX_DELAY_MS
 import com.calovan.app.data.TradingRepository
 import com.calovan.app.data.WalletProfile
 import com.calovan.app.data.WalletRepository
@@ -62,7 +60,6 @@ import com.calovan.app.design.FlareSplashScreen
 import com.calovan.app.design.FlareTheme
 import com.calovan.app.design.LocalTransactionExplorer
 import com.calovan.app.design.LocalVenue
-import com.calovan.app.design.SplashMarkSize
 import com.calovan.app.design.TransactionExplorer
 import com.calovan.app.design.createVerifiedImageLoader
 import com.calovan.app.design.rememberFlareIgnition
@@ -75,14 +72,10 @@ import com.calovan.app.di.VenueSummary
 import com.calovan.app.feature.auto.AutoTradingRuntime
 import com.calovan.app.feature.onboarding.FlareMotionIntroOverlay
 import com.calovan.app.feature.onboarding.LocalCredentialParser
-import com.calovan.app.feature.onboarding.OnboardingRoute
-import com.calovan.app.feature.onboarding.RESUME
 import com.calovan.app.feature.settings.LocalWalletViewModels
 import com.calovan.app.feature.trade.ActiveRoomController
 import com.calovan.app.feature.trade.RoomInvite
 import com.calovan.app.feature.trade.RoomVoiceCommand
-import com.calovan.app.feature.trade.TradeRoomClient
-import com.calovan.app.feature.trade.TradeRoute
 import com.calovan.app.feature.trade.rememberRoomVoiceController
 import com.calovan.app.feature.trade.resolveRoomMarketQuote
 import com.calovan.app.security.JevCredentials
@@ -109,8 +102,6 @@ import org.koin.compose.currentKoinScope
 import org.koin.compose.koinInject
 
 /** Reconnection is automatic and unobtrusive: quick at first, then patient. */
-private const val RECONNECT_BASE_DELAY_MS = 2_000L
-private const val RECONNECT_MAX_DELAY_MS = 30_000L
 
 @Serializable data object PortfolioDestination
 
@@ -152,9 +143,7 @@ fun App(
   activeVenueId: String,
   onSelectVenue: (String) -> Unit = {},
   venueSummaries: List<VenueSummary> = emptyList(),
-  multiVenueStatus: MultiVenueProfileStatus? = null,
-  browsingAllowed: Boolean = false,
-  onAllowBrowsing: () -> Unit = {},
+  multiVenueStatus: MultiVenueProfileStatus,
   showFirstInstallIntro: Boolean = false,
   onIntroFinished: () -> Unit = {},
   isForeground: StateFlow<Boolean>? = null,
@@ -181,7 +170,7 @@ fun App(
     val targetVenueId =
       explicitVenue
         ?: if (venues.size > 1) {
-          runCatching { host.peekRoom(invite.roomId)?.venue }.getOrNull()
+          runSuspendCatching { host.peekRoom(invite.roomId)?.venue }.getOrNull()
         } else {
           null
         }
@@ -231,8 +220,6 @@ fun App(
             venues = venues,
             venueSummaries = resolvedSummaries,
             multiVenueStatus = multiVenueStatus,
-            browsingAllowed = browsingAllowed,
-            onAllowBrowsing = onAllowBrowsing,
             skipInitialCurtain = initialLaunchSettled || showingIntro,
             onInitialLaunchSettled = { initialLaunchSettled = true },
             externalForeground = isForeground,
@@ -260,9 +247,7 @@ private fun FlareAppFlow(
   activeVenue: Venue,
   venues: List<Venue>,
   venueSummaries: List<VenueSummary>,
-  multiVenueStatus: MultiVenueProfileStatus?,
-  browsingAllowed: Boolean,
-  onAllowBrowsing: () -> Unit,
+  multiVenueStatus: MultiVenueProfileStatus,
   skipInitialCurtain: Boolean,
   onInitialLaunchSettled: () -> Unit,
   externalForeground: StateFlow<Boolean>?,
@@ -408,7 +393,7 @@ private fun FlareAppFlow(
   val walletProfile by
     wallets.profile.collectAsStateWithLifecycle(initialValue = initialWalletProfile)
   val hasCredentials = persisted?.profiles?.isNotEmpty() == true
-  val anyHasCredentials = (multiVenueStatus?.anyVenueHasProfiles == true) || hasCredentials
+  val anyHasCredentials = multiVenueStatus.anyVenueHasProfiles || hasCredentials
   if (externalForeground != null) {
     LaunchedEffect(accounts, foreground, unlocked, anyHasCredentials, networkAdopted) {
       accounts.setForeground(foreground && networkAdopted && (unlocked || !anyHasCredentials))
@@ -492,35 +477,17 @@ private fun FlareAppFlow(
     }
   val savedScreens = rememberSaveableStateHolder()
   val stage =
-    if (multiVenueStatus != null) {
-      appLaunchStage(
-        anyVenueHasProfiles = multiVenueStatus.anyVenueHasProfiles,
-        anyVenueOpensApp = multiVenueStatus.anyVenueOpensApp,
-        activePersisted = persisted,
-        walletLoaded = walletProfile != null,
-        unlocked = unlocked,
-        browsingAllowed = browsingAllowed,
-      )
-    } else {
-      launchStage(persisted, walletLoaded = walletProfile != null, unlocked = unlocked)
-    }
+    appLaunchStage(
+      anyVenueHasProfiles = multiVenueStatus.anyVenueHasProfiles,
+      activePersisted = persisted,
+      walletLoaded = walletProfile != null,
+      unlocked = unlocked,
+    )
   LaunchedEffect(stage) {
-    if (stage == LaunchStage.READY || stage == LaunchStage.ONBOARDING) {
+    if (stage == LaunchStage.READY) {
       onInitialLaunchSettled()
     }
   }
-  // Whether this is the moment setup finished, worked out as the stage changes so the curtain
-  // covers
-  // the app in that same frame. A wallet that left setup for later isn't ready to trade yet.
-  val lastStage = remember { arrayOf(stage) }
-  val finishedSetup =
-    remember(stage) {
-      (lastStage[0] == LaunchStage.ONBOARDING &&
-          stage == LaunchStage.READY &&
-          persisted?.profiles?.any { it.id == lastCompletedProfileId && it.onboardingComplete } ==
-            true)
-        .also { lastStage[0] = stage }
-    }
   // A wallet waiting on its first deposit is checked again each time the app comes back, and when
   // its account changes, never more often than the gate allows.
   val setupGate: AccountSetupGate = koinInject()
@@ -535,83 +502,7 @@ private fun FlareAppFlow(
       .collectLatest { setupGate.refresh(whenDue = true) }
   }
   Box(Modifier.fillMaxSize()) {
-    var guestRoomInvite by remember { mutableStateOf<RoomInvite?>(null) }
-    val onboardingInvite by
-      (pendingRoomInvite?.collectAsStateWithLifecycle() ?: remember { mutableStateOf(null) })
-    LaunchedEffect(stage, onboardingInvite, venueId) {
-      val invite = onboardingInvite
-      val belongsElsewhere =
-        invite?.venueId != null &&
-          !invite.venueId.equals(venueId, ignoreCase = true) &&
-          venues.any { it.descriptor.id.equals(invite.venueId, ignoreCase = true) }
-      if (stage == LaunchStage.ONBOARDING && invite != null && !belongsElsewhere) {
-        guestRoomInvite = invite
-        onConsumeRoomInvite()
-      } else if (stage == LaunchStage.READY && guestRoomInvite != null) {
-        guestRoomInvite = null
-      }
-    }
     when (stage) {
-      LaunchStage.ONBOARDING -> {
-        val activeGuestInvite = guestRoomInvite
-        if (activeGuestInvite != null) {
-          val koinScope = currentKoinScope()
-          val roomClient = remember(koinScope) { koinScope.getOrNull<TradeRoomClient>() }
-          var guestMarketAddress by
-            remember(activeGuestInvite.roomId) { mutableStateOf(activeGuestInvite.marketId) }
-          LaunchedEffect(activeGuestInvite.roomId, networkAdopted) {
-            if (networkAdopted) {
-              runCatching { markets.refresh() }
-              val meta =
-                if (activeGuestInvite.marketId == null) {
-                  runCatching { roomClient?.peekRoom(activeGuestInvite.roomId) }.getOrNull()
-                } else null
-              val rawMarketId = meta?.marketId ?: activeGuestInvite.marketId
-              val resolved =
-                resolveRoomMarketQuote(
-                    markets.catalog.value.quotes,
-                    rawMarketId,
-                    meta?.marketSymbol,
-                  )
-                  ?.market
-                  ?.id ?: rawMarketId ?: markets.catalog.value.quotes.firstOrNull()?.market?.id
-              if (resolved != null) guestMarketAddress = resolved
-            }
-          }
-          LaunchedEffect(activeRoom) {
-            activeRoom.marketNavigationEvents.collect { (marketId, _) ->
-              guestMarketAddress = marketId
-            }
-          }
-          Scaffold(contentWindowInsets = WindowInsets.safeDrawing) { padding ->
-            Box(Modifier.fillMaxSize().padding(padding)) {
-              TradeRoute(
-                marketAddress = guestMarketAddress,
-                roomId = activeGuestInvite.roomId,
-                isGuestMode = true,
-                onBack = {
-                  activeRoom.leaveRoom()
-                  guestRoomInvite = null
-                },
-                onOpenSetup = {
-                  activeRoom.leaveRoom()
-                  guestRoomInvite = null
-                },
-              )
-            }
-          }
-        } else {
-          // A setup that was interrupted picks up where it stopped instead of starting a second
-          // account.
-          val unfinished = remember { resumedSetup(persisted) }
-          OnboardingRoute(
-            onCompleted = {},
-            initialMode = unfinished?.let { RESUME },
-            profileId = unfinished,
-            onExplore = if (multiVenueStatus != null) onAllowBrowsing else null,
-          )
-        }
-      }
       LaunchStage.READY -> {
         // The shell starts over only when a finished wallet or its account changes. A wallet still
         // being set up from inside the shell becomes active along the way, and must not reset it.
@@ -659,7 +550,6 @@ private fun FlareAppFlow(
     }
     LaunchCurtain(
       stage = stage,
-      finishedSetup = finishedSetup,
       locked = unlockError != null,
       onUnlock = { retry++ },
       skipInitialCurtain = skipInitialCurtain,
@@ -694,27 +584,21 @@ private class WalletViewModelsHost : ViewModel() {
 /**
  * The splash, held over the app until it can be used. It looks exactly like the system's launch
  * splash, so the app takes over without a visible seam. When the account unlocks, the mark ignites
- * and the curtain lifts off the app already drawn beneath it. Onboarding takes the mark over at the
- * same spot, so there the curtain simply goes, and when setup finishes it returns: the mark lights
- * up in full, once, before the app is revealed. If the unlock is dismissed, the mark stays where it
- * is and the way back in appears beneath it.
+ * and the curtain lifts off the app already drawn beneath it. If the unlock is dismissed, the mark
+ * stays where it is and the way back in appears beneath it.
  */
 @Composable
 private fun LaunchCurtain(
   stage: LaunchStage,
-  finishedSetup: Boolean,
   locked: Boolean,
   onUnlock: () -> Unit,
   skipInitialCurtain: Boolean = false,
 ) {
   val reduceMotion = rememberReducedMotion()
-  val haptics = LocalHapticFeedback.current
   val ignition = rememberFlareIgnition()
   var covering by rememberSaveable { mutableStateOf(!skipInitialCurtain) }
-  var celebrated by rememberSaveable { mutableStateOf(false) }
   val opacity = remember { Animatable(if (covering) 1f else 0f) }
-  val celebrating = finishedSetup && !celebrated
-  LaunchedEffect(stage, celebrating, skipInitialCurtain) {
+  LaunchedEffect(stage, skipInitialCurtain) {
     when (stage) {
       LaunchStage.LOADING -> {
         if (!skipInitialCurtain) {
@@ -728,23 +612,7 @@ private fun LaunchCurtain(
         opacity.snapTo(1f)
         covering = true
       }
-      LaunchStage.ONBOARDING -> {
-        ignition.snapTo(0f)
-        opacity.snapTo(1f)
-        covering = false
-      }
       LaunchStage.READY -> {
-        if (celebrating) {
-          coroutineScope {
-            haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-            launch { ignition.ignite(reduceMotion, rest = 1f) }
-            delay(if (reduceMotion) 700 else 1_500)
-            opacity.animateTo(0f, tween(if (reduceMotion) 120 else 320, easing = LinearEasing))
-          }
-          celebrated = true
-          covering = false
-          return@LaunchedEffect
-        }
         if (!covering) return@LaunchedEffect
         coroutineScope {
           launch {
@@ -759,19 +627,9 @@ private fun LaunchCurtain(
       }
     }
   }
-  if (!covering && !celebrating) return
+  if (!covering) return
   Box(Modifier.fillMaxSize().graphicsLayer { alpha = opacity.value }) {
     FlareSplashScreen(glow = ignition::level)
-    AnimatedVisibility(
-      visible = celebrating,
-      modifier = Modifier.align(Alignment.Center).padding(top = SplashMarkSize + 88.dp),
-      enter =
-        fadeIn(tween(400, delayMillis = 350)) +
-          slideInVertically(tween(500, 350, FastOutSlowInEasing)) { it / 2 },
-      exit = fadeOut(tween(120)),
-    ) {
-      Text("You’re ready to trade.", style = MaterialTheme.typography.titleMedium)
-    }
     AnimatedVisibility(
       visible = stage == LaunchStage.LOCKED && locked,
       modifier = Modifier.align(Alignment.BottomCenter),

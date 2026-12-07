@@ -9,7 +9,6 @@ import com.calovan.app.data.formatBalance
 import com.calovan.app.data.formatPercent
 import com.calovan.app.data.formatTokenBalance
 import com.calovan.app.store.PriceAlertEntity
-import com.calovan.app.store.SessionRecapEntity
 import com.calovan.app.venue.VenueCapabilities
 import com.calovan.app.venue.model.AccountOverview
 import com.calovan.app.venue.model.ActionState
@@ -102,7 +101,7 @@ data class TradeUiState(
   val alertCreatedSeq: Long = 0L,
   val chartPositionBusy: Boolean = false,
   val chartPositionNotice: String? = null,
-  val lastCommittedRecap: SessionRecapEntity? = null,
+  val lastCommittedRecap: SessionRecap? = null,
 ) {
   /** The order is on its way or landed: its receipt shows while it settles. */
   val orderSent: Boolean

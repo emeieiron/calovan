@@ -23,6 +23,10 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
 
+/** Backoff between attempts to restore a live market feed. */
+const val RECONNECT_BASE_DELAY_MS = 2_000L
+const val RECONNECT_MAX_DELAY_MS = 30_000L
+
 /**
  * Process-wide canonical multi-venue markets repository backed by `flare-edge-worker`
  * (`/v1/markets` + `/v1/stream`), with instant cached cold start via [AppStatePreferences] and
@@ -320,8 +324,6 @@ class UnifiedMarketsRepository(
   private fun nowMs(): Long = Clock.System.now().toEpochMilliseconds()
 
   companion object {
-    private const val RECONNECT_BASE_DELAY_MS = 2_000L
-    private const val RECONNECT_MAX_DELAY_MS = 30_000L
 
     val DEFAULT_CANONICAL_WATCHLIST: Set<String> =
       setOf(

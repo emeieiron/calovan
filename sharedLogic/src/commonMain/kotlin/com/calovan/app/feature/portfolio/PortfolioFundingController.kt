@@ -115,10 +115,6 @@ internal class PortfolioFundingController(
       }
   }
 
-  fun changeWithdrawalDestination(value: String) {
-    local.update { it.copy(withdrawalDestination = value, fundingTransaction = null) }
-  }
-
   fun openFunding(modeInput: FundingMode) {
     if (local.value.busy || fundingSwaps.state.value.working) return
     // Without in-app deposits, a transfer can only go out to the wallet.
@@ -212,10 +208,6 @@ internal class PortfolioFundingController(
     fundingSwaps.back()
     scheduleFundingFee()
   }
-
-  fun refreshFundingWallet() = fundingSwaps.refresh()
-
-  fun reconcileSwap() = fundingSwaps.reconcile()
 
   fun clearFundingFee() {
     fundingWarmJob?.cancel()

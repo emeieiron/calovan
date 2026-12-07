@@ -12,6 +12,7 @@ import com.calovan.app.hyperliquid.api.StreamEvent
 import com.calovan.app.hyperliquid.api.Subscription
 import com.calovan.app.store.AppPreferences
 import com.calovan.app.store.MarketCacheDao
+import com.calovan.app.store.MarketCacheJson
 import com.calovan.app.store.MarketEntity
 import kotlin.time.Clock
 import kotlinx.coroutines.async
@@ -19,7 +20,6 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.serialization.json.Json
 
 /**
  * Hyperliquid's perp and spot markets from `metaAndAssetCtxs` and `spotMetaAndAssetCtxs`, kept live
@@ -42,12 +42,12 @@ class HyperliquidMarketsRepository(
       encodeRow = { market, updatedAtMs ->
         MarketEntity(
           market.coin,
-          CacheJson.encodeToString(CachedMarket.serializer(), market),
+          MarketCacheJson.encodeToString(CachedMarket.serializer(), market),
           updatedAtMs,
         )
       },
       decodeRow = { row ->
-        runCatching { CacheJson.decodeFromString(CachedMarket.serializer(), row.payloadJson) }
+        runCatching { MarketCacheJson.decodeFromString(CachedMarket.serializer(), row.payloadJson) }
           .getOrNull()
       },
       toQuote = CachedMarket::toQuote,
@@ -148,6 +148,5 @@ class HyperliquidMarketsRepository(
     const val MALFORMED_RECOVERY_INTERVAL_MS = 30_000L
     val DEFAULT_WATCHLIST = setOf("BTC", "ETH", "HYPE", "SOL")
     val DEFAULT_SPOT_WATCHLIST = setOf("HYPE")
-    val CacheJson = Json { ignoreUnknownKeys = true }
   }
 }

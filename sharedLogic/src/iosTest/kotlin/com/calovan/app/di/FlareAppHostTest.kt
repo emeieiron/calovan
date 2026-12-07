@@ -144,7 +144,6 @@ class FlareAppHostTest {
       // Initially no venue has a wallet.
       val initialStatus = host.observeMultiVenueProfileStatus().first()
       assertFalse(initialStatus.anyVenueHasProfiles)
-      assertFalse(initialStatus.anyVenueOpensApp)
 
       // Save an owner recovery phrase on venue A (Decibel) and a deferred wallet on venue B.
       val nsA = VenueStorageNamespace.Namespaced("decibel")
@@ -185,7 +184,6 @@ class FlareAppHostTest {
 
       val status = host.observeMultiVenueProfileStatus().first()
       assertTrue(status.anyVenueHasProfiles)
-      assertTrue(status.anyVenueOpensApp)
 
       val summaries = host.observeVenueSummaries().first()
       assertEquals(3, summaries.size)

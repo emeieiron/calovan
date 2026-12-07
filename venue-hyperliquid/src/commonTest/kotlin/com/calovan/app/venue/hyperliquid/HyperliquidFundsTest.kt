@@ -50,14 +50,14 @@ class HyperliquidFundsTest {
     }
     harness.ledger = { nonce -> """[${withdrawal(nonce * 1_000, "5.5")}]""" }
 
-    val states = harness.trading.execute(TradeAction.Withdraw(OWNER, "5.5"), prompt).toList()
+    val result = harness.funds.withdraw(OWNER, null, "5.5", prompt)
 
     assertEquals(Withdraw(OWNER, "5.5".toHlDecimal()), harness.submitter.sent.single().first)
     val record = assertIs<JournaledAction.Withdraw>(JournaledAction.decode(checkNotNull(journaled)))
     assertTrue(record.destination.sameAs(OWNER))
     assertEquals("5.5", record.amount)
     assertEquals(harness.nonce() + HyperliquidActions.NONCE_WINDOW_MS, record.lapsesAtMs)
-    assertEquals(listOf(ActionState.AwaitingAuthorization, ActionState.Committed(HASH)), states)
+    assertEquals(ActionState.Committed(HASH), result)
     assertTrue(harness.wallet.ownerPrompts.single().requireFreshAuthorization)
     assertTrue(harness.journal.entries.value.isEmpty())
   }
@@ -151,11 +151,7 @@ class HyperliquidFundsTest {
     val harness = harness()
     harness.ledger = { _ -> """[${vaultDeposit("5")}]""" }
 
-    val deposit =
-      harness.trading
-        .execute(TradeAction.VaultDeposit(OWNER, Fixtures.HLP_VAULT, "5"), prompt)
-        .toList()
-        .last()
+    val deposit = harness.funds.vault(OWNER, Fixtures.HLP_VAULT, true, "5", prompt)
     harness.equities =
       """[{"vaultAddress":"${Fixtures.HLP_VAULT}","equity":"5.0","lockedUntilTimestamp":${harness.now + 3_600_000}}]"""
     val locked = harness.funds.vault(OWNER, Fixtures.HLP_VAULT, false, "5", prompt)
@@ -223,37 +219,14 @@ class HyperliquidFundsTest {
   }
 
   @Test
-  fun aTwapIsCanceledByItsId() = runTest {
-    val harness = harness()
-    harness.submitter.outcome = {
-      ExchangeOutcome.Accepted(ExchangeResponse.TwapCanceled(CancelStatus.Success))
-    }
-
-    val result =
-      harness.trading
-        .execute(TradeAction.CancelTwapOrder(OWNER, "BTC", "42"), prompt)
-        .toList()
-        .last()
-
-    assertEquals("""{"type":"twapCancel","a":0,"t":42}""", harness.wires().single())
-    assertIs<ActionState.Committed>(result)
-  }
-
-  @Test
   fun anUnansweredTwapIsReconciledFromItsHistory() = runTest {
     val harness = harness()
     harness.submitter.outcome = { ExchangeOutcome.Unknown("timed out") }
 
     assertIs<ActionState.Pending>(harness.placeTwap(OWNER, "0.01", minutes = 60))
-    assertIs<ActionState.Pending>(
-      harness.trading
-        .execute(TradeAction.CancelTwapOrder(OWNER, "BTC", "7"), prompt)
-        .toList()
-        .last(),
-    )
-    assertEquals(2, harness.actions.reconcile().unresolved)
-    harness.twaps = "[${twap(null, "activated")},${twap(7, "terminated")}]"
-    assertEquals(2, harness.actions.reconcile().finalized)
+    assertEquals(1, harness.actions.reconcile().unresolved)
+    harness.twaps = "[${twap(null, "activated")}]"
+    assertEquals(1, harness.actions.reconcile().finalized)
   }
 
   @Test

@@ -43,7 +43,5 @@ interface SessionRepository {
   /** Reuses the current trading session while it remains valid, renewing it silently otherwise. */
   suspend fun ensureTrading(subaccount: String, prompt: VaultPrompt): SessionStatus
 
-  suspend fun useAnonymous(): SessionStatus
-
   suspend fun invalidate()
 }

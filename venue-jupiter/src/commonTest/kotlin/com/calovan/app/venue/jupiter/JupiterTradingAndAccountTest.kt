@@ -40,13 +40,10 @@ class JupiterTradingAndAccountTest {
   fun rejectsUnsupportedActionsAndInvalidOrderSizesBeforeSigning() = runTest {
     val (trading, _) = createFixture { "{}" }
 
-    val depositStates = trading.execute(TradeAction.Deposit(ownerAddress, "10"), prompt).toList()
-    assertIs<ActionState.Failed>(depositStates.last())
-    assertTrue((depositStates.last() as ActionState.Failed).definitelyNotSubmitted)
-
-    val vaultStates =
-      trading.execute(TradeAction.VaultDeposit(ownerAddress, "v1", "10"), prompt).toList()
-    assertIs<ActionState.Failed>(vaultStates.last())
+    val moveStates =
+      trading.execute(TradeAction.MovePerpSpot(ownerAddress, "10", toSpot = true), prompt).toList()
+    assertIs<ActionState.Failed>(moveStates.last())
+    assertTrue((moveStates.last() as ActionState.Failed).definitelyNotSubmitted)
 
     val topUpStates = trading.topUpTradingKey(1_000uL, prompt).toList()
     assertIs<ActionState.Failed>(topUpStates.single())
@@ -134,7 +131,6 @@ class JupiterTradingAndAccountTest {
     prefs.registerProfile(AccountProfile("jup1", ownerAddress = ownerAddress))
     accounts.refresh()
     assertEquals(2_500_000_000uL, trading.ownerFeeBalance())
-    assertEquals(2_500_000_000uL, trading.tradingKeyFeeBalance())
   }
 
   private fun createFixture(

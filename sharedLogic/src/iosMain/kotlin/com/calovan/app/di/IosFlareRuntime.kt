@@ -7,6 +7,7 @@ import androidx.lifecycle.viewmodel.CreationExtras
 import com.calovan.app.LaunchStage
 import com.calovan.app.appLaunchStage
 import com.calovan.app.core.FlareRuntimeConfig
+import com.calovan.app.core.runSuspendCatching
 import com.calovan.app.data.AccountRepository
 import com.calovan.app.data.AccountSetupGate
 import com.calovan.app.data.AssetCatalogRepository
@@ -14,6 +15,8 @@ import com.calovan.app.data.AssetMetadata
 import com.calovan.app.data.CredentialParser
 import com.calovan.app.data.MarketsRepository
 import com.calovan.app.data.PriceAlertMonitor
+import com.calovan.app.data.RECONNECT_BASE_DELAY_MS
+import com.calovan.app.data.RECONNECT_MAX_DELAY_MS
 import com.calovan.app.data.TradingRepository
 import com.calovan.app.data.WalletProfile
 import com.calovan.app.data.WalletRepository
@@ -38,8 +41,6 @@ import com.calovan.app.feature.trade.TradeRoomClient
 import com.calovan.app.feature.trade.TradeRoomState
 import com.calovan.app.feature.trade.TradeViewModel
 import com.calovan.app.feature.trade.resolveRoomMarketQuote
-import com.calovan.app.launchStage
-import com.calovan.app.resumedSetup
 import com.calovan.app.security.JevCredentials
 import com.calovan.app.security.VaultPrompt
 import com.calovan.app.security.VenueWalletVault
@@ -48,7 +49,6 @@ import com.calovan.app.store.AppPreferences
 import com.calovan.app.store.FlareDatabase
 import com.calovan.app.store.FlarePreferences
 import com.calovan.app.store.adoptNetwork
-import com.calovan.app.store.opensApp
 import com.calovan.app.store.setupPending
 import com.calovan.app.venue.Venue
 import com.calovan.app.venue.VenueDescriptor
@@ -74,17 +74,13 @@ import kotlinx.coroutines.withContext
 import org.koin.core.Koin
 import org.koin.core.parameter.parametersOf
 
-private const val RECONNECT_BASE_DELAY_MS = 2_000L
-private const val RECONNECT_MAX_DELAY_MS = 30_000L
 
 /** Reactive shell snapshot observed by SwiftUI `FlareAppStore`. */
 data class IosShellState(
   val stage: LaunchStage,
   val unlockError: String?,
-  val finishedSetup: Boolean,
   val lastCompletedProfileId: String?,
   val selectedSubaccount: String?,
-  val resumedSetupProfileId: String?,
   val activeProfileId: String?,
   val activeRoom: TradeRoomState?,
   val venue: VenueDescriptor,
@@ -157,7 +153,6 @@ class IosFlareRuntime(
   val host: FlareAppHost,
   val venue: Venue,
   focusContainer: Boolean = true,
-  private val connectVenueMarketStream: Boolean = true,
 ) {
   private val container: VenueContainer =
     if (focusContainer) host.containerFor(venue) else host.peekContainer(venue)
@@ -195,16 +190,11 @@ class IosFlareRuntime(
     MutableStateFlow(host.isNetworkAdopted(container, runtimeConfig.network))
 
   private var shownWalletId: String? = null
-  private var lastLaunchStage: LaunchStage = LaunchStage.LOADING
   private var previousActiveProfileId: String? = null
   private var previousUnlocked: Boolean = false
   private val multiVenueStatus =
     MutableStateFlow<MultiVenueProfileStatus?>(
       if (host.venues.isNotEmpty()) host.latestMultiVenueStatus else MultiVenueProfileStatus(),
-    )
-  private val browsingAllowed =
-    MutableStateFlow(
-      host.venues.isNotEmpty() || host.appStatePreferences?.latestValues?.browsingAllowed == true,
     )
 
   private val mutableShellState =
@@ -220,7 +210,6 @@ class IosFlareRuntime(
         activeRoom = activeRoomController.room.value,
         networkAdopted = mutableNetworkAdopted.value,
         multiVenue = multiVenueStatus.value,
-        browsing = browsingAllowed.value,
       ),
     )
 
@@ -244,11 +233,6 @@ class IosFlareRuntime(
     if (!active) {
       host.onBackground()
     }
-  }
-
-  fun allowBrowsing() {
-    browsingAllowed.value = true
-    scope.launch { host.appStatePreferences?.setBrowsingAllowed(true) }
   }
 
   fun retryUnlock() {
@@ -281,10 +265,10 @@ class IosFlareRuntime(
 
   suspend fun resolveRoomInviteMarketId(invite: RoomInvite): String? {
     if (mutableNetworkAdopted.value) {
-      runCatching { markets.refresh() }
+      runSuspendCatching { markets.refresh() }
     }
     val meta =
-      if (invite.marketId == null) runCatching { roomClient?.peekRoom(invite.roomId) }.getOrNull()
+      if (invite.marketId == null) runSuspendCatching { roomClient?.peekRoom(invite.roomId) }.getOrNull()
       else null
     val rawMarketId = meta?.marketId ?: invite.marketId
     return resolveRoomMarketQuote(markets.catalog.value.quotes, rawMarketId, meta?.marketSymbol)
@@ -294,7 +278,7 @@ class IosFlareRuntime(
 
   fun refreshMarketsInBackground() {
     scope.launch(Dispatchers.Default) {
-      runCatching {
+      runSuspendCatching {
         markets.refresh()
         val quotes = markets.catalog.value.quotes
         if (quotes.isNotEmpty()) {
@@ -322,16 +306,6 @@ class IosFlareRuntime(
         host.observeMultiVenueProfileStatus().collect { status -> multiVenueStatus.value = status }
       }
     }
-    host.appStatePreferences?.let { appState ->
-      scope.launch {
-        appState.values
-          .map { it.browsingAllowed }
-          .distinctUntilChanged()
-          .collect { allowed ->
-            browsingAllowed.value = host.venues.isNotEmpty() || allowed
-          }
-      }
-    }
 
     scope.launch {
       if (!mutableNetworkAdopted.value) {
@@ -349,17 +323,13 @@ class IosFlareRuntime(
     scope.launch {
       // Polling decodes every market's JSON; doing that on the main thread drops frames.
       activeForeground.collectLatest { active ->
-        if (!active) return@collectLatest
-        if (connectVenueMarketStream) {
-          withContext(Dispatchers.Default) { markets.connectLive() }
-        } else if (markets.catalog.value.quotes.isEmpty()) {
-          withContext(Dispatchers.Default) {
-            runCatching {
-              markets.refresh()
-              val quotes = markets.catalog.value.quotes
-              if (quotes.isNotEmpty()) {
-                host.unifiedMarketsRepository.supplementVenueQuotes(venue.descriptor.id, quotes)
-              }
+        if (!active || markets.catalog.value.quotes.isNotEmpty()) return@collectLatest
+        withContext(Dispatchers.Default) {
+          runSuspendCatching {
+            markets.refresh()
+            val quotes = markets.catalog.value.quotes
+            if (quotes.isNotEmpty()) {
+              host.unifiedMarketsRepository.supplementVenueQuotes(venue.descriptor.id, quotes)
             }
           }
         }
@@ -561,7 +531,6 @@ class IosFlareRuntime(
           activeRoomController.room,
           mutableNetworkAdopted,
           multiVenueStatus,
-          browsingAllowed,
         ) { values ->
           val persisted = values[0] as FlarePreferences?
           val walletProfile = values[1] as WalletProfile?
@@ -570,7 +539,6 @@ class IosFlareRuntime(
           val activeRoom = values[4] as TradeRoomState?
           val adopted = values[5] as Boolean
           val multiVenue = values[6] as MultiVenueProfileStatus?
-          val browsing = values[7] as Boolean
           computeShellState(
             persisted = persisted,
             walletProfile = walletProfile,
@@ -579,7 +547,6 @@ class IosFlareRuntime(
             activeRoom = activeRoom,
             networkAdopted = adopted,
             multiVenue = multiVenue,
-            browsing = browsing,
           )
         }
         .collect { state -> mutableShellState.value = state }
@@ -594,44 +561,27 @@ class IosFlareRuntime(
     activeRoom: TradeRoomState?,
     networkAdopted: Boolean,
     multiVenue: MultiVenueProfileStatus?,
-    browsing: Boolean,
   ): IosShellState {
     val lastCompletedProfileId = shownWallet(persisted, shownWalletId).also { shownWalletId = it }
     val stage =
-      if (host.venues.isNotEmpty()) {
-        if (multiVenue == null) {
-          LaunchStage.LOADING
-        } else {
-          appLaunchStage(
-            anyVenueHasProfiles =
-              multiVenue.anyVenueHasProfiles || persisted?.profiles?.isNotEmpty() == true,
-            anyVenueOpensApp =
-              multiVenue.anyVenueOpensApp || persisted?.profiles?.any { it.opensApp } == true,
-            activePersisted = persisted,
-            walletLoaded = walletProfile != null,
-            unlocked = unlocked,
-            browsingAllowed = browsing,
-          )
-        }
+      if (multiVenue == null) {
+        LaunchStage.LOADING
       } else {
-        launchStage(persisted, walletLoaded = walletProfile != null, unlocked = unlocked)
+        appLaunchStage(
+          anyVenueHasProfiles =
+            multiVenue.anyVenueHasProfiles || persisted?.profiles?.isNotEmpty() == true,
+          activePersisted = persisted,
+          walletLoaded = walletProfile != null,
+          unlocked = unlocked,
+        )
       }
-    val finishedSetup =
-      lastLaunchStage == LaunchStage.ONBOARDING &&
-        stage == LaunchStage.READY &&
-        persisted?.profiles?.any { it.id == lastCompletedProfileId && it.onboardingComplete } ==
-          true
-    lastLaunchStage = stage
     val selectedSubaccount =
       persisted?.profiles?.firstOrNull { it.id == lastCompletedProfileId }?.selectedSubaccount
-    val resumed = resumedSetup(persisted)
     return IosShellState(
       stage = stage,
       unlockError = unlockError,
-      finishedSetup = finishedSetup,
       lastCompletedProfileId = lastCompletedProfileId,
       selectedSubaccount = selectedSubaccount,
-      resumedSetupProfileId = resumed,
       activeProfileId = persisted?.profiles?.firstOrNull { it.id == persisted.activeProfileId }?.id,
       activeRoom = activeRoom,
       venue = venue.descriptor,

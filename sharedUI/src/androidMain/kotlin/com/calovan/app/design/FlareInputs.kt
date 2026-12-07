@@ -1,7 +1,6 @@
 package com.calovan.app.design
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -25,7 +24,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -382,35 +380,4 @@ fun FlareSearchField(
       }
     },
   )
-}
-
-@Composable
-fun PriceDisplay(
-  price: String,
-  modifier: Modifier = Modifier,
-  semanticLabel: String = "Price $price",
-) {
-  Text(
-    price,
-    modifier = modifier.semantics { contentDescription = semanticLabel },
-    style = MaterialTheme.typography.displaySmall,
-  )
-}
-
-@Composable
-fun QuantitySelector(
-  quantity: String,
-  onClick: () -> Unit,
-  modifier: Modifier = Modifier,
-  enabled: Boolean = true,
-) {
-  OutlinedButton(
-    onClick = onClick,
-    modifier = modifier.heightIn(min = 52.dp),
-    enabled = enabled,
-    shape = CircleShape,
-    border = BorderStroke(1.dp, FlareColors.BorderDefault),
-  ) {
-    Text(quantity, style = MaterialTheme.typography.labelLarge)
-  }
 }

@@ -39,23 +39,13 @@ class VenueCapabilitiesTest {
   }
 
   @Test
-  fun actionsAreSortedIntoTradingFundsAndSetup() {
+  fun actionsAreSortedIntoTradingAndFunds() {
     assertEquals(ActionKind.TRADING, TradeAction.CancelOrder("0xa", "BTC", "1").actionKind)
     assertEquals(
       ActionKind.TRADING,
       TradeAction.ConfigureMarket("0xa", "BTC", MarginMode.CROSS, 3).actionKind,
     )
-    assertEquals(ActionKind.FUNDS, TradeAction.Withdraw("0xa", "1").actionKind)
-    assertEquals(ActionKind.FUNDS, TradeAction.VaultDeposit("0xa", "0xv", "1").actionKind)
     assertEquals(ActionKind.FUNDS, TradeAction.MovePerpSpot("0xa", "1", toSpot = true).actionKind)
-    assertEquals(ActionKind.SETUP, TradeAction.EnableTrading("0xa", "0xk").actionKind)
-    assertEquals(ActionKind.SETUP, TradeAction.RevokeTrading("0xa", "0xk").actionKind)
-    assertEquals(
-      ActionKind.SETUP,
-      TradeAction.ApproveBuilderFee("0xa", "0xb", 10, MarketKind.PERP).actionKind,
-    )
-    assertEquals(ActionKind.SETUP, TradeAction.RevokeBuilderFee("0xa", "0xb").actionKind)
-    assertEquals(ActionKind.SETUP, TradeAction.CreateTradingAccount.actionKind)
   }
 
   @Test
@@ -80,7 +70,6 @@ class VenueCapabilitiesTest {
     assertEquals(ActionKind.TWAP, order(OrderType.TWAP))
     assertEquals(ActionKind.TRADING, order(OrderType.MARKET))
     assertEquals(ActionKind.TRADING, order(OrderType.LIMIT))
-    assertEquals(ActionKind.TWAP, TradeAction.CancelTwapOrder("0xa", "BTC", "7").actionKind)
     assertEquals(
       ActionKind.TRADING,
       TradeAction.CancelOrders("0xa", listOf(OpenOrderRef("BTC", "1"))).actionKind,

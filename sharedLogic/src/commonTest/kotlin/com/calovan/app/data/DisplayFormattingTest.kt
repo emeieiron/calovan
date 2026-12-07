@@ -31,10 +31,6 @@ class DisplayFormattingTest {
     assertEquals("100000000000000000000.00", formatTokenBalance(1.0e20))
     assertEquals("—", formatTokenBalance(Double.NaN))
     assertEquals("—", formatTokenBalance("unavailable"))
-    val balance = WalletTokenBalance("USDC", "1.387092")
-    assertEquals("1.39", balance.displayAmount)
-    assertEquals("1.387092", balance.amount)
-    assertEquals("2.35", WalletTokenBalance("OTHER", "2.3456").displayAmount)
   }
 
   @Test

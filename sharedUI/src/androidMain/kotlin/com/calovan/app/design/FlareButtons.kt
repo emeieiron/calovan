@@ -310,38 +310,3 @@ fun <T> FlareSegmentedControl(
 }
 
 private val SegmentInset = 3.dp
-
-@Composable
-fun <T> TimeRangeSelector(
-  values: List<T>,
-  selected: T,
-  label: (T) -> String,
-  onSelected: (T) -> Unit,
-  modifier: Modifier = Modifier,
-) {
-  Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-    values.forEach { value ->
-      val active = value == selected
-      Box(
-        Modifier.heightIn(min = 48.dp).weight(1f).clip(MaterialTheme.shapes.small).selectable(
-          active,
-          role = Role.Tab,
-        ) {
-          onSelected(value)
-        },
-        contentAlignment = Alignment.Center,
-      ) {
-        Text(
-          label(value),
-          Modifier.background(
-              if (active) FlareColors.Elevated else Color.Transparent,
-              MaterialTheme.shapes.extraSmall,
-            )
-            .padding(horizontal = 6.dp, vertical = 5.dp),
-          color = if (active) FlareColors.TextPrimary else FlareColors.TextSecondary,
-          style = MaterialTheme.typography.labelSmall,
-        )
-      }
-    }
-  }
-}

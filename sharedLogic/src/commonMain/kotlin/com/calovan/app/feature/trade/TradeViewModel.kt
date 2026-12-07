@@ -26,8 +26,6 @@ import com.calovan.app.security.VaultPrompt
 import com.calovan.app.security.isAuthorizationCancelled
 import com.calovan.app.store.AppPreferences
 import com.calovan.app.store.PriceAlertDao
-import com.calovan.app.store.SessionRecapDao
-import com.calovan.app.store.SessionRecapEntity
 import com.calovan.app.venue.VenueDescriptor
 import com.calovan.app.venue.model.ActionState
 import com.calovan.app.venue.model.ChartTimeframe
@@ -68,7 +66,6 @@ class TradeViewModel(
   private val setupGate: AccountSetupGate? = null,
   private val priceAlertMonitor: PriceAlertMonitor? = null,
   private val priceAlertDao: PriceAlertDao? = null,
-  private val sessionRecapDao: SessionRecapDao? = null,
 ) : ViewModel() {
   private val capabilities = venue.capabilities
   private val localVenueId = venue.id
@@ -1158,7 +1155,7 @@ class TradeViewModel(
                   val entry =
                     committedState.entryPrice(side)?.toDoubleOrNull() ?: committedMarket.markPrice
                   val recap =
-                    SessionRecapEntity(
+                    SessionRecap(
                       id = "trade_${committedMarket.market.id}_$now",
                       kind = "TRADE",
                       symbol = committedMarket.market.symbol,
@@ -1180,9 +1177,6 @@ class TradeViewModel(
                       createdAtMs = now,
                     )
                   mutableUiState.update { it.copy(lastCommittedRecap = recap) }
-                  sessionRecapDao?.let { dao ->
-                    viewModelScope.launch { runSuspendCatching { dao.upsert(recap) } }
-                  }
                 }
                 val room = activeRoom?.room?.value
                 if (

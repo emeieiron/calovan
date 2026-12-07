@@ -262,10 +262,6 @@ class UnifiedPortfolioViewModel(
     }
   }
 
-  fun clearActionError() {
-    actionState.value = actionState.value.first to null
-  }
-
   private fun buildState(
     summaries: List<VenueSummary>,
     snapshots: Map<String, AccountSnapshot>,

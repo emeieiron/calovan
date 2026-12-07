@@ -13,7 +13,7 @@ private val dataStores = mutableMapOf<String, DataStore<Preferences>>()
 
 @OptIn(ExperimentalForeignApi::class)
 fun iosPreferencesDataStore(
-  namespace: VenueStorageNamespace = VenueStorageNamespace.LegacySingleVenue,
+  namespace: VenueStorageNamespace,
 ): DataStore<Preferences> {
   val directory =
     requireNotNull(

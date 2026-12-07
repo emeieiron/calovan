@@ -1,8 +1,6 @@
 package com.calovan.app.venue.hyperliquid
 
 import com.calovan.app.data.AccountSnapshot
-import com.calovan.app.feature.orders.openOrderConditions
-import com.calovan.app.feature.orders.openOrderSummary
 import com.calovan.app.feature.portfolio.PortfolioUiState
 import com.calovan.app.feature.trade.spotQuoteBalance
 import com.calovan.app.hyperliquid.HyperliquidClient
@@ -22,6 +20,8 @@ import com.calovan.app.hyperliquid.model.TwapHistoryEntry
 import com.calovan.app.hyperliquid.model.UserFees
 import com.calovan.app.hyperliquid.model.VaultDetails
 import com.calovan.app.hyperliquid.model.VaultEquity
+import com.calovan.app.testing.openOrderConditions
+import com.calovan.app.testing.openOrderSummary
 import com.calovan.app.venue.model.FeeRates
 import com.calovan.app.venue.model.FillDirection
 import com.calovan.app.venue.model.FundMovementKind

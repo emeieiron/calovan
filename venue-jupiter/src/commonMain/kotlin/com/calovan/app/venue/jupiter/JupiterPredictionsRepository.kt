@@ -454,9 +454,6 @@ internal class JupiterPredictionsRepository(
 
     fun microStringToUsd(raw: String?): Double? = raw?.toDoubleOrNull()?.let { it / MICROS_PER_USD }
 
-    fun normalizeDollarsOrMicros(value: Double): Double =
-      if (value > 1_000_000_000.0) value / MICROS_PER_USD else value
-
     fun normalizeOrderbookPrice(rawPrice: Long): Double =
       if (rawPrice <= 100L) (rawPrice.toDouble() / 100.0).coerceIn(0.0, 1.0)
       else (rawPrice.toDouble() / MICROS_PER_USD).coerceIn(0.0, 1.0)

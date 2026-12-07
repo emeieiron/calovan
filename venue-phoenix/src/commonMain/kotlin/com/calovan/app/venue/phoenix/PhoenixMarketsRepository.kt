@@ -16,6 +16,7 @@ import com.calovan.app.phoenix.api.PhoenixSubscription
 import com.calovan.app.phoenix.api.WsMarketStatsV2Entry
 import com.calovan.app.store.AppPreferences
 import com.calovan.app.store.MarketCacheDao
+import com.calovan.app.store.MarketCacheJson
 import com.calovan.app.store.MarketEntity
 import com.calovan.app.venue.model.Market
 import com.calovan.app.venue.model.MarketKind
@@ -24,7 +25,6 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 
 @Serializable
 internal data class CachedPhoenixMarket(
@@ -90,13 +90,13 @@ internal class PhoenixMarketsRepository(
       encodeRow = { item, updatedAtMs ->
         MarketEntity(
           item.id,
-          CacheJson.encodeToString(CachedPhoenixMarket.serializer(), item),
+          MarketCacheJson.encodeToString(CachedPhoenixMarket.serializer(), item),
           updatedAtMs,
         )
       },
       decodeRow = { row ->
         runCatching {
-          CacheJson.decodeFromString(CachedPhoenixMarket.serializer(), row.payloadJson)
+          MarketCacheJson.decodeFromString(CachedPhoenixMarket.serializer(), row.payloadJson)
         }
           .getOrNull()
       },
@@ -239,6 +239,5 @@ internal class PhoenixMarketsRepository(
 
   private companion object {
     val DEFAULT_WATCHLIST = setOf("SOL", "BTC", "ETH")
-    val CacheJson = Json { ignoreUnknownKeys = true }
   }
 }

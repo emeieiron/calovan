@@ -44,6 +44,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import com.calovan.app.core.runSuspendCatching
 import com.calovan.app.data.AccountRepository
 import com.calovan.app.data.AssetCatalogRepository
 import com.calovan.app.data.CredentialParser
@@ -284,7 +285,7 @@ internal fun FlareShell(
       return@LaunchedEffect
     }
     val meta =
-      if (invite.marketId == null) runCatching { roomClient?.peekRoom(invite.roomId) }.getOrNull()
+      if (invite.marketId == null) runSuspendCatching { roomClient?.peekRoom(invite.roomId) }.getOrNull()
       else null
     val metaVenue = meta?.venue
     if (
@@ -712,10 +713,10 @@ internal fun FlareShell(
               val repo = targetContainer.koinApplication.koin.getOrNull<MarketsRepository>()
               if (repo != null) {
                 if (repo.catalog.value.quotes.isEmpty()) {
-                  runCatching { repo.refresh() }
+                  runSuspendCatching { repo.refresh() }
                 }
                 if (isNonRootTradeVenue) {
-                  runCatching { repo.connectLive() }
+                  runSuspendCatching { repo.connectLive() }
                 }
               }
             }

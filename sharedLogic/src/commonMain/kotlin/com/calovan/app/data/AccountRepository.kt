@@ -50,7 +50,6 @@ data class AccountHistorySnapshot(
   val fundingHasMore: Boolean = false,
   val transfersHasMore: Boolean = false,
   val loading: Boolean = false,
-  val loadingMore: Boolean = false,
   val stale: Boolean = true,
   val error: String? = null,
 )
@@ -196,15 +195,10 @@ interface AccountRepository {
 
   suspend fun refreshHistory()
 
-  suspend fun loadMoreHistory(kind: AccountHistoryKind)
-
   fun startLive()
 
   /** Owns account reads and their shared venue transport for the unlocked foreground visit. */
   fun setForeground(active: Boolean) {}
-
-  /** History polling is useful only while the activity screen is visible. */
-  fun setHistoryVisible(visible: Boolean) {}
 }
 
 /** A setup transaction that didn't go through; [transaction] says how far it got. */

@@ -18,30 +18,6 @@ internal class SettingsBuilderFeeController(
   private val local: MutableStateFlow<SettingsUiState>,
   private val launchAction: (String, suspend () -> Unit) -> Unit,
 ) {
-  /**
-   * Builder support is the person's choice for the wallet, but a venue may approve it per trading
-   * account: the selected account gets it for each product the wallet has it on for.
-   */
-  suspend fun approveBuilderSupport(prompt: VaultPrompt) {
-    for (product in listOf(MarketKind.PERP, MarketKind.SPOT)) {
-      // Read each time: where one approval covers both products, the first one already did.
-      val settings = preferences.values.first()
-      val builder = settings.builderAddress ?: local.value.defaultBuilderAddress
-      if (builder.isBlank()) return
-      val spot = product == MarketKind.SPOT
-      val wanted =
-        if (spot) settings.spotBuilderOptedIn && !settings.spotBuilderApproved
-        else settings.builderOptedIn && !settings.builderApproved
-      val rate = if (spot) settings.spotBuilderFeeBps else settings.builderFeeBps
-      if (!wanted || rate <= 0) continue
-      val result =
-        accounts.approveBuilderFee(builder, maxBuilderFeeBps.toUInt(), prompt, product = product)
-      check(result is ActionState.Committed) {
-        "Your trading account is ready, but builder support wasn’t turned on for it."
-      }
-    }
-  }
-
   fun setBuilderRate(product: MarketKind, basisPoints: Int, feePayment: FeePayment) =
     launchAction("Your builder fee setting didn’t change.") {
       local.update { it.copy(builderSelfPay = null) }

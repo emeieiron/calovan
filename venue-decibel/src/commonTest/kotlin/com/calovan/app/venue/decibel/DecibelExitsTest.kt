@@ -4,8 +4,8 @@ import com.calovan.app.decibel.DecibelClient
 import com.calovan.app.decibel.model.Order
 import com.calovan.app.decibel.model.Page
 import com.calovan.app.decibel.model.Position as DecibelPosition
-import com.calovan.app.feature.orders.openOrderConditions
-import com.calovan.app.feature.orders.openOrderSummary
+import com.calovan.app.testing.openOrderConditions
+import com.calovan.app.testing.openOrderSummary
 import com.calovan.app.venue.model.ActionState
 import com.calovan.app.venue.model.OpenOrder
 import kotlin.test.Test

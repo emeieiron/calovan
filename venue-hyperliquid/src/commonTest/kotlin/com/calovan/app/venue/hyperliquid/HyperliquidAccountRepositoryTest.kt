@@ -1,6 +1,5 @@
 package com.calovan.app.venue.hyperliquid
 
-import com.calovan.app.data.AccountHistoryKind
 import com.calovan.app.hyperliquid.HyperliquidClient
 import com.calovan.app.hyperliquid.api.StreamData
 import com.calovan.app.hyperliquid.model.ClearinghouseState
@@ -203,16 +202,6 @@ class HyperliquidAccountRepositoryTest {
     )
     assertEquals(FundMovementKind.DEPOSIT, accounts.history.value.transfers.first().kind)
     assertEquals(7, accounts.history.value.transfers.size)
-  }
-
-  @Test
-  fun pagesOrderHistoryFromTheLatestRead() = runTest {
-    val (accounts, _) = repository()
-    accounts.refreshHistory()
-
-    assertFalse(accounts.history.value.ordersHasMore)
-    accounts.loadMoreHistory(AccountHistoryKind.ORDERS)
-    assertEquals(3, accounts.history.value.orders.size)
   }
 
   @Test

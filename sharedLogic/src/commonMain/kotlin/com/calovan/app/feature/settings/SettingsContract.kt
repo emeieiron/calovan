@@ -2,17 +2,14 @@ package com.calovan.app.feature.settings
 
 import com.calovan.app.data.SetupNeed
 import com.calovan.app.data.WalletProfile
-import com.calovan.app.data.WalletTokenBalance
 import com.calovan.app.feature.referrals.ReferralUiState
 import com.calovan.app.store.FlarePreferences
 import com.calovan.app.store.WithdrawalContinuation
-import com.calovan.app.store.accountNameError
 import com.calovan.app.venue.VenueCapabilities
 import com.calovan.app.venue.model.ActionState
 import com.calovan.app.venue.model.MarketKind
 import com.calovan.app.venue.model.NetworkFee
 import com.calovan.app.venue.model.Rewards
-import com.calovan.app.venue.model.TradingAccount
 import com.calovan.app.venue.model.TradingKey
 
 data class SettingsUiState(
@@ -23,9 +20,6 @@ data class SettingsUiState(
   val setupNeed: SetupNeed? = null,
   val preferences: FlarePreferences = FlarePreferences(),
   val profile: WalletProfile = WalletProfile(),
-  val walletBalanceProfileId: String? = null,
-  val walletBalanceAddress: String? = null,
-  val walletBalances: List<WalletTokenBalance> = emptyList(),
   val proxyUrl: String = "",
   val defaultBuilderAddress: String = "",
   val maxBuilderFeeBps: Int = 10,
@@ -33,12 +27,6 @@ data class SettingsUiState(
   val revealedSecret: String? = null,
   val delegations: List<TradingKey> = emptyList(),
   val delegationsLoaded: Boolean = false,
-  val subaccountsByOwner: Map<String, List<TradingAccount>> = emptyMap(),
-  /** False until the first read of the trading accounts has come back. */
-  val subaccountsLoaded: Boolean = false,
-  /** Accounts opened here that the exchange may not list yet. */
-  val openedSubaccounts: Set<String> = emptySet(),
-  val creatingSubaccount: Boolean = false,
   val referral: ReferralUiState = ReferralUiState(),
   val referralManaged: Boolean = false,
   val rewards: Rewards? = null,
@@ -57,7 +45,6 @@ data class SettingsUiState(
   /** A withdrawal that was interrupted part-way and must be finished before another starts. */
   val pendingWithdrawal: WithdrawalContinuation? = null,
   val busy: Boolean = false,
-  val nameEditor: AccountNameEditor? = null,
   /** The product whose builder approval is being written on-chain. */
   val builderPending: MarketKind? = null,
   /**
@@ -70,52 +57,10 @@ data class SettingsUiState(
 /** [basisPoints] is the rate being approved, or null for a revocation. */
 data class BuilderSelfPay(val product: MarketKind, val basisPoints: Int?, val estimate: ULong)
 
-/** The target is captured when editing begins, independently of the currently selected wallet. */
-data class AccountNameEditor(
-  val profileId: String,
-  val address: String,
-  val tradingAccount: Boolean,
-  val originalName: String,
-  val defaultName: String,
-  val hasCustomName: Boolean,
-  val name: String = originalName,
-  val useDefault: Boolean = false,
-  val saving: Boolean = false,
-  val error: String? = null,
-) {
-  val canSave: Boolean
-    get() =
-      !saving &&
-        (if (useDefault) hasCustomName
-        else accountNameError(name) == null && name.trim() != originalName)
-}
-
 sealed interface SettingsIntent {
   data object LoadDelegations : SettingsIntent
 
-  data object LoadSubaccounts : SettingsIntent
-
-  data object RefreshWalletBalances : SettingsIntent
-
   data class RevokeDelegate(val address: String) : SettingsIntent
-
-  data class SelectProfile(val id: String) : SettingsIntent
-
-  data class SelectSubaccount(val profileId: String, val subaccountAddress: String) : SettingsIntent
-
-  data class RenameWallet(val profileId: String) : SettingsIntent
-
-  data class RenameTradingAccount(val profileId: String, val address: String) : SettingsIntent
-
-  data class ChangeAccountName(val name: String) : SettingsIntent
-
-  data object SaveAccountName : SettingsIntent
-
-  data object UseDefaultAccountName : SettingsIntent
-
-  data object DismissAccountName : SettingsIntent
-
-  data object CreateSubaccountForActiveProfile : SettingsIntent
 
   data class ChangeWithdrawDestination(val address: String) : SettingsIntent
 

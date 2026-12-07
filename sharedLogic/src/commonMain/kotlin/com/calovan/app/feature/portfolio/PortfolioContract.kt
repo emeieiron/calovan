@@ -11,13 +11,10 @@ import com.calovan.app.store.WithdrawalContinuation
 import com.calovan.app.venue.VenueCapabilities
 import com.calovan.app.venue.model.ActionState
 import com.calovan.app.venue.model.NetworkFee
-import com.calovan.app.venue.model.PortfolioChartRange
-import com.calovan.app.venue.model.PortfolioMetric
 import com.calovan.app.venue.model.Position
 import com.calovan.app.venue.model.PredictionPosition
 import com.calovan.app.venue.model.Rewards
 import com.calovan.app.venue.model.SeriesPoint
-import com.calovan.app.venue.model.VaultCollateral
 import com.calovan.app.venue.model.VaultPosition
 import com.calovan.app.venue.model.VaultSummary
 import com.calovan.app.venue.model.totalValue
@@ -29,15 +26,6 @@ enum class FundingMode {
   TO_SPOT,
   /** USDC from spot to perpetuals. */
   TO_PERPS,
-}
-
-enum class VaultActionMode {
-  DEPOSIT,
-  REDEEM,
-  /** Put the stake to work as margin. */
-  PLEDGE,
-  /** Take it back out of margin. */
-  RELEASE,
 }
 
 data class SpotHolding(
@@ -107,13 +95,6 @@ data class PortfolioUiState(
   val positionNotice: String? = null,
   /** Exits sent and still settling; saving again waits for them. */
   val exitsSettling: Boolean = false,
-  val chartPoints: List<SeriesPoint> = emptyList(),
-  val chartRange: PortfolioChartRange = PortfolioChartRange.DAY_1,
-  val chartMetric: PortfolioMetric = PortfolioMetric.EQUITY,
-  val chartLoading: Boolean = false,
-  val chartLoaded: Boolean = false,
-  val historyVisible: Boolean = false,
-  val chartError: String? = null,
   val holdingsError: String? = null,
   /** True where the venue binds a vaults port. */
   val vaultsAvailable: Boolean = true,
@@ -122,8 +103,6 @@ data class PortfolioUiState(
   /** True where the venue binds a predictions repository. */
   val predictionsAvailable: Boolean = false,
   val predictionPositions: List<PredictionPosition> = emptyList(),
-  val closingPredictionIds: Set<String> = emptySet(),
-  val claimingPredictionIds: Set<String> = emptySet(),
   val predictionNotice: String? = null,
   /** Points earned per day, oldest first; empty where the venue keeps no history. */
   val pointsHistory: List<SeriesPoint> = emptyList(),
@@ -135,14 +114,6 @@ data class PortfolioUiState(
   val rewards: Rewards? = null,
   val vaults: List<VaultSummary> = emptyList(),
   val accountVaults: List<VaultPosition> = emptyList(),
-  val selectedVault: VaultSummary? = null,
-  val vaultAction: VaultActionMode? = null,
-  /** The inspected vault's shares as margin, where the venue takes them. See [collateralFor]. */
-  val vaultCollateral: VaultCollateral? = null,
-  /** Which vault [vaultCollateral] was read for. */
-  val vaultCollateralAddress: String? = null,
-  val vaultAmountInput: String = "",
-  val vaultTransaction: ActionState? = null,
   val busy: Boolean = false,
   val actionError: String? = null,
 ) {
@@ -183,11 +154,6 @@ data class PortfolioUiState(
   val collateralBalance: Double
     get() = account.overview?.withdrawable ?: 0.0
 
-  /** This vault's shares as margin, or null while the only reading in hand is another vault's. */
-  fun collateralFor(vaultAddress: String): VaultCollateral? = vaultCollateral?.takeIf {
-    vaultCollateralAddress == vaultAddress
-  }
-
   /** Spot USDC free to move, where the venue reports spot with the account. */
   val spotUsdc: Double
     get() =
@@ -213,17 +179,7 @@ data class PortfolioUiState(
 }
 
 sealed interface PortfolioIntent {
-  data object Refresh : PortfolioIntent
-
-  data class SetHistoryVisible(val visible: Boolean) : PortfolioIntent
-
-  data class SelectChartRange(val range: PortfolioChartRange) : PortfolioIntent
-
-  data class SelectChartMetric(val metric: PortfolioMetric) : PortfolioIntent
-
   data class OpenFunding(val mode: FundingMode) : PortfolioIntent
-
-  data class ChangeWithdrawalDestination(val value: String) : PortfolioIntent
 
   /** Switches an open transfer between withdrawing and moving USDC between perps and spot. */
   data class SelectFundingMode(val mode: FundingMode) : PortfolioIntent
@@ -247,10 +203,6 @@ sealed interface PortfolioIntent {
 
   data object BackFromSwap : PortfolioIntent
 
-  data object RefreshFundingWallet : PortfolioIntent
-
-  data object ReconcileSwap : PortfolioIntent
-
   data class ManagePosition(val market: String) : PortfolioIntent
 
   data object DismissPositionManagement : PortfolioIntent
@@ -272,23 +224,6 @@ sealed interface PortfolioIntent {
   data class ChangeStopLoss(val value: String) : PortfolioIntent
 
   data object SubmitTpSl : PortfolioIntent
-
-  data class OpenVaultAction(val vault: VaultSummary, val mode: VaultActionMode) : PortfolioIntent
-
-  data class ChangeVaultAmount(val value: String) : PortfolioIntent
-
-  data object SubmitVaultAction : PortfolioIntent
-
-  data object DismissVaultAction : PortfolioIntent
-
-  data object RefreshVaults : PortfolioIntent
-
-  /** Reads how much of [vaultAddress] may be pledged as margin, and how much already is. */
-  data class InspectVaultCollateral(val vaultAddress: String) : PortfolioIntent
-
-  data class ClosePrediction(val positionId: String) : PortfolioIntent
-
-  data class ClaimPrediction(val positionId: String) : PortfolioIntent
 }
 
 internal fun decimalCharacters(value: String): String =

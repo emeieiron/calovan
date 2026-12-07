@@ -6,6 +6,7 @@ import android.os.Bundle
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
+import com.calovan.app.core.runSuspendCatching
 import com.calovan.app.data.PushTokenRegistry
 import com.calovan.app.design.AndroidPlatformNotifier
 import com.calovan.app.design.newImageLoader
@@ -89,7 +90,7 @@ class FlareApplication :
       isForeground.collectLatest { active ->
         if (active) {
           launch { host.warmAssetCatalog() }
-          runCatching { host.unifiedMarketsRepository.refresh() }
+          runSuspendCatching { host.unifiedMarketsRepository.refresh() }
           host.unifiedMarketsRepository.connectLive()
         }
       }
@@ -97,7 +98,7 @@ class FlareApplication :
     appScope.launch {
       isForeground.collectLatest { active ->
         if (active) {
-          runCatching { host.warmConfiguredVenues() }
+          runSuspendCatching { host.warmConfiguredVenues() }
         }
       }
     }

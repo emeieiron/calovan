@@ -21,7 +21,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 
 internal class DecibelAccountHistory(
   private val client: DecibelClient,
@@ -203,78 +202,6 @@ internal class DecibelAccountHistory(
         }
       result.isSuccess
     }
-  }
-
-  suspend fun loadMoreHistory(kind: AccountHistoryKind) = historyMutex.withLock {
-    val current = mutableHistory.value
-    val account = current.account ?: return@withLock
-    val shouldLoad =
-      when (kind) {
-        AccountHistoryKind.ORDERS -> current.ordersHasMore
-        AccountHistoryKind.TRADES -> current.tradesHasMore
-        AccountHistoryKind.FUNDING -> current.fundingHasMore
-        AccountHistoryKind.TRANSFERS -> current.transfersHasMore
-      }
-    if (!shouldLoad || current.loading || current.loadingMore) return@withLock
-    mutableHistory.update { it.copy(loadingMore = true, error = null) }
-    runSuspendCatching {
-      when (kind) {
-        AccountHistoryKind.ORDERS ->
-          HistoryResult.Orders(
-            client.accounts.orderHistory(account, HISTORY_PAGE_SIZE, current.orders.size),
-          )
-        AccountHistoryKind.TRADES ->
-          HistoryResult.Trades(
-            client.accounts.tradeHistory(account, HISTORY_PAGE_SIZE, current.trades.size),
-          )
-        AccountHistoryKind.FUNDING ->
-          HistoryResult.Funding(
-            client.accounts.fundingHistory(account, HISTORY_PAGE_SIZE, current.funding.size),
-          )
-        AccountHistoryKind.TRANSFERS ->
-          HistoryResult.Transfers(
-            client.accounts.fundHistory(account, HISTORY_PAGE_SIZE, current.transfers.size),
-          )
-      }
-    }
-      .onSuccess { result ->
-        mutableHistory.update { state ->
-          when (result) {
-            is HistoryResult.Orders ->
-              state.copy(
-                orders = state.orders + result.page.items.map { it.toOrderHistoryEntry() },
-                ordersHasMore = result.page.hasMore(state.orders.size),
-                loadingMore = false,
-              )
-            is HistoryResult.Trades ->
-              state.copy(
-                trades = state.trades + result.page.items.map { it.toFill() },
-                tradesHasMore = result.page.hasMore(state.trades.size),
-                loadingMore = false,
-              )
-            is HistoryResult.Funding ->
-              state.copy(
-                funding = state.funding + result.page.items.map { it.toFundingPayment() },
-                fundingHasMore = result.page.hasMore(state.funding.size),
-                loadingMore = false,
-              )
-            is HistoryResult.Transfers ->
-              state.copy(
-                transfers = state.transfers + result.page.items.map { it.toFundMovement() },
-                transfersHasMore = result.page.hasMore(state.transfers.size),
-                loadingMore = false,
-              )
-          }
-        }
-      }
-      .onFailure { error ->
-        mutableHistory.update {
-          it.copy(
-            loadingMore = false,
-            error = error.message ?: "Unable to load more account history",
-          )
-        }
-      }
   }
 
   private companion object {

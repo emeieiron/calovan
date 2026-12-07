@@ -53,6 +53,7 @@ import com.calovan.app.design.LocalVenue
 import com.calovan.app.design.SectionLabel
 import com.calovan.app.design.fullBleed
 import com.calovan.app.design.shortAddress
+import com.calovan.app.feature.strategies.shortLabel
 import com.calovan.app.strategies.AutoAmounts
 import com.calovan.app.strategies.AutoRunMode
 import com.calovan.app.strategies.StrategyCandle
@@ -596,13 +597,6 @@ private fun AutoActivity.color(): Color =
   }
 
 private fun AutoRunMode.label() = if (this == AutoRunMode.SIMULATION) "Simulation" else "Real"
-
-private fun StrategyKind.shortLabel() =
-  when (this) {
-    StrategyKind.MACD_CROSSOVER -> "MACD"
-    StrategyKind.RSI_REVERSAL -> "RSI"
-    StrategyKind.MOMENTUM_PULLBACK -> "Pullback"
-  }
 
 private fun StrategyDirection.label() =
   when (this) {

@@ -18,6 +18,10 @@ import androidx.sqlite.execSQL
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.flow.Flow
+import kotlinx.serialization.json.Json
+
+/** Reads cached market payloads written by older builds, which may carry fields since dropped. */
+val MarketCacheJson: Json = Json { ignoreUnknownKeys = true }
 
 @Entity(tableName = "markets")
 data class MarketEntity(
@@ -103,31 +107,6 @@ data class PriceAlertEntity(
   val roomId: String?,
   val enabled: Boolean,
   val triggeredAtMs: Long?,
-  val createdAtMs: Long,
-)
-
-@Entity(
-  tableName = "session_recaps",
-  indices = [Index(value = ["createdAtMs"])],
-)
-data class SessionRecapEntity(
-  @PrimaryKey val id: String,
-  /** "TRADE" or "ROOM". */
-  val kind: String,
-  val symbol: String,
-  val marketId: String,
-  val side: String?,
-  val leverage: Int?,
-  val entryPrice: Double?,
-  val exitPrice: Double?,
-  val sizeLabel: String?,
-  val pnlUsd: Double?,
-  val roePercent: Double?,
-  val rMultiple: Double?,
-  val roomCode: String?,
-  val participantCount: Int?,
-  val drawingCount: Int?,
-  val durationSeconds: Long?,
   val createdAtMs: Long,
 )
 
@@ -272,16 +251,6 @@ interface PriceAlertDao {
   @Query("DELETE FROM price_alerts WHERE id = :id") suspend fun delete(id: String)
 }
 
-@Dao
-interface SessionRecapDao {
-  @Query("SELECT * FROM session_recaps ORDER BY createdAtMs DESC LIMIT :limit")
-  fun observeRecent(limit: Int = 50): Flow<List<SessionRecapEntity>>
-
-  @Upsert suspend fun upsert(recap: SessionRecapEntity)
-
-  @Query("DELETE FROM session_recaps WHERE id = :id") suspend fun delete(id: String)
-}
-
 @Database(
   entities =
     [
@@ -291,10 +260,9 @@ interface SessionRecapDao {
       AssetMetadataEntity::class,
       AssetCatalogSyncEntity::class,
       PriceAlertEntity::class,
-      SessionRecapEntity::class,
       PredictionFeedEntity::class,
     ],
-  version = 3,
+  version = 4,
   exportSchema = true,
 )
 @ConstructedBy(FlareDatabaseConstructor::class)
@@ -306,8 +274,6 @@ abstract class FlareDatabase : RoomDatabase() {
   abstract fun assetCatalogDao(): AssetCatalogDao
 
   abstract fun priceAlertDao(): PriceAlertDao
-
-  abstract fun sessionRecapDao(): SessionRecapDao
 
   abstract fun predictionFeedDao(): PredictionFeedDao
 }
@@ -379,9 +345,20 @@ val FlareDatabaseMigration2To3 =
     }
   }
 
+val FlareDatabaseMigration3To4 =
+  object : Migration(3, 4) {
+    override suspend fun migrate(connection: SQLiteConnection) {
+      connection.execSQL("DROP TABLE IF EXISTS `session_recaps`")
+    }
+  }
+
 fun buildFlareDatabase(builder: RoomDatabase.Builder<FlareDatabase>): FlareDatabase =
   builder
-    .addMigrations(FlareDatabaseMigration1To2, FlareDatabaseMigration2To3)
+    .addMigrations(
+      FlareDatabaseMigration1To2,
+      FlareDatabaseMigration2To3,
+      FlareDatabaseMigration3To4,
+    )
     .setDriver(BundledSQLiteDriver())
     .setQueryCoroutineContext(Dispatchers.IO)
     .build()

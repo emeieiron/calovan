@@ -18,7 +18,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import flare.shared.generated.resources.Res
@@ -31,7 +30,6 @@ object FlareColors {
   val Canvas = Color(0xFF000000)
   val Surface = Color(0xFF111111)
   val Elevated = Color(0xFF1A1A1A)
-  val Hover = Color(0xFF202020)
   val BorderSubtle = Color(0xFF242424)
   val BorderDefault = Color(0xFF343434)
   val BorderStrong = Color(0xFF4A4A4A)
@@ -66,33 +64,6 @@ data class FlareTradingColors(
   val textTertiary: Color,
 )
 
-@Immutable
-data class FlareSpacing(
-  val xs: Dp = 4.dp,
-  val sm: Dp = 8.dp,
-  val md: Dp = 12.dp,
-  val lg: Dp = 16.dp,
-  val xl: Dp = 20.dp,
-  val xxl: Dp = 24.dp,
-  val section: Dp = 32.dp,
-  val touch: Dp = 48.dp,
-)
-
-@Immutable
-data class FlareElevation(
-  val flat: Dp = 0.dp,
-  val raised: Dp = 2.dp,
-  val overlay: Dp = 6.dp,
-)
-
-@Immutable
-data class FlareMotion(
-  val microInteractionMs: Int = 120,
-  val panelTransitionMs: Int = 200,
-  val chartTransitionMs: Int = 240,
-  val numericFlashMs: Int = 140,
-)
-
 val LocalFlareTradingColors = staticCompositionLocalOf {
   FlareTradingColors(
     positive = FlareColors.Positive,
@@ -110,10 +81,6 @@ val LocalFlareTradingColors = staticCompositionLocalOf {
     textTertiary = FlareColors.TextTertiary,
   )
 }
-
-val LocalFlareSpacing = staticCompositionLocalOf { FlareSpacing() }
-val LocalFlareElevation = staticCompositionLocalOf { FlareElevation() }
-val LocalFlareMotion = staticCompositionLocalOf { FlareMotion() }
 
 private val FlareColorScheme =
   darkColorScheme(
@@ -202,23 +169,16 @@ private val FlareRippleConfiguration =
 
 @Composable
 fun FlareTheme(content: @Composable () -> Unit) {
-  CompositionLocalProvider(
-    LocalFlareTradingColors provides LocalFlareTradingColors.current,
-    LocalFlareSpacing provides FlareSpacing(),
-    LocalFlareElevation provides FlareElevation(),
-    LocalFlareMotion provides FlareMotion(),
-  ) {
-    MaterialTheme(
-      colorScheme = FlareColorScheme,
-      typography = flareTypography(),
-      shapes = FlareShapes,
-      content = {
-        CompositionLocalProvider(
-          LocalContentColor provides FlareColors.TextPrimary,
-          LocalRippleConfiguration provides FlareRippleConfiguration,
-          content = content,
-        )
-      },
-    )
-  }
+  MaterialTheme(
+    colorScheme = FlareColorScheme,
+    typography = flareTypography(),
+    shapes = FlareShapes,
+    content = {
+      CompositionLocalProvider(
+        LocalContentColor provides FlareColors.TextPrimary,
+        LocalRippleConfiguration provides FlareRippleConfiguration,
+        content = content,
+      )
+    },
+  )
 }

@@ -9,7 +9,6 @@ import com.calovan.app.data.CredentialParser
 import com.calovan.app.data.FeePayment
 import com.calovan.app.data.RewardsRepository
 import com.calovan.app.data.SessionRepository
-import com.calovan.app.data.WalletBalanceRepository
 import com.calovan.app.data.WalletRepository
 import com.calovan.app.data.gatedBy
 import com.calovan.app.design.actionFailure
@@ -41,7 +40,6 @@ class SettingsViewModel(
   venue: VenueDescriptor,
   credentials: CredentialParser,
   setupGate: AccountSetupGate? = null,
-  walletBalances: WalletBalanceRepository? = null,
   private val referrals: ReferralRepository? = null,
 ) : ViewModel() {
   private val capabilities = venue.capabilities
@@ -72,13 +70,9 @@ class SettingsViewModel(
 
   private val accountsController =
     SettingsAccountsController(
-      preferences = preferences,
       wallets = wallets,
       accounts = accounts,
       sessions = sessions,
-      credentials = credentials,
-      capabilities = capabilities,
-      builderController = builderController,
       scope = viewModelScope,
       local = local,
       launchAction = ::launchAction,
@@ -89,14 +83,12 @@ class SettingsViewModel(
       preferences = preferences,
       accounts = accounts,
       credentials = credentials,
-      walletBalances = walletBalances,
       showsNetworkFees = feePolicy.showsNetworkFees,
       chainName = chainName,
       withdrawalNetwork = venue.withdrawal?.network ?: chainName,
       scope = viewModelScope,
       local = local,
       uiStateProvider = { uiState },
-      onWithdrawCommitted = { accountsController.loadSubaccounts() },
     )
 
   init {
@@ -118,7 +110,6 @@ class SettingsViewModel(
         val rewards = runSuspendCatching { repository.rewards() }.getOrNull()
         local.update { it.copy(rewards = rewards) }
       }
-      accountsController.loadSubaccounts()
     }
     viewModelScope.launch { withdrawController.observeFeeContext() }
   }
@@ -156,24 +147,10 @@ class SettingsViewModel(
 
   fun onIntent(intent: SettingsIntent) {
     when (intent) {
-      SettingsIntent.RefreshWalletBalances -> withdrawController.refreshWalletBalances()
-      is SettingsIntent.RenameWallet -> accountsController.openNameEditor(intent.profileId)
-      is SettingsIntent.RenameTradingAccount ->
-        accountsController.openNameEditor(intent.profileId, intent.address)
-      is SettingsIntent.ChangeAccountName -> accountsController.changeAccountName(intent.name)
-      SettingsIntent.UseDefaultAccountName -> accountsController.useDefaultAccountName()
-      SettingsIntent.SaveAccountName -> accountsController.saveAccountName()
-      SettingsIntent.DismissAccountName -> accountsController.dismissAccountName()
-      SettingsIntent.LoadSubaccounts -> accountsController.loadSubaccounts()
       is SettingsIntent.ChangeReferralCode -> referralController.change(intent.code)
       SettingsIntent.RedeemReferralCode -> redeemReferralCode()
       SettingsIntent.LoadDelegations -> accountsController.loadDelegations()
       is SettingsIntent.RevokeDelegate -> accountsController.revokeDelegate(intent.address)
-      is SettingsIntent.SelectProfile -> accountsController.selectProfile(intent.id)
-      is SettingsIntent.SelectSubaccount ->
-        accountsController.selectSubaccount(intent.profileId, intent.subaccountAddress)
-      SettingsIntent.CreateSubaccountForActiveProfile ->
-        accountsController.createSubaccountForActiveProfile()
       is SettingsIntent.ChangeWithdrawDestination ->
         withdrawController.changeWithdrawDestination(intent.address)
       is SettingsIntent.SetWithdrawOnVenue -> withdrawController.setWithdrawOnVenue(intent.onVenue)
@@ -240,9 +217,4 @@ class SettingsViewModel(
       }
     }
   }
-
-  /**
-   * Owned by AccountRoute's visible lifecycle, so hidden screens do not poll or retain old reads.
-   */
-  suspend fun followWalletBalances() = withdrawController.followWalletBalances()
 }

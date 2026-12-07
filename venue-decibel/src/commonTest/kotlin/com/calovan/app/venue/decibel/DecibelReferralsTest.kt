@@ -425,8 +425,6 @@ private class ReferralSessions : AptosSessionRepository {
   override suspend fun ensureTrading(subaccount: String, prompt: VaultPrompt): SessionStatus =
     error("Not used")
 
-  override suspend fun useAnonymous(): SessionStatus = error("Not used")
-
   override suspend fun invalidate() = Unit
 }
 

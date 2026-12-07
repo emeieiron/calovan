@@ -10,7 +10,6 @@ import com.calovan.app.hyperliquid.model.ExchangeResponse
 import com.calovan.app.security.VaultPrompt
 import com.calovan.app.store.PendingTransactionEntity
 import com.calovan.app.venue.model.ActionState
-import com.calovan.app.venue.model.TradeAction
 import com.calovan.app.venue.model.TradingKeyScope
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -21,7 +20,6 @@ import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.jsonPrimitive
 
@@ -393,19 +391,4 @@ class HyperliquidSetupTest {
     )
   }
 
-  @Test
-  fun setupActionsAreSentThroughTheTradingRepository() = runTest {
-    val harness = SetupHarness().withOwner()
-    harness.funded({ emptyList() })
-    val funds =
-      HyperliquidFunds(harness.client, harness.actions, harness.preferences) { harness.now }
-    val trading =
-      HyperliquidTradingRepository(harness.client, harness.actions, harness.setup, funds)
-    val builder = "0x8c967e73e7b15087c42a10d344cff4c96d877f1d"
-
-    val revoke = trading.execute(TradeAction.RevokeBuilderFee(SetupHarness.OWNER, builder), prompt)
-
-    assertIs<ActionState.Committed>(revoke.toList().last())
-    assertEquals(ApproveBuilderFee.revoke(builder), harness.submitter.sent.single().first)
-  }
 }

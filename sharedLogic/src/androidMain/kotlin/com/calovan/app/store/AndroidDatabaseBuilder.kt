@@ -6,7 +6,7 @@ import androidx.room3.RoomDatabase
 
 fun androidDatabaseBuilder(
   context: Context,
-  namespace: VenueStorageNamespace = VenueStorageNamespace.LegacySingleVenue,
+  namespace: VenueStorageNamespace,
 ): RoomDatabase.Builder<FlareDatabase> =
   Room.databaseBuilder<FlareDatabase>(
     context = context.applicationContext,

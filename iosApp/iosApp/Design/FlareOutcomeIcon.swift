@@ -84,28 +84,3 @@ struct FlareOutcomeIconView: View {
     return LottieAnimation.named(name)
   }
 }
-
-private struct OutcomeRevealModifier: ViewModifier {
-  @Environment(\.accessibilityReduceMotion) private var reduceMotion
-  @State private var revealed = false
-
-  func body(content: Content) -> some View {
-    content
-      .opacity(reduceMotion || revealed ? 1 : 0)
-      .offset(y: reduceMotion || revealed ? 0 : 6)
-      .task {
-        guard !reduceMotion, !revealed else { return }
-        try? await Task.sleep(for: .milliseconds(450))
-        guard !Task.isCancelled else { return }
-        withAnimation(FlareMotion.enter(0.28)) {
-          revealed = true
-        }
-      }
-  }
-}
-
-extension View {
-  func flareOutcomeReveal() -> some View {
-    modifier(OutcomeRevealModifier())
-  }
-}

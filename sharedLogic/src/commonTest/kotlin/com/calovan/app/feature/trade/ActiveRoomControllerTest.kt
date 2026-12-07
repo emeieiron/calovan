@@ -3,8 +3,6 @@ package com.calovan.app.feature.trade
 import com.calovan.app.data.AccountSnapshot
 import com.calovan.app.data.MarketQuote
 import com.calovan.app.store.AppPreferences
-import com.calovan.app.store.SessionRecapDao
-import com.calovan.app.store.SessionRecapEntity
 import com.calovan.app.testVenue
 import com.calovan.app.testing.AcceptingOrderRules
 import com.calovan.app.testing.FakeMarketsRepository
@@ -30,7 +28,6 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -38,23 +35,7 @@ import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 
 class ActiveRoomControllerTest {
-  private class FakeRecapDao : SessionRecapDao {
-    val rows = MutableStateFlow<List<SessionRecapEntity>>(emptyList())
-
-    override fun observeRecent(limit: Int): Flow<List<SessionRecapEntity>> = rows
-
-    override suspend fun upsert(recap: SessionRecapEntity) {
-      rows.value = listOf(recap) + rows.value.filterNot { it.id == recap.id }
-    }
-
-    override suspend fun delete(id: String) {
-      rows.value = rows.value.filterNot { it.id == id }
-    }
-  }
-
-  private fun createFixture(
-    recapDao: SessionRecapDao? = null,
-  ): Triple<ActiveRoomController, MutableStateFlow<AccountSnapshot>, AppPreferences> {
+  private fun createFixture(): Triple<ActiveRoomController, MutableStateFlow<AccountSnapshot>, AppPreferences> {
     val engine = MockEngine { request ->
       when (request.url.encodedPath) {
         "/rooms/v1" ->
@@ -114,7 +95,6 @@ class ActiveRoomControllerTest {
         wallets = wallets,
         preferences = preferences,
         venue = testVenue(),
-        recaps = recapDao,
       )
     return Triple(controller, snapshot, preferences)
   }
@@ -346,8 +326,7 @@ class ActiveRoomControllerTest {
   @Test
   fun priceAlertHitBannerUpdatesAndRoomLeaveRecordsRecap() {
     runBlocking {
-      val recapDao = FakeRecapDao()
-      val (controller, _, _) = createFixture(recapDao = recapDao)
+      val (controller, _, _) = createFixture()
       try {
         controller.startRoom("SOL-PERP", "SOL", ChartTimeframe.ONE_MINUTE)
         withTimeout(3_000) { controller.room.first { it != null } }
@@ -380,8 +359,6 @@ class ActiveRoomControllerTest {
         assertEquals("ROOM", recap.kind)
         assertEquals("TST001", recap.roomCode)
         assertEquals(1, recap.drawingCount)
-        val saved = withTimeout(3_000) { recapDao.rows.first { it.isNotEmpty() } }
-        assertEquals(recap.id, saved.single().id)
       } finally {
         controller.close()
       }

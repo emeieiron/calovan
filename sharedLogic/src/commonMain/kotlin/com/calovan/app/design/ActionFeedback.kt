@@ -80,29 +80,3 @@ private fun failureCause(detail: String): String? =
 private fun String.mentions(vararg needles: String): Boolean = needles.any {
   contains(it, ignoreCase = true)
 }
-
-/** The everyday name for a journaled operation, used while the app confirms it. */
-fun settlingActionName(operation: String): String =
-  when (operation) {
-    "DEPOSIT" -> "deposit"
-    "WITHDRAW",
-    "TRANSFER_COLLATERAL" -> "withdrawal"
-    "TRANSFER",
-    "MOVE_PERP_SPOT" -> "transfer"
-    "PLACE_ORDER",
-    "PLACE_SPOT_ORDER",
-    "PLACE_TWAP_ORDER" -> "order"
-    "CANCEL_ORDER",
-    "CANCEL_SPOT_ORDER",
-    "CANCEL_TWAP_ORDER",
-    "CANCEL_POSITION_TP_SL" -> "cancellation"
-    "SET_POSITION_TP_SL" -> "exit update"
-    "CONTRIBUTE_TO_VAULT" -> "vault deposit"
-    "REDEEM_FROM_VAULT" -> "vault redemption"
-    "CONFIGURE_MARKET" -> "leverage change"
-    "CREATE_SUBACCOUNT" -> "account setup"
-    "DELEGATE_TRADING" -> "trading access"
-    "REVOKE_DELEGATION" -> "access change"
-    "TOP_UP_API_WALLET" -> "network fee"
-    else -> "action"
-  }

@@ -174,7 +174,6 @@ struct WelcomeView: View {
   var onReusePhrase: ((ReusablePhraseSource) -> Void)? = nil
   let onCreate: () -> Void
   let onImport: () -> Void
-  var onExplore: (() -> Void)? = nil
   var onBack: (() -> Void)? = nil
 
   @State private var showPhrasePicker = false
@@ -268,17 +267,6 @@ struct WelcomeView: View {
         style: .outline,
         enabled: !busy
       )
-
-      if let onExplore {
-        Button(action: onExplore) {
-          Text("Explore markets")
-            .font(FlareTypography.labelLarge)
-            .foregroundStyle(FlareColors.textSecondary)
-            .frame(maxWidth: .infinity, minHeight: 40)
-        }
-        .buttonStyle(.flarePress)
-        .disabled(busy)
-      }
     }
     .sheet(isPresented: $showPhrasePicker) {
       if let onReusePhrase {

@@ -24,7 +24,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -257,7 +256,6 @@ internal fun WelcomeScreen(
   isMultichainWalletSetup: Boolean = false,
   reusablePhraseSources: List<ReusablePhraseSource> = emptyList(),
   onReusePhrase: ((ReusablePhraseSource) -> Unit)? = null,
-  onExplore: (() -> Unit)? = null,
   error: String? = null,
 ) {
   val venue = LocalVenue.current
@@ -366,17 +364,6 @@ internal fun WelcomeScreen(
       enabled = !busy,
       style = FlareButtonStyle.OUTLINE,
     )
-    if (onExplore != null) {
-      Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        TextButton(onClick = onExplore, enabled = !busy) {
-          Text(
-            "Explore markets",
-            style = MaterialTheme.typography.labelLarge,
-            color = FlareColors.TextSecondary,
-          )
-        }
-      }
-    }
   }
 
   if (showPhrasePicker && onReusePhrase != null) {

@@ -1,7 +1,6 @@
 package com.calovan.app.venue.hyperliquid
 
 import com.calovan.app.core.runSuspendCatching
-import com.calovan.app.data.AccountHistoryKind
 import com.calovan.app.data.AccountHistorySnapshot
 import com.calovan.app.data.AccountRepository
 import com.calovan.app.data.AccountSnapshot
@@ -90,8 +89,6 @@ class HyperliquidAccountRepository(
    * Every order in the latest `historicalOrders`, newest first; the history shows a page at a time.
    */
   private var orderHistory: List<OrderHistoryEntry> = emptyList()
-  /** How far back each time-paged history has been read. */
-  private val oldestLoaded = mutableMapOf<AccountHistoryKind, Long>()
 
   private suspend fun currentAccount(): String? =
     preferences.values.first().let { it.selectedSubaccount ?: it.ownerAddress }
@@ -211,9 +208,6 @@ class HyperliquidAccountRepository(
         if (!currentAccount().sameAs(account)) return@onSuccess
         orderHistory =
           read.orders.sortedByDescending { it.statusTimestamp }.map { it.toOrderHistoryEntry() }
-        oldestLoaded[AccountHistoryKind.TRADES] = read.trades.oldestMs ?: end
-        oldestLoaded[AccountHistoryKind.FUNDING] = read.funding.oldestMs ?: end
-        oldestLoaded[AccountHistoryKind.TRANSFERS] = read.transfers.oldestMs ?: end
         mutableHistory.value =
           AccountHistorySnapshot(
             account = account,
@@ -265,76 +259,6 @@ class HyperliquidAccountRepository(
           page.oldestMs,
         )
       }
-
-  override suspend fun loadMoreHistory(kind: AccountHistoryKind) = historyMutex.withLock {
-    val current = mutableHistory.value
-    val account = current.account ?: return@withLock
-    val shouldLoad =
-      when (kind) {
-        AccountHistoryKind.ORDERS -> current.ordersHasMore
-        AccountHistoryKind.TRADES -> current.tradesHasMore
-        AccountHistoryKind.FUNDING -> current.fundingHasMore
-        AccountHistoryKind.TRANSFERS -> current.transfersHasMore
-      }
-    if (!shouldLoad || current.loading || current.loadingMore) return@withLock
-    if (kind == AccountHistoryKind.ORDERS) {
-      val shown = (current.orders.size + HISTORY_PAGE_SIZE).coerceAtMost(orderHistory.size)
-      mutableHistory.update {
-        it.copy(orders = orderHistory.take(shown), ordersHasMore = shown < orderHistory.size)
-      }
-      return@withLock
-    }
-    mutableHistory.update { it.copy(loadingMore = true, error = null) }
-    val end = oldestLoaded[kind] ?: nowMs()
-    runSuspendCatching {
-      when (kind) {
-        AccountHistoryKind.TRADES -> fillsPage(account, end)
-        AccountHistoryKind.FUNDING -> fundingPage(account, end)
-        else -> ledgerPage(account, end)
-      }
-    }
-      .onSuccess { page ->
-        page.oldestMs?.let { oldestLoaded[kind] = it }
-        mutableHistory.update { history ->
-          @Suppress("UNCHECKED_CAST")
-          when (kind) {
-            AccountHistoryKind.TRADES -> {
-              val merged = (history.trades + page.items as List<Fill>).distinctBy { it.id }
-              history.copy(
-                trades = merged,
-                tradesHasMore = page.hasMore && merged.size > history.trades.size,
-                loadingMore = false,
-              )
-            }
-            AccountHistoryKind.FUNDING -> {
-              val merged = (history.funding + page.items as List<FundingPayment>).distinct()
-              history.copy(
-                funding = merged,
-                fundingHasMore = page.hasMore && merged.size > history.funding.size,
-                loadingMore = false,
-              )
-            }
-            else -> {
-              val merged = (history.transfers + page.items as List<FundMovement>).distinct()
-              history.copy(
-                transfers = merged,
-                transfersHasMore = page.hasMore && page.oldestMs != null && page.oldestMs < end,
-                loadingMore = false,
-              )
-            }
-          }
-        }
-      }
-      .onFailure { error ->
-        mutableHistory.update {
-          it.copy(
-            loadingMore = false,
-            error = error.message ?: "Unable to load more account history",
-          )
-        }
-      }
-    Unit
-  }
 
   override fun setForeground(active: Boolean) {
     foreground.value = active

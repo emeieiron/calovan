@@ -184,10 +184,6 @@ class UnifiedOrdersViewModel(
     selectedVenueFilter.value = venueId?.trim()?.lowercase()?.takeIf(String::isNotEmpty)
   }
 
-  fun dismissError() {
-    errorMessage.value = null
-  }
-
   fun refresh() {
     viewModelScope.launch {
       host.warmConfiguredVenues()

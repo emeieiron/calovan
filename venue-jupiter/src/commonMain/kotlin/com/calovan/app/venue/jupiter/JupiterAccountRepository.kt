@@ -1,7 +1,6 @@
 package com.calovan.app.venue.jupiter
 
 import com.calovan.app.core.runSuspendCatching
-import com.calovan.app.data.AccountHistoryKind
 import com.calovan.app.data.AccountHistorySnapshot
 import com.calovan.app.data.AccountRepository
 import com.calovan.app.data.AccountSnapshot
@@ -269,8 +268,6 @@ internal class JupiterAccountRepository(
       }
     Unit
   }
-
-  override suspend fun loadMoreHistory(kind: AccountHistoryKind) = Unit
 
   override suspend fun restoreTrading() = refresh()
 

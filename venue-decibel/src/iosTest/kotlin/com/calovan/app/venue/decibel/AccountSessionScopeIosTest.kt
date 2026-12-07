@@ -290,8 +290,6 @@ private class ScopeTrading : DecibelTrading {
 
   override suspend fun transactionStatus(reference: String): ActionState = error("Not used")
 
-  override suspend fun tradingKeyFeeBalance() = 0uL
-
   override fun topUpTradingKey(amount: ULong, prompt: VaultPrompt): Flow<ActionState> =
     error("Not used")
 

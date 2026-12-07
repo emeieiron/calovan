@@ -12,7 +12,6 @@ import com.calovan.app.hyperliquid.model.CancelByCloidRequest
 import com.calovan.app.hyperliquid.model.CancelOrders
 import com.calovan.app.hyperliquid.model.CancelOrdersByCloid
 import com.calovan.app.hyperliquid.model.CancelRequest
-import com.calovan.app.hyperliquid.model.CancelTwap
 import com.calovan.app.hyperliquid.model.Cloid
 import com.calovan.app.hyperliquid.model.HyperliquidAsset
 import com.calovan.app.hyperliquid.model.L1Action
@@ -62,10 +61,6 @@ class HyperliquidTradingRepository(
     emit(ActionState.AwaitingAuthorization)
     val result =
       when (action) {
-        is TradeAction.RevokeTrading -> setup.revoke(action.tradingKey, prompt)
-        is TradeAction.ApproveBuilderFee ->
-          setup.approveBuilderFee(action.builder, action.maxFeeBps.toUInt(), prompt)
-        is TradeAction.RevokeBuilderFee -> setup.revokeBuilderFee(action.builder, prompt)
         is TradeAction.PlaceOrder -> beforeSending(prompt) { placeOrder(action, prompt) }
         is TradeAction.CancelOrder ->
           beforeSending(prompt) {
@@ -79,20 +74,8 @@ class HyperliquidTradingRepository(
           beforeSending(prompt) { cancel(action.account, action.orders, prompt) }
         is TradeAction.ConfigureMarket -> beforeSending(prompt) { configureMarket(action, prompt) }
         is TradeAction.SetPositionTpSl -> beforeSending(prompt) { setPositionTpSl(action, prompt) }
-        is TradeAction.CancelTwapOrder -> beforeSending(prompt) { cancelTwap(action, prompt) }
-        is TradeAction.Withdraw -> funds.withdraw(action.account, null, action.amount, prompt)
-        is TradeAction.Transfer ->
-          funds.send(action.account, action.destination, action.amount, prompt)
         is TradeAction.MovePerpSpot ->
           funds.movePerpSpot(action.account, action.amount, toPerp = !action.toSpot, prompt)
-        is TradeAction.VaultDeposit ->
-          funds.vault(action.account, action.vault, true, action.amount, prompt)
-        is TradeAction.VaultWithdraw ->
-          funds.vault(action.account, action.vault, false, action.shares, prompt)
-        is TradeAction.Deposit -> unavailable(DEPOSIT_BY_ADDRESS)
-        is TradeAction.EnableTrading,
-        TradeAction.CreateTradingAccount ->
-          unavailable("Hyperliquid can’t do this from here. Use setup to enable trading.")
       }
     emit(result)
   }
@@ -181,23 +164,6 @@ class HyperliquidTradingRepository(
       },
     ) { response, reference ->
       HyperliquidResults.twapPlaced(response, reference)
-    }
-  }
-
-  private suspend fun cancelTwap(
-    action: TradeAction.CancelTwapOrder,
-    prompt: VaultPrompt,
-  ): ActionState {
-    val asset = assets.asset(action.marketId)
-    val twapId =
-      action.twapId.toLongOrNull() ?: throw IllegalArgumentException("This TWAP can’t be canceled")
-    return actions.sendAsAgent(
-      CancelTwap(asset.id, twapId),
-      prompt,
-      vaultAddress = actions.vaultFor(action.account),
-      record = { lapses -> JournaledAction.CancelTwap(action.account, twapId, lapses) },
-    ) { response, reference ->
-      HyperliquidResults.twapCanceled(response, reference)
     }
   }
 
@@ -337,7 +303,6 @@ class HyperliquidTradingRepository(
   override suspend fun transactionStatus(reference: String): ActionState = actions.status(reference)
 
   /** Hyperliquid charges no network fee, so there's no fee token to hold. */
-  override suspend fun tradingKeyFeeBalance(): ULong = 0uL
 
   override suspend fun ownerFeeBalance(): ULong = 0uL
 

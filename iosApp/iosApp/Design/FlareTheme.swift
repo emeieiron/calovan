@@ -5,7 +5,6 @@ enum FlareColors {
   static let canvas = Color(hex: 0x000000)
   static let surface = Color(hex: 0x111111)
   static let elevated = Color(hex: 0x1A1A1A)
-  static let hover = Color(hex: 0x202020)
   static let borderSubtle = Color(hex: 0x242424)
   static let borderDefault = Color(hex: 0x343434)
   static let borderStrong = Color(hex: 0x4A4A4A)

@@ -9,7 +9,7 @@ private val dataStores = mutableMapOf<String, DataStore<Preferences>>()
 
 fun androidPreferencesDataStore(
   context: Context,
-  namespace: VenueStorageNamespace = VenueStorageNamespace.LegacySingleVenue,
+  namespace: VenueStorageNamespace,
 ): DataStore<Preferences> {
   val path = context.applicationContext.filesDir.resolve(namespace.preferencesFileName).absolutePath
   return synchronized(dataStoresLock) {

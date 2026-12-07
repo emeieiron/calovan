@@ -1,7 +1,6 @@
 package com.calovan.app.venue.phoenix
 
 import com.calovan.app.core.runSuspendCatching
-import com.calovan.app.data.AccountHistoryKind
 import com.calovan.app.data.AccountHistorySnapshot
 import com.calovan.app.data.AccountRepository
 import com.calovan.app.data.AccountSnapshot
@@ -240,10 +239,6 @@ internal class PhoenixAccountRepository(
         }
       }
     Unit
-  }
-
-  override suspend fun loadMoreHistory(kind: AccountHistoryKind) {
-    refreshHistory()
   }
 
   override fun startLive() {

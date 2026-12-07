@@ -277,7 +277,6 @@ internal fun MarketContext(
                 candles = state.candles,
                 window = window,
                 chartBusy = state.chartPositionBusy,
-                activeDrag = draggingLine,
                 onStartDrag = { line, startPrice ->
                   draggingLine = line
                   draggingPrice = startPrice

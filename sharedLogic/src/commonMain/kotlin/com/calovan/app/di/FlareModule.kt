@@ -17,7 +17,6 @@ import com.calovan.app.design.PlatformNotifier
 import com.calovan.app.design.createPlatformNotifier
 import com.calovan.app.feature.auto.AutoTradingRuntime
 import com.calovan.app.feature.auto.AutoTradingViewModel
-import com.calovan.app.feature.markets.MarketsViewModel
 import com.calovan.app.feature.onboarding.OnboardingViewModel
 import com.calovan.app.feature.portfolio.PortfolioViewModel
 import com.calovan.app.feature.predictions.PredictionDetailViewModel
@@ -39,7 +38,6 @@ import com.calovan.app.store.buildFlareDatabase
 import com.calovan.app.strategies.DecisionModel
 import com.calovan.app.venue.Venue
 import com.calovan.app.venue.VenueDescriptor
-import kotlinx.coroutines.Dispatchers
 import org.koin.core.module.Module
 import org.koin.core.module.dsl.bind
 import org.koin.core.module.dsl.singleOf
@@ -64,7 +62,6 @@ fun flareVenueModule(
 ): Module = module {
   single { root.httpClient }
   single(named("ws")) { root.wsHttpClient }
-  single(named("jev")) { root.jevHttpClient }
   single { root.jevClient }
   single { root.jevKeyChecker }
   single { TradeRoomClient(get(), get(named("ws")), get<FlareRuntimeConfig>()) }
@@ -102,7 +99,6 @@ private fun venueStorageAndFeatureModule(
   single { get<FlareDatabase>().assetCatalogDao() }
   single { get<FlareDatabase>().transactionJournalDao() }
   single { get<FlareDatabase>().priceAlertDao() }
-  single { get<FlareDatabase>().sessionRecapDao() }
   single<PlatformNotifier> { createPlatformNotifier() }
   single<PushTokenProvider> { createPushTokenProvider() }
   single<PriceAlertRemoteSync> {
@@ -157,7 +153,6 @@ private fun venueStorageAndFeatureModule(
       wallets = get(),
       preferences = get(),
       venue = get(),
-      recaps = get(),
     )
   } onClose { it?.close() }
   viewModelOf(::AutoTradingViewModel)
@@ -172,9 +167,6 @@ private fun venueStorageAndFeatureModule(
       {
         it?.close()
       }
-  }
-  viewModel {
-    MarketsViewModel(get(), get(), get(), getOrNull(), computeDispatcher = Dispatchers.Default)
   }
   viewModel {
     OnboardingViewModel(get(), get(), get(), get(), get(), get(), getOrNull(), getOrNull())
@@ -195,7 +187,6 @@ private fun venueStorageAndFeatureModule(
       setupGate = getOrNull(),
       swaps = getOrNull(),
       predictionsRepository = getOrNull(),
-      sessionRecapDao = get(),
     )
   }
   viewModel { (eventId: String, marketId: String?) ->
@@ -222,7 +213,6 @@ private fun venueStorageAndFeatureModule(
       setupGate = getOrNull(),
       priceAlertMonitor = get(),
       priceAlertDao = get(),
-      sessionRecapDao = get(),
     )
   }
   // Only venues with a backend session or reward programs bind those ports.
@@ -236,7 +226,6 @@ private fun venueStorageAndFeatureModule(
       venue = get(),
       credentials = get(),
       setupGate = getOrNull(),
-      walletBalances = getOrNull(),
       referrals = getOrNull(),
     )
   }

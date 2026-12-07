@@ -26,7 +26,6 @@ import com.calovan.app.store.AppPreferences
 import com.calovan.app.store.AppStatePreferences
 import com.calovan.app.store.VenueStorageNamespace
 import com.calovan.app.store.VenueStorageProvider
-import com.calovan.app.store.opensApp
 import com.calovan.app.store.setupPending
 import com.calovan.app.venue.Network
 import com.calovan.app.venue.Venue
@@ -43,10 +42,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 
-data class MultiVenueProfileStatus(
-  val anyVenueHasProfiles: Boolean = false,
-  val anyVenueOpensApp: Boolean = false,
-)
+data class MultiVenueProfileStatus(val anyVenueHasProfiles: Boolean = false)
 
 /**
  * Process-scoped owner for Flare's network clients, foreground vault, unified canonical markets
@@ -143,7 +139,7 @@ class FlareAppHost(
     val container = peekContainer(venue)
     val previous = activeContainer
     if (previous != null && previous !== container) {
-      deactivateContainer(previous, pauseReason = "Switched venue", lockVault = false)
+      deactivateContainer(previous, pauseReason = "Switched venue")
     }
     activeContainer = container
     return container
@@ -175,7 +171,7 @@ class FlareAppHost(
       return
     }
     for (container in cached) {
-      deactivateContainer(container, pauseReason = "Paused in background", lockVault = false)
+      deactivateContainer(container, pauseReason = "Paused in background")
     }
     walletVault.lock()
   }
@@ -275,19 +271,14 @@ class FlareAppHost(
     return runSuspendCatching { client.peekRoom(roomId) }.getOrNull()
   }
 
-  /** Observes whether ANY venue on this device has profiles or an app-opening wallet. */
+  /** Observes whether ANY venue on this device has profiles. */
   fun observeMultiVenueProfileStatus(
     targetVenues: List<Venue> = venues,
   ): Flow<MultiVenueProfileStatus> {
     if (targetVenues.isEmpty()) return flowOf(MultiVenueProfileStatus())
     val flows = targetVenues.map { venuePreferences(it).values }
     return combine(flows) { allPrefs ->
-      val anyHasProfiles = allPrefs.any { it.profiles.isNotEmpty() }
-      val anyOpensApp = allPrefs.any { prefs -> prefs.profiles.any { it.opensApp } }
-      MultiVenueProfileStatus(
-          anyVenueHasProfiles = anyHasProfiles,
-          anyVenueOpensApp = anyOpensApp,
-        )
+      MultiVenueProfileStatus(anyVenueHasProfiles = allPrefs.any { it.profiles.isNotEmpty() })
         .also { latestMultiVenueStatus = it }
     }
   }
@@ -632,19 +623,11 @@ class FlareAppHost(
     registry.close()
   }
 
-  private fun deactivateContainer(
-    container: VenueContainer,
-    pauseReason: String,
-    lockVault: Boolean,
-  ) {
+  private fun deactivateContainer(container: VenueContainer, pauseReason: String) {
     val koin = container.koinApplication.koin
     koin.getOrNull<ActiveRoomController>()?.onBackgroundChanged(true)
     koin.getOrNull<AutoTradingRuntime>()?.pause(pauseReason)
     koin.getOrNull<AccountRepository>()?.setForeground(false)
-    if (lockVault) {
-      walletVault.lock()
-    } else {
-      walletVault.evictApiKeys(keep = null)
-    }
+    walletVault.evictApiKeys(keep = null)
   }
 }

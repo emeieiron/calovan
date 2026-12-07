@@ -82,7 +82,6 @@ fun OnboardingRoute(
   onClose: (() -> Unit)? = null,
   initialMode: String? = null,
   profileId: String? = null,
-  onExplore: (() -> Unit)? = null,
   recoveryPhraseOnly: Boolean = false,
   applySafeDrawingPadding: Boolean = true,
   importTopAccessory: (@Composable () -> Unit)? = null,
@@ -115,7 +114,6 @@ fun OnboardingRoute(
     onBack = onBack,
     onClose = onClose,
     initialMode = initialMode,
-    onExplore = onExplore,
     recoveryPhraseOnly = recoveryPhraseOnly,
     applySafeDrawingPadding = applySafeDrawingPadding,
     importTopAccessory = importTopAccessory,
@@ -130,7 +128,6 @@ fun OnboardingScreen(
   onBack: (() -> Unit)? = null,
   onClose: (() -> Unit)? = null,
   initialMode: String? = null,
-  onExplore: (() -> Unit)? = null,
   recoveryPhraseOnly: Boolean = false,
   applySafeDrawingPadding: Boolean = true,
   importTopAccessory: (@Composable () -> Unit)? = null,
@@ -171,7 +168,6 @@ fun OnboardingScreen(
         isMultichainWalletSetup = initialMode == WALLET_ONLY,
         reusablePhraseSources = state.reusablePhraseSources,
         onReusePhrase = { onIntent(OnboardingIntent.ReuseExistingPhrase(it)) },
-        onExplore = onExplore,
         error = state.error,
       )
     } else {

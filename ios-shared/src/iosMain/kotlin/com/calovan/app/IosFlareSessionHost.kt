@@ -1,6 +1,7 @@
 package com.calovan.app
 
 import com.calovan.app.core.FlareRuntimeConfig
+import com.calovan.app.core.runSuspendCatching
 import com.calovan.app.data.AccountSnapshot
 import com.calovan.app.data.AssetCatalogRepository
 import com.calovan.app.data.CanonicalMarket
@@ -171,8 +172,8 @@ internal constructor(
       mutableForeground.collectLatest { active ->
         if (active) {
           withContext(Dispatchers.Default) {
-            launch { runCatching { primaryRuntime.assetCatalog.refresh() } }
-            runCatching { host.unifiedMarketsRepository.refresh() }
+            launch { runSuspendCatching { primaryRuntime.assetCatalog.refresh() } }
+            runSuspendCatching { host.unifiedMarketsRepository.refresh() }
             host.unifiedMarketsRepository.connectLive()
           }
         }
@@ -183,7 +184,7 @@ internal constructor(
       mutableForeground.collectLatest { active ->
         if (active) {
           withContext(Dispatchers.Default) {
-            runCatching { host.warmConfiguredVenues() }
+            runSuspendCatching { host.warmConfiguredVenues() }
           }
         }
       }
@@ -225,10 +226,6 @@ internal constructor(
     val target = venueFor(venueId)
     mutableDefaultVenueId.value = target.descriptor.id
     scope.launch { appStatePreferences.setDefaultVenueId(target.descriptor.id) }
-  }
-
-  fun allowBrowsing() {
-    primaryRuntime.allowBrowsing()
   }
 
   fun markIntroSeen() {
@@ -361,7 +358,6 @@ internal constructor(
         host = host,
         venue = venue,
         focusContainer = focus,
-        connectVenueMarketStream = false,
       )
     if (!mutableForeground.value) {
       created.setForeground(false)

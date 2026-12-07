@@ -132,9 +132,6 @@ interface TradingRepository {
 
   suspend fun transactionStatus(reference: String): ActionState
 
-  /** The fee token the device trading key holds, in its smallest unit. */
-  suspend fun tradingKeyFeeBalance(): ULong
-
   /** The fee token the owner wallet holds, which pays an owner action's fee if Flare can't. */
   suspend fun ownerFeeBalance(): ULong = error("The owner wallet's balance isn't available")
 

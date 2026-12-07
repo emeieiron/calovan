@@ -1,15 +1,11 @@
 package com.calovan.app.feature.settings
 
-import com.calovan.app.core.ReadOperation
-import com.calovan.app.core.ReadRecoveryDiagnostics
 import com.calovan.app.core.decimalUnits
 import com.calovan.app.core.runSuspendCatching
 import com.calovan.app.core.toDecimalString
 import com.calovan.app.data.AccountRepository
 import com.calovan.app.data.CredentialParser
 import com.calovan.app.data.FeePayment
-import com.calovan.app.data.WalletBalanceRepository
-import com.calovan.app.data.WalletTokenBalance
 import com.calovan.app.feature.funding.FeeResolver
 import com.calovan.app.security.VaultPrompt
 import com.calovan.app.security.isAuthorizationCancelled
@@ -18,15 +14,8 @@ import com.calovan.app.venue.model.ActionState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
@@ -37,14 +26,12 @@ internal class SettingsWithdrawController(
   private val preferences: AppPreferences,
   private val accounts: AccountRepository,
   private val credentials: CredentialParser,
-  private val walletBalances: WalletBalanceRepository?,
   private val showsNetworkFees: Boolean,
   private val chainName: String,
   private val withdrawalNetwork: String,
   private val scope: CoroutineScope,
   private val local: MutableStateFlow<SettingsUiState>,
   private val uiStateProvider: () -> StateFlow<SettingsUiState>,
-  private val onWithdrawCommitted: suspend () -> Unit,
 ) {
   private data class WithdrawFeeKey(val context: Triple<String, String?, String?>, val units: ULong)
 
@@ -68,7 +55,6 @@ internal class SettingsWithdrawController(
           local.update { it.copy(withdrawNetworkFee = fee, withdrawFeeError = error) }
       },
     )
-  private val balanceRefreshRequests = Channel<Unit>(Channel.CONFLATED)
 
   suspend fun observeFeeContext() {
     preferences.values
@@ -82,10 +68,6 @@ internal class SettingsWithdrawController(
         local.update { it.copy(withdrawNetworkFee = null, withdrawFeeError = null) }
         if (withdrawFeeVisible) scheduleWithdrawFee()
       }
-  }
-
-  fun refreshWalletBalances() {
-    balanceRefreshRequests.trySend(Unit)
   }
 
   fun changeWithdrawDestination(address: String) {
@@ -222,7 +204,6 @@ internal class SettingsWithdrawController(
             withdrawRefreshJob = scope.launch {
               if (withdrawFeeContext == context) {
                 withTimeoutOrNull(10_000) { runSuspendCatching { accounts.restoreTrading() } }
-                if (withdrawFeeContext == context) onWithdrawCommitted()
               }
             }
           }
@@ -245,76 +226,5 @@ internal class SettingsWithdrawController(
         local.update { it.copy(withdrawing = false) }
       }
     }
-  }
-
-  /**
-   * Owned by AccountRoute's visible lifecycle, so hidden screens do not poll or retain old reads.
-   */
-  suspend fun followWalletBalances() {
-    val repository = walletBalances ?: return
-    withdrawFees.setVisible(true)
-    if (withdrawFeeVisible) scheduleWithdrawFee(immediate = true)
-    try {
-      preferences.values
-        .map { it.activeProfileId to (it.ownerAddress ?: it.apiWalletAddress) }
-        .distinctUntilChanged()
-        .collectLatest { (profileId, address) ->
-          local.update { state ->
-            val sameWallet =
-              state.walletBalanceProfileId == profileId && state.walletBalanceAddress == address
-            state.copy(
-              walletBalanceProfileId = profileId,
-              walletBalanceAddress = address,
-              walletBalances =
-                if (address == null) emptyList()
-                else if (sameWallet) state.walletBalances
-                else repository.symbols.map { WalletTokenBalance(it) },
-            )
-          }
-          if (address == null) return@collectLatest
-          while (true) {
-            val failures = coroutineScope {
-              repository.symbols
-                .map { symbol ->
-                  async {
-                    val result = runSuspendCatching { repository.balance(address, symbol) }
-                    currentCoroutineContext().ensureActive()
-                    local.update { state ->
-                      if (
-                        state.walletBalanceProfileId != profileId ||
-                          state.walletBalanceAddress != address
-                      )
-                        state
-                      else
-                        state.copy(
-                          walletBalances =
-                            state.walletBalances.map { balance ->
-                              if (balance.symbol != symbol) balance
-                              else
-                                balance.copy(
-                                  amount = result.getOrNull() ?: balance.amount,
-                                  unavailable = result.isFailure,
-                                )
-                            },
-                        )
-                    }
-                    result.exceptionOrNull()
-                  }
-                }
-                .awaitAll()
-                .filterNotNull()
-            }
-            if (failures.isEmpty()) ReadRecoveryDiagnostics.recovered(ReadOperation.WALLET_BALANCES)
-            else ReadRecoveryDiagnostics.failed(ReadOperation.WALLET_BALANCES, 1, failures.first())
-            withTimeoutOrNull(WALLET_BALANCE_REFRESH_MS) { balanceRefreshRequests.receive() }
-          }
-        }
-    } finally {
-      withdrawFees.setVisible(false)
-    }
-  }
-
-  private companion object {
-    const val WALLET_BALANCE_REFRESH_MS = 15_000L
   }
 }

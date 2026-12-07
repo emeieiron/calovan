@@ -3,7 +3,6 @@ import SwiftUI
 
 struct LaunchCurtainView: View {
   let stage: LaunchStage
-  let finishedSetup: Bool
   let locked: Bool
   let skipInitialCurtain: Bool
   let onUnlock: () -> Void
@@ -11,20 +10,17 @@ struct LaunchCurtainView: View {
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @State private var ignition = FlareIgnitionController(initial: 0)
   @State private var covering: Bool
-  @State private var celebrated = false
   @State private var opacity: Double
   /// The ignition plays once per launch; unlocking again just lifts the curtain.
   @State private var ignited: Bool
 
   init(
     stage: LaunchStage,
-    finishedSetup: Bool,
     locked: Bool,
     skipInitialCurtain: Bool = false,
     onUnlock: @escaping () -> Void
   ) {
     self.stage = stage
-    self.finishedSetup = finishedSetup
     self.locked = locked
     self.skipInitialCurtain = skipInitialCurtain
     self.onUnlock = onUnlock
@@ -34,23 +30,11 @@ struct LaunchCurtainView: View {
     _ignited = State(initialValue: skipInitialCurtain)
   }
 
-  private var celebrating: Bool {
-    finishedSetup && !celebrated
-  }
-
   var body: some View {
     Group {
-      if covering || celebrating {
+      if covering {
         ZStack {
           FlareSplashView { bar in ignition.levels[bar] }
-
-          if celebrating {
-            Text("You’re ready to trade.")
-              .font(FlareTypography.titleMedium)
-              .foregroundStyle(FlareColors.textPrimary)
-              .padding(.top, FlareMarkMetrics.splashMarkSize + 88)
-              .transition(.flareSlide(.bottom, reduceMotion: reduceMotion))
-          }
 
           if stage == .locked && locked {
             VStack {
@@ -74,7 +58,7 @@ struct LaunchCurtainView: View {
         }
         .opacity(opacity)
         .ignoresSafeArea()
-        .task(id: "\(stage)-\(celebrating)") {
+        .task(id: "\(stage)") {
           await handleStageChange()
         }
       }
@@ -94,29 +78,7 @@ struct LaunchCurtainView: View {
       ignition.snapTo(0)
       opacity = 1
       covering = true
-    case .onboarding:
-      ignition.snapTo(0)
-      opacity = 1
-      covering = false
     case .ready:
-      if celebrating {
-        await withTaskGroup(of: Void.self) { group in
-          group.addTask { @MainActor in
-            FlareHaptics.notification(.success)
-            await ignition.ignite(reduceMotion: reduceMotion, rest: 1.0)
-          }
-          group.addTask { @MainActor in
-            try? await Task.sleep(for: .milliseconds(reduceMotion ? 700 : 1_500))
-            guard !Task.isCancelled else { return }
-            withAnimation(FlareMotion.enter(reduceMotion ? 0.12 : 0.28)) {
-              opacity = 0
-            }
-          }
-        }
-        celebrated = true
-        covering = false
-        return
-      }
       guard covering else { return }
       if ignited {
         withAnimation(FlareMotion.enter(0.16)) { opacity = 0 }

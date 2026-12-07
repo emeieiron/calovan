@@ -8,8 +8,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -31,8 +29,6 @@ import io.github.alexzhirkevich.qrose.options.QrPixelShape
 import io.github.alexzhirkevich.qrose.options.circle
 import io.github.alexzhirkevich.qrose.options.roundCorners
 import io.github.alexzhirkevich.qrose.options.solid
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 /**
  * A QR code in Flare's style: soft modules and eyes on a light card, with the Flare mark at its
@@ -44,24 +40,6 @@ fun FlareQrCode(data: String, contentDescription: String?, modifier: Modifier = 
   val mark = remember { FlareBadgePainter(badge = FlareColors.Canvas, mark = FlareColors.Positive) }
   val painter = remember(data, mark) { QrCodePainter(data, flareQrOptions(mark)) }
   FlareQrCode(painter, contentDescription, modifier)
-}
-
-/**
- * Kept by the account screen so closing Receive does not discard Qrose's size-specific draw cache.
- */
-@Composable
-internal fun rememberPreparedFlareQrCodePainter(data: String): Painter? {
-  val mark = remember { FlareBadgePainter(badge = FlareColors.Canvas, mark = FlareColors.Positive) }
-  val options = remember(mark) { flareQrOptions(mark) }
-  // A new address gets a new state holder, never the previous wallet's painter for one frame.
-  return key(data) {
-    val painter by
-      produceState<Painter?>(null) {
-        if (data.isNotBlank())
-          value = withContext(Dispatchers.Default) { QrCodePainter(data, options) }
-      }
-    painter
-  }
 }
 
 @Composable

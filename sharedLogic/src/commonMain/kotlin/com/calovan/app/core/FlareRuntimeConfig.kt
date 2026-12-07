@@ -18,9 +18,6 @@ data class FlareRuntimeConfig(
     validateEdgeWorkerUrl(edgeWorkerUrl)
   }
 
-  val normalizedEdgeWorkerUrl: String
-    get() = edgeWorkerUrl.trim().trimEnd('/')
-
   companion object {
     const val DEFAULT_ROOM_BASE_URL = "https://live.mcxross.xyz"
     const val DEFAULT_EDGE_WORKER_URL = "https://markets.mcxross.xyz"

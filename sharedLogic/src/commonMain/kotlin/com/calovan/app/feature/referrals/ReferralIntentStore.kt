@@ -17,10 +17,7 @@ interface ReferralIntentStore {
 
 fun referralStorageModule() = module {
   single<ReferralIntentStore> {
-    PreferencesReferralIntentStore(
-      storage = get(),
-      namespace = getOrNull() ?: VenueStorageNamespace.LegacySingleVenue,
-    )
+    PreferencesReferralIntentStore(storage = get(), namespace = get())
   }
 }
 

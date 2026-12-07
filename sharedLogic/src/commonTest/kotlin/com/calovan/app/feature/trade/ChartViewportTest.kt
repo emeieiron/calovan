@@ -7,9 +7,26 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class ChartViewportTest {
+  private fun closes(vararg prices: Double): List<Candle> =
+    prices.mapIndexed { index, price ->
+      Candle(
+        index * 60_000L,
+        (index + 1) * 60_000L,
+        price,
+        price,
+        price,
+        price,
+        1.0,
+        ChartTimeframe.FIVE_MINUTES,
+      )
+    }
+
+  private fun priceBounds(vararg prices: Double) =
+    visiblePriceBounds(closes(*prices), prices.indices, includeWicks = false)
+
   @Test
   fun smallPriceMovesUseTheViewport() {
-    val bounds = priceBounds(listOf(62_400.0, 62_500.0, 62_600.0))
+    val bounds = priceBounds(62_400.0, 62_500.0, 62_600.0)
     assertTrue(bounds.start > 62_000)
     assertTrue(bounds.start < 62_400 && bounds.endInclusive > 62_600)
     assertTrue(bounds.endInclusive - bounds.start < 300)
@@ -18,15 +35,16 @@ class ChartViewportTest {
   @Test
   fun flatAndSinglePricesHaveNonzeroHeight() {
     for (price in listOf(0.0, 0.000002, 100.0)) {
-      val bounds = priceBounds(listOf(price, price))
+      val bounds = priceBounds(price, price)
       assertTrue(bounds.start < price && bounds.endInclusive > price)
     }
   }
 
   @Test
   fun invalidSamplesCannotBreakTheViewport() {
-    assertEquals(0.0..1.0, priceBounds(listOf(Double.NaN, Double.POSITIVE_INFINITY)))
-    assertEquals(priceBounds(listOf(12.0)), priceBounds(listOf(12.0, Double.NaN)))
+    assertEquals(0.0..1.0, priceBounds(Double.NaN, Double.POSITIVE_INFINITY))
+    assertEquals(priceBounds(12.0), priceBounds(12.0, Double.NaN))
+    assertEquals(0.0..1.0, visiblePriceBounds(closes(12.0), IntRange.EMPTY, includeWicks = false))
   }
 
   @Test
@@ -49,7 +67,7 @@ class ChartViewportTest {
   }
 
   @Test
-  fun visiblePriceBoundsMatchesPriceBoundsForLineAndCandles() {
+  fun lineBoundsUseClosesAndCandleBoundsUseWicks() {
     val candles =
       listOf(
         Candle(0L, 60_000L, 100.0, 110.0, 95.0, 105.0, 1.0, ChartTimeframe.FIVE_MINUTES),
@@ -57,11 +75,11 @@ class ChartViewportTest {
         Candle(120_000L, 180_000L, 120.0, 121.0, 118.0, 119.0, 1.5, ChartTimeframe.FIVE_MINUTES),
       )
     assertEquals(
-      priceBounds(listOf(105.0, 120.0)),
+      priceBounds(105.0, 120.0),
       visiblePriceBounds(candles, 0..1, includeWicks = false),
     )
     assertEquals(
-      priceBounds(listOf(95.0, 110.0, 102.0, 125.0)),
+      priceBounds(95.0, 110.0, 102.0, 125.0),
       visiblePriceBounds(candles, 0..1, includeWicks = true),
     )
   }

@@ -192,7 +192,7 @@ class MarketsViewModelTest {
     backgroundScope.launch { vm.uiState.collect() }
     vm.uiState.first { it.quotes.isNotEmpty() }
 
-    vm.onIntent(MarketsIntent.SetCategory("crypto"))
+    vm.showPage(MarketInstrumentFilter.PERPETUALS, "crypto")
 
     val state = vm.uiState.first { it.selectedCategory == "crypto" }
     assertFalse(state.favoritesOnly)
@@ -252,14 +252,14 @@ class MarketsViewModelTest {
       )
     backgroundScope.launch { vm.uiState.collect() }
     vm.uiState.first { it.quotes.isNotEmpty() }
-    vm.onIntent(MarketsIntent.SetCategory("crypto"))
+    vm.showPage(MarketInstrumentFilter.PERPETUALS, "crypto")
 
     // Spot starts on its own watchlist; the perpetual selection is untouched.
-    vm.onIntent(MarketsIntent.SetInstrument(MarketInstrumentFilter.SPOT))
+    vm.switchTo(MarketInstrumentFilter.SPOT)
     val spotState = vm.uiState.first { it.selectedInstrument == MarketInstrumentFilter.SPOT }
     assertTrue(spotState.favoritesOnly)
 
-    vm.onIntent(MarketsIntent.SetInstrument(MarketInstrumentFilter.PERPETUALS))
+    vm.switchTo(MarketInstrumentFilter.PERPETUALS)
     val perpState = vm.uiState.first { it.selectedInstrument == MarketInstrumentFilter.PERPETUALS }
     assertEquals("crypto", perpState.selectedCategory)
     assertEquals("Crypto", marketSectionTitle(perpState))
@@ -277,7 +277,7 @@ class MarketsViewModelTest {
     val initial = vm.uiState.first { it.quotes.isNotEmpty() }
 
     // All includes markets outside the watchlist.
-    vm.onIntent(MarketsIntent.SetFavoritesOnly(false))
+    vm.showPage(MarketInstrumentFilter.PERPETUALS)
     val state = vm.uiState.first { !it.favoritesOnly }
 
     assertFalse(state.favoritesOnly)
@@ -296,7 +296,7 @@ class MarketsViewModelTest {
       )
     backgroundScope.launch { vm.uiState.collect() }
     vm.uiState.first { it.quotes.isNotEmpty() }
-    vm.onIntent(MarketsIntent.SetCategory("crypto"))
+    vm.showPage(MarketInstrumentFilter.PERPETUALS, "crypto")
 
     vm.onIntent(MarketsIntent.OpenSearch)
     vm.onIntent(MarketsIntent.Search("ADA"))
@@ -327,7 +327,7 @@ class MarketsViewModelTest {
     assertSame(initial.pageQuotes, searching.pageQuotes)
 
     vm.onIntent(MarketsIntent.CloseSearch)
-    vm.onIntent(MarketsIntent.SetInstrument(MarketInstrumentFilter.SPOT))
+    vm.switchTo(MarketInstrumentFilter.SPOT)
     val spot = vm.uiState.first { it.selectedInstrument == MarketInstrumentFilter.SPOT }
     assertSame(initial.pageQuotes, spot.pageQuotes)
     assertSame(spot.pageQuotes[spot.currentKey(MarketInstrumentFilter.SPOT)], spot.quotes)
@@ -370,7 +370,7 @@ class MarketsViewModelTest {
     val vm = MarketsViewModel(FakeMarketsRepository(quotes), assets, testVenue())
     backgroundScope.launch { vm.uiState.collect() }
     val initial = vm.uiState.first { it.quotes.isNotEmpty() }
-    vm.onIntent(MarketsIntent.SetCategory("equity"))
+    vm.showPage(MarketInstrumentFilter.PERPETUALS, "equity")
     vm.uiState.first { it.selectedCategory == "equity" }
 
     assets.assets.value =
@@ -405,7 +405,7 @@ class MarketsViewModelTest {
       )
     backgroundScope.launch { vm.uiState.collect() }
     vm.uiState.first { it.quotes.isNotEmpty() }
-    vm.onIntent(MarketsIntent.SetCategory("custom"))
+    vm.showPage(MarketInstrumentFilter.PERPETUALS, "custom")
     assertEquals(
       listOf("BTC"),
       vm.uiState.first { it.selectedCategory == "custom" }.quotes.map { it.market.symbol },
@@ -418,7 +418,7 @@ class MarketsViewModelTest {
     val vm = MarketsViewModel(repository, FakeAssetCatalogRepository(assetMetadataMap), testVenue())
     backgroundScope.launch { vm.uiState.collect() }
     vm.uiState.first { it.quotes.isNotEmpty() }
-    vm.onIntent(MarketsIntent.SetFavoritesOnly(false))
+    vm.showPage(MarketInstrumentFilter.PERPETUALS)
     vm.uiState.first { !it.favoritesOnly }
 
     repository.catalog.value =
@@ -453,7 +453,7 @@ class MarketsViewModelTest {
     backgroundScope.launch { vm.uiState.collect() }
     vm.uiState.first { it.quotes.isNotEmpty() }
 
-    vm.onIntent(MarketsIntent.SetInstrument(MarketInstrumentFilter.SPOT))
+    vm.switchTo(MarketInstrumentFilter.SPOT)
     val state = vm.uiState.first { it.selectedInstrument == MarketInstrumentFilter.SPOT }
 
     assertTrue(state.favoritesOnly)
@@ -473,8 +473,8 @@ class MarketsViewModelTest {
     backgroundScope.launch { vm.uiState.collect() }
     vm.uiState.first { it.quotes.isNotEmpty() }
 
-    vm.onIntent(MarketsIntent.SetInstrument(MarketInstrumentFilter.SPOT))
-    vm.onIntent(MarketsIntent.SetCategory("crypto"))
+    vm.switchTo(MarketInstrumentFilter.SPOT)
+    vm.showPage(MarketInstrumentFilter.SPOT, "crypto")
 
     val state =
       vm.uiState.first {
@@ -486,7 +486,7 @@ class MarketsViewModelTest {
     assertEquals(listOf("APT", "USDC"), state.quotes.map { it.market.symbol })
 
     // Deselecting a category returns to All.
-    vm.onIntent(MarketsIntent.SetCategory(null))
+    vm.showPage(MarketInstrumentFilter.SPOT)
     val watchlistState =
       vm.uiState.first {
         it.selectedCategory == null && it.selectedInstrument == MarketInstrumentFilter.SPOT
@@ -507,10 +507,10 @@ class MarketsViewModelTest {
     backgroundScope.launch { vm.uiState.collect() }
     vm.uiState.first { it.quotes.isNotEmpty() }
 
-    vm.onIntent(MarketsIntent.SetInstrument(MarketInstrumentFilter.SPOT))
+    vm.switchTo(MarketInstrumentFilter.SPOT)
     val state = vm.uiState.first { it.selectedInstrument == MarketInstrumentFilter.SPOT }
 
-    vm.onIntent(MarketsIntent.SetFavoritesOnly(false))
+    vm.showPage(MarketInstrumentFilter.SPOT)
     val currentState = vm.uiState.first { !it.favoritesOnly }
 
     assertFalse(currentState.favoritesOnly)
@@ -576,7 +576,7 @@ class MarketsViewModelTest {
       initial.availableInstruments,
     )
 
-    jupVm.onIntent(MarketsIntent.SetInstrument(MarketInstrumentFilter.PREDICTIONS))
+    jupVm.switchTo(MarketInstrumentFilter.PREDICTIONS)
     val predState =
       jupVm.uiState.first {
         it.selectedInstrument == MarketInstrumentFilter.PREDICTIONS &&
@@ -590,4 +590,13 @@ class MarketsViewModelTest {
     val searched = jupVm.uiState.first { it.searching && it.searchResults.predictions.isNotEmpty() }
     assertEquals("evt-sol-etf", searched.searchResults.predictions.first().eventId)
   }
+
+  private fun MarketsViewModel.showPage(
+    instrument: MarketInstrumentFilter,
+    category: String? = null,
+  ) = onIntent(MarketsIntent.ShowPage(MarketPageKey(instrument, category = category)))
+
+  /** Swipes to [instrument], keeping the chip that page already had. */
+  private fun MarketsViewModel.switchTo(instrument: MarketInstrumentFilter) =
+    onIntent(MarketsIntent.ShowPage(uiState.value.currentKey(instrument)))
 }

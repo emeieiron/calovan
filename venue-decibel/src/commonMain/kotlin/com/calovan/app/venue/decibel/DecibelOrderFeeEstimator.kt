@@ -105,8 +105,6 @@ internal class ConfirmedOrderFees(
     )
   }
 
-  fun reservedMaximum(): ULong = phaseFees.values.fold(0uL) { total, fee -> total + fee.maximum }
-
   companion object Key : CoroutineContext.Key<ConfirmedOrderFees>
 }
 
@@ -179,7 +177,7 @@ internal class DecibelOrderFeeEstimator(
       val pendingCommands = async {
         pending
           .await()
-          .map { it.toDecibelCommand(client.config.deployment.usdcMetadataAddress) }
+          .map { it.toDecibelCommand() }
           .also {
             require(
               it.all { command ->

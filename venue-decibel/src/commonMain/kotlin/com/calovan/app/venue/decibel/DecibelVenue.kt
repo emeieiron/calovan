@@ -10,7 +10,6 @@ import com.calovan.app.data.RewardsRepository
 import com.calovan.app.data.SessionRepository
 import com.calovan.app.data.TradingRepository
 import com.calovan.app.data.VaultsRepository
-import com.calovan.app.data.WalletBalanceRepository
 import com.calovan.app.data.WalletRepository
 import com.calovan.app.decibel.DecibelClient
 import com.calovan.app.decibel.DecibelConfig
@@ -186,9 +185,6 @@ private fun decibelModule(config: DecibelRuntimeConfig) = module {
   } onClose { it?.close() }
   single { FundingFeeMetadata(get()) }
   singleOf(::DefaultMarketsRepository) { bind<MarketsRepository>() }
-  single<WalletBalanceRepository> {
-    AptosWalletBalanceRepository(get(), get<DecibelClient>().config.deployment)
-  }
   single<StrategyMarketFeed> { DecibelStrategyMarketFeed(get(), get()) }
   singleOf(::DefaultChartRepository) { bind<ChartRepository>() }
   singleOf(::DefaultMarketDetailsRepository) { bind<MarketDetailsRepository>() }

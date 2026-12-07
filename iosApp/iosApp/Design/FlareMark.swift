@@ -5,9 +5,6 @@ enum FlareMarkMetrics {
   static let splashMarkSize: CGFloat = 72
   static let ignitionRest: Double = 0.5
   static let ignitionPeak: Double = 1.8
-  private static let haloLayers = 14
-  private static let haloSpread: CGFloat = 6
-  private static let haloAlpha: Double = 0.03
 
   static func barStart(_ bar: Int, in size: CGSize) -> CGPoint {
     CGPoint(

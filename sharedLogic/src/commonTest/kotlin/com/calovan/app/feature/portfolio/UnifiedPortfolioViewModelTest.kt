@@ -248,10 +248,6 @@ class UnifiedPortfolioViewModelTest {
       vm.retryMissingVenues()
       val failed = vm.uiState.first { it.actionError != null }
       assertTrue(failed.actionError!!.contains("Hyperliquid"))
-
-      vm.clearActionError()
-      val cleared = vm.uiState.first { it.actionError == null }
-      assertNull(cleared.actionError)
     } finally {
       fixture.host.close()
     }

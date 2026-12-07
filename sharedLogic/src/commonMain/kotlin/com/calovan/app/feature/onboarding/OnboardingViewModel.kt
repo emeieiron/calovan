@@ -138,13 +138,6 @@ class OnboardingViewModel(
       is OnboardingIntent.InitializeMode -> initializeMode(intent.mode, intent.profileId)
       is OnboardingIntent.SetBuilderOptIn ->
         local.value = local.value.copy(builderOptIn = intent.enabled, error = null)
-      is OnboardingIntent.SelectProfile ->
-        launchAction("That account couldn’t be opened.") {
-          clearSensitiveState()
-          preferences.activateProfile(intent.id)
-          if (preferences.values.first().onboardingComplete)
-            effectChannel.send(OnboardingEffect.Completed)
-        }
       is OnboardingIntent.ChangeTradingAccount -> {
         local.value =
           local.value.copy(
@@ -193,7 +186,6 @@ class OnboardingViewModel(
       OnboardingIntent.ContinueSubaccount -> setupController.continueSubaccount()
       OnboardingIntent.OpenAccount -> setupController.openAccount()
       OnboardingIntent.EnableTrading -> setupController.enableTrading()
-      OnboardingIntent.ContinueSetup -> setupController.prepareOwnerAccount()
       OnboardingIntent.FinishSetup ->
         if (local.value.builderNotice != null) {
           launchAction("Setup couldn’t finish.") {

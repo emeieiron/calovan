@@ -25,7 +25,7 @@ struct TradeView: View {
   @State private var state: TradeUiState? = nil
   @State private var asset: AssetMetadata? = nil
   @State private var alertBanner: TriggeredAlertBanner? = nil
-  @State private var recentRoomRecap: SessionRecapEntity? = nil
+  @State private var recentRoomRecap: SessionRecap? = nil
 
   @State private var chartWindow = TradeChartWindow()
   @State private var side: OrderSide = .buy
@@ -718,7 +718,7 @@ struct TradeView: View {
     }
   }
 
-  private func roomRecapBannerView(recap: SessionRecapEntity) -> some View {
+  private func roomRecapBannerView(recap: SessionRecap) -> some View {
     let dur = max(0, recap.durationSeconds?.int64Value ?? 0)
     let mins = dur / 60
     let secs = dur % 60

@@ -13,9 +13,6 @@ enum class PredictionCategory(val wireTag: String, val label: String) {
   OTHER("other", "Other");
 
   companion object {
-    val Browsable: List<PredictionCategory> =
-      listOf(ALL, CRYPTO, POLITICS, SPORTS, ECONOMICS, TECH, CULTURE)
-
     fun fromTag(raw: String?): PredictionCategory {
       val clean = raw?.trim()?.lowercase().orEmpty()
       if (clean.isEmpty()) return ALL
@@ -66,9 +63,6 @@ data class PredictionMarketOption(
 ) {
   val yesPercent: Int
     get() = (yesPriceUsd.coerceIn(0.0, 1.0) * 100.0).roundToInt()
-
-  val noPercent: Int
-    get() = (noPriceUsd.coerceIn(0.0, 1.0) * 100.0).roundToInt()
 }
 
 data class PredictionEvent(

@@ -72,36 +72,6 @@ struct FlareButton: View {
   }
 }
 
-struct QuantitySelector: View {
-  let value: String
-  var enabled: Bool = true
-  let action: () -> Void
-
-  var body: some View {
-    Button(action: action) {
-      HStack(spacing: FlareSpacing.xs) {
-        Text(value)
-          .font(FlareTypography.labelLarge)
-          .monospacedDigit()
-          .foregroundStyle(enabled ? FlareColors.textPrimary : FlareColors.textDisabled)
-        Image(systemName: "chevron.down")
-          .font(.system(size: 11, weight: .semibold))
-          .foregroundStyle(enabled ? FlareColors.textSecondary : FlareColors.textDisabled)
-      }
-      .frame(minHeight: 48)
-      .padding(.horizontal, FlareSpacing.md)
-      .background(FlareColors.elevated)
-      .clipShape(RoundedRectangle(cornerRadius: FlareRadius.sm, style: .continuous))
-      .overlay(
-        RoundedRectangle(cornerRadius: FlareRadius.sm, style: .continuous)
-          .stroke(FlareColors.borderSubtle, lineWidth: 1)
-      )
-    }
-    .buttonStyle(.flarePress)
-    .disabled(!enabled)
-  }
-}
-
 /// Presses shrink slightly and dim so a tap confirms itself immediately, then spring back.
 /// Rows shrink less, since a full-width row moves a long way at the same scale.
 struct FlarePressStyle: ButtonStyle {
