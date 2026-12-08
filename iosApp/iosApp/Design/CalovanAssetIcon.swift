@@ -79,9 +79,42 @@ actor VerifiedAssetImageLoader {
       // Scaled evenly to fit the icon, so a logo that isn't square keeps its proportions.
       let fit = targetSizePt / max(svg.size.width, svg.size.height, 1)
       let size = CGSize(width: svg.size.width * fit, height: svg.size.height * fit)
-      return svg.rasterize(size: size, scale: UIScreen.main.scale)
+      return roundingSquareTile(svg.rasterize(size: size, scale: UIScreen.main.scale))
     }
-    return UIImage(data: data)
+    return UIImage(data: data).map(roundingSquareTile)
+  }
+
+  /// Logos are drawn whole. Only an image that fills its corners, a square tile, is rounded to the
+  /// circle, so a shaped logo never loses its edges.
+  private func roundingSquareTile(_ image: UIImage) -> UIImage {
+    guard let cg = image.cgImage, cg.width > 0, cg.height > 0 else { return image }
+    let w = cg.width
+    let h = cg.height
+    var pixels = [UInt8](repeating: 0, count: w * h * 4)
+    let drawn = pixels.withUnsafeMutableBytes { buffer -> Bool in
+      guard
+        let ctx = CGContext(
+          data: buffer.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
+          space: CGColorSpaceCreateDeviceRGB(),
+          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+      else { return false }
+      ctx.draw(cg, in: CGRect(x: 0, y: 0, width: w, height: h))
+      return true
+    }
+    guard drawn else { return image }
+    let corners = [(0, 0), (w - 1, 0), (0, h - 1), (w - 1, h - 1)]
+    guard corners.allSatisfy({ pixels[($0.1 * w + $0.0) * 4 + 3] >= 230 }) else { return image }
+
+    let side = min(image.size.width, image.size.height)
+    let format = UIGraphicsImageRendererFormat.preferred()
+    format.scale = image.scale
+    format.opaque = false
+    return UIGraphicsImageRenderer(size: CGSize(width: side, height: side), format: format).image {
+      _ in
+      UIBezierPath(ovalIn: CGRect(x: 0, y: 0, width: side, height: side)).addClip()
+      image.draw(
+        at: CGPoint(x: (side - image.size.width) / 2, y: (side - image.size.height) / 2))
+    }
   }
 
   private func validatedHttpsURL(_ raw: String) -> URL? {
@@ -126,8 +159,6 @@ struct CalovanAssetIconView: View {
         Image(uiImage: image)
           .resizable()
           .scaledToFit()
-          .frame(width: size, height: size)
-          .clipShape(Circle())
       } else {
         monogramFallback
       }

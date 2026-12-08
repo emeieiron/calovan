@@ -1,5 +1,14 @@
 package com.calovan.app.design
 
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
+import androidx.core.graphics.createBitmap
+import coil3.size.Size as CoilSize
+import coil3.request.transformations
+import coil3.transform.Transformation
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
@@ -147,12 +156,7 @@ fun MarketListRow(
           .padding(vertical = 14.dp),
       verticalAlignment = Alignment.CenterVertically,
     ) {
-      Box(
-        modifier = Modifier.size(40.dp).background(CalovanColors.Elevated, CircleShape),
-        contentAlignment = Alignment.Center,
-      ) {
-        AssetIcon(asset, 40.dp)
-      }
+      AssetIcon(asset, 40.dp)
       Spacer(Modifier.width(12.dp))
       Column(modifier = Modifier.weight(1f)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -214,48 +218,79 @@ fun MarketListRow(
  */
 @Composable
 internal fun AssetIcon(asset: AssetIdentity, size: Dp, modifier: Modifier = Modifier) {
+  val url = asset.iconUrl
+  if (url == null) {
+    AssetMonogram(asset.symbol, modifier.size(size))
+    return
+  }
+  Box(modifier = modifier.size(size), contentAlignment = Alignment.Center) {
+    val context = LocalPlatformContext.current
+    val px = with(LocalDensity.current) { size.roundToPx() }
+    val sha256 = asset.iconSha256
+    val cacheKey = sha256?.let { "$url#sha256=$it" }
+    val request =
+      remember(url, sha256, px, context) {
+        ImageRequest.Builder(context)
+          .data(url)
+          .apply {
+            if (cacheKey != null) {
+              memoryCacheKey(cacheKey)
+              diskCacheKey(cacheKey)
+              extras[AssetSha256ExtraKey] = sha256
+            }
+          }
+          .size(px)
+          .transformations(RoundSquareTiles)
+          .build()
+      }
+    val painter = rememberAsyncImagePainter(request, contentScale = ContentScale.Fit)
+    val observed by painter.state.collectAsState()
+    // Decided at draw time from the painter itself, so a logo that resolved from memory before
+    // the first frame never shows its monogram; reading [observed] redraws once a load settles.
+    AssetMonogram(
+      asset.symbol,
+      Modifier.fillMaxSize().clearAndSetSemantics {}.drawWithContent {
+        observed
+        if (painter.state.value !is AsyncImagePainter.State.Success) drawContent()
+      },
+    )
+    Image(painter, "${asset.name} icon", Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+  }
+}
+
+@Composable
+private fun AssetMonogram(symbol: String, modifier: Modifier) {
   Box(
-    modifier = modifier.size(size).clip(CircleShape).background(CalovanColors.Elevated),
+    modifier.clip(CircleShape).background(CalovanColors.Elevated),
     contentAlignment = Alignment.Center,
   ) {
-    val url = asset.iconUrl
-    if (url == null) {
-      Text(assetMonogram(asset.symbol), style = MaterialTheme.typography.titleLarge)
-    } else {
-      val context = LocalPlatformContext.current
-      val px = with(LocalDensity.current) { size.roundToPx() }
-      val sha256 = asset.iconSha256
-      val cacheKey = sha256?.let { "$url#sha256=$it" }
-      val request =
-        remember(url, sha256, px, context) {
-          ImageRequest.Builder(context)
-            .data(url)
-            .apply {
-              if (cacheKey != null) {
-                memoryCacheKey(cacheKey)
-                diskCacheKey(cacheKey)
-                extras[AssetSha256ExtraKey] = sha256
-              }
-            }
-            .size(px)
-            .build()
-        }
-      val painter = rememberAsyncImagePainter(request, contentScale = ContentScale.Fit)
-      val observed by painter.state.collectAsState()
-      // Decided at draw time from the painter itself, so a logo that resolved from memory before
-      // the first frame never shows its monogram; reading [observed] redraws once a load settles.
-      Text(
-        assetMonogram(asset.symbol),
-        Modifier.clearAndSetSemantics {}
-          .drawWithContent {
-            observed
-            if (painter.state.value !is AsyncImagePainter.State.Success) drawContent()
-          },
-        style = MaterialTheme.typography.titleLarge,
-      )
-      // Fit, not crop: a logo that isn't square shows whole instead of losing its ends.
-      Image(painter, "${asset.name} icon", Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+    Text(assetMonogram(symbol), style = MaterialTheme.typography.titleLarge)
+  }
+}
+
+/**
+ * Logos are drawn whole. Only an image that fills its corners, a square tile, is rounded to the
+ * circle, so a shaped logo never loses its edges.
+ */
+private object RoundSquareTiles : Transformation() {
+  override val cacheKey = "RoundSquareTiles"
+
+  override suspend fun transform(input: Bitmap, size: CoilSize): Bitmap {
+    val w = input.width
+    val h = input.height
+    val corners = listOf(0 to 0, w - 1 to 0, 0 to h - 1, w - 1 to h - 1)
+    if (corners.any { (x, y) -> android.graphics.Color.alpha(input.getPixel(x, y)) < 230 }) {
+      return input
     }
+    val side = minOf(w, h)
+    val out = createBitmap(side, side)
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    Canvas(out).apply {
+      drawCircle(side / 2f, side / 2f, side / 2f, paint)
+      paint.xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC_IN)
+      drawBitmap(input, (side - w) / 2f, (side - h) / 2f, paint)
+    }
+    return out
   }
 }
 
