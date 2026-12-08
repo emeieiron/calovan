@@ -204,52 +204,62 @@ struct MarketsView: View {
         )
         .padding(.horizontal, 24)
       } else {
-        MarketsModeHeader(
-          instruments: instruments,
-          selectedIndex: selectedPageIndex,
-          pager: pager,
-          categoryOptions: categoryOptions,
-          selectedCategories: categories,
-          onSelect: { index in
-            withAnimation(CalovanMotion.move) {
-              selectedPageIndex = index
-            }
-          },
-          onSelectCategory: { category, instrument in
-            selectCategory(category, for: instrument)
-          },
-          onJoinRoom: {
-            joinRoomError = nil
-            showJoinRoomSheet = true
-          },
-          onSearch: { viewModel.onIntent(intent: MarketsIntentOpenSearch.shared) }
-        )
-        if let banner = recentRoom {
-          recentRoomBanner(banner)
-        }
-        if !state.pageSequence.isEmpty {
-          // A SwiftUI paging scroll view rather than a page-style TabView: that one is a UIKit page
-          // controller, which freezes halfway when its pages update during a programmatic move.
-          ScrollView(.horizontal) {
-            LazyHStack(spacing: 0) {
-              ForEach(Array(instruments.enumerated()), id: \.offset) { index, instrument in
-                pageView(for: instrument)
-                  .containerRelativeFrame(.horizontal)
-                  .id(index)
+        Group {
+          if state.pageSequence.isEmpty {
+            Color.clear
+          } else {
+            // A SwiftUI paging scroll view rather than a page-style TabView: that one is a UIKit
+            // page controller, which freezes halfway when its pages update during a programmatic
+            // move.
+            ScrollView(.horizontal) {
+              LazyHStack(spacing: 0) {
+                ForEach(Array(instruments.enumerated()), id: \.offset) { index, instrument in
+                  pageView(for: instrument)
+                    .containerRelativeFrame(.horizontal)
+                    .id(index)
+                }
               }
+              .scrollTargetLayout()
             }
-            .scrollTargetLayout()
+            .scrollTargetBehavior(.paging)
+            .scrollIndicators(.never)
+            .scrollPosition(id: pagePosition)
+            .onScrollGeometryChange(for: CGFloat.self) { geometry in
+              geometry.contentOffset.x / max(1, geometry.containerSize.width)
+            } action: { _, position in
+              pager.position = position
+            }
+            .onChange(of: selectedPageIndex) { _, _ in
+              showCurrentPage()
+            }
           }
-          .scrollTargetBehavior(.paging)
-          .scrollIndicators(.never)
-          .scrollPosition(id: pagePosition)
-          .onScrollGeometryChange(for: CGFloat.self) { geometry in
-            geometry.contentOffset.x / max(1, geometry.containerSize.width)
-          } action: { _, position in
-            pager.position = position
-          }
-          .onChange(of: selectedPageIndex) { _, _ in
-            showCurrentPage()
+        }
+        // The lists scroll under the header, which takes the system bar material.
+        .calovanTopBar {
+          VStack(spacing: 0) {
+            MarketsModeHeader(
+              instruments: instruments,
+              selectedIndex: selectedPageIndex,
+              pager: pager,
+              categoryOptions: categoryOptions,
+              selectedCategories: categories,
+              onSelect: { index in
+                withAnimation(CalovanMotion.move) {
+                  selectedPageIndex = index
+                }
+              },
+              onSelectCategory: { category, instrument in
+                selectCategory(category, for: instrument)
+              },
+              onJoinRoom: {
+                joinRoomError = nil
+                showJoinRoomSheet = true
+              },
+              onSearch: { viewModel.onIntent(intent: MarketsIntentOpenSearch.shared) }
+            )
+            if let banner = recentRoom {
+              recentRoomBanner(banner)
+            }
           }
         }
       }

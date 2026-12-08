@@ -35,6 +35,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.calovan.app.data.AssetMetadata
 import com.calovan.app.data.MarketQuote
@@ -137,13 +138,14 @@ internal fun MarketPageContent(
   onToggleFavorite: (MarketQuote) -> Unit,
   onMarketClick: (String) -> Unit,
   onMarketLongPress: (MarketQuote) -> Unit,
+  topInset: Dp = 0.dp,
 ) {
   if (loading && quotes.isEmpty()) {
-    Column(Modifier.fillMaxSize().padding(horizontal = 24.dp)) {
+    Column(Modifier.fillMaxSize().padding(top = topInset).padding(horizontal = 24.dp)) {
       MarketListSkeleton(Modifier.semantics { contentDescription = "Loading markets" })
     }
   } else if (quotes.isEmpty()) {
-    Column(Modifier.fillMaxSize().padding(horizontal = 24.dp)) {
+    Column(Modifier.fillMaxSize().padding(top = topInset).padding(horizontal = 24.dp)) {
       EmptyState(
         title = if (offline) "Market data unavailable" else "No markets here yet",
         message = if (offline) "" else "Swipe to see other markets.",
@@ -155,7 +157,8 @@ internal fun MarketPageContent(
     LazyColumn(
       modifier = Modifier.fillMaxSize(),
       state = listState,
-      contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = 4.dp, bottom = 16.dp),
+      contentPadding =
+        PaddingValues(start = 24.dp, end = 24.dp, top = topInset + 4.dp, bottom = 16.dp),
     ) {
       items(pinned, key = { it.market.id }, contentType = { "market-quote" }) { quote ->
         MarketQuoteRow(

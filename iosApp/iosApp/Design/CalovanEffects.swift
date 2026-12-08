@@ -40,6 +40,19 @@ extension View {
   }
 }
 
+extension View {
+  /// A bar pinned to the top that scrolling content passes beneath: the system scroll edge effect on
+  /// iOS 26 and later, the bar material before that.
+  @ViewBuilder
+  func calovanTopBar<Bar: View>(@ViewBuilder _ bar: () -> Bar) -> some View {
+    if #available(iOS 26.0, *) {
+      safeAreaBar(edge: .top, spacing: 0, content: bar)
+    } else {
+      safeAreaInset(edge: .top, spacing: 0) { bar().background(.bar) }
+    }
+  }
+}
+
 /// Drag distance with friction that grows toward `limit`, like a scroll view pulled past its end.
 func rubberBand(_ offset: CGFloat, limit: CGFloat, coefficient: CGFloat = 0.55) -> CGFloat {
   guard offset > 0 else { return 0 }

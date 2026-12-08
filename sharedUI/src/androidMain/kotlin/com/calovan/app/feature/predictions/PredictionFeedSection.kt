@@ -47,6 +47,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImagePainter
@@ -94,10 +95,11 @@ fun PredictionFeedContent(
   onOpen: (eventId: String, marketId: String?) -> Unit,
   onBet: (PredictionBetTarget) -> Unit,
   modifier: Modifier = Modifier,
+  topInset: Dp = 0.dp,
 ) {
   if (loading && events.isEmpty()) {
     Column(
-      modifier = modifier.fillMaxSize().padding(top = 8.dp),
+      modifier = modifier.fillMaxSize().padding(top = topInset + 8.dp),
       verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
       CalovanSkeletonBox(
@@ -113,7 +115,7 @@ fun PredictionFeedContent(
       )
     }
   } else if (events.isEmpty()) {
-    Column(modifier.fillMaxSize().padding(horizontal = 24.dp)) {
+    Column(modifier.fillMaxSize().padding(top = topInset).padding(horizontal = 24.dp)) {
       EmptyState(
         title = if (offline) "Predictions unavailable" else "No active events yet",
         message = if (offline) "Check your connection and try again." else "",
@@ -123,7 +125,7 @@ fun PredictionFeedContent(
     LazyColumn(
       modifier = modifier.fillMaxSize(),
       state = listState,
-      contentPadding = PaddingValues(top = 4.dp, bottom = 24.dp),
+      contentPadding = PaddingValues(top = topInset + 4.dp, bottom = 24.dp),
       verticalArrangement = Arrangement.spacedBy(32.dp),
     ) {
       items(events, key = { it.eventId }, contentType = { "prediction-post" }) { event ->

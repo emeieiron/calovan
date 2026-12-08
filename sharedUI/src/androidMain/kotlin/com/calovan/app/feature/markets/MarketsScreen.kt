@@ -1,6 +1,16 @@
 package com.calovan.app.feature.markets
 
 import androidx.compose.foundation.background
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -250,82 +260,111 @@ fun MarketsScreen(
         MarketSearchResults(state, onIntent, onMarketClick, onPredictionClick)
       }
     } else {
-      MarketsModeHeader(
-        instruments = instruments,
-        pagerState = pagerState,
-        categoryOptions = ::categoryOptions,
-        selectedCategories = selectedCategories,
-        onSelectMode = { index -> scope.launch { pagerState.animateScrollToPage(index) } },
-        onSelectCategory = { category, instrument ->
-          haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-          if (category == null) {
-            selectedCategories.remove(instrument)
-          } else {
-            selectedCategories[instrument] = category
-          }
-          onIntent(
-            MarketsIntent.ShowPage(
-              MarketPageKey(instrument = instrument, favoritesOnly = false, category = category),
-            ),
-          )
-        },
-        onOpenJoinRoom = onOpenJoinRoom,
-        onOpenSearch = { onIntent(MarketsIntent.OpenSearch) },
-      )
-
-      if (recentRoom != null) {
-        RecentRoomRejoinCard(
-          recentRoom = recentRoom,
-          onRejoin = { onRejoinRecentRoom(recentRoom) },
-          onDismiss = onDismissRecentRoom,
-        )
+      // The lists run the full height and scroll under the header, which is a translucent scrim
+      // that gains a hairline once content passes beneath it.
+      val density = LocalDensity.current
+      var headerHeight by remember { mutableStateOf(0.dp) }
+      val scrolledUnder by remember(instruments) {
+        derivedStateOf {
+          val instrument = instruments.getOrNull(pagerState.currentPage)
+          instrument != null && listStates[instrument]?.canScrollBackward == true
+        }
       }
-
-      if (instruments.isNotEmpty()) {
-        HorizontalPager(
-          state = pagerState,
-          modifier = Modifier.fillMaxSize(),
-          key = { instruments[it].name },
-        ) { index ->
-          val instrument = instruments[index]
-          if (instrument == MarketInstrumentFilter.PREDICTIONS) {
-            PredictionFeedContent(
-              events = state.predictions.events,
-              loading = state.predictions.loading,
-              offline = state.predictions.error != null,
-              listState = listStates.getValue(instrument),
-              onOpen = onPredictionClick,
-              onBet = onPredictionBet,
-            )
-          } else {
-            val key = pageKey(instrument)
-            MarketPageContent(
-              quotes = state.quotesFor(key),
-              loading = state.loading,
-              offline = state.error != null,
-              assets = state.assets,
-              showKind = key.category == null && categoryOptions(instrument).size >= 2,
-              favoriteOverrides = pendingFavorites,
-              listState = listStates.getValue(instrument),
-              onToggleFavorite = { quote ->
-                val current = pendingFavorites[quote.market.id] ?: quote.favorite
-                pendingFavorites[quote.market.id] = !current
-                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                onIntent(MarketsIntent.ToggleFavorite(quote.market.id))
-              },
-              onMarketClick = onMarketClick,
-              onMarketLongPress = { quote ->
-                onMarketLongPress(
-                  IntentTradeTarget(
-                    canonicalId = quote.market.id,
-                    spot = quote.market.kind == MarketKind.SPOT,
-                  ),
-                )
-              },
+      val hairline by
+        animateFloatAsState(if (scrolledUnder) 1f else 0f, tween(180), label = "hairline")
+      Box(Modifier.fillMaxSize()) {
+        if (instruments.isNotEmpty()) {
+          HorizontalPager(
+            state = pagerState,
+            modifier = Modifier.fillMaxSize(),
+            key = { instruments[it].name },
+          ) { index ->
+            val instrument = instruments[index]
+            if (instrument == MarketInstrumentFilter.PREDICTIONS) {
+              PredictionFeedContent(
+                events = state.predictions.events,
+                loading = state.predictions.loading,
+                offline = state.predictions.error != null,
+                listState = listStates.getValue(instrument),
+                onOpen = onPredictionClick,
+                onBet = onPredictionBet,
+                topInset = headerHeight,
+              )
+            } else {
+              val key = pageKey(instrument)
+              MarketPageContent(
+                quotes = state.quotesFor(key),
+                loading = state.loading,
+                offline = state.error != null,
+                assets = state.assets,
+                showKind = key.category == null && categoryOptions(instrument).size >= 2,
+                favoriteOverrides = pendingFavorites,
+                listState = listStates.getValue(instrument),
+                onToggleFavorite = { quote ->
+                  val current = pendingFavorites[quote.market.id] ?: quote.favorite
+                  pendingFavorites[quote.market.id] = !current
+                  haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                  onIntent(MarketsIntent.ToggleFavorite(quote.market.id))
+                },
+                onMarketClick = onMarketClick,
+                onMarketLongPress = { quote ->
+                  onMarketLongPress(
+                    IntentTradeTarget(
+                      canonicalId = quote.market.id,
+                      spot = quote.market.kind == MarketKind.SPOT,
+                    ),
+                  )
+                },
+                topInset = headerHeight,
+              )
+            }
+          }
+        }
+        Column(
+          Modifier.fillMaxWidth()
+            .background(CalovanColors.Canvas.copy(alpha = HEADER_SCRIM_ALPHA))
+            .onSizeChanged { headerHeight = with(density) { it.height.toDp() } }
+            // Taps on the scrim stay with the header rather than reaching rows beneath it.
+            .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } },
+        ) {
+          MarketsModeHeader(
+            instruments = instruments,
+            pagerState = pagerState,
+            categoryOptions = ::categoryOptions,
+            selectedCategories = selectedCategories,
+            onSelectMode = { index -> scope.launch { pagerState.animateScrollToPage(index) } },
+            onSelectCategory = { category, instrument ->
+              haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+              if (category == null) {
+                selectedCategories.remove(instrument)
+              } else {
+                selectedCategories[instrument] = category
+              }
+              onIntent(
+                MarketsIntent.ShowPage(
+                  MarketPageKey(instrument = instrument, favoritesOnly = false, category = category),
+                ),
+              )
+            },
+            onOpenJoinRoom = onOpenJoinRoom,
+            onOpenSearch = { onIntent(MarketsIntent.OpenSearch) },
+          )
+          if (recentRoom != null) {
+            RecentRoomRejoinCard(
+              recentRoom = recentRoom,
+              onRejoin = { onRejoinRecentRoom(recentRoom) },
+              onDismiss = onDismissRecentRoom,
             )
           }
+          HorizontalDivider(
+            Modifier.graphicsLayer { alpha = hairline },
+            color = CalovanColors.BorderSubtle,
+          )
         }
       }
     }
   }
 }
+
+/** Enough to read the header over passing rows while they still show through. */
+private const val HEADER_SCRIM_ALPHA = 0.86f
