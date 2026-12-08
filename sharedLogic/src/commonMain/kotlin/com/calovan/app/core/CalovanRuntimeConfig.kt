@@ -19,8 +19,8 @@ data class CalovanRuntimeConfig(
   }
 
   companion object {
-    const val DEFAULT_ROOM_BASE_URL = "https://live.mcxross.xyz"
-    const val DEFAULT_EDGE_WORKER_URL = "https://markets.mcxross.xyz"
+    const val DEFAULT_ROOM_BASE_URL = "https://live.calovan.xyz"
+    const val DEFAULT_EDGE_WORKER_URL = "https://markets.calovan.xyz"
     const val DEFAULT_MAX_ACTIVE_ALERTS = 4
     const val DEFAULT_DUPLICATE_ALERT_TOLERANCE_BPS = 10
 

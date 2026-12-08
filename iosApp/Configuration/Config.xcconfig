@@ -11,12 +11,12 @@ MARKETING_VERSION=$(FLARE_VERSION)
 CURRENT_PROJECT_VERSION=$(FLARE_BUILD)
 
 // Venue runtime defaults (all venues live in one unified app).
-FLARE_EDGE_WORKER_URL=https:/$()/markets.mcxross.xyz
-FLARE_ROOMS_URL=https:/$()/live.mcxross.xyz
-FLARE_WORKER_URL=https:/$()/api.mcxross.xyz
+FLARE_EDGE_WORKER_URL=https:/$()/markets.calovan.xyz
+FLARE_ROOMS_URL=https:/$()/live.calovan.xyz
+FLARE_WORKER_URL=https:/$()/api.calovan.xyz
 FLARE_BUILDER_ADDRESS=0xe05e75a9f25b254fcc354d5a68d7d15f7b97ac6ee56922fac3c1c27009d0c25b
 FLARE_HYPERLIQUID_BUILDER_ADDRESS=
-FLARE_JUPITER_WORKER_URL=https:/$()/jupiter.mcxross.xyz
+FLARE_JUPITER_WORKER_URL=https:/$()/jupiter.calovan.xyz
 FLARE_JUPITER_RPC_URL=
 FLARE_JUPITER_REFERRAL_ACCOUNT=
 FLARE_PHOENIX_API_URL=https:/$()/perp-api.phoenix.trade

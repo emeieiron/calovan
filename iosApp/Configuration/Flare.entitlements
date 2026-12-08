@@ -6,6 +6,7 @@
 	<string>development</string>
 	<key>com.apple.developer.associated-domains</key>
 	<array>
+		<string>applinks:live.calovan.xyz</string>
 		<string>applinks:live.mcxross.xyz</string>
 	</array>
 </dict>

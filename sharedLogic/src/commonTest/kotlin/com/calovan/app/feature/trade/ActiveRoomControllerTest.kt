@@ -75,7 +75,7 @@ class ActiveRoomControllerTest {
           )
         }
       }
-    val client = TradeRoomClient(http = http, wsHttp = http, baseUrl = "https://live.mcxross.xyz")
+    val client = TradeRoomClient(http = http, wsHttp = http, baseUrl = "https://live.calovan.xyz")
     val market =
       Market(
         "SOL-PERP",
@@ -451,7 +451,7 @@ class ActiveRoomControllerTest {
             )
           }
         }
-      val client = TradeRoomClient(http = http, wsHttp = http, baseUrl = "https://live.mcxross.xyz")
+      val client = TradeRoomClient(http = http, wsHttp = http, baseUrl = "https://live.calovan.xyz")
 
       val decibelSol =
         Market("0xdecibel_sol", "SOL", "SOL-PERP", MarketKind.PERP, "crypto", 2, 3, 50, false, AcceptingOrderRules)

@@ -39,7 +39,7 @@ data class UnifiedMarketsFetchResult(
 )
 
 /**
- * Network client for `flare-edge-worker` (`https://markets.mcxross.xyz`), fetching canonical market
+ * Network client for `flare-edge-worker` (`https://markets.calovan.xyz`), fetching canonical market
  * snapshots via HTTP with ETag support and streaming live tick deltas over `/v1/stream`.
  */
 class UnifiedMarketsClient(

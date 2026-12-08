@@ -54,7 +54,7 @@ class UnifiedMarketsRepositoryTest {
           }
         },
       )
-    val client = UnifiedMarketsClient(http, http, "https://markets.mcxross.xyz")
+    val client = UnifiedMarketsClient(http, http, "https://markets.calovan.xyz")
     val repo = UnifiedMarketsRepository(client, prefs)
     try {
       repo.refresh()
@@ -74,7 +74,7 @@ class UnifiedMarketsRepositoryTest {
       val offlineHttp = HttpClient(MockEngine { respondError(HttpStatusCode.ServiceUnavailable) })
       val coldRepo =
         UnifiedMarketsRepository(
-          UnifiedMarketsClient(offlineHttp, offlineHttp, "https://markets.mcxross.xyz"),
+          UnifiedMarketsClient(offlineHttp, offlineHttp, "https://markets.calovan.xyz"),
           prefs,
         )
       try {
@@ -96,7 +96,7 @@ class UnifiedMarketsRepositoryTest {
     val solMarket = testMarket(symbol = "SOL", id = "SOL-PERP", displayName = "SOL-PERP")
     val repo =
       UnifiedMarketsRepository(
-        client = UnifiedMarketsClient(failingHttp, failingHttp, "https://markets.mcxross.xyz"),
+        client = UnifiedMarketsClient(failingHttp, failingHttp, "https://markets.calovan.xyz"),
         appStatePreferences = prefs,
         fallbackVenueSnapshots = {
           mapOf("jupiter" to listOf(testQuote(solMarket, markPrice = 185.5, volume24h = 10_000.0)))
@@ -140,7 +140,7 @@ class UnifiedMarketsRepositoryTest {
       )
     val repo =
       UnifiedMarketsRepository(
-        UnifiedMarketsClient(http, http, "https://markets.mcxross.xyz"),
+        UnifiedMarketsClient(http, http, "https://markets.calovan.xyz"),
         prefs,
       )
     try {
@@ -189,7 +189,7 @@ class UnifiedMarketsRepositoryTest {
     val phoenixBtc = testMarket(symbol = "BTC", id = "BTC-PERP", displayName = "BTC/USD")
     val repo =
       UnifiedMarketsRepository(
-        client = UnifiedMarketsClient(http, http, "https://markets.mcxross.xyz"),
+        client = UnifiedMarketsClient(http, http, "https://markets.calovan.xyz"),
         appStatePreferences = prefs,
         fallbackVenueSnapshots = {
           mapOf("phoenix" to listOf(testQuote(phoenixBtc, markPrice = 91_050.0, volume24h = 5e6)))

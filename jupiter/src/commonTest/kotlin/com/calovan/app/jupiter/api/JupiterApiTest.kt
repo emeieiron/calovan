@@ -69,7 +69,7 @@ class JupiterApiTest {
 
     val client =
       JupiterClient(
-        config = JupiterConfig.withWorker("https://jupiter.mcxross.xyz"),
+        config = JupiterConfig.withWorker("https://jupiter.calovan.xyz"),
         httpClient = HttpClient(engine),
       )
 
@@ -96,7 +96,7 @@ class JupiterApiTest {
     }
     val client =
       JupiterClient(
-        config = JupiterConfig.withWorker("https://jupiter.mcxross.xyz"),
+        config = JupiterConfig.withWorker("https://jupiter.calovan.xyz"),
         httpClient = HttpClient(engine),
       )
 
@@ -158,7 +158,7 @@ class JupiterApiTest {
     }
 
     val client =
-      JupiterClient(JupiterConfig.withWorker("https://jupiter.mcxross.xyz"), HttpClient(engine))
+      JupiterClient(JupiterConfig.withWorker("https://jupiter.calovan.xyz"), HttpClient(engine))
 
     val limits = client.perps.limitOrders("wallet1")
     assertEquals(1, limits.count)

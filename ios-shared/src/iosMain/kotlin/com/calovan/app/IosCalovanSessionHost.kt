@@ -79,7 +79,7 @@ private var activeSessionHost: IosCalovanSessionHost? = null
 
 /**
  * Process-scoped unified iOS session controller owning the shared [CalovanAppHost], the single
- * backend-aggregated canonical markets stream (`markets.mcxross.xyz`), multi-venue Portfolio /
+ * backend-aggregated canonical markets stream (`markets.calovan.xyz`), multi-venue Portfolio /
  * Orders / Settings ViewModels, and cached per-venue [IosCalovanRuntime] instances for Trade and
  * custody flows without global root resets.
  */
@@ -440,13 +440,13 @@ fun createIosCalovanSessionHost(infoPlist: Map<String, String>): IosCalovanSessi
     infoPlist["FlareEdgeWorkerURL"]?.takeIf { it.isNotBlank() }
       ?: CalovanRuntimeConfig.DEFAULT_EDGE_WORKER_URL
   val decibelWorkerUrl =
-    infoPlist["FlareWorkerURL"]?.takeIf { it.isNotBlank() } ?: "https://api.mcxross.xyz"
+    infoPlist["FlareWorkerURL"]?.takeIf { it.isNotBlank() } ?: "https://api.calovan.xyz"
   val decibelBuilderAddress =
     infoPlist["FlareBuilderAddress"]?.takeIf { it.isNotBlank() }
       ?: DecibelRuntimeConfig().defaultBuilderAddress
   val hyperliquidBuilderAddress = infoPlist["FlareHyperliquidBuilderAddress"].orEmpty()
   val jupiterWorkerUrl =
-    infoPlist["FlareJupiterWorkerURL"]?.takeIf { it.isNotBlank() } ?: "https://jupiter.mcxross.xyz"
+    infoPlist["FlareJupiterWorkerURL"]?.takeIf { it.isNotBlank() } ?: "https://jupiter.calovan.xyz"
   val jupiterRpcUrl = infoPlist["FlareJupiterRpcURL"].orEmpty()
   val jupiterReferral = infoPlist["FlareJupiterReferralAccount"].orEmpty()
   val phoenixApiUrl =

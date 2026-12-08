@@ -4,7 +4,7 @@ package com.calovan.app.phoenix
  * Configuration for [PhoenixClient].
  *
  * Defaults point to Phoenix Perpetuals mainnet (`https://perp-api.phoenix.trade`) and reuse Flare's
- * Solana RPC proxy (`https://jupiter.mcxross.xyz/rpc/v1`) with an optional override. Flight builder
+ * Solana RPC proxy (`https://jupiter.calovan.xyz/rpc/v1`) with an optional override. Flight builder
  * fees are opt-in and disabled when [builderAuthority] is blank/null.
  */
 data class PhoenixConfig(
@@ -22,7 +22,7 @@ data class PhoenixConfig(
   companion object {
     const val DEFAULT_API_BASE_URL: String = "https://perp-api.phoenix.trade"
     const val DEFAULT_WS_PATH: String = "/v1/ws"
-    const val DEFAULT_SOLANA_RPC_PROXY: String = "https://jupiter.mcxross.xyz/rpc/v1"
+    const val DEFAULT_SOLANA_RPC_PROXY: String = "https://jupiter.calovan.xyz/rpc/v1"
     const val FALLBACK_SOLANA_RPC: String = "https://api.mainnet-beta.solana.com"
 
     val DEFAULT_RPC_ENDPOINTS: List<String> = listOf(DEFAULT_SOLANA_RPC_PROXY, FALLBACK_SOLANA_RPC)

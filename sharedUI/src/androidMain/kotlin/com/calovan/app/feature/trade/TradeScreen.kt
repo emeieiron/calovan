@@ -539,8 +539,8 @@ fun TradeScreen(
                                       "Market" to recap.symbol,
                                     ),
                                   footer =
-                                    recap.roomCode?.let { "live.mcxross.xyz/r/$it" }
-                                      ?: "live.mcxross.xyz",
+                                    recap.roomCode?.let { "live.calovan.xyz/r/$it" }
+                                      ?: "live.calovan.xyz",
                                 )
                               sharer.shareImage(
                                 subject = "${recap.symbol} live room recap",
@@ -639,7 +639,7 @@ fun TradeScreen(
                                 headline = formatPrice(entryVal),
                                 metrics = metrics,
                                 footer =
-                                  state.room?.roomId?.let { "live.mcxross.xyz/r/$it" }
+                                  state.room?.roomId?.let { "live.calovan.xyz/r/$it" }
                                     ?: "flare.mcxross.xyz",
                               )
                             sharer.shareImage(

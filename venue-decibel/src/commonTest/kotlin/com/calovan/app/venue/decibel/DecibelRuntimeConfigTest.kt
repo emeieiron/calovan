@@ -8,7 +8,7 @@ class DecibelRuntimeConfigTest {
   fun anUnconfiguredBuildReachesTheMainnetWorker() {
     val runtime = DecibelRuntimeConfig()
 
-    assertEquals("https://api.mcxross.xyz/aptos/v1", runtime.aptosFullnodeUrl)
+    assertEquals("https://api.calovan.xyz/aptos/v1", runtime.aptosFullnodeUrl)
   }
 
   @Test

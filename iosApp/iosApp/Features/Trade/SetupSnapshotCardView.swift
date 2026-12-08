@@ -21,9 +21,9 @@ struct SetupSnapshotCardView: View {
       parts.append(creatorName)
     }
     if let roomCode, !roomCode.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-      parts.append("live.mcxross.xyz/r/\(roomCode)")
+      parts.append("live.calovan.xyz/r/\(roomCode)")
     } else {
-      parts.append("live.mcxross.xyz")
+      parts.append("live.calovan.xyz")
     }
     return parts.joined(separator: "  ·  ")
   }

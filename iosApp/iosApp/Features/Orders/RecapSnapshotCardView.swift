@@ -28,7 +28,7 @@ func buildRecapSharePayload(from recap: SessionRecap) -> RecapSharePayload {
         ("Drawings", "\(recap.drawingCount?.intValue ?? 0)"),
         ("Market", recap.symbol),
       ],
-      footer: recap.roomCode.map { "live.mcxross.xyz/r/\($0)" } ?? "live.mcxross.xyz"
+      footer: recap.roomCode.map { "live.calovan.xyz/r/\($0)" } ?? "live.calovan.xyz"
     )
   }
 
@@ -71,7 +71,7 @@ func buildRecapSharePayload(from recap: SessionRecap) -> RecapSharePayload {
     isPositive: isPos,
     headline: headline,
     metrics: metrics,
-    footer: recap.roomCode.map { "live.mcxross.xyz/r/\($0)" } ?? "flare.mcxross.xyz"
+    footer: recap.roomCode.map { "live.calovan.xyz/r/\($0)" } ?? "flare.mcxross.xyz"
   )
 }
 

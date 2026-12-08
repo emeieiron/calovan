@@ -88,12 +88,12 @@ class UnifiedArchitectureTest {
 
   @Test
   fun edgeWorkerUrlRejectsRemoteCleartextHttpAndAllowsHttpsOrLocalhost() {
-    CalovanRuntimeConfig(edgeWorkerUrl = "https://markets.mcxross.xyz")
+    CalovanRuntimeConfig(edgeWorkerUrl = "https://markets.calovan.xyz")
     CalovanRuntimeConfig(edgeWorkerUrl = "http://127.0.0.1:8787")
     CalovanRuntimeConfig(edgeWorkerUrl = "http://localhost:8787")
     CalovanRuntimeConfig(edgeWorkerUrl = "http://10.0.2.2:8787")
     assertFailsWith<IllegalArgumentException> {
-      CalovanRuntimeConfig(edgeWorkerUrl = "http://markets.mcxross.xyz")
+      CalovanRuntimeConfig(edgeWorkerUrl = "http://markets.calovan.xyz")
     }
   }
 

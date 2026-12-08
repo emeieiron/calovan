@@ -25,7 +25,7 @@ data class JupiterConfig(
   val normalizedRpcUrls: List<String> = solanaRpcUrls.map { it.trimEnd('/') }
 
   companion object {
-    const val DEFAULT_WORKER_URL: String = "https://jupiter.mcxross.xyz"
+    const val DEFAULT_WORKER_URL: String = "https://jupiter.calovan.xyz"
 
     fun withWorker(
       workerBaseUrl: String = DEFAULT_WORKER_URL,

@@ -58,6 +58,14 @@ class TradeRoomInviteAndProtocolTest {
     )
     assertEquals(
       RoomInvite("Y7FFWB", "BTC-PERP", venueId = "decibel"),
+      parseRoomInvite("https://live.calovan.xyz/r/y7ffwb?venue=decibel&market=BTC-PERP"),
+    )
+    assertEquals(
+      RoomInvite("Y7FFWB", null),
+      parseRoomInvite("https://live.calovan.xyz/r/y7ffwb"),
+    )
+    assertEquals(
+      RoomInvite("Y7FFWB", "BTC-PERP", venueId = "decibel"),
       parseRoomInvite("https://live.mcxross.xyz/r/y7ffwb?venue=decibel&market=BTC-PERP"),
     )
     assertEquals(
@@ -66,10 +74,10 @@ class TradeRoomInviteAndProtocolTest {
     )
     assertEquals(
       RoomInvite("Y7FFWB", "SOL/USDC"),
-      parseRoomInvite("https://jupiter.mcxross.xyz/room/y7ffwb?market=SOL%2FUSDC"),
+      parseRoomInvite("https://jupiter.calovan.xyz/room/y7ffwb?market=SOL%2FUSDC"),
     )
     assertEquals(
-      "https://live.mcxross.xyz/r/Y7FFWB",
+      "https://live.calovan.xyz/r/Y7FFWB",
       formatRoomInviteUrl("y7ffwb"),
     )
     assertEquals(
@@ -85,7 +93,7 @@ class TradeRoomInviteAndProtocolTest {
     assertNull(parseRoomInvite("flare://room/../secret"))
     assertNull(parseRoomInvite("flare://otherhost/Y7FFWB"))
     assertNull(parseRoomInvite("javascript://room/Y7FFWB"))
-    assertNull(parseRoomInvite("https://live.mcxross.xyz/other/Y7FFWB"))
+    assertNull(parseRoomInvite("https://live.calovan.xyz/other/Y7FFWB"))
   }
 
   @Test
@@ -305,7 +313,7 @@ class TradeRoomInviteAndProtocolTest {
           )
         }
       }
-    val client = TradeRoomClient(http = http, wsHttp = http, baseUrl = "https://live.mcxross.xyz")
+    val client = TradeRoomClient(http = http, wsHttp = http, baseUrl = "https://live.calovan.xyz")
 
     val created =
       client.createRoom(CreateRoomRequestDto("SOL-PERP", "SOL", "alice", avatarSeed = 7))
@@ -466,7 +474,7 @@ class TradeRoomInviteAndProtocolTest {
           )
         }
       }
-    val client = TradeRoomClient(http = http, wsHttp = http, baseUrl = "https://live.mcxross.xyz")
+    val client = TradeRoomClient(http = http, wsHttp = http, baseUrl = "https://live.calovan.xyz")
     client.joinRoom(
       "Y7FFWB",
       JoinRoomRequestDto(participantId = "alice", avatarSeed = 1),

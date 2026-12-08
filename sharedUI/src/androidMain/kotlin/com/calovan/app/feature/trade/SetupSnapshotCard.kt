@@ -124,8 +124,8 @@ fun renderSetupSnapshotPng(
     }
   val footer = buildString {
     if (!creatorName.isNullOrBlank()) append(creatorName).append("  ·  ")
-    if (!roomCode.isNullOrBlank()) append("live.mcxross.xyz/r/").append(roomCode)
-    else append("live.mcxross.xyz")
+    if (!roomCode.isNullOrBlank()) append("live.calovan.xyz/r/").append(roomCode)
+    else append("live.calovan.xyz")
   }
   canvas.drawText(footer, 116f, 1244f, footerPaint)
 

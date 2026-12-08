@@ -332,7 +332,7 @@ class PriceAlertMonitorTest {
   ): WorkerPriceAlertRemoteSync =
     WorkerPriceAlertRemoteSync(
       http = client,
-      runtime = CalovanRuntimeConfig(roomBaseUrl = "https://live.mcxross.xyz"),
+      runtime = CalovanRuntimeConfig(roomBaseUrl = "https://live.calovan.xyz"),
       venue =
         testVenue(capabilities = BareCapabilities, builderFee = null)
           .copy(

@@ -2,7 +2,7 @@ import java.util.Properties
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 val flareEdgeWorkerUrl =
-  providers.gradleProperty("flareEdgeWorkerUrl").orElse("https://markets.mcxross.xyz")
+  providers.gradleProperty("flareEdgeWorkerUrl").orElse("https://markets.calovan.xyz")
 
 // Decibel venue settings: the Flare Worker it talks to and the builder that receives Flare's fee.
 val flareWorkerUrl =
@@ -11,7 +11,7 @@ val flareWorkerUrl =
     // Decibel is mainnet-only, so an unqualified build is a real one. For a local Worker pass
     // -PflareWorkerUrl=http://10.0.2.2:8787; the Android Emulator routes 10.0.2.2 to the
     // development host, where 127.0.0.1 would address the emulator itself.
-    .orElse("https://api.mcxross.xyz")
+    .orElse("https://api.calovan.xyz")
 
 val flareBuilderAddress =
   providers
@@ -25,8 +25,8 @@ val flareHyperliquidBuilderAddress =
 // Jupiter Worker proxy URL (holds Jupiter x-api-key + Helius RPC server-side) and optional direct
 // RPC/referral overrides for local development.
 val flareJupiterWorkerUrl =
-  providers.gradleProperty("flareJupiterWorkerUrl").orElse("https://jupiter.mcxross.xyz")
-val flareRoomsUrl = providers.gradleProperty("flareRoomsUrl").orElse("https://live.mcxross.xyz")
+  providers.gradleProperty("flareJupiterWorkerUrl").orElse("https://jupiter.calovan.xyz")
+val flareRoomsUrl = providers.gradleProperty("flareRoomsUrl").orElse("https://live.calovan.xyz")
 val flareJupiterRpcUrl = providers.gradleProperty("flareJupiterRpcUrl").orElse("")
 val flareJupiterReferralAccount = providers.gradleProperty("flareJupiterReferralAccount").orElse("")
 

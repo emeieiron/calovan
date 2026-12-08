@@ -67,7 +67,7 @@ extension TradeView {
       isPositive: side == .buy,
       headline: MarketsRepositoryKt.formatPrice(value: entryVal),
       metrics: metrics,
-      footer: state.room.map { "live.mcxross.xyz/r/\($0.roomId)" } ?? "flare.mcxross.xyz"
+      footer: state.room.map { "live.calovan.xyz/r/\($0.roomId)" } ?? "flare.mcxross.xyz"
     )
     var items: [Any] = [
       "\(quote.market.symbol) \(sideBadge) @ \(MarketsRepositoryKt.formatPrice(value: entryVal))"
