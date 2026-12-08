@@ -4,7 +4,7 @@ import com.calovan.app.venue.model.ActionState
 
 /**
  * Translates Decibel/Aptos Move VM abort identifiers into user-facing copy at the venue boundary so
- * `:shared` remains free of Decibel-specific error codes and DLP strings.
+ * `:sharedLogic` remains free of Decibel-specific error codes and DLP strings.
  */
 internal fun translateDecibelFailure(raw: String): String {
   val detail = raw.trim()

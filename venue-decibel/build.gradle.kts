@@ -1,7 +1,7 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 // Decibel behind Flare's venue seam: the Koin module that binds Decibel's repositories. The app
-// builds that trade on Decibel link this module (Android's decibel flavor, :ios-decibel).
+// links it on Android and, through :ios-shared, on iOS.
 plugins {
   alias(libs.plugins.kotlinMultiplatform)
   alias(libs.plugins.androidMultiplatformLibrary)

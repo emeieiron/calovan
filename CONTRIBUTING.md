@@ -6,7 +6,7 @@ Flare handles private keys and leveraged trading. A small patch can have financi
 
 1. Keep protocol and chain code out of ViewModels and composables.
 2. Use Kaptos for every Aptos payload, simulation, signature, submission, balance query, and transaction wait.
-3. Keep `:decibel` and `:hyperliquid` Compose-free and multiplatform.
+3. Keep the protocol and chain modules (`:decibel`, `:hyperliquid`, `:jupiter`, `:phoenix`, `:solana-core`, `:aptos-*`) Compose-free and multiplatform.
 4. Accept transaction prices, quantities, and collateral amounts as decimal strings. Do not introduce `Double` into transaction construction.
 5. Simulate before authorization, journal the signed hash before submission, and preserve uncertain outcomes for reconciliation.
 6. Never log secrets, signatures, complete transaction payloads, session tokens, or private account responses.
@@ -14,9 +14,11 @@ Flare handles private keys and leveraged trading. A small patch can have financi
 
 ## Modules
 
-- `:shared` is exchange-neutral: screens, ViewModels, storage, and the venue interfaces (`Venue`, `VenueDescriptor`, the repositories, `OrderRules`, `CredentialParser`). It must not depend on any exchange SDK (`:decibel`, `:hyperliquid`, Kaptos, FastKrypto).
-- Each exchange lives in a `:venue-*` module that implements those interfaces with its SDK and binds them in `Venue.module()`. Its words, limits and links reach the screens through the `VenueDescriptor`.
-- Each app build links one venue: an Android product flavor (`decibel`, `hyperliquid`) and, on iOS, an umbrella framework (`:ios-decibel`, `:ios-hyperliquid`) built by its scheme (`Flare Decibel`, `Flare Hyperliquid`).
+- `:sharedLogic` is exchange-neutral: ViewModels, repositories, storage, and the venue interfaces (`Venue`, `VenueDescriptor`, the repositories, `OrderRules`, `CredentialParser`). It must not depend on any exchange or chain SDK (`:decibel`, `:hyperliquid`, `:jupiter`, `:phoenix`, `:solana-core`, Kaptos, FastKrypto).
+- `:sharedUI` holds the Android screens in Compose and `iosApp` the SwiftUI screens. Both render the same ViewModels.
+- Each exchange lives in a `:venue-*` module (`decibel`, `hyperliquid`, `jupiter`, `phoenix`) that implements those interfaces with its SDK and binds them in `Venue.module()`. Its words, limits and links reach the screens through the `VenueDescriptor`.
+- `:decimals` holds exact decimal math, `:strategies` the auto-trading strategies and paper simulator, and `:jev` the client for the optional Jev decision service.
+- One app carries every venue: `:androidApp` on Android and, on iOS, the `SharedLogic` framework from `:ios-shared`, built by the `Flare` scheme. `:baselineprofile` generates the Android startup profiles.
 - Features one exchange lacks are gated by `VenueCapabilities`, never by checking which exchange it is.
 
 ## Local setup
@@ -25,7 +27,7 @@ Follow the prerequisites and setup steps in [README.md](README.md).
 
 ### Integration configuration
 
-Each exchange is a product flavor: `assembleDecibelDebug` builds an APK, `assembleDecibelRelease` a release build. The Hyperliquid build (`installHyperliquidDebug`) needs no worker; it sets up a wallet, shows live markets and the account, and trades perps and spot (market, limit and TWAP orders, TP/SL, cancels, leverage) with an agent key on the device, for the wallet's account or a sub-account it already has. It withdraws to Arbitrum, sends USDC to other Hyperliquid accounts and between perps and spot, deposits into and redeems from vaults such as HLP, and shows the fee tier and referral standing. It trades Hyperliquid mainnet, and offers Flare's builder fee only when built with `-PflareHyperliquidBuilderAddress=0x…` (on iOS, `FLARE_HYPERLIQUID_BUILDER_ADDRESS` in `Hyperliquid.xcconfig`).
+`./gradlew :androidApp:installDebug` builds one app with all four venues. Endpoints and builder addresses default to the deployed services and can be overridden with Gradle properties: `flareWorkerUrl` (the Decibel worker), `flareEdgeWorkerUrl`, `flareRoomsUrl`, `flareBuilderAddress`, `flareHyperliquidBuilderAddress`, `flareJupiterWorkerUrl`, `flareJupiterRpcUrl`, `flareJupiterReferralAccount`, `flarePhoenixApiUrl`, `flarePhoenixRpcUrl` and `flarePhoenixBuilderAddress`. On iOS, the same settings are the `FLARE_*` values in `iosApp/Configuration/Config.xcconfig`. Hyperliquid offers Flare's builder fee only when `flareHyperliquidBuilderAddress` (`FLARE_HYPERLIQUID_BUILDER_ADDRESS`) is set.
 
 See the [swap module documentation](aptos-swap/README.md) for swap integration details.
 
@@ -52,45 +54,47 @@ Do not commit absolute paths or use checkout paths as Gradle dependencies.
 ## Change workflow
 
 - Add focused tests for protocol JSON, fixed-point math, BCS payloads, authentication policy, or UI-state transitions as appropriate.
-- Run Android, iOS compilation, and Decibel tests before opening a pull request. Key derivation and signing call FastKrypto natively, whose Android artifact has device ABIs only, so those tests run in `:hyperliquid:jvmTest` or the iOS tests, never Android host tests. Changes spanning the proxy contract must also pass the separate mainnet-only `decibel-worker` repository's checks.
+- Run the local gate below before opening a pull request. Key derivation and signing call FastKrypto natively, whose Android artifact has device ABIs only, so those tests run in the SDKs' `jvmTest` or the iOS tests, never Android host tests. Changes spanning the proxy contract must also pass the separate mainnet-only `decibel-worker` repository's checks.
 - Explain any security-boundary change in the pull request and update [THREAT_MODEL.md](THREAT_MODEL.md) when an assumption changes.
 - Keep unrelated formatting and generated changes out of the patch.
-- Versions are independent per exchange in [version.properties](version.properties): `FLARE_DECIBEL_VERSION` and `FLARE_HYPERLIQUID_VERSION`. Each value is shared by that exchange's Android flavor and iOS scheme. Publishing one exchange does not bump or publish the other.
+- [version.properties](version.properties) versions the app on both platforms: `FLARE_VERSION` sets Android `versionName` and iOS `MARKETING_VERSION`, and `FLARE_BUILD` sets Android `versionCode` and iOS `CURRENT_PROJECT_VERSION`.
 
-Local gate:
+Local gate, the same checks CI runs:
 
 ```sh
-./gradlew :decibel:jvmTest :hyperliquid:jvmTest \
-  :shared:testAndroidHostTest :venue-decibel:testAndroidHostTest :venue-hyperliquid:testAndroidHostTest \
-  :androidApp:assembleDecibelDebug :androidApp:assembleHyperliquidDebug \
-  :androidApp:lintDecibelDebug :androidApp:lintHyperliquidDebug \
-  :shared:compileTestKotlinIosSimulatorArm64 :venue-decibel:compileTestKotlinIosSimulatorArm64 \
-  :venue-hyperliquid:compileTestKotlinIosSimulatorArm64 \
-  :ios-decibel:compileKotlinIosSimulatorArm64 :ios-hyperliquid:compileKotlinIosSimulatorArm64
+./gradlew :decimals:jvmTest :strategies:jvmTest :jev:jvmTest :solana-core:jvmTest \
+  :aptos-transaction:jvmTest :aptos-swap:jvmTest :decibel:jvmTest :hyperliquid:jvmTest \
+  :jupiter:jvmTest :phoenix:jvmTest \
+  :sharedLogic:testAndroidHostTest :sharedUI:testAndroidHostTest \
+  :venue-decibel:testAndroidHostTest :venue-hyperliquid:testAndroidHostTest \
+  :venue-jupiter:testAndroidHostTest :venue-phoenix:testAndroidHostTest \
+  :androidApp:lintDebug :androidApp:assembleDebug
 ```
 
 On macOS, also run the iOS tests and build the app:
 
 ```sh
-./gradlew :shared:iosSimulatorArm64Test :venue-decibel:iosSimulatorArm64Test \
-  :venue-hyperliquid:iosSimulatorArm64Test
-xcodebuild -project iosApp/iosApp.xcodeproj -scheme "Flare Decibel" -configuration Debug \
-  -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' build
-xcodebuild -project iosApp/iosApp.xcodeproj -scheme "Flare Hyperliquid" -configuration Debug \
-  -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' build
+./gradlew :decimals:iosSimulatorArm64Test :strategies:iosSimulatorArm64Test \
+  :jev:iosSimulatorArm64Test :solana-core:iosSimulatorArm64Test \
+  :aptos-transaction:iosSimulatorArm64Test :aptos-swap:iosSimulatorArm64Test \
+  :decibel:iosSimulatorArm64Test :hyperliquid:iosSimulatorArm64Test \
+  :jupiter:iosSimulatorArm64Test :phoenix:iosSimulatorArm64Test \
+  :sharedLogic:iosSimulatorArm64Test :venue-decibel:iosSimulatorArm64Test \
+  :venue-hyperliquid:iosSimulatorArm64Test :venue-jupiter:iosSimulatorArm64Test \
+  :venue-phoenix:iosSimulatorArm64Test :ios-shared:compileKotlinIosSimulatorArm64
+xcodebuild -project iosApp/iosApp.xcodeproj -scheme Flare -configuration Debug \
+  -sdk iphonesimulator CODE_SIGNING_ALLOWED=NO build
 ```
 
 ## Android releases
 
-Release each exchange independently using [Release Android](.github/workflows/release-android.yml). A tag selects the exchange: `decibel-vX.Y.Z` must match `FLARE_DECIBEL_VERSION`, and `hyperliquid-vX.Y.Z` must match `FLARE_HYPERLIQUID_VERSION`. The workflow tests shared modules and the selected exchange, then signs and publishes only that exchange's APK. The apps retain separate package IDs, `xyz.mcxross.flare.decibel` and `xyz.mcxross.flare.hyperliquid`, so their releases and installed updates remain independent.
+Release with [Release Android](.github/workflows/release-android.yml). One APK, `com.calovan.app`, carries every venue.
 
-1. Increase only the selected exchange's build number in `version.properties` for every published build, including replacements under the same public version. `FLARE_DECIBEL_BUILD` and `FLARE_HYPERLIQUID_BUILD` set Android `versionCode` and iOS `CURRENT_PROJECT_VERSION`; each must be a decimal integer from 1 to 2100000000 without leading zeros and greater than every build previously distributed for that exchange. Change its `*_VERSION` only when advancing the public version. Update release documentation and merge the verified change to `main`.
-2. Tag the verified commit on `main` with the matching exchange and version, then push that tag. For Decibel 0.2.0, the tag is `decibel-v0.2.0`; a Decibel-only release leaves Hyperliquid's version unchanged.
-3. Review and approve the run in the `android-release` environment. Its deployment tag policy must allow `decibel-v*` and `hyperliquid-v*`. For Decibel, set `FLARE_DECIBEL_WORKER_URL` to the intended HTTPS mainnet Worker before approval and verify the release's network configuration.
+1. Merge the verified change to `main`, tag that commit `vX.Y.Z` to match `FLARE_VERSION`, and push the tag. `FLARE_BUILD` must be a decimal integer from 1 to 2100000000 without leading zeros.
+2. Approve the run in the `android-release` environment. Its variables set the release's network configuration: `FLARE_DECIBEL_WORKER_URL` (the mainnet HTTPS Worker) and `FLARE_BUILDER_ADDRESS` are required, `FLARE_HYPERLIQUID_BUILDER_ADDRESS` and `FLARE_JUPITER_WORKER_URL` optional. The workflow checks them before building.
+3. The workflow tests the shared code and every venue, signs and verifies the APK, and publishes `flare-X.Y.Z-buildN.apk` with the stable `flare-android.apk` alias and SHA-256 checksums.
 
-Decibel stays at public version 0.2.0 until stable. The current build is 203, which can update installed 0.2.0/builds 200 and 202 and 0.2.1/build 201 APKs without uninstalling or clearing app data. Keep the package ID and signing key unchanged, and increase the build number for every future replacement. The versioned APK name includes the build, for example `flare-decibel-0.2.0-build203.apk`; the stable `flare-decibel-android.apk` alias points to the same APK. A public version or tag alone does not distinguish replacement downloads; record the build number, source commit, and checksums in the release notes.
-
-Use exchange-specific release links in download documentation. GitHub's global `releases/latest` can point to either exchange and does not identify the newest APK for both. The historical `v0.1.0` Hyperliquid APK remains a testnet preview; it does not establish a mainnet release version.
+Keep the package ID and signing key unchanged so installed apps update in place, and record the build number and source commit in the release notes. The earlier per-exchange apps (`xyz.mcxross.flare.decibel`, `xyz.mcxross.flare.hyperliquid`) have their own package IDs, so the unified app installs alongside them rather than replacing them.
 
 ## Protocol changes
 

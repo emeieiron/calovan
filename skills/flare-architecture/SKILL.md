@@ -24,7 +24,7 @@ Keep dependencies pointing strictly downward:
   Native UI and platform integration (Keystore, Keychain, biometrics)
       │
       ▼
-[:shared]
+[:sharedLogic]
   Application logic: repositories, ViewModels, local storage, vault contracts
       │
       ▼

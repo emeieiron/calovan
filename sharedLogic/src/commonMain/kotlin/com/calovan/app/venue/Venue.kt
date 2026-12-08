@@ -6,9 +6,9 @@ import com.calovan.app.venue.model.ActionKind
 import org.koin.core.module.Module
 
 /**
- * The exchange a Flare build trades on. Each build links one or more venue modules
- * (`:venue-decibel`, `:venue-hyperliquid`, …) and hands its [Venue] to `App`; the screens,
- * ViewModels and storage in `:shared` stay the same for every exchange.
+ * An exchange the app trades on. The app links every venue module (`:venue-decibel`,
+ * `:venue-hyperliquid`, `:venue-jupiter`, `:venue-phoenix`); the screens, ViewModels and storage in
+ * `:sharedLogic` and `:sharedUI` stay the same for every exchange.
  */
 interface Venue {
   /** What the app shows about the exchange, and which of its features it supports. */
@@ -84,7 +84,7 @@ data class VaultPolicy(
 
 /** Describes a venue to the app. */
 data class VenueDescriptor(
-  /** Stable lowercase identifier, such as `decibel`. Matches the build flavor and iOS scheme. */
+  /** Stable lowercase identifier, such as `decibel`. */
   val id: String,
   val displayName: String,
   val network: Network,

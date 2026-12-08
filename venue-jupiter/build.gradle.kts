@@ -1,7 +1,7 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 // Jupiter behind Flare's venue seam: the Koin module that binds Solana Perps, Spot, and
-// Prediction Markets repositories. Android's jupiter flavor and :ios-jupiter link this module.
+// Prediction Markets repositories. The app links it on Android and, through :ios-shared, on iOS.
 plugins {
   alias(libs.plugins.kotlinMultiplatform)
   alias(libs.plugins.androidMultiplatformLibrary)

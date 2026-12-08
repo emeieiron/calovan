@@ -7,8 +7,8 @@ import com.calovan.app.security.WalletSecretSlot
 import com.calovan.app.venue.Venue
 
 /**
- * Isolates database files, DataStore files, wallet vault slots, and referral intent keys per venue
- * while preserving exact legacy paths and keys for existing single-venue binaries.
+ * Isolates database files, DataStore files, wallet vault slots, and referral intent keys per venue.
+ * [LegacySingleVenue] keeps the paths and keys the earlier single-venue apps used.
  */
 sealed interface VenueStorageNamespace {
   val databaseName: String

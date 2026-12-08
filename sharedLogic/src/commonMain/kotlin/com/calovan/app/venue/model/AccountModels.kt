@@ -297,7 +297,7 @@ sealed interface ManagerFee {
 /**
  * One measure a venue reports about a vault beyond the common set. The venue says what it has and
  * what kind of number it is; the screens decide how to show it, so a venue can be as detailed as
- * its exchange without `:shared` learning anything venue-specific.
+ * its exchange without `:sharedLogic` learning anything venue-specific.
  */
 data class VaultFact(val label: String, val value: VaultFactValue)
 

@@ -79,20 +79,17 @@ Requires JDK 21+, Android SDK 37, and Xcode 16+ for iOS.
 From the Flare repository:
 
 ```sh
-./gradlew :androidApp:installDecibelDebug
-# or
-./gradlew :androidApp:installHyperliquidDebug
+./gradlew :androidApp:installDebug
 ```
 
-Both builds target mainnet. Decibel uses the deployed
-[worker proxy](https://github.com/emeieiron/decibel-worker) by default;
-Hyperliquid needs no worker.
+The app targets mainnet and includes every venue. Decibel uses the deployed
+[worker proxy](https://github.com/emeieiron/decibel-worker) by default.
 
 To use a local Decibel worker, follow its setup instructions, then run
 from the Flare repository:
 
 ```sh
-./gradlew :androidApp:installDecibelDebug \
+./gradlew :androidApp:installDebug \
   -PflareWorkerUrl=http://10.0.2.2:8787
 ```
 
@@ -101,8 +98,7 @@ Using a local worker does not switch Decibel to testnet.
 
 ### iOS
 
-Open `iosApp/iosApp.xcodeproj` in Xcode and run the
-`Flare Decibel` or `Flare Hyperliquid` scheme.
+Open `iosApp/iosApp.xcodeproj` in Xcode and run the `Flare` scheme.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for checks, dependency setup,
 release builds and integration configuration.

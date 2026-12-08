@@ -6,7 +6,7 @@ import androidx.test.uiautomator.Direction
 import androidx.test.uiautomator.Until
 import java.util.regex.Pattern
 
-/** The application ID of the flavor under test. */
+/** The application ID of the app under test. */
 internal const val TARGET_PACKAGE = BuildConfig.TARGET_PACKAGE
 
 private val Price = Pattern.compile("\\$[0-9][0-9,]*\\.[0-9]+")
