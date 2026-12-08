@@ -87,7 +87,7 @@ struct RoomVoicesView: View {
     playback = .playing(.fromFrame(move.from, toFrame: move.to, loopMode: .playOnce))
   }
 
-  /// Frame ranges in room_voices.json, written by iosApp/scripts/room_voices_lottie.py.
+  /// Frame ranges in room_voices.json.
   struct Segment: Equatable {
     let from: AnimationFrameTime
     let to: AnimationFrameTime
