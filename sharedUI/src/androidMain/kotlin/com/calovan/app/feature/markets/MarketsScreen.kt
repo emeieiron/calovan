@@ -52,6 +52,12 @@ import com.calovan.app.feature.trade.parseRoomInvite
 import com.calovan.app.feature.trade.resolveRoomMarketQuote
 import com.calovan.app.store.AppPreferences
 import com.calovan.app.venue.model.MarketKind
+import dev.chrisbanes.haze.HazeInput
+import dev.chrisbanes.haze.blur.HazeBlurStyle
+import dev.chrisbanes.haze.blur.HazeColorEffect
+import dev.chrisbanes.haze.blur.hazeBlur
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 import kotlin.time.Clock
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
@@ -260,8 +266,10 @@ fun MarketsScreen(
         MarketSearchResults(state, onIntent, onMarketClick, onPredictionClick)
       }
     } else {
-      // The lists run the full height and scroll under the header, which is a translucent scrim
-      // that gains a hairline once content passes beneath it.
+      // The lists run the full height and scroll under the header, which blurs what passes beneath
+      // it and gains a hairline once something does.
+      val hazeState = rememberHazeState()
+      val headerBackdrop = remember { headerBackdropStyle() }
       val density = LocalDensity.current
       var headerHeight by remember { mutableStateOf(0.dp) }
       val scrolledUnder by remember(instruments) {
@@ -276,7 +284,7 @@ fun MarketsScreen(
         if (instruments.isNotEmpty()) {
           HorizontalPager(
             state = pagerState,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().hazeSource(hazeState),
             key = { instruments[it].name },
           ) { index ->
             val instrument = instruments[index]
@@ -322,7 +330,7 @@ fun MarketsScreen(
         }
         Column(
           Modifier.fillMaxWidth()
-            .background(CalovanColors.Canvas.copy(alpha = HEADER_SCRIM_ALPHA))
+            .hazeBlur(HazeInput.Sources(hazeState), headerBackdrop)
             .onSizeChanged { headerHeight = with(density) { it.height.toDp() } }
             // Taps on the scrim stay with the header rather than reaching rows beneath it.
             .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } },
@@ -366,5 +374,14 @@ fun MarketsScreen(
   }
 }
 
-/** Enough to read the header over passing rows while they still show through. */
-private const val HEADER_SCRIM_ALPHA = 0.86f
+/**
+ * A frosted canvas: rows passing beneath blur and dim so the header stays legible. Where blur isn't
+ * available the tint is heavier instead.
+ */
+private fun headerBackdropStyle(): HazeBlurStyle = HazeBlurStyle {
+  blurRadius(24.dp)
+  noiseFactor(0f)
+  backgroundColor(CalovanColors.Canvas)
+  colorEffects(listOf(HazeColorEffect.tint(CalovanColors.Canvas.copy(alpha = 0.7f))))
+  fallbackColorEffect(HazeColorEffect.tint(CalovanColors.Canvas.copy(alpha = 0.9f)))
+}

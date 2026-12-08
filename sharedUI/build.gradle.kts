@@ -32,6 +32,7 @@ kotlin {
 
   sourceSets {
     androidMain.dependencies {
+      implementation(libs.haze.blur)
       implementation(libs.androidx.activity.compose)
       implementation(libs.cloudflare.realtimekit.core)
     }
