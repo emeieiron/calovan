@@ -4,6 +4,9 @@ import SwiftUI
 struct CalovanRootView: View {
   @State private var store = CalovanAppStore()
   @State private var portfolioOpened = false
+  /// How far Portfolio has been dragged off to the right by the edge swipe back to Markets.
+  @State private var backSwipe: CGFloat = 0
+  @State private var shellWidth: CGFloat = 402
   @Environment(\.scenePhase) private var scenePhase
 
   var body: some View {
@@ -57,6 +60,14 @@ struct CalovanRootView: View {
         root(.portfolio)
       }
     }
+    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { shellWidth = $0 }
+    .gesture(
+      ScreenEdgeBackGesture(
+        isEnabled: canSwipeBack,
+        onChanged: { backSwipe = min($0, shellWidth) },
+        onEnded: finishBackSwipe
+      )
+    )
     .overlay(alignment: .bottomLeading) {
       // Pushed pages and Portfolio's inline setup steps bring their own bottom controls, so the
       // portal dock steps aside cleanly for them.
@@ -101,10 +112,59 @@ struct CalovanRootView: View {
 
   private func root(_ tab: CalovanTab) -> some View {
     let showing = store.selectedTab == tab
+    let progress = min(1, backSwipe / max(1, shellWidth))
+    // Markets waits underneath while Portfolio is dragged away, a little behind and dimmed.
+    let revealed = tab == .markets && store.selectedTab == .portfolio && backSwipe > 0
+    let sliding = tab == .portfolio && showing && backSwipe > 0
     return CalovanTabStack(store: store, tab: tab)
-      .opacity(showing ? 1 : 0)
-      .allowsHitTesting(showing)
+      .background(CalovanColors.canvas.ignoresSafeArea())
+      .overlay {
+        if revealed {
+          Color.black.opacity(0.4 * (1 - progress))
+            .ignoresSafeArea()
+            .allowsHitTesting(false)
+        }
+      }
+      .overlay(alignment: .leading) {
+        if sliding {
+          LinearGradient(
+            colors: [.clear, .black.opacity(0.35 * (1 - progress))],
+            startPoint: .leading,
+            endPoint: .trailing
+          )
+          .frame(width: 14)
+          .offset(x: -14)
+          .ignoresSafeArea()
+          .allowsHitTesting(false)
+        }
+      }
+      .offset(x: revealed ? -shellWidth * 0.3 * (1 - progress) : 0)
+      .offset(x: tab == .portfolio && showing ? backSwipe : 0)
+      .opacity(showing || revealed ? 1 : 0)
+      .allowsHitTesting(showing && backSwipe == 0)
       .accessibilityHidden(!showing)
       .zIndex(showing ? 1 : 0)
+  }
+
+  /// The edge swipe only leads back from Portfolio's own first screen.
+  private var canSwipeBack: Bool {
+    store.selectedTab == .portfolio && store.navigationPath.isEmpty
+      && !store.isPortfolioInlineSetupActive
+  }
+
+  /// Carries on to Markets when the swipe went far or fast enough, otherwise settles back.
+  private func finishBackSwipe(distance: CGFloat, velocity: CGFloat) {
+    let projected = distance + velocity * 0.2
+    let settle = Animation.interpolatingSpring(duration: 0.32, bounce: 0)
+    guard distance > 0, projected > shellWidth * 0.5 else {
+      withAnimation(settle) { backSwipe = 0 }
+      return
+    }
+    withAnimation(settle) {
+      backSwipe = shellWidth
+    } completion: {
+      store.switchRoot(to: .markets)
+      backSwipe = 0
+    }
   }
 }
