@@ -13,7 +13,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  EXPECTED_CERT_SHA256: b05e699cc7f2967ff2fd27ff0966c32915367b09032dcf56f74296a97ba40090
+  EXPECTED_CERT_SHA256: fdf012bb81148536e1a0b6e0321afd9df898e409377c062937f20bfb5cfe2478
 
 jobs:
   prepare:
