@@ -1,92 +1,74 @@
+<h1 align="center">Calovan</h1>
+
+<p align="center">One app for perps, spot and predictions, traded together.</p>
+
 <p align="center">
-  <img src="assets/preview.webp" width="100%" alt="Flare mobile app">
+  <a href="https://calovan.xyz">Website</a> · <a href="#download">Download</a> · <a href="#build">Build</a>
 </p>
 
-<h1 align="center">Flare</h1>
+Calovan is a mobile trading app for Android and iOS. It brings several onchain
+venues into one app behind a single wallet, and lets people open a live room on
+any chart to trade it together.
 
-Flare is an open-source foundation for building your own onchain mobile app
-on Android and iOS.
+## What it does
 
-Start with the included trading app, customize its interface and workflows,
-or use its architecture and design system for a different application.
+- **Every venue in one app.** Markets from Decibel (Aptos), Hyperliquid,
+  Jupiter and Phoenix (Solana) are merged per asset, so one chart covers every
+  venue an asset trades on. Switching venues is one tap on the trade screen.
+- **Perps, spot and predictions.** Crypto, stocks and commodities perps, and
+  prediction markets on crypto, sports, tech and more.
+- **Live rooms.** Open a room on a chart and share it with a six-character code
+  or link. Everyone sees the same chart, drawings, positions and trade callouts,
+  with optional voice. Rooms stay on the Lock Screen through Live Activities on
+  iOS and Live Updates on Android.
+- **Fast trading.** Long-press a market to describe a trade and slide to
+  confirm, or use market, limit and TWAP orders with leverage, take profit and
+  stop loss.
+- **Charts and alerts.** Candles with RSI and MACD, drawings and price alerts.
+- **Portfolio.** Balances, P&L, positions, vaults and transfers across venues.
+- **Strategies.** Signals, paper simulation and explicitly authorized auto
+  trading. See the [strategy guide](docs/strategies.md).
 
-[Download](#current-integrations) · [Website](https://flare.mcxross.xyz) · [Build](#build)
+### Calovan Live for Chrome
 
-## Make it your own
+A companion browser extension (separate repository) joins the same live rooms
+from the desktop: the chart, drawings and voice stay in sync with the phone.
 
-Flare brings together wallet management, market data, charts, order entry,
-portfolio tracking and transaction handling. Its protocol SDKs are separate
-from the UI, and exchange integrations implement shared application interfaces.
+## Wallet and security
 
-You can change the app's design, add strategies, integrate another trading
-venue, or reuse individual modules. Additional protocols and chains require
-their own integration and signing logic.
+- One recovery phrase, created on the device, opens every venue.
+- Secrets stay in Android Keystore or the iOS Keychain, behind biometrics, and
+  are excluded from backups.
+- Orders sign with delegated trading keys that cannot withdraw funds.
+- Browsing markets needs no wallet; trading and venue setup do.
+- Decibel node and gas credentials stay on the server-side worker.
 
-The repository includes guidance for developers and coding agents:
+See [THREAT_MODEL.md](THREAT_MODEL.md) and the
+[security reporting guidance](CONTRIBUTING.md#security-reports).
 
-- [Architecture](skills/flare-architecture/SKILL.md): module boundaries,
-  application state, wallet integration and transaction handling.
-- [Design system](skills/flare-design-system/SKILL.md): themes, components,
-  charts, financial formatting and interaction patterns.
+## Download
 
-Built with Kotlin Multiplatform and Compose Multiplatform.
-See [DESIGN.md](DESIGN.md) for interface decisions and
-[CONTRIBUTING.md](CONTRIBUTING.md) for development conventions.
+Android releases are published on this repository's
+[Releases](https://github.com/emeieiron/calovan/releases) page, built and signed
+by CI. Each release lists its build number, source commit and SHA-256
+checksums. See the [installation guide](docs/installation.md).
 
-## Included app
-
-The trading app provides:
-
-- Live markets, watchlists, search and charts with RSI and MACD.
-- Market, limit and TWAP orders, leverage, take profit and stop loss.
-- Portfolio balances, P&L, positions, vaults, rewards and transfers.
-- Wallet creation and import, device authorization and delegated trading keys.
-- Strategy signals, paper simulation and explicitly authorized real auto trading.
-
-Features depend on the integration. Strategies run without an API key;
-Jev confluence is optional. See the [strategy guide](docs/strategies.md)
-for configuration, execution limits and simulation assumptions.
-
-## Current integrations
-
-Each integration has its own Android app and independent releases.
-Each app build includes one trading venue.
-
-| Integration | Android release | Network |
-| --- | --- | --- |
-| Decibel | [0.2.0, build 203](https://github.com/emeieiron/flare/releases/tag/decibel-v0.2.0) | Aptos mainnet |
-| Hyperliquid | [v0.1.0 preview](https://github.com/emeieiron/flare/releases/tag/v0.1.0) | Testnet |
-
-The published Hyperliquid APK is an older testnet preview.
-Current source builds target Hyperliquid mainnet.
-
-Flare is under active development. Mainnet builds trade real funds.
-For Decibel, deposits use USDC on Aptos; keep APT available for fees
-that sponsorship does not cover.
-
-Release notes include download verification details.
-See the [installation guide](docs/installation.md) for updates,
-wallet migration and fee behavior.
+Release builds run on mainnet and trade real funds.
 
 For iOS, build from source.
 
 ## Build
 
-Requires JDK 21+, Android SDK 37, and Xcode 16+ for iOS.
+Requires JDK 21+, Android SDK 37, and Xcode 26 for iOS.
 
 ### Android
-
-From the Flare repository:
 
 ```sh
 ./gradlew :androidApp:installDebug
 ```
 
-The app targets mainnet and includes every venue. Decibel uses the deployed
-[worker proxy](https://github.com/emeieiron/decibel-worker) by default.
-
-To use a local Decibel worker, follow its setup instructions, then run
-from the Flare repository:
+This builds one app with every venue, pointed at the deployed services.
+To use a local Decibel worker:
 
 ```sh
 ./gradlew :androidApp:installDebug \
@@ -100,18 +82,33 @@ Using a local worker does not switch Decibel to testnet.
 
 Open `iosApp/iosApp.xcodeproj` in Xcode and run the `Flare` scheme.
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for checks, dependency setup,
-release builds and integration configuration.
+## Project layout
 
-## Security
+Built with Kotlin Multiplatform and Compose Multiplatform; the iOS app is
+SwiftUI on top of the shared Kotlin framework.
 
-Wallet secrets remain on the device, protected by Android Keystore
-or iOS Keychain and excluded from backups. Delegated trading keys
-cannot withdraw funds. Decibel node and gas credentials stay on the worker.
+- `androidApp`, `iosApp`: the platform apps.
+- `sharedLogic`, `sharedUI`, `ios-shared`: shared state, data and UI.
+- `venue-*`: one adapter per venue behind shared application interfaces.
+- `decibel`, `hyperliquid`, `jupiter`, `phoenix`, `aptos-*`, `solana-core`:
+  protocol SDKs, independent of the UI.
+- `strategies`, `jev`: strategy signals and confluence.
 
-Follow the [security reporting guidance](CONTRIBUTING.md#security-reports)
-for vulnerabilities.
+Guidance for developers and coding agents:
 
-## Contributing and license
+- [Architecture](skills/flare-architecture/SKILL.md)
+- [Design system](skills/flare-design-system/SKILL.md)
+- [DESIGN.md](DESIGN.md) for interface decisions
+- [CONTRIBUTING.md](CONTRIBUTING.md) for checks, release builds and
+  configuration
 
-See [CONTRIBUTING.md](CONTRIBUTING.md). Licensed under [Apache 2.0](LICENSE).
+## History
+
+Calovan grew out of Flare, which shipped a separate Android app per venue
+([emeieiron/flare](https://github.com/emeieiron/flare)). This repository
+carries that history forward as one app with every venue, live rooms and
+the Calovan name.
+
+## License
+
+See [LICENSE](LICENSE).
