@@ -1,0 +1,6 @@
+[extend]
+useDefault = true
+
+# Captured Hyperliquid responses hold public spot token IDs, not keys.
+[allowlist]
+paths = ['''hyperliquid/src/commonTestFixtures/kotlin/com/calovan/app/hyperliquid/CapturedResponses\.kt''']
