@@ -170,7 +170,6 @@ class AutoTradingRuntime(
       mutable.update { it.copy(reviewOpen = false) }
       return
     }
-    run?.cancel()
     mutable.update {
       it.copy(
         active = false,
@@ -180,6 +179,8 @@ class AutoTradingRuntime(
         notice = if (token != null) CONFIRMATION_RESTORED else it.notice,
       )
     }
+    // Last: on an immediate dispatcher the run's cleanup, which clears starting, runs inside cancel.
+    run?.cancel()
   }
 
   fun close() {

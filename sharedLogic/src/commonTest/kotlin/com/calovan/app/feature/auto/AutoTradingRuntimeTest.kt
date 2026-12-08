@@ -38,6 +38,7 @@ import com.calovan.app.venue.model.OrderRequest
 import com.calovan.app.venue.model.OrderRules
 import com.calovan.app.venue.model.Position
 import com.calovan.app.venue.model.TradeAction
+import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -52,6 +53,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -80,6 +82,23 @@ class AutoTradingRuntimeTest {
     assertEquals(2, f.state.orders, "Resume continues the run's counters")
     assertNotEquals(consumed, f.state.consumedNotional)
     assertTrue(f.trading.sent.isEmpty())
+    f.runtime.close()
+  }
+
+  @Test
+  fun pauseOnAnImmediateDispatcherLeavesTheRunReadyToStartAgain() = runTest {
+    // Like Main.immediate on Android: cancelling the run resumes it inline, inside pause().
+    val f = fixture(immediate = true)
+    f.runtime.onIntent(AutoTradingIntent.ReviewStart)
+    runCurrent()
+    assertTrue(f.state.active)
+    f.runtime.pause()
+    runCurrent()
+    assertFalse(f.state.active)
+    assertFalse(f.state.starting, "A paused run must not stay starting")
+    f.runtime.onIntent(AutoTradingIntent.ReviewStart)
+    runCurrent()
+    assertTrue(f.state.active)
     f.runtime.close()
   }
 
@@ -230,6 +249,7 @@ class AutoTradingRuntimeTest {
     startOffset: Long = 50,
     requestMs: Long = 0,
     model: DecisionModel = DecisionModel { error("Not enabled") },
+    immediate: Boolean = false,
     limits: (AutoRunConfig) -> AutoRunConfig = { it },
   ): Fixture {
     val store = MemoryPreferences()
@@ -317,7 +337,9 @@ class AutoTradingRuntimeTest {
         testVenue(),
         AccountSetupGate(preferences, accounts),
         CoroutineScope(
-          backgroundScope.coroutineContext + Job(backgroundScope.coroutineContext[Job]),
+          backgroundScope.coroutineContext +
+            Job(backgroundScope.coroutineContext[Job]) +
+            (if (immediate) UnconfinedTestDispatcher(testScheduler) else EmptyCoroutineContext),
         ),
         POLL,
         now,
