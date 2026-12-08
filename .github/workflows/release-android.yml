@@ -153,7 +153,7 @@ jobs:
             || { echo "::error::Decibel mainnet endpoint missing"; exit 1; }
           grep -aFq 'https://api.hyperliquid.xyz' "$RUNNER_TEMP/release.dex" \
             || { echo "::error::Hyperliquid mainnet endpoint missing"; exit 1; }
-          if grep -aFq 'https://testnet.api.mcxross.xyz' "$RUNNER_TEMP/resources.txt" || grep -aFq 'https://api.testnet.aptoslabs.com/decibel' "$RUNNER_TEMP/release.dex" || grep -aq 'hyperliquid-testnet' "$RUNNER_TEMP/release.dex"; then
+          if grep -aFq 'https://testnet.api.mcxross.xyz' "$RUNNER_TEMP/resources.txt" || grep -aFq 'https://testnet.api.calovan.xyz' "$RUNNER_TEMP/resources.txt" || grep -aFq 'https://api.testnet.aptoslabs.com/decibel' "$RUNNER_TEMP/release.dex" || grep -aq 'hyperliquid-testnet' "$RUNNER_TEMP/release.dex"; then
             echo "::error::Unified APK still contains a testnet endpoint"; exit 1
           fi
           mkdir dist
