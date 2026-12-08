@@ -22,6 +22,7 @@ import com.calovan.app.data.SwapRequest
 import com.calovan.app.data.TradingRepository
 import com.calovan.app.data.VaultsRepository
 import com.calovan.app.data.WalletProfile
+import com.calovan.app.data.WalletRepository
 import com.calovan.app.feature.trade.feeText
 import com.calovan.app.feature.trade.paymentError
 import com.calovan.app.security.VaultPrompt
@@ -506,6 +507,85 @@ class PortfolioViewModelTest {
   }
 
   @Test
+  fun aDepositOpenedBeforeTheWalletLoadsStaysOpenForThatWallet() = runTest {
+    val wallets = SetupWallets(initialProfile = WalletProfile())
+    val capacityOwners = mutableListOf<String>()
+    val swaps =
+      object : SwapRepository {
+        override val operations = flowOf(emptyList<SwapOperation>())
+
+        override suspend fun fundingCapacity(owner: String): SwapFundingCapacity {
+          capacityOwners += owner
+          return SwapFundingCapacity(
+            owner,
+            SwapAsset("aptos:native", "apt", 8),
+            SwapAsset("aptos:1", "usdc", 6),
+            "APT",
+            "USDC",
+            0uL,
+            42_500_000uL,
+            0uL,
+          )
+        }
+
+        override suspend fun quote(request: SwapRequest): SwapQuote = error("unused")
+
+        override fun execute(
+          quoteId: String,
+          prompt: VaultPrompt,
+          feePayment: FeePayment,
+        ): Flow<ActionState> = error("unused")
+
+        override suspend fun reconcile() = emptyList<SwapOperation>()
+      }
+    val vm =
+      portfolio(
+        FakeAccountRepository(AccountSnapshot(account = "0xsubaccount", stale = false)),
+        trading = FakeTradingRepository(spotBalances = mapOf("USDC" to 42.5)),
+        vaults = null,
+        rewards = null,
+        swaps = swaps,
+        wallets = wallets,
+      )
+
+    // A funding sheet asks for the deposit as soon as it exists, before the wallet has loaded.
+    vm.onIntent(PortfolioIntent.OpenFunding(FundingMode.DEPOSIT))
+    wallets.profile.value = WalletProfile(ownerAddress = "0xowner")
+    backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect() }
+    runCurrent()
+
+    val state = vm.uiState.value
+    assertEquals(FundingMode.DEPOSIT, state.fundingMode)
+    assertTrue(state.fundingSwap.supported)
+    assertEquals(listOf("0xowner"), capacityOwners)
+    assertEquals(42.5, state.primaryUsdcBalance)
+  }
+
+  @Test
+  fun switchingToAnotherWalletClosesAnOpenTransfer() = runTest {
+    val wallets = SetupWallets(initialProfile = WalletProfile(ownerAddress = "0xowner"))
+    val vm =
+      portfolio(
+        FakeAccountRepository(AccountSnapshot(account = "0xsubaccount", stale = false)),
+        trading = FakeTradingRepository(spotBalances = mapOf("USDC" to 42.5)),
+        vaults = null,
+        rewards = null,
+        wallets = wallets,
+      )
+    backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect() }
+    vm.onIntent(PortfolioIntent.OpenFunding(FundingMode.DEPOSIT))
+    vm.onIntent(PortfolioIntent.ChangeFundingAmount("5"))
+    runCurrent()
+    assertEquals(FundingMode.DEPOSIT, vm.uiState.value.fundingMode)
+
+    wallets.profile.value = WalletProfile(ownerAddress = "0xother")
+    runCurrent()
+
+    assertNull(vm.uiState.value.fundingMode)
+    assertEquals("", vm.uiState.value.fundingAmount)
+  }
+
+  @Test
   fun fundingUsesAutomaticGasAndDisplaysTheReportedPayerWithoutASecondAction() = runTest {
     for (covered in listOf(false, true)) {
       val payments = mutableListOf<FeePayment>()
@@ -751,10 +831,11 @@ class PortfolioViewModelTest {
     assetCatalog: AssetCatalogRepository? = null,
     setupGate: AccountSetupGate? = null,
     swaps: SwapRepository? = null,
+    wallets: WalletRepository = FakeWalletRepository(),
   ) =
     PortfolioViewModel(
       accounts = accounts,
-      wallets = FakeWalletRepository(),
+      wallets = wallets,
       preferences = preferences,
       trading = trading,
       markets = markets,

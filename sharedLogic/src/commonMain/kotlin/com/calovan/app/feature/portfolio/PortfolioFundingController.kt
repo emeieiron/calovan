@@ -101,15 +101,26 @@ internal class PortfolioFundingController(
       }
       .distinctUntilChanged()
       .collect { context ->
-        if (fundingContext != context) {
+        val previous = fundingContext
+        if (previous != context) {
           fundingContext = context
           fundingRefreshJob?.cancel()
-          fundingSwaps.close()
-          clearFundingFee()
-          local.update {
-            it.copy(fundingMode = null, fundingAmount = "", fundingTransaction = null)
-          }
           primaryUsdcBalance.value = 0.0
+          if (previous == null) {
+            // The wallet arriving isn't a switch: a transfer opened before it carries on with it.
+            if (
+              local.value.fundingMode == FundingMode.DEPOSIT &&
+                local.value.capabilities.inAppDeposit
+            )
+              fundingSwaps.open(context)
+            scheduleFundingFee()
+          } else {
+            fundingSwaps.close()
+            clearFundingFee()
+            local.update {
+              it.copy(fundingMode = null, fundingAmount = "", fundingTransaction = null)
+            }
+          }
         }
         context?.let { fetchPrimaryUsdcBalance(it.owner) }
       }
@@ -135,9 +146,7 @@ internal class PortfolioFundingController(
     if (mode == FundingMode.DEPOSIT && local.value.capabilities.inAppDeposit)
       fundingSwaps.open(fundingContext)
     else fundingSwaps.close()
-    uiState.profile.ownerAddress?.let { owner ->
-      scope.launch { fetchPrimaryUsdcBalance(owner) }
-    }
+    fundingContext?.let { scope.launch { fetchPrimaryUsdcBalance(it.owner) } }
     clearFundingFee()
     if (showsNetworkFees)
       fundingWarmJob = scope.launch {
