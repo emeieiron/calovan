@@ -67,8 +67,6 @@ jobs:
       FLARE_JUPITER_WORKER_URL: ${{ vars.FLARE_JUPITER_WORKER_URL }}
     permissions:
       contents: write
-      id-token: write
-      attestations: write
     steps:
       - uses: actions/checkout@v6
       - name: Check release configuration for all venues
@@ -172,11 +170,6 @@ jobs:
           if-no-files-found: error
           retention-days: 90
 
-      - name: Attest where the APKs came from
-        uses: actions/attest-build-provenance@v2
-        with:
-          subject-path: dist/*.apk
-
       - name: Publish the GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -196,7 +189,6 @@ jobs:
 
           - SHA-256 checksums are in \`SHA256SUMS\` and next to each APK (\`.sha256\`).
           - Signing certificate SHA-256: \`${EXPECTED_CERT_SHA256}\`
-          - Build provenance: \`gh attestation verify flare-android.apk --repo ${GITHUB_REPOSITORY}\`
           EOF
           gh release create "$GITHUB_REF_NAME" dist/* \
             --title "Flare $VERSION_NAME (build $VERSION_CODE)" \
