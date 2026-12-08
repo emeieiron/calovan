@@ -42,9 +42,9 @@ import com.calovan.app.data.assetKey
 import com.calovan.app.data.formatPercent
 import com.calovan.app.data.formatPrice
 import com.calovan.app.design.EmptyState
-import com.calovan.app.design.FlareColors
-import com.calovan.app.design.FlareIcons
-import com.calovan.app.design.FlareSearchField
+import com.calovan.app.design.CalovanColors
+import com.calovan.app.design.CalovanIcons
+import com.calovan.app.design.CalovanSearchField
 import com.calovan.app.design.MarketListRow
 import com.calovan.app.design.MarketListSkeleton
 import com.calovan.app.design.resolveMarketIdentity
@@ -64,23 +64,23 @@ internal fun RecentRoomRejoinCard(
       Modifier.fillMaxWidth()
         .padding(horizontal = 24.dp, vertical = 6.dp)
         .clip(RoundedCornerShape(14.dp))
-        .background(FlareColors.Surface)
+        .background(CalovanColors.Surface)
         .clickable(onClick = onRejoin)
         .padding(start = 14.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(10.dp),
   ) {
-    Box(Modifier.size(8.dp).clip(CircleShape).background(FlareColors.Positive))
+    Box(Modifier.size(8.dp).clip(CircleShape).background(CalovanColors.Positive))
     Column(Modifier.weight(1f)) {
       Text(
         "Rejoin ${recentRoom.marketSymbol ?: "live"} room · ${recentRoom.roomId}",
-        color = FlareColors.TextPrimary,
+        color = CalovanColors.TextPrimary,
         style = MaterialTheme.typography.labelMedium,
         maxLines = 1,
       )
       Text(
         "Tap to resume session and voice sync",
-        color = FlareColors.TextSecondary,
+        color = CalovanColors.TextSecondary,
         style = MaterialTheme.typography.labelSmall,
         maxLines = 1,
       )
@@ -90,10 +90,10 @@ internal fun RecentRoomRejoinCard(
       modifier = Modifier.size(32.dp).semantics { contentDescription = "Dismiss rejoin room" },
     ) {
       Icon(
-        FlareIcons.Close,
+        CalovanIcons.Close,
         contentDescription = null,
         modifier = Modifier.size(16.dp),
-        tint = FlareColors.TextSecondary,
+        tint = CalovanColors.TextSecondary,
       )
     }
   }
@@ -109,15 +109,15 @@ internal fun MarketSearchBar(query: String, onQuery: (String) -> Unit, onCancel:
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(8.dp),
   ) {
-    FlareSearchField(
+    CalovanSearchField(
       value = query,
       onValueChange = onQuery,
       placeholder = "Search all markets",
-      leadingIcon = FlareIcons.Search,
+      leadingIcon = CalovanIcons.Search,
       modifier = Modifier.weight(1f),
       focusRequester = focusRequester,
     )
-    TextButton(onCancel) { Text("Cancel", color = FlareColors.Positive) }
+    TextButton(onCancel) { Text("Cancel", color = CalovanColors.Positive) }
   }
 }
 
@@ -166,14 +166,14 @@ internal fun MarketPageContent(
           onFavorite = { onToggleFavorite(quote) },
           onMarketClick = onMarketClick,
           onMarketLongPress = { onMarketLongPress(quote) },
-          modifier = Modifier.animateItem().background(FlareColors.Canvas),
+          modifier = Modifier.animateItem().background(CalovanColors.Canvas),
         )
       }
       if (pinned.isNotEmpty() && rest.isNotEmpty()) {
         item(key = "pinned-divider", contentType = "divider") {
           HorizontalDivider(
             modifier = Modifier.animateItem().padding(vertical = 6.dp),
-            color = FlareColors.BorderSubtle,
+            color = CalovanColors.BorderSubtle,
           )
         }
       }
@@ -186,7 +186,7 @@ internal fun MarketPageContent(
           onFavorite = { onToggleFavorite(quote) },
           onMarketClick = onMarketClick,
           onMarketLongPress = { onMarketLongPress(quote) },
-          modifier = Modifier.animateItem().background(FlareColors.Canvas),
+          modifier = Modifier.animateItem().background(CalovanColors.Canvas),
         )
       }
     }
@@ -265,7 +265,7 @@ internal fun MarketSearchResults(
         contentType = { "prediction-event" },
       ) { event ->
         PredictionEventRow(event, onPredictionClick)
-        HorizontalDivider(color = FlareColors.BorderSubtle)
+        HorizontalDivider(color = CalovanColors.BorderSubtle)
       }
     }
   }
@@ -290,25 +290,25 @@ private fun PredictionEventRow(
         horizontalArrangement = Arrangement.spacedBy(6.dp),
       ) {
         if (event.isLive) {
-          Box(Modifier.size(6.dp).clip(CircleShape).background(FlareColors.Positive))
+          Box(Modifier.size(6.dp).clip(CircleShape).background(CalovanColors.Positive))
         }
         Text(
           event.category.label,
           style = MaterialTheme.typography.labelSmall,
-          color = FlareColors.TextSecondary,
+          color = CalovanColors.TextSecondary,
         )
         if (event.volumeUsd > 0.0) {
           Text(
             "· Vol ${formatCompactUsd(event.volumeUsd)}",
             style = MaterialTheme.typography.labelSmall,
-            color = FlareColors.TextTertiary,
+            color = CalovanColors.TextTertiary,
           )
         }
       }
       Text(
         event.title,
         style = MaterialTheme.typography.titleSmall,
-        color = FlareColors.TextPrimary,
+        color = CalovanColors.TextPrimary,
         maxLines = 2,
       )
       primary?.let { option ->
@@ -316,7 +316,7 @@ private fun PredictionEventRow(
           Text(
             "${event.markets.size} outcomes · Lead: ${option.outcomeLabel ?: option.title}",
             style = MaterialTheme.typography.bodySmall,
-            color = FlareColors.TextSecondary,
+            color = CalovanColors.TextSecondary,
             maxLines = 1,
           )
         }
@@ -330,16 +330,16 @@ private fun PredictionEventRow(
         Text(
           "YES ${formatPredictionCents(option.yesPriceUsd)}",
           style = MaterialTheme.typography.labelLarge,
-          color = FlareColors.Positive,
+          color = CalovanColors.Positive,
           modifier =
             Modifier.clip(RoundedCornerShape(8.dp))
-              .background(FlareColors.Elevated)
+              .background(CalovanColors.Elevated)
               .padding(horizontal = 8.dp, vertical = 4.dp),
         )
         Text(
           "NO ${formatPredictionCents(option.noPriceUsd)}",
           style = MaterialTheme.typography.labelSmall,
-          color = FlareColors.Negative,
+          color = CalovanColors.Negative,
         )
       }
     }
@@ -357,13 +357,13 @@ private fun MarketSectionHeader(title: String, showPriceLabel: Boolean, subdued:
       title,
       style =
         if (subdued) MaterialTheme.typography.labelMedium else MaterialTheme.typography.titleMedium,
-      color = if (subdued) FlareColors.TextSecondary else FlareColors.TextPrimary,
+      color = if (subdued) CalovanColors.TextSecondary else CalovanColors.TextPrimary,
     )
     if (showPriceLabel) {
       Text(
         "Price / 24h",
         style = MaterialTheme.typography.bodySmall,
-        color = FlareColors.TextSecondary,
+        color = CalovanColors.TextSecondary,
       )
     }
   }

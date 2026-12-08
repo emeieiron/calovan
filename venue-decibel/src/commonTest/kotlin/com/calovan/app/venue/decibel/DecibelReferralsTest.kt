@@ -1,6 +1,6 @@
 package com.calovan.app.venue.decibel
 
-import com.calovan.app.core.FlareRuntimeConfig
+import com.calovan.app.core.CalovanRuntimeConfig
 import com.calovan.app.data.OwnerBackup
 import com.calovan.app.data.SessionRole
 import com.calovan.app.data.SessionStatus
@@ -337,7 +337,7 @@ private suspend fun TestScope.fixture(block: suspend (ReferralFixture) -> Unit) 
     DecibelReferrals(
       client,
       DecibelRuntimeConfig(),
-      FlareRuntimeConfig(),
+      CalovanRuntimeConfig(),
       sessions,
       wallets,
       preferences,

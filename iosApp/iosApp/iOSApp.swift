@@ -5,7 +5,7 @@ import SwiftUI
 import UIKit
 import UserNotifications
 
-final class FlareAppDelegate:
+final class CalovanAppDelegate:
   NSObject,
   UIApplicationDelegate,
   UNUserNotificationCenterDelegate,
@@ -73,7 +73,7 @@ final class FlareAppDelegate:
 
 @main
 struct iOSApp: App {
-  @UIApplicationDelegateAdaptor(FlareAppDelegate.self) private var appDelegate
+  @UIApplicationDelegateAdaptor(CalovanAppDelegate.self) private var appDelegate
   @Environment(\.scenePhase) private var scenePhase
   @State private var resignActiveOrBackground = false
   @State private var screenCaptured = UIScreen.main.isCaptured

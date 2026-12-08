@@ -1,6 +1,6 @@
 package com.calovan.app.data
 
-import com.calovan.app.core.FlareRuntimeConfig
+import com.calovan.app.core.CalovanRuntimeConfig
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.websocket.webSocketSession
 import io.ktor.client.request.get
@@ -45,10 +45,10 @@ data class UnifiedMarketsFetchResult(
 class UnifiedMarketsClient(
   private val httpClient: HttpClient,
   private val wsHttpClient: HttpClient,
-  baseUrl: String = FlareRuntimeConfig.DEFAULT_EDGE_WORKER_URL,
+  baseUrl: String = CalovanRuntimeConfig.DEFAULT_EDGE_WORKER_URL,
 ) {
   private val normalizedBaseUrl: String =
-    baseUrl.trim().trimEnd('/').also(FlareRuntimeConfig::validateEdgeWorkerUrl)
+    baseUrl.trim().trimEnd('/').also(CalovanRuntimeConfig::validateEdgeWorkerUrl)
 
   private val json = Json {
     ignoreUnknownKeys = true

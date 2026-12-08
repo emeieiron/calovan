@@ -12,7 +12,7 @@ import com.calovan.app.data.formatBalance
 import com.calovan.app.data.formatPercent
 import com.calovan.app.data.formatPrice
 import com.calovan.app.design.DetailRow
-import com.calovan.app.design.FlareColors
+import com.calovan.app.design.CalovanColors
 import com.calovan.app.design.LocalVenue
 import com.calovan.app.venue.model.MarketKind
 import com.calovan.app.venue.model.OrderSide
@@ -46,9 +46,9 @@ internal fun ReviewHeading(state: TradeUiState, side: OrderSide) {
     Text(
       title,
       style = MaterialTheme.typography.titleLarge,
-      color = if (side == OrderSide.BUY) FlareColors.Positive else FlareColors.Negative,
+      color = if (side == OrderSide.BUY) CalovanColors.Positive else CalovanColors.Negative,
     )
-    Text(subtitle, Modifier.padding(top = 4.dp), color = FlareColors.TextSecondary)
+    Text(subtitle, Modifier.padding(top = 4.dp), color = CalovanColors.TextSecondary)
   }
 }
 
@@ -124,8 +124,8 @@ internal fun ReviewExits(state: TradeUiState, side: OrderSide) {
   if (isSpot || (state.takeProfitInput.isBlank() && state.stopLossInput.isBlank())) return
   val estimate = state.orderEstimate(side)
   Column {
-    OutcomeRow("Take profit", state.takeProfitInput, estimate?.profit, FlareColors.Positive)
-    OutcomeRow("Stop loss", state.stopLossInput, estimate?.loss, FlareColors.Negative)
+    OutcomeRow("Take profit", state.takeProfitInput, estimate?.profit, CalovanColors.Positive)
+    OutcomeRow("Stop loss", state.stopLossInput, estimate?.loss, CalovanColors.Negative)
   }
 }
 
@@ -139,7 +139,7 @@ internal fun ReviewFootnote(state: TradeUiState, side: OrderSide) {
         "This limit price is ${formatPercent(distance * 100)} " +
           "${if (distance < 0) "below" else "above"} the current price, so the order may rest " +
           "unfilled.",
-        color = FlareColors.Negative,
+        color = CalovanColors.Negative,
         style = MaterialTheme.typography.bodySmall,
       )
     }
@@ -151,7 +151,7 @@ internal fun ReviewFootnote(state: TradeUiState, side: OrderSide) {
             "triggered, so execution isn’t guaranteed."
         else -> "Estimates assume a full fill at the price shown, before fees and funding."
       },
-      color = FlareColors.TextSecondary,
+      color = CalovanColors.TextSecondary,
       style = MaterialTheme.typography.bodySmall,
     )
   }
@@ -182,13 +182,13 @@ private fun OutcomeRow(label: String, price: String, pnl: Double?, color: Color)
       Text(
         "At ${price.toDoubleOrNull()?.let(::formatPrice) ?: price}",
         style = MaterialTheme.typography.labelSmall,
-        color = FlareColors.TextSecondary,
+        color = CalovanColors.TextSecondary,
       )
     }
     Text(
       pnl?.let { (if (it > 0) "+" else "") + formatBalance(it) } ?: "—",
       style = MaterialTheme.typography.titleLarge,
-      color = if (pnl == null) FlareColors.TextSecondary else color,
+      color = if (pnl == null) CalovanColors.TextSecondary else color,
     )
   }
 }

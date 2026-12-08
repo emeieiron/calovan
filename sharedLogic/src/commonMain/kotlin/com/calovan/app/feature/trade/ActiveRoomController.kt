@@ -285,7 +285,7 @@ class ActiveRoomController(
     joined: RoomJoinResponseDto,
     resolvedMarketId: String,
     resolvedSymbol: String?,
-    prefs: com.calovan.app.store.FlarePreferences,
+    prefs: com.calovan.app.store.CalovanPreferences,
   ) {
     lastSyncedSelfPosition = null
     dirtyUpserts.clear()

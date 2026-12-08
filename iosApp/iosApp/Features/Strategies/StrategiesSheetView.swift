@@ -2,7 +2,7 @@ import SharedLogic
 import SwiftUI
 
 struct StrategiesSheetView: View {
-  let runtime: IosFlareRuntime
+  let runtime: IosCalovanRuntime
   let market: Market
   let timeframe: ChartTimeframe
   let account: String?
@@ -19,15 +19,15 @@ struct StrategiesSheetView: View {
   ]
 
   var body: some View {
-    FlareSheetContainer(title: "Strategies · \(market.symbol)") {
+    CalovanSheetContainer(title: "Strategies · \(market.symbol)") {
       if let state, let vm = holder?.viewModel {
         content(state: state, onIntent: vm.onIntent)
       } else {
-        VStack(spacing: FlareSpacing.sm) {
-          ProgressView().tint(FlareColors.positive)
+        VStack(spacing: CalovanSpacing.sm) {
+          ProgressView().tint(CalovanColors.positive)
           Text("Evaluating signals…")
-            .font(FlareTypography.bodySmall)
-            .foregroundStyle(FlareColors.textSecondary)
+            .font(CalovanTypography.bodySmall)
+            .foregroundStyle(CalovanColors.textSecondary)
         }
         .frame(maxWidth: .infinity, minHeight: 200)
       }
@@ -53,11 +53,11 @@ struct StrategiesSheetView: View {
     -> some View
   {
     ScrollView(showsIndicators: false) {
-      VStack(alignment: .leading, spacing: FlareSpacing.md) {
+      VStack(alignment: .leading, spacing: CalovanSpacing.md) {
         ScrollView(.horizontal, showsIndicators: false) {
-          HStack(spacing: FlareSpacing.xs) {
+          HStack(spacing: CalovanSpacing.xs) {
             ForEach(Self.supportedStrategies, id: \.self) { kind in
-              FlareChip(
+              CalovanChip(
                 text: strategyName(kind),
                 selected: state.selected == kind,
                 action: { onIntent(StrategiesIntentSelect(strategy: kind)) }
@@ -79,10 +79,10 @@ struct StrategiesSheetView: View {
         )
 
         if let signal = state.signal {
-          VStack(alignment: .leading, spacing: FlareSpacing.xs) {
+          VStack(alignment: .leading, spacing: CalovanSpacing.xs) {
             HStack {
               Text(signalDirectionLabel(signal.direction))
-                .font(FlareTypography.titleMedium)
+                .font(CalovanTypography.titleMedium)
                 .foregroundStyle(signalDirectionColor(signal.direction))
               Spacer()
               if let closedAt = state.baseline?.closedAtMs?.int64Value {
@@ -90,31 +90,31 @@ struct StrategiesSheetView: View {
                   AutoTradingPresentationKt.formatLocalClock(
                     unixMs: closedAt, includeSeconds: false)
                 )
-                .font(FlareTypography.labelSmall)
+                .font(CalovanTypography.labelSmall)
                 .monospacedDigit()
-                .foregroundStyle(FlareColors.textTertiary)
+                .foregroundStyle(CalovanColors.textTertiary)
               }
             }
             Text(signal.reason)
-              .font(FlareTypography.bodySmall)
-              .foregroundStyle(FlareColors.textSecondary)
+              .font(CalovanTypography.bodySmall)
+              .foregroundStyle(CalovanColors.textSecondary)
           }
-          .padding(FlareSpacing.md)
-          .background(FlareColors.elevated)
-          .clipShape(RoundedRectangle(cornerRadius: FlareRadius.md, style: .continuous))
+          .padding(CalovanSpacing.md)
+          .background(CalovanColors.elevated)
+          .clipShape(RoundedRectangle(cornerRadius: CalovanRadius.md, style: .continuous))
         }
 
         if let confluence = state.confluence {
-          VStack(alignment: .leading, spacing: FlareSpacing.xs) {
+          VStack(alignment: .leading, spacing: CalovanSpacing.xs) {
             DetailRow(
               label: "Jev verdict",
               value:
                 "\(signalDirectionLabel(confluence.direction)) · \(Int((confluence.confidence * 100).rounded()))%"
             )
           }
-          .padding(FlareSpacing.md)
-          .background(FlareColors.elevated)
-          .clipShape(RoundedRectangle(cornerRadius: FlareRadius.md, style: .continuous))
+          .padding(CalovanSpacing.md)
+          .background(CalovanColors.elevated)
+          .clipShape(RoundedRectangle(cornerRadius: CalovanRadius.md, style: .continuous))
         } else if let confErr = state.confluenceError {
           ActionNoticeView(message: confErr, tone: .info)
         }
@@ -123,8 +123,8 @@ struct StrategiesSheetView: View {
           ActionNoticeView(message: error, tone: .alert)
         }
 
-        HStack(spacing: FlareSpacing.sm) {
-          FlareButton(
+        HStack(spacing: CalovanSpacing.sm) {
+          CalovanButton(
             text: "Evaluate now",
             action: { onIntent(StrategiesIntentEvaluate.shared) },
             style: .outline,
@@ -132,7 +132,7 @@ struct StrategiesSheetView: View {
             working: state.working
           )
 
-          FlareButton(
+          CalovanButton(
             text: state.active ? "Pause" : "Resume",
             action: {
               onIntent(state.active ? StrategiesIntentPause.shared : StrategiesIntentResume.shared)
@@ -141,7 +141,7 @@ struct StrategiesSheetView: View {
           )
         }
 
-        FlareButton(
+        CalovanButton(
           text: "Open Auto-Trading",
           action: {
             onDismiss()
@@ -149,7 +149,7 @@ struct StrategiesSheetView: View {
           }
         )
 
-        FlareButton(text: "Close", action: onDismiss, style: .outline)
+        CalovanButton(text: "Close", action: onDismiss, style: .outline)
       }
     }
   }
@@ -173,9 +173,9 @@ struct StrategiesSheetView: View {
 
   private func signalDirectionColor(_ direction: StrategiesStrategyDirection) -> Color {
     switch direction {
-    case .buy: return FlareColors.positive
-    case .sell: return FlareColors.negative
-    default: return FlareColors.textSecondary
+    case .buy: return CalovanColors.positive
+    case .sell: return CalovanColors.negative
+    default: return CalovanColors.textSecondary
     }
   }
 }

@@ -6,7 +6,7 @@ import SwiftUI
 /// requirements (Decibel smart trading account & Main→Trading top-up, Hyperliquid deposit gate,
 /// Jupiter Solana SPL wallet, and 1-tap BIP-39 phrase reuse for unconfigured venues).
 struct MultiVenueAccountView: View {
-  let sessionHost: IosFlareSessionHost
+  let sessionHost: IosCalovanSessionHost
   let summaries: [VenueSummary]
   let onOpenSettings: () -> Void
   let onWithdrawVenue: (_ venueId: String) -> Void
@@ -20,21 +20,21 @@ struct MultiVenueAccountView: View {
         HStack(alignment: .center) {
           VStack(alignment: .leading, spacing: 4) {
             Text("Accounts")
-              .font(FlareTypography.headlineMedium)
-              .foregroundStyle(FlareColors.textPrimary)
+              .font(CalovanTypography.headlineMedium)
+              .foregroundStyle(CalovanColors.textPrimary)
             Text("Self-custody wallets & trading accounts across venues.")
-              .font(FlareTypography.bodySmall)
-              .foregroundStyle(FlareColors.textSecondary)
+              .font(CalovanTypography.bodySmall)
+              .foregroundStyle(CalovanColors.textSecondary)
           }
           Spacer()
           Button(action: onOpenSettings) {
             Image(systemName: "gearshape.fill")
               .font(.system(size: 18, weight: .medium))
-              .foregroundStyle(FlareColors.textPrimary)
+              .foregroundStyle(CalovanColors.textPrimary)
               .frame(width: 40, height: 40)
-              .background(FlareColors.surface, in: Circle())
+              .background(CalovanColors.surface, in: Circle())
           }
-          .buttonStyle(.flarePress)
+          .buttonStyle(.calovanPress)
           .accessibilityLabel("Settings")
         }
         .padding(.top, 8)
@@ -55,16 +55,16 @@ struct MultiVenueAccountView: View {
       .padding(.horizontal, 24)
       .padding(.bottom, 32)
     }
-    .background(FlareColors.canvas.ignoresSafeArea())
+    .background(CalovanColors.canvas.ignoresSafeArea())
   }
 
   private func venueCustodyCard(_ summary: VenueSummary) -> some View {
     let descriptor = summary.descriptor
     let dotColor: Color = {
       switch summary.setupStatus {
-      case .ready: FlareColors.positive
-      case .awaitingFunds, .needsSetup: FlareColors.warning
-      case .notConfigured: FlareColors.textTertiary
+      case .ready: CalovanColors.positive
+      case .awaitingFunds, .needsSetup: CalovanColors.warning
+      case .notConfigured: CalovanColors.textTertiary
       }
     }()
     let statusText: String = {
@@ -96,37 +96,37 @@ struct MultiVenueAccountView: View {
               .fill(dotColor)
               .frame(width: 7, height: 7)
             Text(descriptor.displayName)
-              .font(FlareTypography.titleMedium)
-              .foregroundStyle(FlareColors.textPrimary)
+              .font(CalovanTypography.titleMedium)
+              .foregroundStyle(CalovanColors.textPrimary)
               .lineLimit(1)
               .fixedSize()
             Text(descriptor.chainSubtitle)
-              .font(FlareTypography.labelSmall)
-              .foregroundStyle(FlareColors.textTertiary)
+              .font(CalovanTypography.labelSmall)
+              .foregroundStyle(CalovanColors.textTertiary)
               .lineLimit(1)
           }
 
           if let owner = summary.ownerAddress {
             Text("Main wallet: \(AddressFormatKt.shortAddress(address: owner))")
-              .font(FlareTypography.bodySmall)
-              .foregroundStyle(FlareColors.textSecondary)
+              .font(CalovanTypography.bodySmall)
+              .foregroundStyle(CalovanColors.textSecondary)
           }
           if descriptor.setup.openTradingAccount, let sub = summary.selectedSubaccount,
             sub != summary.ownerAddress
           {
             Text("Trading account: \(AddressFormatKt.shortAddress(address: sub))")
-              .font(FlareTypography.bodySmall)
-              .foregroundStyle(FlareColors.textSecondary)
+              .font(CalovanTypography.bodySmall)
+              .foregroundStyle(CalovanColors.textSecondary)
           }
         }
 
         Spacer()
 
         Text(statusText)
-          .font(FlareTypography.labelMedium)
+          .font(CalovanTypography.labelMedium)
           .monospacedDigit()
           .foregroundStyle(
-            summary.setupStatus == .ready ? FlareColors.textPrimary : FlareColors.warning
+            summary.setupStatus == .ready ? CalovanColors.textPrimary : CalovanColors.warning
           )
           .multilineTextAlignment(.trailing)
       }
@@ -137,38 +137,38 @@ struct MultiVenueAccountView: View {
             onReceiveVenue(summary.venueId)
           } label: {
             Text("Receive")
-              .font(FlareTypography.labelMedium)
-              .foregroundStyle(FlareColors.textPrimary)
+              .font(CalovanTypography.labelMedium)
+              .foregroundStyle(CalovanColors.textPrimary)
               .padding(.horizontal, 12)
               .padding(.vertical, 7)
-              .background(FlareColors.elevated, in: Capsule())
+              .background(CalovanColors.elevated, in: Capsule())
           }
-          .buttonStyle(.flarePress)
+          .buttonStyle(.calovanPress)
 
           if summary.setupStatus == .needsSetup {
             Button {
               onSetupVenue(summary.venueId)
             } label: {
               Text("Finish setup")
-                .font(FlareTypography.labelMedium)
-                .foregroundStyle(FlareColors.positive)
+                .font(CalovanTypography.labelMedium)
+                .foregroundStyle(CalovanColors.positive)
                 .padding(.horizontal, 12)
                 .padding(.vertical, 7)
-                .background(FlareColors.positive.opacity(0.14), in: Capsule())
+                .background(CalovanColors.positive.opacity(0.14), in: Capsule())
             }
-            .buttonStyle(.flarePress)
+            .buttonStyle(.calovanPress)
           } else if descriptor.capabilities.inAppDeposit {
             Button {
               onTopUpTradingAccount(summary.venueId)
             } label: {
               Text("Top up trading account")
-                .font(FlareTypography.labelMedium)
-                .foregroundStyle(FlareColors.positive)
+                .font(CalovanTypography.labelMedium)
+                .foregroundStyle(CalovanColors.positive)
                 .padding(.horizontal, 12)
                 .padding(.vertical, 7)
-                .background(FlareColors.positive.opacity(0.14), in: Capsule())
+                .background(CalovanColors.positive.opacity(0.14), in: Capsule())
             }
-            .buttonStyle(.flarePress)
+            .buttonStyle(.calovanPress)
           }
 
           Spacer()
@@ -178,14 +178,14 @@ struct MultiVenueAccountView: View {
               onWithdrawVenue(summary.venueId)
             } label: {
               Text("Withdraw")
-                .font(FlareTypography.labelMedium)
-                .foregroundStyle(FlareColors.textSecondary)
+                .font(CalovanTypography.labelMedium)
+                .foregroundStyle(CalovanColors.textSecondary)
             }
-            .buttonStyle(.flarePress)
+            .buttonStyle(.calovanPress)
           }
         }
       } else {
-        FlareButton(
+        CalovanButton(
           text: "Set up \(descriptor.displayName) wallet",
           action: { onSetupVenue(summary.venueId) },
           style: .secondary
@@ -194,11 +194,11 @@ struct MultiVenueAccountView: View {
     }
     .padding(16)
     .background(
-      FlareColors.surface, in: RoundedRectangle(cornerRadius: FlareRadius.md, style: .continuous)
+      CalovanColors.surface, in: RoundedRectangle(cornerRadius: CalovanRadius.md, style: .continuous)
     )
     .overlay(
-      RoundedRectangle(cornerRadius: FlareRadius.md, style: .continuous)
-        .stroke(FlareColors.borderSubtle, lineWidth: 1)
+      RoundedRectangle(cornerRadius: CalovanRadius.md, style: .continuous)
+        .stroke(CalovanColors.borderSubtle, lineWidth: 1)
     )
   }
 }

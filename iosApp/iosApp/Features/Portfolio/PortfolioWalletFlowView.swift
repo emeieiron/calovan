@@ -12,11 +12,11 @@ enum PortfolioInlineFlow: Equatable {
 
 private func venueAccentDot(_ venueId: String) -> Color {
   switch venueId.lowercased() {
-  case "jupiter": FlareColors.positive
-  case "decibel": FlareColors.info
-  case "hyperliquid": FlareColors.warning
-  case "phoenix": FlareColors.indicatorOrange
-  default: FlareColors.textTertiary
+  case "jupiter": CalovanColors.positive
+  case "decibel": CalovanColors.info
+  case "hyperliquid": CalovanColors.warning
+  case "phoenix": CalovanColors.indicatorOrange
+  default: CalovanColors.textTertiary
   }
 }
 
@@ -45,23 +45,23 @@ struct PortfolioNoWalletView: View {
   var body: some View {
     WalletIntroSurfaceView(
       eyebrow: "SELF-CUSTODY WALLET",
-      eyebrowColor: FlareColors.positive,
+      eyebrowColor: CalovanColors.positive,
       subtitle: "Create or import a single recovery phrase to trade across Calovan.",
       venueRows: rows
     ) {
       HStack(spacing: 10) {
-        FlareMarkView(barColor: { _ in FlareColors.positive })
+        CalovanMarkView(barColor: { _ in CalovanColors.positive })
           .frame(width: 22, height: 22)
         Text("Portfolio")
-          .font(FlareTypography.labelLarge)
-          .foregroundStyle(FlareColors.textSecondary)
+          .font(CalovanTypography.labelLarge)
+          .foregroundStyle(CalovanColors.textSecondary)
         Spacer()
       }
       .padding(.horizontal, 24)
       .padding(.top, 16)
     } actions: {
-      FlareButton(text: "Create wallet", action: onCreateWallet)
-      FlareButton(
+      CalovanButton(text: "Create wallet", action: onCreateWallet)
+      CalovanButton(
         text: "Import recovery phrase or key",
         action: onImportWallet,
         style: .outline
@@ -85,40 +85,40 @@ struct PortfolioBackupPendingView: View {
       ScrollView(showsIndicators: false) {
         VStack(alignment: .leading, spacing: 0) {
           HStack(spacing: 10) {
-            FlareMarkView(barColor: { bar in
-              bar == 0 ? FlareColors.positive : FlareColors.borderStrong
+            CalovanMarkView(barColor: { bar in
+              bar == 0 ? CalovanColors.positive : CalovanColors.borderStrong
             })
             .frame(width: 22, height: 22)
             Text("Portfolio")
-              .font(FlareTypography.labelLarge)
-              .foregroundStyle(FlareColors.textSecondary)
+              .font(CalovanTypography.labelLarge)
+              .foregroundStyle(CalovanColors.textSecondary)
           }
           .padding(.top, 16)
 
           HStack(spacing: 6) {
             Circle()
-              .fill(FlareColors.warning)
+              .fill(CalovanColors.warning)
               .frame(width: 6, height: 6)
             Text("STEP 1 OF 2 · BACKUP INCOMPLETE")
-              .font(FlareTypography.labelSmall)
+              .font(CalovanTypography.labelSmall)
               .tracking(0.8)
-              .foregroundStyle(FlareColors.warning)
+              .foregroundStyle(CalovanColors.warning)
           }
           .padding(.horizontal, 10)
           .padding(.vertical, 5)
-          .background(FlareColors.warning.opacity(0.14), in: Capsule())
+          .background(CalovanColors.warning.opacity(0.14), in: Capsule())
           .padding(.top, 24)
 
           Text("Finish backing up\nyour wallet.")
-            .font(FlareTypography.headlineLarge)
-            .foregroundStyle(FlareColors.textPrimary)
+            .font(CalovanTypography.headlineLarge)
+            .foregroundStyle(CalovanColors.textPrimary)
             .padding(.top, 12)
 
           Text(
             "Your recovery phrase was created on this device, but hasn’t been verified yet. Confirm it to unlock your venues."
           )
-          .font(FlareTypography.bodyMedium)
-          .foregroundStyle(FlareColors.textSecondary)
+          .font(CalovanTypography.bodyMedium)
+          .foregroundStyle(CalovanColors.textSecondary)
           .padding(.top, 8)
 
           VStack(spacing: 0) {
@@ -127,13 +127,13 @@ struct PortfolioBackupPendingView: View {
               subtitle: "Encrypted in your hardware vault",
               state: .done
             )
-            Divider().overlay(FlareColors.borderSubtle)
+            Divider().overlay(CalovanColors.borderSubtle)
             backupProgressRow(
               title: "Verify recovery phrase",
               subtitle: "Reveal and confirm 3 words to continue",
               state: .current
             )
-            Divider().overlay(FlareColors.borderSubtle)
+            Divider().overlay(CalovanColors.borderSubtle)
             backupProgressRow(
               title: "Unlock venues",
               subtitle: "Jupiter, Phoenix, Decibel & Hyperliquid addresses",
@@ -142,12 +142,12 @@ struct PortfolioBackupPendingView: View {
           }
           .padding(.horizontal, 16)
           .background(
-            FlareColors.surface,
-            in: RoundedRectangle(cornerRadius: FlareRadius.md, style: .continuous)
+            CalovanColors.surface,
+            in: RoundedRectangle(cornerRadius: CalovanRadius.md, style: .continuous)
           )
           .overlay(
-            RoundedRectangle(cornerRadius: FlareRadius.md, style: .continuous)
-              .stroke(FlareColors.borderSubtle, lineWidth: 1)
+            RoundedRectangle(cornerRadius: CalovanRadius.md, style: .continuous)
+              .stroke(CalovanColors.borderSubtle, lineWidth: 1)
           )
           .padding(.top, 24)
           .padding(.bottom, 20)
@@ -159,8 +159,8 @@ struct PortfolioBackupPendingView: View {
         if let error {
           ActionNoticeView(message: error, tone: .alert)
         }
-        FlareButton(text: "Resume backup", action: onResumeBackup, enabled: !working)
-        FlareButton(
+        CalovanButton(text: "Resume backup", action: onResumeBackup, enabled: !working)
+        CalovanButton(
           text: "Start over",
           action: { confirmStartOver = true },
           style: .outline,
@@ -172,7 +172,7 @@ struct PortfolioBackupPendingView: View {
       .padding(.top, 10)
       .padding(.bottom, 16)
     }
-    .background(FlareColors.canvas.ignoresSafeArea())
+    .background(CalovanColors.canvas.ignoresSafeArea())
     .alert("Discard unverified wallet?", isPresented: $confirmStartOver) {
       Button("Cancel", role: .cancel) {}
       Button("Start over", role: .destructive) { onStartOver() }
@@ -194,15 +194,15 @@ struct PortfolioBackupPendingView: View {
         case .done:
           Image(systemName: "checkmark.circle.fill")
             .font(.system(size: 18))
-            .foregroundStyle(FlareColors.positive)
+            .foregroundStyle(CalovanColors.positive)
         case .current:
           Circle()
-            .stroke(FlareColors.warning, lineWidth: 2)
+            .stroke(CalovanColors.warning, lineWidth: 2)
             .frame(width: 16, height: 16)
-            .overlay(Circle().fill(FlareColors.warning).frame(width: 6, height: 6))
+            .overlay(Circle().fill(CalovanColors.warning).frame(width: 6, height: 6))
         case .pending:
           Circle()
-            .stroke(FlareColors.borderStrong, lineWidth: 1.5)
+            .stroke(CalovanColors.borderStrong, lineWidth: 1.5)
             .frame(width: 16, height: 16)
         }
       }
@@ -210,11 +210,11 @@ struct PortfolioBackupPendingView: View {
 
       VStack(alignment: .leading, spacing: 2) {
         Text(title)
-          .font(FlareTypography.labelLarge)
-          .foregroundStyle(state == .pending ? FlareColors.textSecondary : FlareColors.textPrimary)
+          .font(CalovanTypography.labelLarge)
+          .foregroundStyle(state == .pending ? CalovanColors.textSecondary : CalovanColors.textPrimary)
         Text(subtitle)
-          .font(FlareTypography.bodySmall)
-          .foregroundStyle(state == .current ? FlareColors.warning : FlareColors.textTertiary)
+          .font(CalovanTypography.bodySmall)
+          .foregroundStyle(state == .current ? CalovanColors.warning : CalovanColors.textTertiary)
       }
       Spacer()
     }
@@ -226,7 +226,7 @@ struct PortfolioBackupPendingView: View {
 /// OR switch cleanly to a single-venue private key / Decibel trading key with the venue's native
 /// parser.
 struct PortfolioInlineImportView: View {
-  let sessionHost: IosFlareSessionHost
+  let sessionHost: IosCalovanSessionHost
   let onUniversalImported: () -> Void
   let onSingleVenueImported: () -> Void
   let onCancel: () -> Void
@@ -279,12 +279,12 @@ struct PortfolioInlineImportView: View {
 
   private var importModeAccessory: some View {
     VStack(alignment: .leading, spacing: 10) {
-      FlareSegmentedControl(
+      CalovanSegmentedControl(
         options: [ImportMode.recoveryPhrase, ImportMode.singleVenue],
         selected: importMode,
         label: { $0 == .recoveryPhrase ? "Recovery phrase" : "Venue key" },
         onSelect: { next in
-          withAnimation(FlareMotion.enter(0.18)) {
+          withAnimation(CalovanMotion.enter(0.18)) {
             importMode = next
           }
         }
@@ -295,7 +295,7 @@ struct PortfolioInlineImportView: View {
           ForEach(availableVenues, id: \.id) { descriptor in
             let selected = descriptor.id == selectedVenueId
             Button {
-              FlareHaptics.selection()
+              CalovanHaptics.selection()
               selectedVenueId = descriptor.id
             } label: {
               HStack(spacing: 6) {
@@ -303,30 +303,30 @@ struct PortfolioInlineImportView: View {
                   .fill(venueAccentDot(descriptor.id))
                   .frame(width: 6, height: 6)
                 Text(descriptor.displayName)
-                  .font(FlareTypography.labelMedium)
-                  .foregroundStyle(selected ? FlareColors.textPrimary : FlareColors.textSecondary)
+                  .font(CalovanTypography.labelMedium)
+                  .foregroundStyle(selected ? CalovanColors.textPrimary : CalovanColors.textSecondary)
               }
               .padding(.horizontal, 12)
               .padding(.vertical, 7)
               .background(
-                selected ? FlareColors.elevated : FlareColors.surface,
+                selected ? CalovanColors.elevated : CalovanColors.surface,
                 in: Capsule()
               )
               .overlay(
                 Capsule()
                   .stroke(
-                    selected ? FlareColors.positive.opacity(0.7) : FlareColors.borderSubtle,
+                    selected ? CalovanColors.positive.opacity(0.7) : CalovanColors.borderSubtle,
                     lineWidth: 1
                   )
               )
             }
-            .buttonStyle(.flarePress)
+            .buttonStyle(.calovanPress)
           }
         }
 
         Text("A private key unlocks only the selected venue. Use a recovery phrase for all venues.")
-          .font(FlareTypography.bodySmall)
-          .foregroundStyle(FlareColors.textTertiary)
+          .font(CalovanTypography.bodySmall)
+          .foregroundStyle(CalovanColors.textTertiary)
       }
     }
   }
@@ -350,17 +350,17 @@ struct PortfolioVenueReadinessView: View {
   var body: some View {
     VStack(spacing: 0) {
       HStack {
-        FlareMarkView(barColor: { _ in FlareColors.positive })
+        CalovanMarkView(barColor: { _ in CalovanColors.positive })
           .frame(width: 24, height: 24)
         Spacer()
         Button(action: onDone) {
           Image(systemName: "xmark")
             .font(.system(size: 13, weight: .semibold))
-            .foregroundStyle(FlareColors.textSecondary)
+            .foregroundStyle(CalovanColors.textSecondary)
             .frame(width: 32, height: 32)
-            .background(FlareColors.elevated, in: Circle())
+            .background(CalovanColors.elevated, in: Circle())
         }
-        .buttonStyle(.flarePress)
+        .buttonStyle(.calovanPress)
         .accessibilityLabel("Done")
       }
       .frame(height: 56)
@@ -371,45 +371,45 @@ struct PortfolioVenueReadinessView: View {
           HStack(spacing: 6) {
             Image(systemName: "checkmark.circle.fill")
               .font(.system(size: 13, weight: .semibold))
-              .foregroundStyle(FlareColors.positive)
+              .foregroundStyle(CalovanColors.positive)
             Text(imported ? "WALLET IMPORTED" : "WALLET BACKED UP")
-              .font(FlareTypography.labelSmall)
+              .font(CalovanTypography.labelSmall)
               .tracking(0.8)
-              .foregroundStyle(FlareColors.positive)
+              .foregroundStyle(CalovanColors.positive)
           }
           .padding(.horizontal, 10)
           .padding(.vertical, 5)
-          .background(FlareColors.positive.opacity(0.12), in: Capsule())
+          .background(CalovanColors.positive.opacity(0.12), in: Capsule())
           .padding(.top, 8)
 
           Text("Your wallet is ready.")
-            .font(FlareTypography.headlineLarge)
-            .foregroundStyle(FlareColors.textPrimary)
+            .font(CalovanTypography.headlineLarge)
+            .foregroundStyle(CalovanColors.textPrimary)
             .padding(.top, 12)
 
           Text(
             "One recovery phrase now powers your addresses across Calovan. Here’s where each venue stands:"
           )
-          .font(FlareTypography.bodyMedium)
-          .foregroundStyle(FlareColors.textSecondary)
+          .font(CalovanTypography.bodyMedium)
+          .foregroundStyle(CalovanColors.textSecondary)
           .padding(.top, 8)
 
           VStack(spacing: 0) {
             ForEach(Array(orderedCards.enumerated()), id: \.element.venueId) { index, card in
               if index > 0 {
-                Divider().overlay(FlareColors.borderSubtle)
+                Divider().overlay(CalovanColors.borderSubtle)
               }
               readinessRow(card)
             }
           }
           .padding(.horizontal, 16)
           .background(
-            FlareColors.surface,
-            in: RoundedRectangle(cornerRadius: FlareRadius.md, style: .continuous)
+            CalovanColors.surface,
+            in: RoundedRectangle(cornerRadius: CalovanRadius.md, style: .continuous)
           )
           .overlay(
-            RoundedRectangle(cornerRadius: FlareRadius.md, style: .continuous)
-              .stroke(FlareColors.borderSubtle, lineWidth: 1)
+            RoundedRectangle(cornerRadius: CalovanRadius.md, style: .continuous)
+              .stroke(CalovanColors.borderSubtle, lineWidth: 1)
           )
           .padding(.top, 22)
 
@@ -420,7 +420,7 @@ struct PortfolioVenueReadinessView: View {
                   ?? "One or more venues didn’t finish deriving from your recovery phrase.",
                 tone: .alert
               )
-              FlareButton(
+              CalovanButton(
                 text: "Retry syncing venues",
                 action: onRetryMissingVenues,
                 style: .outline,
@@ -440,26 +440,26 @@ struct PortfolioVenueReadinessView: View {
 
       VStack(spacing: 10) {
         if let venue = nextSetupVenue {
-          FlareButton(
+          CalovanButton(
             text: venue.tradingAccountOpened
               ? "Finish \(venue.displayName) setup"
               : "Set up \(venue.displayName) now",
             action: { onSetupVenue(venue.venueId, venue.activeProfileId) }
           )
-          FlareButton(
+          CalovanButton(
             text: "Go to Portfolio",
             action: onDone,
             style: .outline
           )
         } else {
-          FlareButton(text: "Go to Portfolio", action: onDone)
+          CalovanButton(text: "Go to Portfolio", action: onDone)
         }
       }
       .padding(.horizontal, 24)
       .padding(.top, 8)
       .padding(.bottom, 16)
     }
-    .background(FlareColors.canvas.ignoresSafeArea())
+    .background(CalovanColors.canvas.ignoresSafeArea())
   }
 
   private func readinessRow(_ card: VenuePortfolioCard) -> some View {
@@ -471,13 +471,13 @@ struct PortfolioVenueReadinessView: View {
     switch card.setupStatus {
     case .ready:
       badgeText = "Ready"
-      badgeColor = FlareColors.positive
-      badgeBg = FlareColors.positive.opacity(0.14)
+      badgeColor = CalovanColors.positive
+      badgeBg = CalovanColors.positive.opacity(0.14)
       detail = "Fund your wallet and trade immediately."
     case .needsSetup:
       badgeText = card.tradingAccountOpened ? "1 step left" : "Setup needed"
-      badgeColor = FlareColors.warning
-      badgeBg = FlareColors.warning.opacity(0.14)
+      badgeColor = CalovanColors.warning
+      badgeBg = CalovanColors.warning.opacity(0.14)
       detail =
         card.tradingAccountOpened
         ? "Trading account open · Enable trading on this phone."
@@ -485,19 +485,19 @@ struct PortfolioVenueReadinessView: View {
     case .awaitingFunds:
       if card.readyToEnableTrading {
         badgeText = "Enable trading"
-        badgeColor = FlareColors.positive
-        badgeBg = FlareColors.positive.opacity(0.14)
+        badgeColor = CalovanColors.positive
+        badgeBg = CalovanColors.positive.opacity(0.14)
         detail = "Deposit detected · Ready to enable trading."
       } else {
         badgeText = card.awaitingFundsBadge
-        badgeColor = FlareColors.textSecondary
-        badgeBg = FlareColors.elevated
+        badgeColor = CalovanColors.textSecondary
+        badgeBg = CalovanColors.elevated
         detail = card.awaitingFundsDetail
       }
     case .notConfigured:
       badgeText = "Not synced"
-      badgeColor = FlareColors.warning
-      badgeBg = FlareColors.warning.opacity(0.14)
+      badgeColor = CalovanColors.warning
+      badgeBg = CalovanColors.warning.opacity(0.14)
       detail = "Tap Retry syncing venues below to derive this address."
     }
 
@@ -506,22 +506,22 @@ struct PortfolioVenueReadinessView: View {
         if card.setupStatus == .ready {
           Image(systemName: "checkmark.circle.fill")
             .font(.system(size: 16))
-            .foregroundStyle(FlareColors.positive)
+            .foregroundStyle(CalovanColors.positive)
         } else {
           Circle()
-            .fill(card.setupStatus == .notConfigured ? FlareColors.warning : badgeColor)
+            .fill(card.setupStatus == .notConfigured ? CalovanColors.warning : badgeColor)
             .frame(width: 8, height: 8)
             .padding(.horizontal, 4)
         }
         Text(card.displayName)
-          .font(FlareTypography.titleMedium)
-          .foregroundStyle(FlareColors.textPrimary)
+          .font(CalovanTypography.titleMedium)
+          .foregroundStyle(CalovanColors.textPrimary)
         Text(card.descriptor.chainSubtitle)
-          .font(FlareTypography.labelSmall)
-          .foregroundStyle(FlareColors.textTertiary)
+          .font(CalovanTypography.labelSmall)
+          .foregroundStyle(CalovanColors.textTertiary)
         Spacer()
         Text(badgeText)
-          .font(FlareTypography.labelSmall)
+          .font(CalovanTypography.labelSmall)
           .foregroundStyle(badgeColor)
           .padding(.horizontal, 8)
           .padding(.vertical, 4)
@@ -529,15 +529,15 @@ struct PortfolioVenueReadinessView: View {
       }
 
       Text(detail)
-        .font(FlareTypography.bodySmall)
-        .foregroundStyle(FlareColors.textSecondary)
+        .font(CalovanTypography.bodySmall)
+        .foregroundStyle(CalovanColors.textSecondary)
         .padding(.leading, 24)
 
       if let address = card.ownerAddress {
         Text(AddressFormatKt.shortAddress(address: address))
-          .font(FlareTypography.labelSmall)
+          .font(CalovanTypography.labelSmall)
           .monospacedDigit()
-          .foregroundStyle(FlareColors.textTertiary)
+          .foregroundStyle(CalovanColors.textTertiary)
           .padding(.leading, 24)
       }
     }

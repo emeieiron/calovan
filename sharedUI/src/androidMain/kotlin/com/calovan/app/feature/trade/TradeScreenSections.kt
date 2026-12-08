@@ -28,8 +28,8 @@ import androidx.compose.ui.unit.dp
 import com.calovan.app.data.MarketQuote
 import com.calovan.app.design.AssetIcon
 import com.calovan.app.design.AssetIdentity
-import com.calovan.app.design.FlareColors
-import com.calovan.app.design.FlareIcons
+import com.calovan.app.design.CalovanColors
+import com.calovan.app.design.CalovanIcons
 import com.calovan.app.design.TradeVenueHeaderChip
 import com.calovan.app.design.TradeVenuePickerSheet
 import com.calovan.app.di.VenueSetupStatus
@@ -70,9 +70,9 @@ internal fun TradeScreenHeader(
       enabled = !state.orderBusy,
     ) {
       Icon(
-        FlareIcons.ArrowBack,
+        CalovanIcons.ArrowBack,
         null,
-        tint = if (!state.orderBusy) FlareColors.TextPrimary else FlareColors.TextDisabled,
+        tint = if (!state.orderBusy) CalovanColors.TextPrimary else CalovanColors.TextDisabled,
       )
     }
 
@@ -81,7 +81,7 @@ internal fun TradeScreenHeader(
         if (state.orderBusy) "Submitting order" else "Review order",
         Modifier.weight(1f),
         style = MaterialTheme.typography.titleMedium,
-        color = FlareColors.TextPrimary,
+        color = CalovanColors.TextPrimary,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
       )
@@ -96,14 +96,14 @@ internal fun TradeScreenHeader(
           Text(
             identity.name,
             style = MaterialTheme.typography.titleMedium,
-            color = FlareColors.TextPrimary,
+            color = CalovanColors.TextPrimary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
           )
           Text(
             "${identity.symbol} · $kindLabel",
             style = MaterialTheme.typography.labelSmall,
-            color = FlareColors.TextSecondary,
+            color = CalovanColors.TextSecondary,
             maxLines = 1,
           )
         }
@@ -113,7 +113,7 @@ internal fun TradeScreenHeader(
         "Market",
         Modifier.weight(1f),
         style = MaterialTheme.typography.titleMedium,
-        color = FlareColors.TextPrimary,
+        color = CalovanColors.TextPrimary,
         maxLines = 1,
       )
     }
@@ -187,7 +187,7 @@ internal fun TradeScreenHeader(
               Text(
                 activeElsewhere.marketSymbol ?: "Live room",
                 style = MaterialTheme.typography.labelSmall,
-                color = FlareColors.TextPrimary,
+                color = CalovanColors.TextPrimary,
                 maxLines = 1,
               )
             }
@@ -204,7 +204,7 @@ internal fun TradeScreenHeader(
               modifier =
                 Modifier.size(44.dp).semantics { contentDescription = "Start or join live room" },
             ) {
-              Icon(FlareIcons.Room, null, tint = FlareColors.TextPrimary)
+              Icon(CalovanIcons.Room, null, tint = CalovanColors.TextPrimary)
             }
           }
         }

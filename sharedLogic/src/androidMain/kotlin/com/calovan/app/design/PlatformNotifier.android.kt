@@ -87,7 +87,7 @@ object AndroidPlatformNotifier : PlatformNotifier {
     manager.createNotificationChannel(channel)
   }
 
-  private fun flareBrandBadgeBitmap(): Bitmap {
+  private fun calovanBrandBadgeBitmap(): Bitmap {
     cachedBadgeBitmap?.let {
       return it
     }
@@ -317,7 +317,7 @@ object AndroidPlatformNotifier : PlatformNotifier {
       }
       return assetMonogramBadgeBitmap(cleanSymbol)
     }
-    return flareBrandBadgeBitmap()
+    return calovanBrandBadgeBitmap()
   }
 
   internal suspend fun resolveAssetBadge(context: Context, symbol: String?): Bitmap =
@@ -370,7 +370,7 @@ object AndroidPlatformNotifier : PlatformNotifier {
     return if (cleanSymbol != null) {
       assetMonogramBadgeBitmap(cleanSymbol)
     } else {
-      flareBrandBadgeBitmap()
+      calovanBrandBadgeBitmap()
     }
   }
 

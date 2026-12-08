@@ -45,10 +45,10 @@ import com.calovan.app.data.formatSignedBalance
 import com.calovan.app.design.ActionNotice
 import com.calovan.app.design.ActionRow
 import com.calovan.app.design.DetailRow
-import com.calovan.app.design.FlareButton
-import com.calovan.app.design.FlareColors
-import com.calovan.app.design.FlareSegmentedControl
-import com.calovan.app.design.FlareSheet
+import com.calovan.app.design.CalovanButton
+import com.calovan.app.design.CalovanColors
+import com.calovan.app.design.CalovanSegmentedControl
+import com.calovan.app.design.CalovanSheet
 import com.calovan.app.design.LocalVenue
 import com.calovan.app.design.SectionLabel
 import com.calovan.app.design.fullBleed
@@ -103,13 +103,13 @@ fun AutoTradingScreen(
   val simulation = state.config.mode == AutoRunMode.SIMULATION
   val timeframe = ChartTimeframe.entries.firstOrNull { it.durationMs == state.timeframeMs }
   if (!limitsOpen && !state.reviewOpen)
-    FlareSheet("Auto trading · $symbol", onDismiss, heightFraction = 0.96f) {
+    CalovanSheet("Auto trading · $symbol", onDismiss, heightFraction = 0.96f) {
       Column(
         Modifier.weight(1f).verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(8.dp),
       ) {
         if (editable) {
-          FlareSegmentedControl(
+          CalovanSegmentedControl(
             AutoRunMode.entries,
             state.config.mode,
             { mode ->
@@ -124,7 +124,7 @@ fun AutoTradingScreen(
             },
             { it.label() },
           )
-          FlareSegmentedControl(
+          CalovanSegmentedControl(
             StrategyKind.entries,
             state.config.strategy,
             { onIntent(AutoTradingIntent.Configure(state.config.copy(strategy = it))) },
@@ -137,7 +137,7 @@ fun AutoTradingScreen(
         AutoChart(state.candles, state.markers, Modifier.fullBleed().height(180.dp))
         Text(
           "${timeframe?.title?.replaceFirstChar(Char::uppercase) ?: "Chart timeframe"} candles · one decision per closed candle",
-          color = FlareColors.TextSecondary,
+          color = CalovanColors.TextSecondary,
           style = MaterialTheme.typography.bodySmall,
         )
         state.confluence?.let { confluence ->
@@ -146,7 +146,7 @@ fun AutoTradingScreen(
           }
           Text(
             "Jev choice probabilities. Confidence describes the model’s answer, not a chance of profit.",
-            color = FlareColors.TextSecondary,
+            color = CalovanColors.TextSecondary,
             style = MaterialTheme.typography.bodySmall,
           )
         }
@@ -156,7 +156,7 @@ fun AutoTradingScreen(
               else ->
                 "Jev is asked only when the strategy proposes a trade; an unavailable or low-confidence answer vetoes it."
             },
-            color = FlareColors.TextSecondary,
+            color = CalovanColors.TextSecondary,
             style = MaterialTheme.typography.bodySmall,
           )
         state.notice?.let { ActionNotice(it) }
@@ -166,7 +166,7 @@ fun AutoTradingScreen(
             Text(
               reason,
               style = MaterialTheme.typography.bodySmall,
-              color = FlareColors.TextSecondary,
+              color = CalovanColors.TextSecondary,
             )
             if (reason.startsWith("Finish trading setup") && onOpenSetup != null) {
               ActionRow(
@@ -206,7 +206,7 @@ fun AutoTradingScreen(
         if (state.activity.isEmpty())
           Text(
             "Each closed candle adds a decision here once the run starts.",
-            color = FlareColors.TextSecondary,
+            color = CalovanColors.TextSecondary,
             style = MaterialTheme.typography.bodySmall,
           )
         state.activity.take(20).forEach { event -> ActivityRow(event) }
@@ -215,13 +215,13 @@ fun AutoTradingScreen(
             "Simulation fills against the live order book at 1× leverage with a 5 bps fee. Funding, network fees and liquidation are excluded."
           else
             "Real trading sends orders with your funds. An opposite signal first reduces the open position with a reduce-only order.",
-          color = FlareColors.TextSecondary,
+          color = CalovanColors.TextSecondary,
           style = MaterialTheme.typography.bodySmall,
         )
         Text(
           "The run pauses when this screen closes or Calovan leaves the foreground. Pause keeps positions open.",
           Modifier.padding(bottom = 12.dp),
-          color = FlareColors.TextSecondary,
+          color = CalovanColors.TextSecondary,
           style = MaterialTheme.typography.bodySmall,
         )
       }
@@ -234,7 +234,7 @@ fun AutoTradingScreen(
           state.startedAtMs != null -> "Resume simulation"
           else -> "Start simulation"
         }
-      FlareButton(
+      CalovanButton(
         action,
         {
           onIntent(
@@ -273,7 +273,7 @@ private fun RunSummary(state: AutoTradingUiState, timeframe: ChartTimeframe?) {
   val ends = state.startedAtMs?.let { it + state.config.durationMinutes * 60_000L }
   Column(
     Modifier.fillMaxWidth()
-      .background(FlareColors.Surface, RoundedCornerShape(18.dp))
+      .background(CalovanColors.Surface, RoundedCornerShape(18.dp))
       .padding(16.dp),
     verticalArrangement = Arrangement.spacedBy(4.dp),
   ) {
@@ -285,7 +285,7 @@ private fun RunSummary(state: AutoTradingUiState, timeframe: ChartTimeframe?) {
       listOfNotNull(state.status, ends?.let { "ends ${clock(it, seconds = false)}" })
         .joinToString(" · "),
       style = MaterialTheme.typography.bodySmall,
-      color = FlareColors.TextSecondary,
+      color = CalovanColors.TextSecondary,
     )
   }
 }
@@ -312,9 +312,9 @@ private fun Hero(state: AutoTradingUiState, symbol: String, quote: String) {
         style = MaterialTheme.typography.bodyMedium,
         color =
           when {
-            pnl == null || kotlin.math.abs(pnl) < 0.005 -> FlareColors.TextSecondary
-            pnl > 0 -> FlareColors.Positive
-            else -> FlareColors.Negative
+            pnl == null || kotlin.math.abs(pnl) < 0.005 -> CalovanColors.TextSecondary
+            pnl > 0 -> CalovanColors.Positive
+            else -> CalovanColors.Negative
           },
       )
     }
@@ -322,7 +322,7 @@ private fun Hero(state: AutoTradingUiState, symbol: String, quote: String) {
       Text(
         decision?.headline() ?: if (state.active) "Watching" else "Ready",
         style = MaterialTheme.typography.headlineLarge,
-        color = decision?.color() ?: FlareColors.TextPrimary,
+        color = decision?.color() ?: CalovanColors.TextPrimary,
       )
       val detail =
         listOfNotNull(
@@ -335,7 +335,7 @@ private fun Hero(state: AutoTradingUiState, symbol: String, quote: String) {
         Text(
           detail,
           style = MaterialTheme.typography.bodySmall,
-          color = FlareColors.TextSecondary,
+          color = CalovanColors.TextSecondary,
           textAlign = TextAlign.End,
         )
     }
@@ -354,17 +354,17 @@ private fun AutoChart(
     Box(modifier, contentAlignment = Alignment.Center) {
       Text(
         "Waiting for candles",
-        color = FlareColors.TextSecondary,
+        color = CalovanColors.TextSecondary,
         style = MaterialTheme.typography.bodySmall,
       )
     }
     return
   }
   val rising = visible.last().close >= visible.first().close
-  val line = if (rising) FlareColors.Positive else FlareColors.Negative
-  val canvas = FlareColors.Canvas
-  val positive = FlareColors.Positive
-  val negative = FlareColors.Negative
+  val line = if (rising) CalovanColors.Positive else CalovanColors.Negative
+  val canvas = CalovanColors.Canvas
+  val positive = CalovanColors.Positive
+  val negative = CalovanColors.Negative
   val buys = markers.count { it.direction == StrategyDirection.BUY }
   val sells = markers.count { it.direction == StrategyDirection.SELL }
   Canvas(
@@ -419,7 +419,7 @@ private fun ActivityRow(event: AutoActivity) {
   ) {
     Text(
       clock(event.atMs, seconds = true),
-      color = FlareColors.TextTertiary,
+      color = CalovanColors.TextTertiary,
       style = MaterialTheme.typography.labelSmall,
     )
     Text(
@@ -432,7 +432,7 @@ private fun ActivityRow(event: AutoActivity) {
       event.message,
       Modifier.weight(1f),
       style = MaterialTheme.typography.bodySmall,
-      color = FlareColors.TextSecondary,
+      color = CalovanColors.TextSecondary,
     )
   }
 }
@@ -443,7 +443,7 @@ private fun AutoRealReview(state: AutoTradingUiState, onIntent: (AutoTradingInte
   val config = state.config
   val symbol = state.market?.symbol ?: "—"
   val quote = state.market?.quoteAsset ?: "USDC"
-  FlareSheet(
+  CalovanSheet(
     "Enable real auto trading",
     { onIntent(AutoTradingIntent.DismissReview) },
     heightFraction = 0.96f,
@@ -480,12 +480,12 @@ private fun AutoRealReview(state: AutoTradingUiState, onIntent: (AutoTradingInte
       )
       Text(
         "Each attempt reserves its worst-case order value before it’s sent. A pending or uncertain order stays counted and is never resent. Pause stops new orders and leaves positions open.",
-        color = FlareColors.TextSecondary,
+        color = CalovanColors.TextSecondary,
         style = MaterialTheme.typography.bodySmall,
       )
       state.error?.let { ActionNotice(it) }
     }
-    FlareButton(
+    CalovanButton(
       "Authorize and start",
       { onIntent(AutoTradingIntent.ConfirmStart) },
       Modifier.fillMaxWidth().padding(top = 12.dp),
@@ -508,7 +508,7 @@ private fun ProbabilityRow(direction: StrategyDirection, probability: Double) {
       style = MaterialTheme.typography.labelMedium,
       color = direction.color(),
     )
-    Box(Modifier.weight(1f).height(8.dp).background(FlareColors.Surface, CircleShape)) {
+    Box(Modifier.weight(1f).height(8.dp).background(CalovanColors.Surface, CircleShape)) {
       Box(
         Modifier.fillMaxWidth(probability.toFloat().coerceIn(0f, 1f))
           .height(8.dp)
@@ -527,7 +527,7 @@ private fun ProbabilityRow(direction: StrategyDirection, probability: Double) {
 private fun Metric(label: String, value: String, modifier: Modifier) {
   Column(modifier) {
     Text(value, style = MaterialTheme.typography.titleMedium)
-    Text(label, color = FlareColors.TextSecondary, style = MaterialTheme.typography.labelSmall)
+    Text(label, color = CalovanColors.TextSecondary, style = MaterialTheme.typography.labelSmall)
   }
 }
 
@@ -576,8 +576,8 @@ private fun AutoDecision.headline() =
 private fun AutoDecision.color(): Color =
   when (outcome) {
     AutoOutcome.ACTED -> direction.color()
-    AutoOutcome.LATE -> FlareColors.Warning
-    else -> FlareColors.TextSecondary
+    AutoOutcome.LATE -> CalovanColors.Warning
+    else -> CalovanColors.TextSecondary
   }
 
 private fun AutoActivity.tag() =
@@ -592,8 +592,8 @@ private fun AutoActivity.tag() =
 private fun AutoActivity.color(): Color =
   when (outcome) {
     AutoOutcome.ACTED -> direction.color()
-    AutoOutcome.LATE -> FlareColors.Warning
-    else -> FlareColors.TextTertiary
+    AutoOutcome.LATE -> CalovanColors.Warning
+    else -> CalovanColors.TextTertiary
   }
 
 private fun AutoRunMode.label() = if (this == AutoRunMode.SIMULATION) "Simulation" else "Real"
@@ -607,7 +607,7 @@ private fun StrategyDirection.label() =
 
 private fun StrategyDirection.color(): Color =
   when (this) {
-    StrategyDirection.BUY -> FlareColors.Positive
-    StrategyDirection.SELL -> FlareColors.Negative
-    StrategyDirection.WAIT -> FlareColors.TextSecondary
+    StrategyDirection.BUY -> CalovanColors.Positive
+    StrategyDirection.SELL -> CalovanColors.Negative
+    StrategyDirection.WAIT -> CalovanColors.TextSecondary
   }

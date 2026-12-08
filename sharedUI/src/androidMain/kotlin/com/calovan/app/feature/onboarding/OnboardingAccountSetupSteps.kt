@@ -26,15 +26,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
-import com.calovan.app.design.FlareAddressField
-import com.calovan.app.design.FlareButton
-import com.calovan.app.design.FlareButtonStyle
-import com.calovan.app.design.FlareColors
-import com.calovan.app.design.FlareIcons
-import com.calovan.app.design.FlareSkeletonBox
+import com.calovan.app.design.CalovanAddressField
+import com.calovan.app.design.CalovanButton
+import com.calovan.app.design.CalovanButtonStyle
+import com.calovan.app.design.CalovanColors
+import com.calovan.app.design.CalovanIcons
+import com.calovan.app.design.CalovanSkeletonBox
 import com.calovan.app.design.LocalVenue
 import com.calovan.app.design.SwitchRow
-import com.calovan.app.design.rememberFlareShimmer
+import com.calovan.app.design.rememberCalovanShimmer
 import com.calovan.app.design.shortAddress
 import com.calovan.app.feature.referrals.ReferralCodeField
 import com.calovan.app.feature.referrals.ReferralEligibility
@@ -51,7 +51,7 @@ internal fun SubaccountStep(state: OnboardingUiState, onIntent: (OnboardingInten
         subtitle = "Enter the trading account this key can trade for.",
         actions = {
           SetupActions(state, onIntent) {
-            FlareButton(
+            CalovanButton(
               "Continue",
               { onIntent(OnboardingIntent.ContinueSubaccount) },
               Modifier.fillMaxWidth(),
@@ -61,7 +61,7 @@ internal fun SubaccountStep(state: OnboardingUiState, onIntent: (OnboardingInten
           }
         },
       ) {
-        FlareAddressField(
+        CalovanAddressField(
           state.input,
           { onIntent(OnboardingIntent.ChangeInput(it)) },
           Modifier.fillMaxWidth(),
@@ -75,7 +75,7 @@ internal fun SubaccountStep(state: OnboardingUiState, onIntent: (OnboardingInten
         subtitle = "Pick the trading account to use on this phone.",
         actions = {
           SetupActions(state, onIntent) {
-            FlareButton(
+            CalovanButton(
               "Continue",
               { onIntent(OnboardingIntent.ContinueSubaccount) },
               Modifier.fillMaxWidth(),
@@ -109,7 +109,7 @@ internal fun SubaccountStep(state: OnboardingUiState, onIntent: (OnboardingInten
             "Calovan will open one and enable trading on this phone. You’ll confirm twice.",
         actions = {
           SetupActions(state, onIntent) {
-            FlareButton(
+            CalovanButton(
               when {
                 state.referral.pending ->
                   if (state.referral.tradingAccount == null) "Retry referral" else "Continue"
@@ -121,12 +121,12 @@ internal fun SubaccountStep(state: OnboardingUiState, onIntent: (OnboardingInten
               working = state.busy,
               enabled = !referralActive || state.referral.canContinue,
             )
-            FlareButton(
+            CalovanButton(
               "Check again",
               { onIntent(OnboardingIntent.DiscoverSubaccounts) },
               Modifier.fillMaxWidth(),
               enabled = !state.busy,
-              style = FlareButtonStyle.OUTLINE,
+              style = CalovanButtonStyle.OUTLINE,
             )
           }
         },
@@ -151,13 +151,13 @@ internal fun SubaccountStep(state: OnboardingUiState, onIntent: (OnboardingInten
         subtitle = null,
         actions = {},
       ) {
-        val shimmer = rememberFlareShimmer()
+        val shimmer = rememberCalovanShimmer()
         Column(Modifier.shimmer(shimmer), verticalArrangement = Arrangement.spacedBy(10.dp)) {
           repeat(2) {
-            FlareSkeletonBox(
+            CalovanSkeletonBox(
               Modifier.fillMaxWidth().height(72.dp),
               RoundedCornerShape(16.dp),
-              FlareColors.Surface,
+              CalovanColors.Surface,
             )
           }
         }
@@ -182,13 +182,13 @@ private fun AccountOption(
   val shape = RoundedCornerShape(16.dp)
   val border by
     animateColorAsState(
-      if (selected) FlareColors.Positive else FlareColors.BorderSubtle,
+      if (selected) CalovanColors.Positive else CalovanColors.BorderSubtle,
       label = "Account border",
     )
   Row(
     Modifier.fillMaxWidth()
       .clip(shape)
-      .background(FlareColors.Surface)
+      .background(CalovanColors.Surface)
       .border(1.dp, border, shape)
       .selectable(selected, enabled = enabled, role = Role.RadioButton, onClick = onSelect)
       .padding(16.dp),
@@ -205,16 +205,16 @@ private fun AccountOption(
         shortAddress(subaccount.address),
         Modifier.padding(top = 2.dp),
         style = MaterialTheme.typography.bodySmall,
-        color = FlareColors.TextSecondary,
+        color = CalovanColors.TextSecondary,
       )
     }
     val ring by
       animateColorAsState(
-        if (selected) FlareColors.Positive else FlareColors.BorderStrong,
+        if (selected) CalovanColors.Positive else CalovanColors.BorderStrong,
         label = "Account ring",
       )
     Box(Modifier.size(22.dp).border(2.dp, ring, CircleShape), contentAlignment = Alignment.Center) {
-      if (selected) Box(Modifier.size(10.dp).background(FlareColors.Positive, CircleShape))
+      if (selected) Box(Modifier.size(10.dp).background(CalovanColors.Positive, CircleShape))
     }
   }
 }
@@ -239,7 +239,7 @@ internal fun OpenAccountStep(state: OnboardingUiState, onIntent: (OnboardingInte
         "phone, so your orders sign instantly. The key can trade, but it can’t move funds out.",
     actions = {
       SetupActions(state, onIntent) {
-        FlareButton(
+        CalovanButton(
           when {
             state.referral.pending && !state.accountOpened ->
               if (state.referral.tradingAccount == null) "Retry referral" else "Continue"
@@ -258,7 +258,7 @@ internal fun OpenAccountStep(state: OnboardingUiState, onIntent: (OnboardingInte
     Column(
       Modifier.fillMaxWidth()
         .clip(RoundedCornerShape(18.dp))
-        .background(FlareColors.Surface)
+        .background(CalovanColors.Surface)
         .padding(horizontal = 16.dp),
     ) {
       SetupTask(
@@ -274,7 +274,7 @@ internal fun OpenAccountStep(state: OnboardingUiState, onIntent: (OnboardingInte
         done = "Open",
         stalled = "Not opened yet",
       )
-      HorizontalDivider(color = FlareColors.BorderSubtle)
+      HorizontalDivider(color = CalovanColors.BorderSubtle)
       SetupTask(
         "Trading on this phone",
         when {
@@ -293,7 +293,7 @@ internal fun OpenAccountStep(state: OnboardingUiState, onIntent: (OnboardingInte
       Modifier.fillMaxWidth()
         .padding(top = 12.dp)
         .clip(RoundedCornerShape(18.dp))
-        .background(FlareColors.Surface)
+        .background(CalovanColors.Surface)
         .padding(horizontal = 16.dp),
     ) {
       SwitchRow(
@@ -342,22 +342,22 @@ private fun SetupTask(
     Box(Modifier.size(22.dp), contentAlignment = Alignment.Center) {
       when (status) {
         TaskStatus.WAITING ->
-          Box(Modifier.size(18.dp).border(1.5.dp, FlareColors.BorderStrong, CircleShape))
+          Box(Modifier.size(18.dp).border(1.5.dp, CalovanColors.BorderStrong, CircleShape))
         TaskStatus.WORKING ->
           CircularProgressIndicator(
             Modifier.size(18.dp),
-            color = FlareColors.Positive,
+            color = CalovanColors.Positive,
             strokeWidth = 2.dp,
           )
         TaskStatus.DONE ->
           Icon(
-            FlareIcons.CheckCircle,
+            CalovanIcons.CheckCircle,
             contentDescription = null,
             Modifier.size(22.dp),
-            tint = FlareColors.Positive,
+            tint = CalovanColors.Positive,
           )
         TaskStatus.STALLED ->
-          Box(Modifier.size(18.dp).border(1.5.dp, FlareColors.Warning, CircleShape))
+          Box(Modifier.size(18.dp).border(1.5.dp, CalovanColors.Warning, CircleShape))
       }
     }
     Column(Modifier.weight(1f).padding(start = 14.dp)) {
@@ -373,9 +373,9 @@ private fun SetupTask(
         style = MaterialTheme.typography.bodySmall,
         color =
           when (status) {
-            TaskStatus.DONE -> FlareColors.Positive
-            TaskStatus.STALLED -> FlareColors.Warning
-            else -> FlareColors.TextSecondary
+            TaskStatus.DONE -> CalovanColors.Positive
+            TaskStatus.STALLED -> CalovanColors.Warning
+            else -> CalovanColors.TextSecondary
           },
       )
     }
@@ -393,7 +393,7 @@ internal fun EnableTradingStep(state: OnboardingUiState, onIntent: (OnboardingIn
         ", but it can’t move funds out.",
     actions = {
       SetupActions(state, onIntent) {
-        FlareButton(
+        CalovanButton(
           if (state.error != null) "Try again" else "Enable trading",
           { onIntent(OnboardingIntent.EnableTrading) },
           Modifier.fillMaxWidth(),
@@ -408,7 +408,7 @@ internal fun EnableTradingStep(state: OnboardingUiState, onIntent: (OnboardingIn
       Box(
         Modifier.fillMaxWidth()
           .clip(RoundedCornerShape(18.dp))
-          .background(FlareColors.Surface)
+          .background(CalovanColors.Surface)
           .padding(horizontal = 16.dp),
       ) {
         // Held as chosen while trading is being enabled, rather than greyed out to look switched
@@ -442,14 +442,14 @@ private fun NetworkFeeLine(label: String, covered: Boolean, modifier: Modifier =
       label,
       Modifier.weight(1f),
       style = MaterialTheme.typography.bodyMedium,
-      color = FlareColors.TextSecondary,
+      color = CalovanColors.TextSecondary,
     )
     if (covered) {
       Icon(
-        FlareIcons.CheckCircle,
+        CalovanIcons.CheckCircle,
         contentDescription = null,
         Modifier.size(16.dp),
-        tint = FlareColors.Positive,
+        tint = CalovanColors.Positive,
       )
       Text(
         "Covered by Calovan",
@@ -460,7 +460,7 @@ private fun NetworkFeeLine(label: String, covered: Boolean, modifier: Modifier =
       Text(
         "Not covered right now",
         style = MaterialTheme.typography.bodyMedium,
-        color = FlareColors.Warning,
+        color = CalovanColors.Warning,
       )
     }
   }

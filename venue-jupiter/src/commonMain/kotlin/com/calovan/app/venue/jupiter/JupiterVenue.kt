@@ -11,7 +11,7 @@ import com.calovan.app.data.WalletRepository
 import com.calovan.app.jupiter.JupiterClient
 import com.calovan.app.jupiter.JupiterConfig
 import com.calovan.app.security.VenueWalletVault
-import com.calovan.app.store.FlareDatabase
+import com.calovan.app.store.CalovanDatabase
 import com.calovan.app.strategies.StrategyMarketFeed
 import com.calovan.app.venue.FeePolicy
 import com.calovan.app.venue.Network
@@ -121,7 +121,7 @@ private fun jupiterModule(
     JupiterMarketsRepository(
       client = get(),
       preferences = get(),
-      cache = get<FlareDatabase>().marketCacheDao(),
+      cache = get<CalovanDatabase>().marketCacheDao(),
     )
   }
   single<MarketsRepository> { get<JupiterMarketsRepository>() }
@@ -130,7 +130,7 @@ private fun jupiterModule(
   single {
     JupiterChartRepository(
       client = get(),
-      cache = get<FlareDatabase>().marketCacheDao(),
+      cache = get<CalovanDatabase>().marketCacheDao(),
     )
   }
   single<ChartRepository> { get<JupiterChartRepository>() }
@@ -145,7 +145,7 @@ private fun jupiterModule(
       client = get(),
       executor = get(),
       accounts = get(),
-      journal = get<FlareDatabase>().transactionJournalDao(),
+      journal = get<CalovanDatabase>().transactionJournalDao(),
       preferences = get(),
       capabilities = JupiterVenue.Capabilities,
     )

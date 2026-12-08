@@ -53,7 +53,7 @@ import androidx.compose.ui.unit.dp
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
-import com.calovan.app.core.FlareRuntimeConfig
+import com.calovan.app.core.CalovanRuntimeConfig
 import com.calovan.app.data.assetKey
 import com.calovan.app.data.formatPrice
 import com.calovan.app.data.formatQuantity
@@ -61,9 +61,9 @@ import com.calovan.app.data.formatSignedBalance
 import com.calovan.app.design.ActionNotice
 import com.calovan.app.design.ActionRow
 import com.calovan.app.design.EmptyState
-import com.calovan.app.design.FlareButton
-import com.calovan.app.design.FlareColors
-import com.calovan.app.design.FlareIcons
+import com.calovan.app.design.CalovanButton
+import com.calovan.app.design.CalovanColors
+import com.calovan.app.design.CalovanIcons
 import com.calovan.app.design.IndicatorChip
 import com.calovan.app.design.LocalFinishSetup
 import com.calovan.app.design.LocalTransactionExplorer
@@ -98,7 +98,7 @@ fun TradeScreen(
   onOpenSetup: () -> Unit = {},
   onOpenActivity: (() -> Unit)? = null,
   onOpenStrategies: (() -> Unit)? = null,
-  roomBaseUrl: String = FlareRuntimeConfig.DEFAULT_ROOM_BASE_URL,
+  roomBaseUrl: String = CalovanRuntimeConfig.DEFAULT_ROOM_BASE_URL,
   currentVenueId: String = "",
   isGuestMode: Boolean = false,
   activeAlertBanner: com.calovan.app.data.TriggeredAlertBanner? = null,
@@ -220,7 +220,7 @@ fun TradeScreen(
   }
   val identity = quote?.let { resolveMarketIdentity(it.market, assets[assetKey(it.market.symbol)]) }
   val kindLabel = if (quote?.market?.kind == MarketKind.SPOT) "Spot" else "Perp"
-  Column(modifier.fillMaxSize().background(FlareColors.Canvas).imePadding()) {
+  Column(modifier.fillMaxSize().background(CalovanColors.Canvas).imePadding()) {
     TradeScreenHeader(
       state = state,
       stage = stage,
@@ -447,13 +447,13 @@ fun TradeScreen(
                       IndicatorChip(
                         "RSI",
                         state.showRsi,
-                        FlareColors.IndicatorCyan,
+                        CalovanColors.IndicatorCyan,
                         { onIntent(TradeIntent.ToggleRsi) },
                       )
                       IndicatorChip(
                         "MACD",
                         state.showMacd,
-                        FlareColors.IndicatorOrange,
+                        CalovanColors.IndicatorOrange,
                         { onIntent(TradeIntent.ToggleMacd) },
                       )
                       Box(
@@ -461,14 +461,14 @@ fun TradeScreen(
                           Modifier.size(34.dp)
                             .clip(CircleShape)
                             .background(
-                              if (state.marketAlerts.any { it.enabled }) FlareColors.Elevated
+                              if (state.marketAlerts.any { it.enabled }) CalovanColors.Elevated
                               else Color.Transparent,
                             )
                             .border(
                               1.dp,
                               if (state.marketAlerts.any { it.enabled })
-                                FlareColors.IndicatorOrange.copy(alpha = 0.55f)
-                              else FlareColors.BorderDefault,
+                                CalovanColors.IndicatorOrange.copy(alpha = 0.55f)
+                              else CalovanColors.BorderDefault,
                               CircleShape,
                             )
                             .clickable {
@@ -479,12 +479,12 @@ fun TradeScreen(
                         contentAlignment = Alignment.Center,
                       ) {
                         Icon(
-                          FlareIcons.Bell,
+                          CalovanIcons.Bell,
                           contentDescription = null,
                           modifier = Modifier.size(16.dp),
                           tint =
-                            if (state.marketAlerts.any { it.enabled }) FlareColors.IndicatorOrange
-                            else FlareColors.TextSecondary,
+                            if (state.marketAlerts.any { it.enabled }) CalovanColors.IndicatorOrange
+                            else CalovanColors.TextSecondary,
                         )
                       }
                     }
@@ -504,8 +504,8 @@ fun TradeScreen(
                         Modifier.fillMaxWidth()
                           .padding(top = 8.dp)
                           .clip(CircleShape)
-                          .background(FlareColors.Surface)
-                          .border(1.dp, FlareColors.BorderDefault, CircleShape)
+                          .background(CalovanColors.Surface)
+                          .border(1.dp, CalovanColors.BorderDefault, CircleShape)
                           .padding(horizontal = 12.dp, vertical = 7.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -514,13 +514,13 @@ fun TradeScreen(
                           "Room recap · ${recap.symbol} ($durText)",
                           Modifier.weight(1f),
                           style = MaterialTheme.typography.labelSmall,
-                          color = FlareColors.TextPrimary,
+                          color = CalovanColors.TextPrimary,
                           maxLines = 1,
                         )
                         Text(
                           "Share",
                           style = MaterialTheme.typography.labelSmall,
-                          color = FlareColors.Positive,
+                          color = CalovanColors.Positive,
                           modifier =
                             Modifier.clickable {
                               val png =
@@ -551,14 +551,14 @@ fun TradeScreen(
                             },
                         )
                         Icon(
-                          FlareIcons.Close,
+                          CalovanIcons.Close,
                           contentDescription = "Dismiss recap",
                           modifier = Modifier.size(14.dp).clickable { onDismissRoomRecap() },
-                          tint = FlareColors.TextSecondary,
+                          tint = CalovanColors.TextSecondary,
                         )
                       }
                     }
-                    FlareIndicators(
+                    CalovanIndicators(
                       state.candles,
                       chartWindow,
                       state.showRsi,
@@ -730,8 +730,8 @@ fun TradeScreen(
             onIntent(TradeIntent.PrefetchOrderFees(side))
           }
         }
-        Column(Modifier.fillMaxWidth().background(FlareColors.Canvas)) {
-          HorizontalDivider(color = FlareColors.BorderSubtle)
+        Column(Modifier.fillMaxWidth().background(CalovanColors.Canvas)) {
+          HorizontalDivider(color = CalovanColors.BorderSubtle)
           val notice =
             if (isGuestMode && stage == TradeStage.MARKET) null
             else if (stage == TradeStage.MARKET) {
@@ -741,7 +741,7 @@ fun TradeScreen(
             Text(
               notice,
               Modifier.padding(start = 24.dp, end = 24.dp, top = 12.dp),
-              color = FlareColors.TextSecondary,
+              color = CalovanColors.TextSecondary,
               style = MaterialTheme.typography.bodySmall,
             )
           }
@@ -802,7 +802,7 @@ fun TradeScreen(
               working = state.orderBusy,
             )
           } else {
-            FlareButton(
+            CalovanButton(
               actionLabel,
               onActionClick,
               Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp),

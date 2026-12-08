@@ -11,16 +11,16 @@ struct TradeVenueHeaderPill: View {
 
   private var dotColor: Color {
     switch status {
-    case .ready: FlareColors.positive
-    case .awaitingFunds, .needsSetup: FlareColors.warning
-    case .notConfigured: FlareColors.textTertiary
+    case .ready: CalovanColors.positive
+    case .awaitingFunds, .needsSetup: CalovanColors.warning
+    case .notConfigured: CalovanColors.textTertiary
     }
   }
 
   var body: some View {
     if canSwitch {
       Button {
-        FlareHaptics.impact(.light)
+        CalovanHaptics.impact(.light)
         action()
       } label: {
         HStack(spacing: 5) {
@@ -28,19 +28,19 @@ struct TradeVenueHeaderPill: View {
             .fill(dotColor)
             .frame(width: 6, height: 6)
           Text(venueName)
-            .font(FlareTypography.labelMedium)
-            .foregroundStyle(FlareColors.textPrimary)
+            .font(CalovanTypography.labelMedium)
+            .foregroundStyle(CalovanColors.textPrimary)
             .lineLimit(1)
           Image(systemName: "chevron.down")
             .font(.system(size: 10, weight: .semibold))
-            .foregroundStyle(FlareColors.textSecondary)
+            .foregroundStyle(CalovanColors.textSecondary)
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 5)
-        .background(FlareColors.surface, in: Capsule())
-        .overlay(Capsule().stroke(FlareColors.borderSubtle, lineWidth: 1))
+        .background(CalovanColors.surface, in: Capsule())
+        .overlay(Capsule().stroke(CalovanColors.borderSubtle, lineWidth: 1))
       }
-      .buttonStyle(.flarePress)
+      .buttonStyle(.calovanPress)
       .accessibilityLabel("Venue \(venueName)")
       .accessibilityHint("Switch exchange chart, order book, and order execution")
     } else {
@@ -49,13 +49,13 @@ struct TradeVenueHeaderPill: View {
           .fill(dotColor)
           .frame(width: 5, height: 5)
         Text(venueName)
-          .font(FlareTypography.labelSmall)
-          .foregroundStyle(FlareColors.textSecondary)
+          .font(CalovanTypography.labelSmall)
+          .foregroundStyle(CalovanColors.textSecondary)
           .lineLimit(1)
       }
       .padding(.horizontal, 8)
       .padding(.vertical, 4)
-      .background(FlareColors.surface.opacity(0.6), in: Capsule())
+      .background(CalovanColors.surface.opacity(0.6), in: Capsule())
     }
   }
 }
@@ -73,21 +73,21 @@ struct TradeVenuePickerSheet: View {
       HStack {
         VStack(alignment: .leading, spacing: 2) {
           Text("Trade \(symbol) on")
-            .font(FlareTypography.titleLarge)
-            .foregroundStyle(FlareColors.textPrimary)
+            .font(CalovanTypography.titleLarge)
+            .foregroundStyle(CalovanColors.textPrimary)
           Text("Switches chart, order book, margin, and execution atomically.")
-            .font(FlareTypography.bodySmall)
-            .foregroundStyle(FlareColors.textSecondary)
+            .font(CalovanTypography.bodySmall)
+            .foregroundStyle(CalovanColors.textSecondary)
         }
         Spacer()
         Button(action: onDismiss) {
           Image(systemName: "xmark")
             .font(.system(size: 14, weight: .semibold))
-            .foregroundStyle(FlareColors.textSecondary)
+            .foregroundStyle(CalovanColors.textSecondary)
             .frame(width: 32, height: 32)
-            .background(FlareColors.elevated, in: Circle())
+            .background(CalovanColors.elevated, in: Circle())
         }
-        .buttonStyle(.flarePress)
+        .buttonStyle(.calovanPress)
         .accessibilityLabel("Close")
       }
       .padding(.horizontal, 20)
@@ -104,16 +104,16 @@ struct TradeVenuePickerSheet: View {
         .padding(.bottom, 24)
       }
     }
-    .background(FlareColors.canvas.ignoresSafeArea())
+    .background(CalovanColors.canvas.ignoresSafeArea())
   }
 
   private func venueOptionCard(_ option: TradeVenueOption) -> some View {
     let listing = option.listing
     let dotColor: Color = {
       switch option.setupStatus {
-      case .ready: FlareColors.positive
-      case .awaitingFunds, .needsSetup: FlareColors.warning
-      case .notConfigured: FlareColors.textTertiary
+      case .ready: CalovanColors.positive
+      case .awaitingFunds, .needsSetup: CalovanColors.warning
+      case .notConfigured: CalovanColors.textTertiary
       }
     }()
     let statusLabel: String = {
@@ -138,7 +138,7 @@ struct TradeVenuePickerSheet: View {
     }()
 
     return Button {
-      FlareHaptics.selection()
+      CalovanHaptics.selection()
       onSelect(option)
       onDismiss()
     } label: {
@@ -147,23 +147,23 @@ struct TradeVenuePickerSheet: View {
           VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 6) {
               Text(option.venueDisplayName)
-                .font(FlareTypography.titleMedium)
-                .foregroundStyle(FlareColors.textPrimary)
+                .font(CalovanTypography.titleMedium)
+                .foregroundStyle(CalovanColors.textPrimary)
               if option.isSelected {
                 Text("Active")
-                  .font(FlareTypography.labelSmall)
-                  .foregroundStyle(FlareColors.positive)
+                  .font(CalovanTypography.labelSmall)
+                  .foregroundStyle(CalovanColors.positive)
                   .padding(.horizontal, 6)
                   .padding(.vertical, 2)
-                  .background(FlareColors.positive.opacity(0.14), in: Capsule())
+                  .background(CalovanColors.positive.opacity(0.14), in: Capsule())
               }
               if option.hasOpenPosition {
                 Text("Position")
-                  .font(FlareTypography.labelSmall)
-                  .foregroundStyle(FlareColors.warning)
+                  .font(CalovanTypography.labelSmall)
+                  .foregroundStyle(CalovanColors.warning)
                   .padding(.horizontal, 6)
                   .padding(.vertical, 2)
-                  .background(FlareColors.warning.opacity(0.14), in: Capsule())
+                  .background(CalovanColors.warning.opacity(0.14), in: Capsule())
               }
             }
             HStack(spacing: 5) {
@@ -171,8 +171,8 @@ struct TradeVenuePickerSheet: View {
                 .fill(dotColor)
                 .frame(width: 6, height: 6)
               Text("\(option.chainName) · \(statusLabel)")
-                .font(FlareTypography.bodySmall)
-                .foregroundStyle(FlareColors.textSecondary)
+                .font(CalovanTypography.bodySmall)
+                .foregroundStyle(CalovanColors.textSecondary)
                 .lineLimit(1)
             }
           }
@@ -181,21 +181,21 @@ struct TradeVenuePickerSheet: View {
 
           VStack(alignment: .trailing, spacing: 2) {
             Text(MarketsRepositoryKt.formatPrice(value: listing.markPrice))
-              .font(FlareTypography.titleMedium)
+              .font(CalovanTypography.titleMedium)
               .monospacedDigit()
-              .foregroundStyle(FlareColors.textPrimary)
+              .foregroundStyle(CalovanColors.textPrimary)
             HStack(spacing: 6) {
               if listing.kind == .perp {
                 Text("Up to \(listing.maxLeverage)×")
-                  .font(FlareTypography.labelSmall)
-                  .foregroundStyle(FlareColors.textSecondary)
+                  .font(CalovanTypography.labelSmall)
+                  .foregroundStyle(CalovanColors.textSecondary)
               }
               if let fundingBps = listing.fundingRateBps?.doubleValue {
                 let sign = fundingBps >= 0 ? "+" : ""
                 Text("\(sign)\(String(format: "%.3f", fundingBps / 100.0))%")
-                  .font(FlareTypography.labelSmall)
+                  .font(CalovanTypography.labelSmall)
                   .monospacedDigit()
-                  .foregroundStyle(fundingBps >= 0 ? FlareColors.positive : FlareColors.negative)
+                  .foregroundStyle(fundingBps >= 0 ? CalovanColors.positive : CalovanColors.negative)
               }
             }
           }
@@ -203,17 +203,17 @@ struct TradeVenuePickerSheet: View {
       }
       .padding(14)
       .background(
-        option.isSelected ? FlareColors.elevated : FlareColors.surface,
-        in: RoundedRectangle(cornerRadius: FlareRadius.md, style: .continuous)
+        option.isSelected ? CalovanColors.elevated : CalovanColors.surface,
+        in: RoundedRectangle(cornerRadius: CalovanRadius.md, style: .continuous)
       )
       .overlay(
-        RoundedRectangle(cornerRadius: FlareRadius.md, style: .continuous)
+        RoundedRectangle(cornerRadius: CalovanRadius.md, style: .continuous)
           .stroke(
-            option.isSelected ? FlareColors.positive.opacity(0.6) : FlareColors.borderSubtle,
+            option.isSelected ? CalovanColors.positive.opacity(0.6) : CalovanColors.borderSubtle,
             lineWidth: 1
           )
       )
     }
-    .buttonStyle(.flarePress)
+    .buttonStyle(.calovanPress)
   }
 }

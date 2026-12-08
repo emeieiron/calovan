@@ -2,8 +2,8 @@ import SharedLogic
 import SwiftUI
 
 struct SettingsView: View {
-  let sessionHost: IosFlareSessionHost
-  let runtime: IosFlareRuntime
+  let sessionHost: IosCalovanSessionHost
+  let runtime: IosCalovanRuntime
   let onBack: () -> Void
 
   @State private var settingsViewModel: SettingsViewModel?
@@ -37,11 +37,11 @@ struct SettingsView: View {
         settingsContent(state: state, onIntent: vm.onIntent)
       } else {
         Spacer()
-        ProgressView().tint(FlareColors.positive)
+        ProgressView().tint(CalovanColors.positive)
         Spacer()
       }
     }
-    .background(FlareColors.canvas.ignoresSafeArea())
+    .background(CalovanColors.canvas.ignoresSafeArea())
     .task {
       let sVm = settingsViewModel ?? runtime.walletViewModelOwner.settingsViewModel()
       let jVm = jevViewModel ?? runtime.walletViewModelOwner.jevSettingsViewModel()
@@ -89,20 +89,20 @@ struct SettingsView: View {
     ]
 
     ScrollView(showsIndicators: false) {
-      VStack(alignment: .leading, spacing: FlareSpacing.lg) {
+      VStack(alignment: .leading, spacing: CalovanSpacing.lg) {
         sectionHeader("Venues")
-        VStack(alignment: .leading, spacing: FlareSpacing.md) {
-          VStack(alignment: .leading, spacing: FlareSpacing.xs) {
+        VStack(alignment: .leading, spacing: CalovanSpacing.md) {
+          VStack(alignment: .leading, spacing: CalovanSpacing.xs) {
             Text("Default venue")
-              .font(FlareTypography.titleMedium)
-              .foregroundStyle(FlareColors.textPrimary)
+              .font(CalovanTypography.titleMedium)
+              .foregroundStyle(CalovanColors.textPrimary)
             Text("Preferred exchange when an asset trades on multiple venues.")
-              .font(FlareTypography.bodySmall)
-              .foregroundStyle(FlareColors.textSecondary)
+              .font(CalovanTypography.bodySmall)
+              .foregroundStyle(CalovanColors.textSecondary)
 
-            HStack(spacing: FlareSpacing.xs) {
+            HStack(spacing: CalovanSpacing.xs) {
               ForEach(unifiedState.venues, id: \.venueId) { venue in
-                FlareChip(
+                CalovanChip(
                   text: venue.descriptor.displayName,
                   selected: unifiedState.defaultVenueId == venue.venueId,
                   enabled: true,
@@ -114,15 +114,15 @@ struct SettingsView: View {
             }
             .padding(.top, 4)
           }
-          .padding(FlareSpacing.md)
-          .background(FlareColors.surface)
-          .clipShape(RoundedRectangle(cornerRadius: FlareRadius.md, style: .continuous))
+          .padding(CalovanSpacing.md)
+          .background(CalovanColors.surface)
+          .clipShape(RoundedRectangle(cornerRadius: CalovanRadius.md, style: .continuous))
           .overlay(
-            RoundedRectangle(cornerRadius: FlareRadius.md, style: .continuous)
-              .stroke(FlareColors.borderSubtle, lineWidth: 1)
+            RoundedRectangle(cornerRadius: CalovanRadius.md, style: .continuous)
+              .stroke(CalovanColors.borderSubtle, lineWidth: 1)
           )
 
-          VStack(spacing: FlareSpacing.xs) {
+          VStack(spacing: CalovanSpacing.xs) {
             ForEach(unifiedState.venues, id: \.venueId) { venue in
               let isEnabled = unifiedState.isVenueEnabled(venueId: venue.venueId)
               let canToggle = unifiedState.canDisableVenue(venueId: venue.venueId)
@@ -146,20 +146,20 @@ struct SettingsView: View {
         }
 
         sectionHeader("Trading")
-        VStack(alignment: .leading, spacing: FlareSpacing.md) {
-          VStack(alignment: .leading, spacing: FlareSpacing.xs) {
+        VStack(alignment: .leading, spacing: CalovanSpacing.md) {
+          VStack(alignment: .leading, spacing: CalovanSpacing.xs) {
             Text("Max slippage tolerance")
-              .font(FlareTypography.titleMedium)
-              .foregroundStyle(FlareColors.textPrimary)
+              .font(CalovanTypography.titleMedium)
+              .foregroundStyle(CalovanColors.textPrimary)
             Text(
               "Global default across all venues. Orders cancel if price moves beyond this threshold."
             )
-            .font(FlareTypography.bodySmall)
-            .foregroundStyle(FlareColors.textSecondary)
+            .font(CalovanTypography.bodySmall)
+            .foregroundStyle(CalovanColors.textSecondary)
 
-            HStack(spacing: FlareSpacing.xs) {
+            HStack(spacing: CalovanSpacing.xs) {
               ForEach(slippageOptions, id: \.bps) { option in
-                FlareChip(
+                CalovanChip(
                   text: option.label,
                   selected: unifiedState.globalSlippageBps == option.bps,
                   enabled: !state.busy,
@@ -173,15 +173,15 @@ struct SettingsView: View {
             }
             .padding(.top, 4)
           }
-          .padding(FlareSpacing.md)
-          .background(FlareColors.surface)
-          .clipShape(RoundedRectangle(cornerRadius: FlareRadius.md, style: .continuous))
+          .padding(CalovanSpacing.md)
+          .background(CalovanColors.surface)
+          .clipShape(RoundedRectangle(cornerRadius: CalovanRadius.md, style: .continuous))
           .overlay(
-            RoundedRectangle(cornerRadius: FlareRadius.md, style: .continuous)
-              .stroke(FlareColors.borderSubtle, lineWidth: 1)
+            RoundedRectangle(cornerRadius: CalovanRadius.md, style: .continuous)
+              .stroke(CalovanColors.borderSubtle, lineWidth: 1)
           )
 
-          VStack(spacing: FlareSpacing.xs) {
+          VStack(spacing: CalovanSpacing.xs) {
             SwitchRow(
               title: "Confirm transactions",
               subtitle: "Review order details and estimated impact before sending.",
@@ -220,7 +220,7 @@ struct SettingsView: View {
         }
 
         sectionHeader("Intelligence")
-        VStack(spacing: FlareSpacing.xs) {
+        VStack(spacing: CalovanSpacing.xs) {
           let configured = jevState?.metadata.configured ?? prefs.jevKeyConfigured
           let jevEnabled = jevState?.metadata.enabled ?? prefs.useJevConfluence
 
@@ -249,7 +249,7 @@ struct SettingsView: View {
 
         if descriptor.builderFee != nil || state.referral.enabled {
           sectionHeader("Protocol & referrals")
-          VStack(spacing: FlareSpacing.xs) {
+          VStack(spacing: CalovanSpacing.xs) {
             if descriptor.builderFee != nil {
               let activeBps = prefs.builderFeeBps
               ActionRow(
@@ -290,22 +290,22 @@ struct SettingsView: View {
         VStack(spacing: 2) {
           DetailRow(label: "Venue", value: descriptor.displayName)
           DetailRow(label: "Network", value: descriptor.chainSubtitle)
-          DetailRow(label: "App version", value: FlareAppInfo.versionString)
+          DetailRow(label: "App version", value: CalovanAppInfo.versionString)
         }
-        .padding(FlareSpacing.md)
-        .background(FlareColors.surface)
-        .clipShape(RoundedRectangle(cornerRadius: FlareRadius.md, style: .continuous))
+        .padding(CalovanSpacing.md)
+        .background(CalovanColors.surface)
+        .clipShape(RoundedRectangle(cornerRadius: CalovanRadius.md, style: .continuous))
         .overlay(
-          RoundedRectangle(cornerRadius: FlareRadius.md, style: .continuous)
-            .stroke(FlareColors.borderSubtle, lineWidth: 1)
+          RoundedRectangle(cornerRadius: CalovanRadius.md, style: .continuous)
+            .stroke(CalovanColors.borderSubtle, lineWidth: 1)
         )
 
         if let error = state.error {
           ActionNoticeView(message: error, tone: .alert)
         }
       }
-      .padding(.horizontal, FlareSpacing.md)
-      .padding(.vertical, FlareSpacing.md)
+      .padding(.horizontal, CalovanSpacing.md)
+      .padding(.vertical, CalovanSpacing.md)
     }
     .background {
       Color.clear.sheet(item: $activeSheet) { sheet in
@@ -317,7 +317,7 @@ struct SettingsView: View {
             onDismiss: { activeSheet = nil }
           )
           .presentationDetents([.large])
-          .presentationBackground(FlareColors.surface)
+          .presentationBackground(CalovanColors.surface)
         case .securityRecovery:
           SecurityRecoverySheetView(
             state: state,
@@ -326,7 +326,7 @@ struct SettingsView: View {
             onDismiss: { activeSheet = nil }
           )
           .presentationDetents([.large])
-          .presentationBackground(FlareColors.surface)
+          .presentationBackground(CalovanColors.surface)
         case .builderSupport:
           BuilderSupportSheetView(
             state: state,
@@ -335,7 +335,7 @@ struct SettingsView: View {
             onDismiss: { activeSheet = nil }
           )
           .presentationDetents([.large])
-          .presentationBackground(FlareColors.surface)
+          .presentationBackground(CalovanColors.surface)
         case .referrals:
           ReferralSettingsSheetView(
             state: state,
@@ -343,7 +343,7 @@ struct SettingsView: View {
             onDismiss: { activeSheet = nil }
           )
           .presentationDetents([.medium, .large])
-          .presentationBackground(FlareColors.surface)
+          .presentationBackground(CalovanColors.surface)
         }
       }
     }
@@ -361,7 +361,7 @@ struct SettingsView: View {
         if let jevState, let jevVm = jevViewModel {
           JevKeySheetView(state: jevState, onIntent: jevVm.onIntent)
             .presentationDetents([.medium, .large])
-            .presentationBackground(FlareColors.surface)
+            .presentationBackground(CalovanColors.surface)
         }
       }
     }
@@ -369,8 +369,8 @@ struct SettingsView: View {
 
   private func sectionHeader(_ title: String) -> some View {
     Text(title)
-      .font(FlareTypography.labelLarge)
-      .foregroundStyle(FlareColors.textSecondary)
+      .font(CalovanTypography.labelLarge)
+      .foregroundStyle(CalovanColors.textSecondary)
       .textCase(.uppercase)
   }
 }

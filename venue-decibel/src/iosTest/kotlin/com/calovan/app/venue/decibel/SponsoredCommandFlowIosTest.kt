@@ -1,6 +1,6 @@
 package com.calovan.app.venue.decibel
 
-import com.calovan.app.core.FlareRuntimeConfig
+import com.calovan.app.core.CalovanRuntimeConfig
 import com.calovan.app.data.SessionRole
 import com.calovan.app.data.SessionStatus
 import com.calovan.app.decibel.DecibelClient
@@ -180,7 +180,7 @@ private class Fixture(
     )
   private val client = DecibelClient(http, aptos)
   private val sponsorship =
-    WorkerGasSponsorshipRepository(http, FlareRuntimeConfig(), DecibelRuntimeConfig(), Sessions)
+    WorkerGasSponsorshipRepository(http, CalovanRuntimeConfig(), DecibelRuntimeConfig(), Sessions)
 
   private fun MockRequestHandleScope.handle(request: HttpRequestData): HttpResponseData {
     val path = request.url.encodedPath

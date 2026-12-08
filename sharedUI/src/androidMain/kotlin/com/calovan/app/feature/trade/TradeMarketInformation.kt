@@ -27,8 +27,8 @@ import com.calovan.app.data.formatCompact
 import com.calovan.app.data.formatPrice
 import com.calovan.app.data.formatQuantity
 import com.calovan.app.design.DetailRow
-import com.calovan.app.design.FlareColors
-import com.calovan.app.design.FlareIcons
+import com.calovan.app.design.CalovanColors
+import com.calovan.app.design.CalovanIcons
 import com.calovan.app.design.SectionLabel
 import com.calovan.app.venue.model.MarketKind
 import com.calovan.app.venue.model.MarketTrade
@@ -45,19 +45,19 @@ internal fun CompactMicButton(
       modifier
         .size(36.dp)
         .clip(CircleShape)
-        .background(if (muted) FlareColors.Elevated else FlareColors.Positive)
+        .background(if (muted) CalovanColors.Elevated else CalovanColors.Positive)
         .then(
-          if (muted) Modifier.border(1.dp, FlareColors.BorderDefault, CircleShape) else Modifier,
+          if (muted) Modifier.border(1.dp, CalovanColors.BorderDefault, CircleShape) else Modifier,
         )
         .clickable(onClick = onClick)
         .semantics { contentDescription = if (muted) "Unmute microphone" else "Mute microphone" },
     contentAlignment = Alignment.Center,
   ) {
     Icon(
-      if (muted) FlareIcons.MicOff else FlareIcons.Mic,
+      if (muted) CalovanIcons.MicOff else CalovanIcons.Mic,
       contentDescription = null,
       modifier = Modifier.size(16.dp),
-      tint = if (muted) FlareColors.TextPrimary else Color.Black,
+      tint = if (muted) CalovanColors.TextPrimary else Color.Black,
     )
   }
 }
@@ -92,7 +92,7 @@ internal fun MarketInformation(state: TradeUiState, showBook: Boolean, onToggleB
       } else {
         "Live order book · best bid ${state.marketDetails.orderBook?.bestBid?.toDoubleOrNull()?.let(::formatPrice) ?: "—"} · best ask ${state.marketDetails.orderBook?.bestAsk?.toDoubleOrNull()?.let(::formatPrice) ?: "—"}"
       },
-      color = FlareColors.TextSecondary,
+      color = CalovanColors.TextSecondary,
       style = MaterialTheme.typography.bodyMedium,
     )
     Row(
@@ -140,7 +140,7 @@ private fun RecentTradeRow(trade: MarketTrade) {
     Text(
       if (isBuy) "B · Buy" else "S · Sell",
       modifier = Modifier.weight(1f),
-      color = if (isBuy) FlareColors.Positive else FlareColors.Negative,
+      color = if (isBuy) CalovanColors.Positive else CalovanColors.Negative,
       style = MaterialTheme.typography.labelSmall,
     )
     Text(
@@ -169,8 +169,8 @@ private fun OrderBookSide(
       Modifier.fillMaxWidth().padding(top = 8.dp),
       horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-      Text("Price", style = MaterialTheme.typography.labelSmall, color = FlareColors.TextSecondary)
-      Text("Size", style = MaterialTheme.typography.labelSmall, color = FlareColors.TextSecondary)
+      Text("Price", style = MaterialTheme.typography.labelSmall, color = CalovanColors.TextSecondary)
+      Text("Size", style = MaterialTheme.typography.labelSmall, color = CalovanColors.TextSecondary)
     }
     levels.forEach { level ->
       Row(

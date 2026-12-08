@@ -11,17 +11,17 @@ struct JevKeySheetView: View {
     let configured = state.metadata.configured
     let hasInput = !state.keyInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
 
-    FlareSheetContainer(title: "Jev API key") {
-      VStack(alignment: .leading, spacing: FlareSpacing.md) {
+    CalovanSheetContainer(title: "Jev API key") {
+      VStack(alignment: .leading, spacing: CalovanSpacing.md) {
         Text(
           configured
             ? "A Jev key is encrypted and stored in Keychain on this device. Paste a new key to replace it, or remove the saved key."
             : "Enter a Jev API key to enable AI confluence filtering across Strategies and Auto-Trading."
         )
-        .font(FlareTypography.bodySmall)
-        .foregroundStyle(FlareColors.textSecondary)
+        .font(CalovanTypography.bodySmall)
+        .foregroundStyle(CalovanColors.textSecondary)
 
-        FlareTextField(
+        CalovanTextField(
           text: Binding(
             get: { state.keyInput },
             set: { onIntent(JevSettingsIntentChangeKey(value: $0)) }
@@ -46,15 +46,15 @@ struct JevKeySheetView: View {
           ActionNoticeView(message: notice, tone: isError ? .alert : .info)
         }
 
-        VStack(spacing: FlareSpacing.sm) {
-          FlareButton(
+        VStack(spacing: CalovanSpacing.sm) {
+          CalovanButton(
             text: "Save key",
             action: { onIntent(JevSettingsIntentSave.shared) },
             enabled: hasInput && !state.busy,
             working: state.busy
           )
 
-          FlareButton(
+          CalovanButton(
             text: "Test key",
             action: { onIntent(JevSettingsIntentCheck.shared) },
             style: .outline,
@@ -62,7 +62,7 @@ struct JevKeySheetView: View {
           )
 
           if configured {
-            FlareButton(
+            CalovanButton(
               text: "Remove saved key",
               action: { onIntent(JevSettingsIntentRemove.shared) },
               style: .sell,
@@ -70,14 +70,14 @@ struct JevKeySheetView: View {
             )
           }
 
-          FlareButton(
+          CalovanButton(
             text: "Close",
             action: { onIntent(JevSettingsIntentDismiss.shared) },
             style: .outline,
             enabled: !state.busy
           )
         }
-        .padding(.top, FlareSpacing.xs)
+        .padding(.top, CalovanSpacing.xs)
       }
       .protectSensitiveContent()
     }

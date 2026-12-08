@@ -56,11 +56,11 @@ struct TradeSurfaceLayoutView<Context: View, Body: View, ActionBar: View>: View 
                   && (pullOffset >= pullReturnThreshold
                     || value.predictedEndTranslation.height > 180)
                 {
-                  FlareHaptics.impact(.light)
+                  CalovanHaptics.impact(.light)
                   pullOffset = 0
                   onPullReturn()
                 } else {
-                  withAnimation(FlareMotion.settle) {
+                  withAnimation(CalovanMotion.settle) {
                     pullOffset = 0
                   }
                 }
@@ -82,7 +82,7 @@ struct TradeSurfaceLayoutView<Context: View, Body: View, ActionBar: View>: View 
             }
           )
       }
-      .animation(FlareMotion.move, value: stage)
+      .animation(CalovanMotion.move, value: stage)
     }
   }
 }
@@ -115,9 +115,9 @@ struct TradeMarketContextView<RoomOverlay: View>: View {
         VStack(alignment: .leading, spacing: 0) {
           HStack(alignment: .center, spacing: 8) {
             Text(MarketsRepositoryKt.formatPrice(value: quote.markPrice))
-              .font(FlareTypography.interFont(size: expanded ? 36 : 24, weight: .medium))
+              .font(CalovanTypography.interFont(size: expanded ? 36 : 24, weight: .medium))
               .monospacedDigit()
-              .foregroundStyle(FlareColors.textPrimary)
+              .foregroundStyle(CalovanColors.textPrimary)
               .lineLimit(1)
             Spacer()
 
@@ -134,11 +134,11 @@ struct TradeMarketContextView<RoomOverlay: View>: View {
                 }()
                 HStack(spacing: 4) {
                   Circle()
-                    .fill(FlareColors.indicatorOrange)
+                    .fill(CalovanColors.indicatorOrange)
                     .frame(width: 5, height: 5)
                   Text(staleLabel)
-                    .font(FlareTypography.labelSmall)
-                    .foregroundStyle(FlareColors.textTertiary)
+                    .font(CalovanTypography.labelSmall)
+                    .foregroundStyle(CalovanColors.textTertiary)
                 }
               }
             }
@@ -210,7 +210,7 @@ struct TradeMarketContextView<RoomOverlay: View>: View {
           .frame(maxWidth: .infinity, maxHeight: .infinity)
           .clipped()
         }
-        .animation(FlareMotion.move, value: expanded)
+        .animation(CalovanMotion.move, value: expanded)
       }
       .task(id: state.quoteUpdatedAtMs?.int64Value) {
         while !Task.isCancelled {
@@ -224,9 +224,9 @@ struct TradeMarketContextView<RoomOverlay: View>: View {
   private var chartSkeleton: some View {
     VStack(alignment: .leading, spacing: 12) {
       Spacer()
-      FlareSkeletonBox(height: 12)
+      CalovanSkeletonBox(height: 12)
         .padding(.horizontal, 24)
-      FlareSkeletonBox(height: 12)
+      CalovanSkeletonBox(height: 12)
         .padding(.horizontal, 40)
       Spacer()
     }

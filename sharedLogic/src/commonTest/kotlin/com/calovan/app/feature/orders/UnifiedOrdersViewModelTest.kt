@@ -11,7 +11,7 @@ import com.calovan.app.data.RewardsRepository
 import com.calovan.app.data.TradingRepository
 import com.calovan.app.data.VaultsRepository
 import com.calovan.app.data.WalletRepository
-import com.calovan.app.di.FlareAppHost
+import com.calovan.app.di.CalovanAppHost
 import com.calovan.app.security.VaultPrompt
 import com.calovan.app.store.AccountProfile
 import com.calovan.app.store.AppPreferences
@@ -22,7 +22,7 @@ import com.calovan.app.strategies.StrategyMarketFeed
 import com.calovan.app.testVenue
 import com.calovan.app.testing.FakeMarketsRepository
 import com.calovan.app.testing.FakeTradingRepository
-import com.calovan.app.testing.MemoryFlareDatabase
+import com.calovan.app.testing.MemoryCalovanDatabase
 import com.calovan.app.testing.MemoryPreferences
 import com.calovan.app.testing.MemoryWalletVault
 import com.calovan.app.testing.SetupAccounts
@@ -220,7 +220,7 @@ class UnifiedOrdersViewModelTest {
     hlAccounts: SetupAccounts,
     jupTrading: TradingRepository = FakeTradingRepository(),
     hlTrading: TradingRepository = FakeTradingRepository(),
-  ): FlareAppHost {
+  ): CalovanAppHost {
     val jupPrefsStore = MemoryPreferences()
     val hlPrefsStore = MemoryPreferences()
     AppPreferences(jupPrefsStore)
@@ -255,7 +255,7 @@ class UnifiedOrdersViewModelTest {
           hlTrading,
         ),
       )
-    return FlareAppHost(
+    return CalovanAppHost(
       walletVault = MemoryWalletVault(),
       storageProvider =
         VenueStorageProvider { venue, namespace ->
@@ -263,7 +263,7 @@ class UnifiedOrdersViewModelTest {
             databaseBuilder = null,
             preferences = prefsMap.getValue(venue.descriptor.id),
             namespace = namespace,
-            databaseOverride = MemoryFlareDatabase(),
+            databaseOverride = MemoryCalovanDatabase(),
           )
         },
       venues = venues,

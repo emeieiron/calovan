@@ -128,5 +128,5 @@ fun createVerifiedImageLoader(context: PlatformContext, httpClient: HttpClient):
     .build()
 }
 
-fun com.calovan.app.di.FlareAppHost.newImageLoader(context: PlatformContext): ImageLoader =
+fun com.calovan.app.di.CalovanAppHost.newImageLoader(context: PlatformContext): ImageLoader =
   createVerifiedImageLoader(context, root.httpClient)

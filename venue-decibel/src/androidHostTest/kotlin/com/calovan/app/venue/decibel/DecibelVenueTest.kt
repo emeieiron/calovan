@@ -2,7 +2,7 @@ package com.calovan.app.venue.decibel
 
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
-import com.calovan.app.core.FlareRuntimeConfig
+import com.calovan.app.core.CalovanRuntimeConfig
 import com.calovan.app.data.AccountRepository
 import com.calovan.app.data.ChartRepository
 import com.calovan.app.data.CredentialParser
@@ -16,9 +16,9 @@ import com.calovan.app.design.TransactionExplorer
 import com.calovan.app.security.ForegroundWalletVault
 import com.calovan.app.security.UnavailableWalletVault
 import com.calovan.app.store.AppPreferences
-import com.calovan.app.store.FlareDatabase
+import com.calovan.app.store.CalovanDatabase
 import com.calovan.app.store.VenueStorageNamespace
-import com.calovan.app.testing.MemoryFlareDatabase
+import com.calovan.app.testing.MemoryCalovanDatabase
 import com.calovan.app.testing.MemoryPreferences
 import com.calovan.app.venue.Network
 import io.ktor.client.HttpClient
@@ -117,18 +117,18 @@ class DecibelVenueTest {
   }
 
   /**
-   * The venue's module next to stand-ins for the common bindings `flareModule` provides. Nothing is
+   * The venue's module next to stand-ins for the common bindings `calovanModule` provides. Nothing is
    * opened or sent: resolving only constructs the repositories.
    */
   private fun koinWith(venue: DecibelVenue): Koin {
     val preferences = MemoryPreferences()
     val common = module {
-      single { FlareRuntimeConfig(network = venue.descriptor.network) }
+      single { CalovanRuntimeConfig(network = venue.descriptor.network) }
       single { http }
       single(named("ws")) { http }
-      single<FlareDatabase> { MemoryFlareDatabase() }
-      single { get<FlareDatabase>().marketCacheDao() }
-      single { get<FlareDatabase>().transactionJournalDao() }
+      single<CalovanDatabase> { MemoryCalovanDatabase() }
+      single { get<CalovanDatabase>().marketCacheDao() }
+      single { get<CalovanDatabase>().transactionJournalDao() }
       single<com.calovan.app.store.SwapOperationStore> {
         com.calovan.app.store.PreferencesSwapOperationStore(preferences)
       }

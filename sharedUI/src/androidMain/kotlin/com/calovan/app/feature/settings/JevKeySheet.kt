@@ -13,21 +13,21 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.calovan.app.design.ActionNotice
-import com.calovan.app.design.FlareButton
-import com.calovan.app.design.FlareButtonStyle
-import com.calovan.app.design.FlareColors
-import com.calovan.app.design.FlareSheet
-import com.calovan.app.design.FlareTextField
+import com.calovan.app.design.CalovanButton
+import com.calovan.app.design.CalovanButtonStyle
+import com.calovan.app.design.CalovanColors
+import com.calovan.app.design.CalovanSheet
+import com.calovan.app.design.CalovanTextField
 import com.calovan.app.design.SwitchRow
 
 @Composable
 fun JevKeySheet(state: JevSettingsUiState, onIntent: (JevSettingsIntent) -> Unit) {
-  FlareSheet("Jev confluence", { onIntent(JevSettingsIntent.Dismiss) }, secure = true) {
+  CalovanSheet("Jev confluence", { onIntent(JevSettingsIntent.Dismiss) }, secure = true) {
     Text(
       "Optional second opinion for strategy signals. Requests go directly from this device to Jev " +
         "with your API key and market indicators. Your wallet keys are never included. " +
         "Jev usage may incur charges on your account.",
-      color = FlareColors.TextSecondary,
+      color = CalovanColors.TextSecondary,
       style = MaterialTheme.typography.bodyMedium,
     )
     SwitchRow(
@@ -42,7 +42,7 @@ fun JevKeySheet(state: JevSettingsUiState, onIntent: (JevSettingsIntent) -> Unit
       style = MaterialTheme.typography.bodySmall,
     )
     Spacer(Modifier.height(16.dp))
-    FlareTextField(
+    CalovanTextField(
       value = state.keyInput,
       onValueChange = { onIntent(JevSettingsIntent.ChangeKey(it)) },
       placeholder = if (state.metadata.configured) "Replacement API key" else "Jev API key",
@@ -53,26 +53,26 @@ fun JevKeySheet(state: JevSettingsUiState, onIntent: (JevSettingsIntent) -> Unit
       visualTransformation = PasswordVisualTransformation(),
     )
     Spacer(Modifier.height(16.dp))
-    FlareButton(
+    CalovanButton(
       if (state.metadata.configured) "Replace key" else "Save key",
       { onIntent(JevSettingsIntent.Save) },
       Modifier.fillMaxWidth(),
       enabled = !state.busy && state.keyInput.isNotEmpty(),
       working = state.busy,
     )
-    FlareButton(
+    CalovanButton(
       "Check entered key",
       { onIntent(JevSettingsIntent.Check) },
       Modifier.fillMaxWidth().padding(top = 12.dp),
-      style = FlareButtonStyle.OUTLINE,
+      style = CalovanButtonStyle.OUTLINE,
       enabled = !state.busy && state.keyInput.isNotEmpty(),
     )
     if (state.metadata.configured) {
-      FlareButton(
+      CalovanButton(
         "Remove key",
         { onIntent(JevSettingsIntent.Remove) },
         Modifier.fillMaxWidth().padding(top = 12.dp),
-        style = FlareButtonStyle.OUTLINE,
+        style = CalovanButtonStyle.OUTLINE,
         enabled = !state.busy,
       )
     }

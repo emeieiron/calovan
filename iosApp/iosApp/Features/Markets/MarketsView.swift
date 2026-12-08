@@ -8,7 +8,7 @@ struct RecentRoomBannerModel {
 }
 
 struct MarketsView: View {
-  let sessionHost: IosFlareSessionHost
+  let sessionHost: IosCalovanSessionHost
   let reselectionCount: Int
   let onMarketClick: (String) -> Void
   let onPredictionClick: (_ eventId: String, _ marketId: String?) -> Void
@@ -19,9 +19,9 @@ struct MarketsView: View {
   let onTradePlaced: (Double) -> Void
 
   private var viewModel: MarketsViewModel { sessionHost.unifiedMarketsViewModel }
-  private var runtime: IosFlareRuntime { sessionHost.currentRuntime() }
+  private var runtime: IosCalovanRuntime { sessionHost.currentRuntime() }
   @State private var state = MarketsUiState.companion.Empty
-  @State private var prefs: FlarePreferences? = nil
+  @State private var prefs: CalovanPreferences? = nil
   @State private var selectedPageIndex: Int = 0
   /// The category each mode is narrowed to; a missing entry means All.
   @State private var categories: [MarketInstrumentFilter: String] = [:]
@@ -48,7 +48,7 @@ struct MarketsView: View {
   @State private var joinRoomError: String? = nil
 
   init(
-    sessionHost: IosFlareSessionHost,
+    sessionHost: IosCalovanSessionHost,
     reselectionCount: Int,
     onMarketClick: @escaping (String) -> Void,
     onPredictionClick: @escaping (_ eventId: String, _ marketId: String?) -> Void,
@@ -211,7 +211,7 @@ struct MarketsView: View {
           categoryOptions: categoryOptions,
           selectedCategories: categories,
           onSelect: { index in
-            withAnimation(FlareMotion.move) {
+            withAnimation(CalovanMotion.move) {
               selectedPageIndex = index
             }
           },
@@ -255,8 +255,8 @@ struct MarketsView: View {
       }
     }
     .sensoryFeedback(.selection, trigger: selectedPageIndex)
-    .background(FlareColors.canvas)
-    .flareBottomSheet(isPresented: $showJoinRoomSheet, height: 440) {
+    .background(CalovanColors.canvas)
+    .calovanBottomSheet(isPresented: $showJoinRoomSheet, height: 440) {
       JoinRoomSheetView(
         joining: joiningRoom,
         error: joinRoomError,
@@ -269,7 +269,7 @@ struct MarketsView: View {
         }
       )
     }
-    .flareBottomSheet(
+    .calovanBottomSheet(
       item: $betTarget,
       height: { $0.event.markets.count > 1 ? 440 : 420 },
       onDismiss: runAfterIntent
@@ -290,7 +290,7 @@ struct MarketsView: View {
       )
     }
     // A spot order is one line; a perp order wraps to three.
-    .flareBottomSheet(
+    .calovanBottomSheet(
       item: $intentTarget,
       height: { $0.spot ? 320 : 396 },
       onDismiss: runAfterIntent
@@ -332,7 +332,7 @@ struct MarketsView: View {
 
   private var searchHeader: some View {
     HStack(spacing: 8) {
-      FlareSearchField(
+      CalovanSearchField(
         query: Binding(
           get: { state.query },
           set: { viewModel.onIntent(intent: MarketsIntentSearch(value: $0)) }
@@ -344,8 +344,8 @@ struct MarketsView: View {
         dismissKeyboard()
         viewModel.onIntent(intent: MarketsIntentCloseSearch.shared)
       }
-      .font(FlareTypography.labelLarge)
-      .foregroundStyle(FlareColors.positive)
+      .font(CalovanTypography.labelLarge)
+      .foregroundStyle(CalovanColors.positive)
     }
     .padding(.horizontal, 24)
     .padding(.top, 12)
@@ -365,39 +365,39 @@ struct MarketsView: View {
       } label: {
         HStack(spacing: 10) {
           Circle()
-            .fill(FlareColors.positive)
+            .fill(CalovanColors.positive)
             .frame(width: 8, height: 8)
           VStack(alignment: .leading, spacing: 2) {
             Text("Rejoin \(banner.marketSymbol ?? "live") room · \(banner.roomId)")
-              .font(FlareTypography.labelMedium)
-              .foregroundStyle(FlareColors.textPrimary)
+              .font(CalovanTypography.labelMedium)
+              .foregroundStyle(CalovanColors.textPrimary)
               .lineLimit(1)
             Text("Tap to resume session and voice sync")
-              .font(FlareTypography.labelSmall)
-              .foregroundStyle(FlareColors.textSecondary)
+              .font(CalovanTypography.labelSmall)
+              .foregroundStyle(CalovanColors.textSecondary)
               .lineLimit(1)
           }
           Spacer()
         }
       }
-      .buttonStyle(.flarePress)
+      .buttonStyle(.calovanPress)
 
       Button {
         Task { try? await runtime.clearRecentRoom() }
       } label: {
         Image(systemName: "xmark")
           .font(.system(size: 13, weight: .semibold))
-          .foregroundStyle(FlareColors.textSecondary)
+          .foregroundStyle(CalovanColors.textSecondary)
           .frame(width: 32, height: 32)
       }
-      .buttonStyle(.flarePress)
+      .buttonStyle(.calovanPress)
       .accessibilityLabel("Dismiss rejoin room")
     }
     .padding(.leading, 14)
     .padding(.trailing, 6)
     .padding(.vertical, 8)
-    .background(FlareColors.surface)
-    .clipShape(RoundedRectangle(cornerRadius: FlareRadius.md, style: .continuous))
+    .background(CalovanColors.surface)
+    .clipShape(RoundedRectangle(cornerRadius: CalovanRadius.md, style: .continuous))
     .padding(.horizontal, 24)
     .padding(.vertical, 6)
   }
@@ -592,7 +592,7 @@ private struct MarketQuotesPageView: View {
               row(item)
             case .divider:
               Rectangle()
-                .fill(FlareColors.borderSubtle)
+                .fill(CalovanColors.borderSubtle)
                 .frame(height: 1 / displayScale)
                 .padding(.vertical, 6)
             }
@@ -608,7 +608,7 @@ private struct MarketQuotesPageView: View {
       .environment(\.defaultMinListRowHeight, 0)
       .contentMargins(.top, 4, for: .scrollContent)
       // A starred market slides up into the pinned group instead of jumping there.
-      .animation(FlareMotion.move, value: pinned.map(\.id))
+      .animation(CalovanMotion.move, value: pinned.map(\.id))
     }
   }
 
@@ -624,7 +624,7 @@ private struct MarketQuotesPageView: View {
       onMarketLongPress: onMarketLongPress
     )
     // Opaque, and the moving row on top, so a row sliding past others glides over them cleanly.
-    .background(FlareColors.canvas)
+    .background(CalovanColors.canvas)
     .zIndex(item.id == movingMarket ? 1 : 0)
   }
 
@@ -710,7 +710,7 @@ private struct MarketSearchResultsView: View {
             )
             ForEach(results.predictions, id: \.eventId) { event in
               PredictionEventRowView(event: event, onPredictionClick: onPredictionClick)
-              Divider().overlay(FlareColors.borderSubtle)
+              Divider().overlay(CalovanColors.borderSubtle)
             }
           }
         }
@@ -816,7 +816,7 @@ private struct MarketsModeHeader: View {
               filtered: false
             )
           }
-          .buttonStyle(.flarePress)
+          .buttonStyle(.calovanPress)
           .accessibilityAddTraits(emphasis > 0.5 ? .isSelected : [])
         }
       }
@@ -832,14 +832,14 @@ private struct MarketsModeHeader: View {
   ) -> some View {
     HStack(alignment: .center, spacing: 4) {
       Text(text)
-        .font(FlareTypography.interFont(size: size, weight: .medium))
-        .foregroundStyle(FlareColors.textPrimary)
+        .font(CalovanTypography.interFont(size: size, weight: .medium))
+        .foregroundStyle(CalovanColors.textPrimary)
         .opacity(0.35 + 0.65 * emphasis)
         .contentTransition(.identity)
       if showsChevron {
         Image(systemName: "chevron.down")
           .font(.system(size: max(11, size * 0.42), weight: .semibold))
-          .foregroundStyle(filtered ? FlareColors.positive : FlareColors.textSecondary)
+          .foregroundStyle(filtered ? CalovanColors.positive : CalovanColors.textSecondary)
           .opacity(0.35 + 0.65 * emphasis)
           .offset(y: 1)
       }
@@ -855,11 +855,11 @@ private struct MarketsModeHeader: View {
     Button(action: action) {
       Image(systemName: symbol)
         .font(.system(size: 18))
-        .foregroundStyle(FlareColors.textPrimary)
+        .foregroundStyle(CalovanColors.textPrimary)
         .frame(width: 40, height: 44)
         .contentShape(Rectangle())
     }
-    .buttonStyle(.flarePress)
+    .buttonStyle(.calovanPress)
     .accessibilityLabel(label)
   }
 

@@ -29,20 +29,20 @@ struct JoinRoomSheetView: View {
         .padding(.bottom, 16)
 
       Text("Join live room")
-        .font(FlareTypography.titleLarge)
-        .foregroundStyle(FlareColors.textPrimary)
+        .font(CalovanTypography.titleLarge)
+        .foregroundStyle(CalovanColors.textPrimary)
         .padding(.bottom, 8)
 
       Text("Enter a room code or paste an invite link.")
-        .font(FlareTypography.bodyMedium)
-        .foregroundStyle(FlareColors.textSecondary)
+        .font(CalovanTypography.bodyMedium)
+        .foregroundStyle(CalovanColors.textSecondary)
 
       if let error {
         ActionNoticeView(message: error, tone: .alert)
           .padding(.top, 14)
       }
 
-      FlareTextField(
+      CalovanTextField(
         text: Binding(
           get: { inviteInput },
           set: { value in
@@ -57,7 +57,7 @@ struct JoinRoomSheetView: View {
       )
       .padding(.top, 18)
 
-      FlareButton(
+      CalovanButton(
         text: "Join room",
         action: {
           if parsedInvite != nil {
@@ -70,8 +70,8 @@ struct JoinRoomSheetView: View {
       .padding(.top, 16)
     }
     .frame(maxWidth: .infinity, alignment: .leading)
-    .padding(.horizontal, FlareSpacing.xxl)
-    .padding(.top, FlareSpacing.lg)
-    .flareSheetDismissDisabled(joining)
+    .padding(.horizontal, CalovanSpacing.xxl)
+    .padding(.top, CalovanSpacing.lg)
+    .calovanSheetDismissDisabled(joining)
   }
 }

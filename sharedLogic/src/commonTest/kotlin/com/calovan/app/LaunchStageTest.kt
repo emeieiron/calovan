@@ -1,7 +1,7 @@
 package com.calovan.app
 
 import com.calovan.app.store.AccountProfile
-import com.calovan.app.store.FlarePreferences
+import com.calovan.app.store.CalovanPreferences
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -15,10 +15,10 @@ class LaunchStageTest {
   private fun saved(
     vararg profiles: AccountProfile,
     active: AccountProfile? = profiles.firstOrNull(),
-  ) = FlarePreferences(activeProfileId = active?.id ?: "legacy", profiles = profiles.toList())
+  ) = CalovanPreferences(activeProfileId = active?.id ?: "legacy", profiles = profiles.toList())
 
   private fun stage(
-    persisted: FlarePreferences?,
+    persisted: CalovanPreferences?,
     anyVenueHasProfiles: Boolean = persisted?.profiles?.isNotEmpty() == true,
     walletLoaded: Boolean = true,
     unlocked: Boolean,

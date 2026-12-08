@@ -19,11 +19,11 @@ struct OrderReviewStatusView: View {
       VStack(alignment: .leading, spacing: 20) {
         VStack(alignment: .leading, spacing: 4) {
           Text(TradePresentationKt.formatOrderSummaryTitle(state: state, side: side))
-            .font(FlareTypography.titleLarge)
-            .foregroundStyle(side == .buy ? FlareColors.positive : FlareColors.negative)
+            .font(CalovanTypography.titleLarge)
+            .foregroundStyle(side == .buy ? CalovanColors.positive : CalovanColors.negative)
           Text(TradePresentationKt.formatOrderSummarySubtitle(state: state, side: side))
-            .font(FlareTypography.bodyMedium)
-            .foregroundStyle(FlareColors.textSecondary)
+            .font(CalovanTypography.bodyMedium)
+            .foregroundStyle(CalovanColors.textSecondary)
         }
 
         VStack(spacing: 0) {
@@ -97,13 +97,13 @@ struct OrderReviewStatusView: View {
               label: "Take profit",
               price: state.takeProfitInput,
               pnl: estimate?.profit?.doubleValue,
-              color: FlareColors.positive
+              color: CalovanColors.positive
             )
             outcomeRow(
               label: "Stop loss",
               price: state.stopLossInput,
               pnl: estimate?.loss?.doubleValue,
-              color: FlareColors.negative
+              color: CalovanColors.negative
             )
           }
         }
@@ -116,8 +116,8 @@ struct OrderReviewStatusView: View {
             Text(
               "This limit price is \(MarketsRepositoryKt.formatPercent(value: distance * 100)) \(dir) the current price, so the order may rest unfilled."
             )
-            .font(FlareTypography.bodySmall)
-            .foregroundStyle(FlareColors.negative)
+            .font(CalovanTypography.bodySmall)
+            .foregroundStyle(CalovanColors.negative)
           }
 
           Text(
@@ -127,8 +127,8 @@ struct OrderReviewStatusView: View {
                 ? "Estimates assume a full fill at the price shown. Exits place a limit order when triggered, so execution isn’t guaranteed."
                 : "Estimates assume a full fill at the price shown, before fees and funding.")
           )
-          .font(FlareTypography.bodySmall)
-          .foregroundStyle(FlareColors.textSecondary)
+          .font(CalovanTypography.bodySmall)
+          .foregroundStyle(CalovanColors.textSecondary)
         }
 
         if let reviewError = state.feeReviewError {
@@ -152,20 +152,20 @@ struct OrderReviewStatusView: View {
       HStack {
         VStack(alignment: .leading, spacing: 2) {
           Text(label)
-            .font(FlareTypography.bodyMedium)
-            .foregroundStyle(FlareColors.textPrimary)
+            .font(CalovanTypography.bodyMedium)
+            .foregroundStyle(CalovanColors.textPrimary)
           Text(
             "At \(Double(trimmed).map { MarketsRepositoryKt.formatPrice(value: $0) } ?? trimmed)"
           )
-          .font(FlareTypography.labelSmall)
+          .font(CalovanTypography.labelSmall)
           .monospacedDigit()
-          .foregroundStyle(FlareColors.textSecondary)
+          .foregroundStyle(CalovanColors.textSecondary)
         }
         Spacer()
         Text(pnl.map { ($0 > 0 ? "+" : "") + MarketsRepositoryKt.formatBalance(value: $0) } ?? "—")
-          .font(FlareTypography.titleLarge)
+          .font(CalovanTypography.titleLarge)
           .monospacedDigit()
-          .foregroundStyle(pnl == nil ? FlareColors.textSecondary : color)
+          .foregroundStyle(pnl == nil ? CalovanColors.textSecondary : color)
       }
       .padding(.vertical, 12)
     }
@@ -195,15 +195,15 @@ struct OrderResultView: View {
     let estimate = state.orderEstimate(side: side)
 
     VStack(alignment: .leading, spacing: 20) {
-      FlareOutcomeIconView(outcome: .success)
+      CalovanOutcomeIconView(outcome: .success)
 
       VStack(alignment: .leading, spacing: 6) {
         Text("Order submitted")
-          .font(FlareTypography.headlineSmall)
-          .foregroundStyle(FlareColors.textPrimary)
+          .font(CalovanTypography.headlineSmall)
+          .foregroundStyle(CalovanColors.textPrimary)
         Text(message)
-          .font(FlareTypography.bodyMedium)
-          .foregroundStyle(FlareColors.textSecondary)
+          .font(CalovanTypography.bodyMedium)
+          .foregroundStyle(CalovanColors.textSecondary)
       }
 
       VStack(spacing: 0) {
@@ -250,15 +250,15 @@ struct OrderFailureView: View {
     let estimate = state.orderEstimate(side: side)
 
     VStack(alignment: .leading, spacing: 20) {
-      FlareOutcomeIconView(outcome: .failure)
+      CalovanOutcomeIconView(outcome: .failure)
 
       VStack(alignment: .leading, spacing: 6) {
         Text("Order not placed")
-          .font(FlareTypography.headlineSmall)
-          .foregroundStyle(FlareColors.textPrimary)
+          .font(CalovanTypography.headlineSmall)
+          .foregroundStyle(CalovanColors.textPrimary)
         Text(state.orderError ?? "Your order wasn’t placed.")
-          .font(FlareTypography.bodyMedium)
-          .foregroundStyle(FlareColors.textSecondary)
+          .font(CalovanTypography.bodyMedium)
+          .foregroundStyle(CalovanColors.textSecondary)
       }
 
       VStack(spacing: 0) {

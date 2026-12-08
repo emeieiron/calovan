@@ -21,7 +21,7 @@ fun ExitPriceFields(
 ) {
   Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-      FlareAmountField(
+      CalovanAmountField(
         takeProfit,
         onTakeProfit,
         Modifier.weight(1f),
@@ -30,7 +30,7 @@ fun ExitPriceFields(
         enabled = enabled,
         compact = true,
       )
-      FlareAmountField(
+      CalovanAmountField(
         stopLoss,
         onStopLoss,
         Modifier.weight(1f),
@@ -43,7 +43,7 @@ fun ExitPriceFields(
     Text(
       "Exit prices trigger a closing order. Execution price can vary.",
       style = MaterialTheme.typography.bodySmall,
-      color = FlareColors.TextSecondary,
+      color = CalovanColors.TextSecondary,
     )
   }
 }

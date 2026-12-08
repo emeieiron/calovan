@@ -4,7 +4,7 @@ import SwiftUI
 /// Direct modal host for per-venue Receive, Funding (deposit/swap), and Withdraw sheets,
 /// replacing the legacy single-venue Portfolio and Account drilldown screens.
 struct VenueSheetHostView: View {
-  let runtime: IosFlareRuntime
+  let runtime: IosCalovanRuntime
   let summary: VenueSummary?
   let kind: VenueSheetKind
   let onDismiss: () -> Void
@@ -24,30 +24,30 @@ struct VenueSheetHostView: View {
         onDismiss: onDismiss
       )
       .presentationDetents([.large])
-      .presentationBackground(FlareColors.surface)
+      .presentationBackground(CalovanColors.surface)
 
     case .funding:
       VenueFundingSheetHost(runtime: runtime, onDismiss: onDismiss)
         .presentationDetents([.large])
-        .presentationBackground(FlareColors.surface)
+        .presentationBackground(CalovanColors.surface)
 
     case .withdraw:
       VenueWithdrawSheetHost(runtime: runtime, summary: summary, onDismiss: onDismiss)
         .presentationDetents([.large])
-        .presentationBackground(FlareColors.surface)
+        .presentationBackground(CalovanColors.surface)
     }
   }
 }
 
 private struct VenueFundingSheetHost: View {
-  let runtime: IosFlareRuntime
+  let runtime: IosCalovanRuntime
   let onDismiss: () -> Void
 
   @StateObject private var holder: ScopedViewModelHolder<PortfolioViewModel>
   @State private var state: PortfolioUiState? = nil
   @State private var opened = false
 
-  init(runtime: IosFlareRuntime, onDismiss: @escaping () -> Void) {
+  init(runtime: IosCalovanRuntime, onDismiss: @escaping () -> Void) {
     self.runtime = runtime
     self.onDismiss = onDismiss
     _holder = StateObject(
@@ -66,9 +66,9 @@ private struct VenueFundingSheetHost: View {
         )
       } else {
         ProgressView()
-          .tint(FlareColors.positive)
+          .tint(CalovanColors.positive)
           .frame(maxWidth: .infinity, maxHeight: .infinity)
-          .background(FlareColors.surface)
+          .background(CalovanColors.surface)
       }
     }
     .task {
@@ -89,14 +89,14 @@ private struct VenueFundingSheetHost: View {
 }
 
 private struct VenueWithdrawSheetHost: View {
-  let runtime: IosFlareRuntime
+  let runtime: IosCalovanRuntime
   let summary: VenueSummary?
   let onDismiss: () -> Void
 
   @StateObject private var holder: ScopedViewModelHolder<SettingsViewModel>
   @State private var state: SettingsUiState? = nil
 
-  init(runtime: IosFlareRuntime, summary: VenueSummary?, onDismiss: @escaping () -> Void) {
+  init(runtime: IosCalovanRuntime, summary: VenueSummary?, onDismiss: @escaping () -> Void) {
     self.runtime = runtime
     self.summary = summary
     self.onDismiss = onDismiss
@@ -121,9 +121,9 @@ private struct VenueWithdrawSheetHost: View {
         )
       } else {
         ProgressView()
-          .tint(FlareColors.positive)
+          .tint(CalovanColors.positive)
           .frame(maxWidth: .infinity, maxHeight: .infinity)
-          .background(FlareColors.surface)
+          .background(CalovanColors.surface)
       }
     }
     .task {

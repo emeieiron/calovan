@@ -1,6 +1,6 @@
 package com.calovan.app.venue.decibel
 
-import com.calovan.app.core.FlareRuntimeConfig
+import com.calovan.app.core.CalovanRuntimeConfig
 import com.calovan.app.data.SessionRole
 import com.calovan.app.data.SessionStatus
 import com.calovan.app.security.VaultPrompt
@@ -37,7 +37,7 @@ import xyz.mcxross.kaptos.model.HexInput
  */
 class WorkerSessionRepository(
   private val client: HttpClient,
-  private val runtime: FlareRuntimeConfig,
+  private val runtime: CalovanRuntimeConfig,
   private val decibelConfig: DecibelRuntimeConfig,
   private val preferences: AppPreferences,
   private val wallets: AptosSigningWallet,

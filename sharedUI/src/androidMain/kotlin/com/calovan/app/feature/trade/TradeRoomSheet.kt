@@ -42,14 +42,14 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.calovan.app.core.FlareRuntimeConfig
+import com.calovan.app.core.CalovanRuntimeConfig
 import com.calovan.app.design.ActionNotice
-import com.calovan.app.design.FlareButton
-import com.calovan.app.design.FlareButtonStyle
-import com.calovan.app.design.FlareColors
-import com.calovan.app.design.FlareIcons
-import com.calovan.app.design.FlareSheet
-import com.calovan.app.design.FlareTextField
+import com.calovan.app.design.CalovanButton
+import com.calovan.app.design.CalovanButtonStyle
+import com.calovan.app.design.CalovanColors
+import com.calovan.app.design.CalovanIcons
+import com.calovan.app.design.CalovanSheet
+import com.calovan.app.design.CalovanTextField
 import com.calovan.app.design.LocalVenue
 import com.calovan.app.design.NoticeTone
 import com.calovan.app.design.rememberPlatformSharer
@@ -62,7 +62,7 @@ fun TradeRoomSheet(
   activeRoomElsewhere: TradeRoomState? = null,
   marketSymbol: String,
   isSpot: Boolean = false,
-  roomBaseUrl: String = FlareRuntimeConfig.DEFAULT_ROOM_BASE_URL,
+  roomBaseUrl: String = CalovanRuntimeConfig.DEFAULT_ROOM_BASE_URL,
   currentVenueId: String = "",
   roomBusy: Boolean,
   roomError: String?,
@@ -86,7 +86,7 @@ fun TradeRoomSheet(
   onClearError: () -> Unit,
   onDismiss: () -> Unit,
 ) {
-  FlareSheet(
+  CalovanSheet(
     title = "Live room",
     onDismiss = onDismiss,
     dismissible = !roomBusy,
@@ -95,27 +95,27 @@ fun TradeRoomSheet(
       val otherSymbol = activeRoomElsewhere.marketSymbol ?: activeRoomElsewhere.marketId ?: "other"
       Text(
         "You’re currently in a live $otherSymbol room (${activeRoomElsewhere.roomId}).",
-        color = FlareColors.TextSecondary,
+        color = CalovanColors.TextSecondary,
         style = MaterialTheme.typography.bodyMedium,
       )
-      FlareButton(
+      CalovanButton(
         text = "Return to $otherSymbol room",
         onClick = onReturnToActiveRoom,
         modifier = Modifier.fillMaxWidth().padding(top = 18.dp),
       )
       if (activeRoomElsewhere.isHost) {
-        FlareButton(
+        CalovanButton(
           text = "Move room to $marketSymbol",
           onClick = onMoveRoomHere,
           modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
-          style = FlareButtonStyle.OUTLINE,
+          style = CalovanButtonStyle.OUTLINE,
         )
       }
-      FlareButton(
+      CalovanButton(
         text = "Leave $otherSymbol room",
         onClick = onLeaveRoom,
         modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
-        style = FlareButtonStyle.DESTRUCTIVE,
+        style = CalovanButtonStyle.DESTRUCTIVE,
       )
     } else if (room == null) {
       var inviteInput by remember { mutableStateOf("") }
@@ -124,13 +124,13 @@ fun TradeRoomSheet(
       Text(
         if (isSpot) "Annotate $marketSymbol together and talk live."
         else "Annotate $marketSymbol together, sync open positions, and talk live.",
-        color = FlareColors.TextSecondary,
+        color = CalovanColors.TextSecondary,
         style = MaterialTheme.typography.bodyMedium,
       )
       if (roomError != null) {
         ActionNotice(roomError, Modifier.padding(top = 14.dp), NoticeTone.ALERT)
       }
-      FlareButton(
+      CalovanButton(
         text = "Start $marketSymbol room",
         onClick = onStartRoom,
         modifier = Modifier.fillMaxWidth().padding(top = 20.dp),
@@ -142,15 +142,15 @@ fun TradeRoomSheet(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
       ) {
-        HorizontalDivider(Modifier.weight(1f), color = FlareColors.BorderSubtle)
+        HorizontalDivider(Modifier.weight(1f), color = CalovanColors.BorderSubtle)
         Text(
           "or join",
-          color = FlareColors.TextTertiary,
+          color = CalovanColors.TextTertiary,
           style = MaterialTheme.typography.labelSmall,
         )
-        HorizontalDivider(Modifier.weight(1f), color = FlareColors.BorderSubtle)
+        HorizontalDivider(Modifier.weight(1f), color = CalovanColors.BorderSubtle)
       }
-      FlareTextField(
+      CalovanTextField(
         value = inviteInput,
         onValueChange = {
           inviteInput = it
@@ -159,11 +159,11 @@ fun TradeRoomSheet(
         placeholder = "Room code or invite link",
         enabled = !roomBusy,
       )
-      FlareButton(
+      CalovanButton(
         text = "Join room",
         onClick = { parsedInvite?.let { onJoinRoom(inviteInput) } },
         modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
-        style = FlareButtonStyle.OUTLINE,
+        style = CalovanButtonStyle.OUTLINE,
         enabled = parsedInvite != null && !roomBusy,
         working = roomBusy,
       )
@@ -198,7 +198,7 @@ fun TradeRoomSheet(
           val lockTag = if (room.locked) " · Locked" else ""
           Text(
             if (room.connected) "Connected · $peopleLabel$lockTag" else "Reconnecting…",
-            color = FlareColors.TextSecondary,
+            color = CalovanColors.TextSecondary,
             style = MaterialTheme.typography.bodyMedium,
           )
         }
@@ -208,8 +208,8 @@ fun TradeRoomSheet(
             Modifier.fillMaxWidth()
               .padding(top = 16.dp)
               .clip(RoundedCornerShape(16.dp))
-              .background(FlareColors.Surface)
-              .border(1.dp, FlareColors.BorderSubtle, RoundedCornerShape(16.dp))
+              .background(CalovanColors.Surface)
+              .border(1.dp, CalovanColors.BorderSubtle, RoundedCornerShape(16.dp))
               .padding(horizontal = 16.dp, vertical = 14.dp),
           verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -221,12 +221,12 @@ fun TradeRoomSheet(
             Column(Modifier.weight(1f)) {
               Text(
                 "Room code",
-                color = FlareColors.TextTertiary,
+                color = CalovanColors.TextTertiary,
                 style = MaterialTheme.typography.labelSmall,
               )
               Text(
                 room.roomId,
-                color = FlareColors.TextPrimary,
+                color = CalovanColors.TextPrimary,
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.SemiBold,
               )
@@ -239,7 +239,7 @@ fun TradeRoomSheet(
                 },
               ) {
                 Icon(
-                  if (copied) FlareIcons.Check else FlareIcons.Copy,
+                  if (copied) CalovanIcons.Check else CalovanIcons.Copy,
                   contentDescription = null,
                   modifier = Modifier.size(16.dp),
                 )
@@ -256,7 +256,7 @@ fun TradeRoomSheet(
                 },
               ) {
                 Icon(
-                  FlareIcons.Share,
+                  CalovanIcons.Share,
                   contentDescription = null,
                   modifier = Modifier.size(16.dp),
                 )
@@ -267,7 +267,7 @@ fun TradeRoomSheet(
           }
           Text(
             inviteUrl,
-            color = FlareColors.TextTertiary,
+            color = CalovanColors.TextTertiary,
             style = MaterialTheme.typography.bodySmall,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -285,15 +285,15 @@ fun TradeRoomSheet(
               .padding(top = 12.dp)
               .defaultMinSize(minHeight = 42.dp)
               .clip(RoundedCornerShape(12.dp))
-              .background(FlareColors.Surface)
-              .border(1.dp, FlareColors.BorderSubtle, RoundedCornerShape(12.dp))
+              .background(CalovanColors.Surface)
+              .border(1.dp, CalovanColors.BorderSubtle, RoundedCornerShape(12.dp))
               .padding(horizontal = 14.dp, vertical = 6.dp),
           verticalAlignment = Alignment.CenterVertically,
           horizontalArrangement = Arrangement.SpaceBetween,
         ) {
           Text(
             presenterLabel,
-            color = FlareColors.TextSecondary,
+            color = CalovanColors.TextSecondary,
             style = MaterialTheme.typography.bodySmall,
             modifier = Modifier.weight(1f),
           )
@@ -326,7 +326,7 @@ fun TradeRoomSheet(
         ) {
           Text(
             "Your name & privacy",
-            color = FlareColors.TextTertiary,
+            color = CalovanColors.TextTertiary,
             style = MaterialTheme.typography.labelSmall,
           )
           Row(
@@ -334,7 +334,7 @@ fun TradeRoomSheet(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
           ) {
-            FlareTextField(
+            CalovanTextField(
               value = aliasDraft,
               onValueChange = { aliasDraft = it.take(32) },
               placeholder = "Display name (optional)",
@@ -370,7 +370,7 @@ fun TradeRoomSheet(
           ) {
             Text(
               "Host controls",
-              color = FlareColors.TextTertiary,
+              color = CalovanColors.TextTertiary,
               style = MaterialTheme.typography.labelSmall,
             )
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -386,11 +386,11 @@ fun TradeRoomSheet(
               )
             }
             if (room.drawings.isNotEmpty()) {
-              FlareButton(
+              CalovanButton(
                 text = "Clear all drawings (${room.drawings.size})",
                 onClick = onClearDrawings,
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                style = FlareButtonStyle.OUTLINE,
+                style = CalovanButtonStyle.OUTLINE,
               )
             }
           }
@@ -404,7 +404,7 @@ fun TradeRoomSheet(
           ) {
             Text(
               "Audio output",
-              color = FlareColors.TextTertiary,
+              color = CalovanColors.TextTertiary,
               style = MaterialTheme.typography.labelSmall,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -413,10 +413,10 @@ fun TradeRoomSheet(
                 Box(
                   modifier =
                     Modifier.clip(CircleShape)
-                      .background(if (selected) FlareColors.Elevated else FlareColors.Surface)
+                      .background(if (selected) CalovanColors.Elevated else CalovanColors.Surface)
                       .border(
                         1.dp,
-                        if (selected) FlareColors.Positive else FlareColors.BorderDefault,
+                        if (selected) CalovanColors.Positive else CalovanColors.BorderDefault,
                         CircleShape,
                       )
                       .clickable { onSelectAudioDevice(device.id) }
@@ -424,7 +424,7 @@ fun TradeRoomSheet(
                 ) {
                   Text(
                     device.label,
-                    color = if (selected) FlareColors.TextPrimary else FlareColors.TextSecondary,
+                    color = if (selected) CalovanColors.TextPrimary else CalovanColors.TextSecondary,
                     style = MaterialTheme.typography.labelMedium,
                   )
                 }
@@ -440,7 +440,7 @@ fun TradeRoomSheet(
           ) {
             Text(
               "In room",
-              color = FlareColors.TextTertiary,
+              color = CalovanColors.TextTertiary,
               style = MaterialTheme.typography.labelSmall,
             )
             room.participants.take(12).forEach { participant ->
@@ -480,22 +480,22 @@ fun TradeRoomSheet(
                 RoomAvatar(
                   participant = participant,
                   size = 26.dp,
-                  ringColor = FlareColors.Canvas,
+                  ringColor = CalovanColors.Canvas,
                   speaking = isSpeaking,
                 )
                 Text(
                   fullLabel,
-                  color = FlareColors.TextPrimary,
+                  color = CalovanColors.TextPrimary,
                   style = MaterialTheme.typography.bodyMedium,
                   maxLines = 1,
                   overflow = TextOverflow.Ellipsis,
                   modifier = Modifier.weight(1f),
                 )
                 Icon(
-                  if (isUnmuted) FlareIcons.Mic else FlareIcons.MicOff,
+                  if (isUnmuted) CalovanIcons.Mic else CalovanIcons.MicOff,
                   contentDescription = if (isUnmuted) "Mic active" else "Muted",
                   modifier = Modifier.size(16.dp),
-                  tint = if (isUnmuted) FlareColors.Positive else FlareColors.TextTertiary,
+                  tint = if (isUnmuted) CalovanColors.Positive else CalovanColors.TextTertiary,
                 )
                 if (room.isHost && !isSelf) {
                   if (!isPresenting) {
@@ -509,10 +509,10 @@ fun TradeRoomSheet(
                       modifier = Modifier.size(32.dp),
                     ) {
                       Icon(
-                        FlareIcons.MicOff,
+                        CalovanIcons.MicOff,
                         contentDescription = "Mute participant",
                         modifier = Modifier.size(15.dp),
-                        tint = FlareColors.TextSecondary,
+                        tint = CalovanColors.TextSecondary,
                       )
                     }
                   }
@@ -521,10 +521,10 @@ fun TradeRoomSheet(
                     modifier = Modifier.size(32.dp),
                   ) {
                     Icon(
-                      FlareIcons.Close,
+                      CalovanIcons.Close,
                       contentDescription = "Remove participant",
                       modifier = Modifier.size(15.dp),
-                      tint = FlareColors.Negative,
+                      tint = CalovanColors.Negative,
                     )
                   }
                 }
@@ -538,24 +538,24 @@ fun TradeRoomSheet(
         }
 
         if (room.isHost) {
-          FlareButton(
+          CalovanButton(
             text = "Leave room",
             onClick = onLeaveRoom,
             modifier = Modifier.fillMaxWidth().padding(top = 22.dp),
-            style = FlareButtonStyle.OUTLINE,
+            style = CalovanButtonStyle.OUTLINE,
           )
-          FlareButton(
+          CalovanButton(
             text = "End room for everyone",
             onClick = onEndRoomForEveryone,
             modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
-            style = FlareButtonStyle.DESTRUCTIVE,
+            style = CalovanButtonStyle.DESTRUCTIVE,
           )
         } else {
-          FlareButton(
+          CalovanButton(
             text = "Leave room",
             onClick = onLeaveRoom,
             modifier = Modifier.fillMaxWidth().padding(top = 24.dp),
-            style = FlareButtonStyle.DESTRUCTIVE,
+            style = CalovanButtonStyle.DESTRUCTIVE,
           )
         }
       }
@@ -580,7 +580,7 @@ private fun RoomSwitchRow(
   ) {
     Text(
       title,
-      color = FlareColors.TextPrimary,
+      color = CalovanColors.TextPrimary,
       style = MaterialTheme.typography.bodyMedium,
       modifier = Modifier.weight(1f),
     )
@@ -589,12 +589,12 @@ private fun RoomSwitchRow(
       onCheckedChange = null,
       colors =
         SwitchDefaults.colors(
-          checkedThumbColor = FlareColors.Canvas,
-          checkedTrackColor = FlareColors.Positive,
-          checkedBorderColor = FlareColors.Positive,
-          uncheckedThumbColor = FlareColors.TextSecondary,
-          uncheckedTrackColor = FlareColors.Elevated,
-          uncheckedBorderColor = FlareColors.Elevated,
+          checkedThumbColor = CalovanColors.Canvas,
+          checkedTrackColor = CalovanColors.Positive,
+          checkedBorderColor = CalovanColors.Positive,
+          uncheckedThumbColor = CalovanColors.TextSecondary,
+          uncheckedTrackColor = CalovanColors.Elevated,
+          uncheckedBorderColor = CalovanColors.Elevated,
         ),
     )
   }
@@ -611,20 +611,20 @@ fun JoinRoomSheet(
   var inviteInput by remember { mutableStateOf("") }
   val parsed = remember(inviteInput) { parseRoomInvite(inviteInput) }
 
-  FlareSheet(
+  CalovanSheet(
     title = "Join live room",
     onDismiss = onDismiss,
     dismissible = !joining,
   ) {
     Text(
       "Enter a room code or paste an invite link.",
-      color = FlareColors.TextSecondary,
+      color = CalovanColors.TextSecondary,
       style = MaterialTheme.typography.bodyMedium,
     )
     if (error != null) {
       ActionNotice(error, Modifier.padding(top = 14.dp), NoticeTone.ALERT)
     }
-    FlareTextField(
+    CalovanTextField(
       value = inviteInput,
       onValueChange = {
         inviteInput = it
@@ -634,7 +634,7 @@ fun JoinRoomSheet(
       placeholder = "Room code or invite link",
       enabled = !joining,
     )
-    FlareButton(
+    CalovanButton(
       text = "Join room",
       onClick = { parsed?.let { onJoin(inviteInput) } },
       modifier = Modifier.fillMaxWidth().padding(top = 16.dp),

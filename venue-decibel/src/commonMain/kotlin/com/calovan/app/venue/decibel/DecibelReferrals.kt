@@ -1,6 +1,6 @@
 package com.calovan.app.venue.decibel
 
-import com.calovan.app.core.FlareRuntimeConfig
+import com.calovan.app.core.CalovanRuntimeConfig
 import com.calovan.app.feature.referrals.ReferralEligibility
 import com.calovan.app.feature.referrals.ReferralIntentStore
 import com.calovan.app.feature.referrals.ReferralProgram
@@ -39,7 +39,7 @@ internal fun decibelReferralsModule() = module {
 class DecibelReferrals(
   private val client: HttpClient,
   private val config: DecibelRuntimeConfig,
-  private val runtime: FlareRuntimeConfig,
+  private val runtime: CalovanRuntimeConfig,
   private val sessions: AptosSessionRepository,
   private val wallets: AptosSigningWallet,
   private val preferences: AppPreferences,

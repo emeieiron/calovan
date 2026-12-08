@@ -23,9 +23,9 @@ struct PredictionFeedView: View {
   var body: some View {
     if loading && rows.isEmpty {
       VStack(alignment: .leading, spacing: 14) {
-        FlareSkeletonBox(width: 200, height: 14).padding(.horizontal, 16)
-        Rectangle().fill(FlareColors.surface).aspectRatio(1, contentMode: .fit)
-        FlareSkeletonBox(height: 22).padding(.horizontal, 16)
+        CalovanSkeletonBox(width: 200, height: 14).padding(.horizontal, 16)
+        Rectangle().fill(CalovanColors.surface).aspectRatio(1, contentMode: .fit)
+        CalovanSkeletonBox(height: 22).padding(.horizontal, 16)
         Spacer()
       }
       .padding(.top, 8)
@@ -86,8 +86,8 @@ struct PredictionPostView: View {
       VStack(alignment: .leading, spacing: 14) {
         Button(action: onOpen) {
           Text(event.title)
-            .font(FlareTypography.interFont(size: 20, weight: .medium))
-            .foregroundStyle(FlareColors.textPrimary)
+            .font(CalovanTypography.interFont(size: 20, weight: .medium))
+            .foregroundStyle(CalovanColors.textPrimary)
             .multilineTextAlignment(.leading)
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())
@@ -112,22 +112,22 @@ struct PredictionPostView: View {
     let ends = Self.endsText(outcomes.compactMap { $0.closeTimeMs?.int64Value }.min())
     return HStack(spacing: 6) {
       if event.isLive {
-        Circle().fill(FlareColors.positive).frame(width: 6, height: 6)
-        Text("Live").foregroundStyle(FlareColors.positive)
+        Circle().fill(CalovanColors.positive).frame(width: 6, height: 6)
+        Text("Live").foregroundStyle(CalovanColors.positive)
       }
       Text(event.category != .other ? event.category.label : "")
-        .foregroundStyle(FlareColors.textPrimary)
+        .foregroundStyle(CalovanColors.textPrimary)
         + Text(
           ends.map { event.category != .other ? " · \($0)" : $0 } ?? ""
         )
-        .foregroundStyle(FlareColors.textSecondary)
+        .foregroundStyle(CalovanColors.textSecondary)
       Spacer(minLength: 8)
       if event.volumeUsd > 0 {
         Text("\(PredictionModelsKt.formatCompactUsd(amount: event.volumeUsd)) vol")
-          .foregroundStyle(FlareColors.textTertiary)
+          .foregroundStyle(CalovanColors.textTertiary)
       }
     }
-    .font(FlareTypography.labelMedium)
+    .font(CalovanTypography.labelMedium)
     .lineLimit(1)
   }
 
@@ -136,13 +136,13 @@ struct PredictionPostView: View {
     VStack(alignment: .leading, spacing: 12) {
       HStack(alignment: .firstTextBaseline, spacing: 8) {
         Text("\(market.yesPercent)%")
-          .font(FlareTypography.interFont(size: 30, weight: .medium))
+          .font(CalovanTypography.interFont(size: 30, weight: .medium))
           .monospacedDigit()
-          .foregroundStyle(FlareColors.textPrimary)
+          .foregroundStyle(CalovanColors.textPrimary)
           .contentTransition(.numericText(value: Double(market.yesPercent)))
         Text("chance of Yes")
-          .font(FlareTypography.bodyMedium)
-          .foregroundStyle(FlareColors.textSecondary)
+          .font(CalovanTypography.bodyMedium)
+          .foregroundStyle(CalovanColors.textSecondary)
       }
       ProbabilityBar(yes: market.yesPriceUsd)
       HStack(spacing: 10) {
@@ -160,20 +160,20 @@ struct PredictionPostView: View {
         HStack(spacing: 10) {
           if let url = market.imageUrl {
             PredictionImage(url: url, maxPixel: 96) {
-              Circle().fill(FlareColors.elevated)
+              Circle().fill(CalovanColors.elevated)
             }
             .frame(width: 32, height: 32)
             .clipShape(Circle())
           }
           VStack(alignment: .leading, spacing: 1) {
             Text(market.outcomeLabel ?? market.title)
-              .font(FlareTypography.titleSmall)
-              .foregroundStyle(FlareColors.textPrimary)
+              .font(CalovanTypography.titleSmall)
+              .foregroundStyle(CalovanColors.textPrimary)
               .lineLimit(1)
             Text("\(market.yesPercent)%")
-              .font(FlareTypography.labelMedium)
+              .font(CalovanTypography.labelMedium)
               .monospacedDigit()
-              .foregroundStyle(FlareColors.textSecondary)
+              .foregroundStyle(CalovanColors.textSecondary)
           }
           Spacer(minLength: 6)
           betButton(market: market, side: .yes, large: false)
@@ -187,13 +187,13 @@ struct PredictionPostView: View {
             Text("See all \(outcomes.count) outcomes")
             Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold))
           }
-          .font(FlareTypography.labelMedium)
-          .foregroundStyle(FlareColors.textSecondary)
+          .font(CalovanTypography.labelMedium)
+          .foregroundStyle(CalovanColors.textSecondary)
           .frame(maxWidth: .infinity, alignment: .leading)
           .frame(height: 32)
           .contentShape(Rectangle())
         }
-        .buttonStyle(.flarePress)
+        .buttonStyle(.calovanPress)
       }
     }
   }
@@ -205,22 +205,22 @@ struct PredictionPostView: View {
     let price = isYes ? market.yesPriceUsd : market.noPriceUsd
     let cents = PredictionModelsKt.formatPredictionCents(priceUsd: price)
     return Button {
-      FlareHaptics.impact(.light)
+      CalovanHaptics.impact(.light)
       onBet(market, side)
     } label: {
       Text(large ? "\(isYes ? "Yes" : "No")  \(cents)" : "\(isYes ? "Yes" : "No") \(cents)")
-        .font(large ? FlareTypography.labelLarge : FlareTypography.labelMedium)
+        .font(large ? CalovanTypography.labelLarge : CalovanTypography.labelMedium)
         .monospacedDigit()
-        .foregroundStyle(isYes ? Color(hex: 0x1A2410) : FlareColors.negative)
+        .foregroundStyle(isYes ? Color(hex: 0x1A2410) : CalovanColors.negative)
         // Fixed widths keep the Yes and No columns lined up whatever the price.
         .frame(width: large ? nil : 76)
         .frame(maxWidth: large ? .infinity : nil)
         .frame(height: large ? 48 : 34)
         .background(
-          Capsule().fill(isYes ? FlareColors.positive : FlareColors.negativeMuted)
+          Capsule().fill(isYes ? CalovanColors.positive : CalovanColors.negativeMuted)
         )
     }
-    .buttonStyle(.flarePress)
+    .buttonStyle(.calovanPress)
     .accessibilityLabel(
       "Bet \(isYes ? "Yes" : "No") on \(market.outcomeLabel ?? event.title), \(cents) a share")
   }
@@ -272,7 +272,7 @@ struct PredictionPostImage: View {
     // Grey only while loading; behind a loaded picture it's the page, so logos with clear
     // backgrounds sit straight on it.
     Rectangle()
-      .fill(image == nil ? FlareColors.surface : FlareColors.canvas)
+      .fill(image == nil ? CalovanColors.surface : CalovanColors.canvas)
       .aspectRatio(aspect, contentMode: .fit)
       .frame(maxWidth: .infinity)
       .overlay {
@@ -300,13 +300,13 @@ struct ProbabilityBar: View {
     GeometryReader { geo in
       let share = min(1, max(0, yes))
       HStack(spacing: 3) {
-        Capsule().fill(FlareColors.positive)
+        Capsule().fill(CalovanColors.positive)
           .frame(width: max(4, (geo.size.width - 3) * share))
-        Capsule().fill(FlareColors.negative.opacity(0.7))
+        Capsule().fill(CalovanColors.negative.opacity(0.7))
       }
     }
     .frame(height: 6)
-    .animation(FlareMotion.settle, value: yes)
+    .animation(CalovanMotion.settle, value: yes)
     .accessibilityHidden(true)
   }
 }

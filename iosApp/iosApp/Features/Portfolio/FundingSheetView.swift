@@ -19,7 +19,7 @@ struct FundingSheetView: View {
         return "Transfer"
       }()
 
-      FlareSheetContainer(title: title) {
+      CalovanSheetContainer(title: title) {
         if swap.step != nil {
           FundingSwapContentView(
             state: swap,
@@ -151,7 +151,7 @@ struct FundingSheetView: View {
     return ScrollView(showsIndicators: false) {
       VStack(alignment: .leading, spacing: 0) {
         if state.canMovePerpSpot && !isDeposit {
-          FlareSegmentedControl(
+          CalovanSegmentedControl(
             options: [FundingMode.withdraw, FundingMode.toSpot, FundingMode.toPerps],
             selected: mode,
             label: { option in
@@ -197,7 +197,7 @@ struct FundingSheetView: View {
           return nil
         }()
 
-        FlareAmountField(
+        CalovanAmountField(
           value: Binding(
             get: { state.fundingAmount },
             set: { onIntent(PortfolioIntentChangeFundingAmount(value: $0, immediate: false)) }
@@ -228,8 +228,8 @@ struct FundingSheetView: View {
               "\(BalanceFormattingKt.formatTokenBalance(amount: maxInputText)) \(inputSymbol) available to swap"
           }()
           Text(text)
-            .font(FlareTypography.bodySmall)
-            .foregroundStyle(FlareColors.textSecondary)
+            .font(CalovanTypography.bodySmall)
+            .foregroundStyle(CalovanColors.textSecondary)
             .padding(.top, 12)
         } else if needsUsdc, walletKnown, let capacity, !swap.canSwap {
           let maxInputText = PortfolioFormattingKt.formatDecimalUnits(
@@ -245,8 +245,8 @@ struct FundingSheetView: View {
           Button("Swap \(inputSymbol) for \(outputSymbol)") {
             onIntent(PortfolioIntentBeginFundingSwap.shared)
           }
-          .font(FlareTypography.bodySmall)
-          .foregroundStyle(FlareColors.positive)
+          .font(CalovanTypography.bodySmall)
+          .foregroundStyle(CalovanColors.positive)
           .padding(.vertical, 16)
           .disabled(state.busy)
         }
@@ -289,7 +289,7 @@ struct FundingSheetView: View {
           }
         }()
 
-        FlareButton(
+        CalovanButton(
           text: submitText,
           action: {
             if offerSwap {
@@ -317,34 +317,34 @@ struct FundingSheetView: View {
   ) -> some View {
     VStack(alignment: .leading, spacing: 0) {
       Text("From")
-        .font(FlareTypography.labelSmall)
-        .foregroundStyle(FlareColors.textSecondary)
+        .font(CalovanTypography.labelSmall)
+        .foregroundStyle(CalovanColors.textSecondary)
       Spacer().frame(height: 4)
       HStack {
         Text(fromLabel)
-          .font(FlareTypography.titleMedium)
-          .foregroundStyle(FlareColors.textPrimary)
+          .font(CalovanTypography.titleMedium)
+          .foregroundStyle(CalovanColors.textPrimary)
         Spacer()
         Text(AddressFormatKt.shortAddress(address: fromAddress))
-          .font(FlareTypography.bodySmall)
-          .foregroundStyle(FlareColors.textTertiary)
+          .font(CalovanTypography.bodySmall)
+          .foregroundStyle(CalovanColors.textTertiary)
       }
 
       ZStack {
-        Divider().overlay(FlareColors.borderSubtle)
+        Divider().overlay(CalovanColors.borderSubtle)
         if canSwitchDirection {
           Button {
             onIntent(PortfolioIntentOpenFunding(mode: isDeposit ? .withdraw : .deposit))
           } label: {
             Image(systemName: "arrow.up.arrow.down")
               .font(.system(size: 16, weight: .semibold))
-              .foregroundStyle(FlareColors.positive)
+              .foregroundStyle(CalovanColors.positive)
               .frame(width: 40, height: 40)
-              .background(FlareColors.surface)
+              .background(CalovanColors.surface)
               .clipShape(Circle())
-              .overlay(Circle().stroke(FlareColors.borderDefault, lineWidth: 1))
+              .overlay(Circle().stroke(CalovanColors.borderDefault, lineWidth: 1))
           }
-          .buttonStyle(.flarePress)
+          .buttonStyle(.calovanPress)
           .disabled(state.busy)
           .accessibilityLabel("Switch transfer direction")
         }
@@ -352,22 +352,22 @@ struct FundingSheetView: View {
       .padding(.vertical, 10)
 
       Text("To")
-        .font(FlareTypography.labelSmall)
-        .foregroundStyle(FlareColors.textSecondary)
+        .font(CalovanTypography.labelSmall)
+        .foregroundStyle(CalovanColors.textSecondary)
       Spacer().frame(height: 4)
       HStack {
         Text(toLabel)
-          .font(FlareTypography.titleMedium)
-          .foregroundStyle(FlareColors.textPrimary)
+          .font(CalovanTypography.titleMedium)
+          .foregroundStyle(CalovanColors.textPrimary)
         Spacer()
         Text(AddressFormatKt.shortAddress(address: toAddress))
-          .font(FlareTypography.bodySmall)
-          .foregroundStyle(FlareColors.textTertiary)
+          .font(CalovanTypography.bodySmall)
+          .foregroundStyle(CalovanColors.textTertiary)
       }
     }
     .padding(.horizontal, 16)
     .padding(.vertical, 14)
-    .background(FlareColors.elevated)
+    .background(CalovanColors.elevated)
     .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
   }
 
@@ -461,7 +461,7 @@ private struct FundingSwapContentView: View {
                 units: $0.maximumInput, decimals: inputDecimals)
               return BalanceFormattingKt.formatTokenBalance(amount: s)
             }
-            FlareAmountField(
+            CalovanAmountField(
               value: Binding(
                 get: { pay },
                 set: { onIntent(PortfolioIntentChangeSwapAmount(value: $0, kind: .exactInput)) }
@@ -479,7 +479,7 @@ private struct FundingSwapContentView: View {
               loading: !exactInput && state.quoting
             )
 
-            FlareAmountField(
+            CalovanAmountField(
               value: Binding(
                 get: { receive },
                 set: { onIntent(PortfolioIntentChangeSwapAmount(value: $0, kind: .exactOutput)) }
@@ -568,7 +568,7 @@ private struct FundingSwapContentView: View {
           !state.working && capacity != nil && state.balanceError == nil && quote?.networkFee != nil
           && !state.quoting && !state.quoteExpired && !tooMuch && !invalid
 
-        FlareButton(
+        CalovanButton(
           text: buttonLabel,
           action: {
             if state.selfPay {

@@ -1,6 +1,6 @@
 package com.calovan.app.feature.trade
 
-import com.calovan.app.core.FlareRuntimeConfig
+import com.calovan.app.core.CalovanRuntimeConfig
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.plugins.websocket.webSocket
@@ -34,12 +34,12 @@ private data class RoomErrorDto(
 class TradeRoomClient(
   private val http: HttpClient,
   private val wsHttp: HttpClient,
-  baseUrl: String = FlareRuntimeConfig.DEFAULT_ROOM_BASE_URL,
+  baseUrl: String = CalovanRuntimeConfig.DEFAULT_ROOM_BASE_URL,
 ) {
   constructor(
     http: HttpClient,
     wsHttp: HttpClient,
-    runtime: FlareRuntimeConfig,
+    runtime: CalovanRuntimeConfig,
   ) : this(http = http, wsHttp = wsHttp, baseUrl = runtime.roomBaseUrl)
 
   private val baseUrl = baseUrl.trimEnd('/')

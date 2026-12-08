@@ -9,13 +9,13 @@ struct MarketSectionHeaderView: View {
   var body: some View {
     HStack(alignment: .bottom) {
       Text(title)
-        .font(subdued ? FlareTypography.labelMedium : FlareTypography.titleMedium)
-        .foregroundStyle(subdued ? FlareColors.textSecondary : FlareColors.textPrimary)
+        .font(subdued ? CalovanTypography.labelMedium : CalovanTypography.titleMedium)
+        .foregroundStyle(subdued ? CalovanColors.textSecondary : CalovanColors.textPrimary)
       Spacer()
       if showPriceLabel {
         Text("Price / 24h")
-          .font(FlareTypography.bodySmall)
-          .foregroundStyle(FlareColors.textSecondary)
+          .font(CalovanTypography.bodySmall)
+          .foregroundStyle(CalovanColors.textSecondary)
       }
     }
     .padding(.top, 8)
@@ -68,33 +68,33 @@ struct PredictionEventRowView: View {
           HStack(spacing: 6) {
             if event.isLive {
               Circle()
-                .fill(FlareColors.positive)
+                .fill(CalovanColors.positive)
                 .frame(width: 6, height: 6)
             }
             if showsCategory {
               Text(event.category.label)
-                .font(FlareTypography.labelSmall)
-                .foregroundStyle(FlareColors.textSecondary)
+                .font(CalovanTypography.labelSmall)
+                .foregroundStyle(CalovanColors.textSecondary)
             }
             if event.volumeUsd > 0 {
               Text(
                 "\(showsCategory ? "· " : "")Vol \(PredictionModelsKt.formatCompactUsd(amount: event.volumeUsd))"
               )
-              .font(FlareTypography.labelSmall)
-              .foregroundStyle(FlareColors.textTertiary)
+              .font(CalovanTypography.labelSmall)
+              .foregroundStyle(CalovanColors.textTertiary)
             }
           }
 
           Text(event.title)
-            .font(FlareTypography.titleSmall)
-            .foregroundStyle(FlareColors.textPrimary)
+            .font(CalovanTypography.titleSmall)
+            .foregroundStyle(CalovanColors.textPrimary)
             .lineLimit(2)
             .multilineTextAlignment(.leading)
 
           if let primary, event.markets.count > 1 {
             Text("\(event.markets.count) outcomes · Lead: \(primary.outcomeLabel ?? primary.title)")
-              .font(FlareTypography.bodySmall)
-              .foregroundStyle(FlareColors.textSecondary)
+              .font(CalovanTypography.bodySmall)
+              .foregroundStyle(CalovanColors.textSecondary)
               .lineLimit(1)
           }
         }
@@ -102,21 +102,21 @@ struct PredictionEventRowView: View {
         if let primary {
           VStack(alignment: .trailing, spacing: 4) {
             Text("YES \(PredictionModelsKt.formatPredictionCents(priceUsd: primary.yesPriceUsd))")
-              .font(FlareTypography.labelLarge)
+              .font(CalovanTypography.labelLarge)
               .monospacedDigit()
-              .foregroundStyle(FlareColors.positive)
+              .foregroundStyle(CalovanColors.positive)
 
             Text("NO \(PredictionModelsKt.formatPredictionCents(priceUsd: primary.noPriceUsd))")
-              .font(FlareTypography.labelSmall)
+              .font(CalovanTypography.labelSmall)
               .monospacedDigit()
-              .foregroundStyle(FlareColors.negative)
+              .foregroundStyle(CalovanColors.negative)
           }
         }
       }
       .padding(.vertical, 14)
       .contentShape(Rectangle())
     }
-    .buttonStyle(.flareRowPress)
+    .buttonStyle(.calovanRowPress)
   }
 }
 
@@ -127,15 +127,15 @@ struct MarketListSkeletonView: View {
     VStack(spacing: 0) {
       ForEach(0..<count, id: \.self) { _ in
         HStack(spacing: 12) {
-          FlareSkeletonBox(width: 40, height: 40, cornerRadius: 20)
+          CalovanSkeletonBox(width: 40, height: 40, cornerRadius: 20)
           VStack(alignment: .leading, spacing: 6) {
-            FlareSkeletonBox(width: 72, height: 15)
-            FlareSkeletonBox(width: 112, height: 12)
+            CalovanSkeletonBox(width: 72, height: 15)
+            CalovanSkeletonBox(width: 112, height: 12)
           }
           Spacer()
           VStack(alignment: .trailing, spacing: 6) {
-            FlareSkeletonBox(width: 68, height: 15)
-            FlareSkeletonBox(width: 48, height: 12)
+            CalovanSkeletonBox(width: 68, height: 15)
+            CalovanSkeletonBox(width: 48, height: 12)
           }
         }
         .padding(.vertical, 10)

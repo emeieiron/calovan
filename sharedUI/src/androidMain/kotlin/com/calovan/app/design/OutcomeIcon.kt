@@ -38,7 +38,7 @@ private const val SETTLE_MS = 550L
 
 /**
  * A line icon that draws itself once: a lime check for success, a red exclamation that shakes for
- * failure. The animation files carry no palette; the accent comes from [FlareColors].
+ * failure. The animation files carry no palette; the accent comes from [CalovanColors].
  */
 @Composable
 fun OutcomeIcon(outcome: Outcome, modifier: Modifier = Modifier) {
@@ -50,7 +50,7 @@ fun OutcomeIcon(outcome: Outcome, modifier: Modifier = Modifier) {
     }
   val progress by
     animateLottieCompositionAsState(composition, isPlaying = !reducedMotion, iterations = 1)
-  val accent = if (outcome == Outcome.SUCCESS) FlareColors.Positive else FlareColors.Negative
+  val accent = if (outcome == Outcome.SUCCESS) CalovanColors.Positive else CalovanColors.Negative
   val dynamicProperties =
     rememberLottieDynamicProperties(outcome) {
       listOf("ring", "mark", "halo", "dot").forEach { name ->

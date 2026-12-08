@@ -49,10 +49,10 @@ fun TradeVenueHeaderChip(
 ) {
   val dotColor =
     when (status) {
-      VenueSetupStatus.READY -> FlareColors.Positive
+      VenueSetupStatus.READY -> CalovanColors.Positive
       VenueSetupStatus.AWAITING_FUNDS,
-      VenueSetupStatus.NEEDS_SETUP -> FlareColors.Warning
-      VenueSetupStatus.NOT_CONFIGURED -> FlareColors.TextTertiary
+      VenueSetupStatus.NEEDS_SETUP -> CalovanColors.Warning
+      VenueSetupStatus.NOT_CONFIGURED -> CalovanColors.TextTertiary
     }
   val shape = RoundedCornerShape(999.dp)
   Row(
@@ -60,10 +60,10 @@ fun TradeVenueHeaderChip(
       modifier
         .heightIn(min = 32.dp)
         .clip(shape)
-        .background(if (canSwitch) FlareColors.Surface else FlareColors.Surface.copy(alpha = 0.6f))
+        .background(if (canSwitch) CalovanColors.Surface else CalovanColors.Surface.copy(alpha = 0.6f))
         .then(
           if (canSwitch) {
-            Modifier.border(BorderStroke(1.dp, FlareColors.BorderSubtle), shape)
+            Modifier.border(BorderStroke(1.dp, CalovanColors.BorderSubtle), shape)
               .clickable(
                 role = Role.Button,
                 onClickLabel = "Switch exchange",
@@ -82,15 +82,15 @@ fun TradeVenueHeaderChip(
     Text(
       text = venueName,
       style = MaterialTheme.typography.labelMedium,
-      color = if (canSwitch) FlareColors.TextPrimary else FlareColors.TextSecondary,
+      color = if (canSwitch) CalovanColors.TextPrimary else CalovanColors.TextSecondary,
       maxLines = 1,
       overflow = TextOverflow.Ellipsis,
     )
     if (canSwitch) {
       Icon(
-        imageVector = FlareIcons.ChevronDown,
+        imageVector = CalovanIcons.ChevronDown,
         contentDescription = null,
-        tint = FlareColors.TextSecondary,
+        tint = CalovanColors.TextSecondary,
         modifier = Modifier.size(13.dp),
       )
     }
@@ -108,11 +108,11 @@ fun TradeVenuePickerSheet(
   onSelect: (TradeVenueOption) -> Unit,
   onDismiss: () -> Unit,
 ) {
-  FlareSheet(title = "Trade $symbol on", onDismiss = onDismiss) {
+  CalovanSheet(title = "Trade $symbol on", onDismiss = onDismiss) {
     Text(
       text = "Switches chart, order book, margin, and execution atomically.",
       style = MaterialTheme.typography.bodySmall,
-      color = FlareColors.TextSecondary,
+      color = CalovanColors.TextSecondary,
       modifier = Modifier.padding(bottom = 14.dp),
     )
     Column(
@@ -140,14 +140,14 @@ private fun TradeVenueOptionCard(
   val listing = option.listing
   val shape = RoundedCornerShape(16.dp)
   val borderColor =
-    if (option.isSelected) FlareColors.Positive.copy(alpha = 0.55f) else FlareColors.BorderSubtle
-  val containerColor = if (option.isSelected) FlareColors.Elevated else FlareColors.Surface
+    if (option.isSelected) CalovanColors.Positive.copy(alpha = 0.55f) else CalovanColors.BorderSubtle
+  val containerColor = if (option.isSelected) CalovanColors.Elevated else CalovanColors.Surface
   val dotColor =
     when (option.setupStatus) {
-      VenueSetupStatus.READY -> FlareColors.Positive
+      VenueSetupStatus.READY -> CalovanColors.Positive
       VenueSetupStatus.AWAITING_FUNDS,
-      VenueSetupStatus.NEEDS_SETUP -> FlareColors.Warning
-      VenueSetupStatus.NOT_CONFIGURED -> FlareColors.TextTertiary
+      VenueSetupStatus.NEEDS_SETUP -> CalovanColors.Warning
+      VenueSetupStatus.NOT_CONFIGURED -> CalovanColors.TextTertiary
     }
   val statusLabel =
     when {
@@ -191,7 +191,7 @@ private fun TradeVenueOptionCard(
         Text(
           text = option.venueDisplayName,
           style = MaterialTheme.typography.titleMedium,
-          color = FlareColors.TextPrimary,
+          color = CalovanColors.TextPrimary,
           maxLines = 1,
           overflow = TextOverflow.Ellipsis,
         )
@@ -210,7 +210,7 @@ private fun TradeVenueOptionCard(
         Text(
           text = "${option.chainName} · $statusLabel",
           style = MaterialTheme.typography.bodySmall,
-          color = FlareColors.TextSecondary,
+          color = CalovanColors.TextSecondary,
           maxLines = 1,
           overflow = TextOverflow.Ellipsis,
         )
@@ -224,14 +224,14 @@ private fun TradeVenueOptionCard(
       Text(
         text = formatPrice(listing.markPrice),
         style = MaterialTheme.typography.titleMedium,
-        color = FlareColors.TextPrimary,
+        color = CalovanColors.TextPrimary,
         maxLines = 1,
       )
       if (listing.kind == MarketKind.PERP) {
         Text(
           text = "Up to ${listing.maxLeverage}×",
           style = MaterialTheme.typography.labelSmall,
-          color = FlareColors.TextSecondary,
+          color = CalovanColors.TextSecondary,
           maxLines = 1,
         )
       }

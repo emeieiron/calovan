@@ -14,7 +14,7 @@ import com.calovan.app.venue.Network
 suspend fun adoptNetwork(
   network: Network,
   preferences: AppPreferences,
-  database: FlareDatabase,
+  database: CalovanDatabase,
 ) {
   if (preferences.storedNetwork() == network) return
   database.transactionJournalDao().deleteOtherNetworks(network.name)

@@ -1,6 +1,6 @@
 package com.calovan.app.feature.trade
 
-import com.calovan.app.core.FlareRuntimeConfig
+import com.calovan.app.core.CalovanRuntimeConfig
 import com.calovan.app.data.AccountSnapshot
 import com.calovan.app.data.CanonicalMarket
 import com.calovan.app.data.VenueListing
@@ -88,12 +88,12 @@ class UnifiedArchitectureTest {
 
   @Test
   fun edgeWorkerUrlRejectsRemoteCleartextHttpAndAllowsHttpsOrLocalhost() {
-    FlareRuntimeConfig(edgeWorkerUrl = "https://markets.mcxross.xyz")
-    FlareRuntimeConfig(edgeWorkerUrl = "http://127.0.0.1:8787")
-    FlareRuntimeConfig(edgeWorkerUrl = "http://localhost:8787")
-    FlareRuntimeConfig(edgeWorkerUrl = "http://10.0.2.2:8787")
+    CalovanRuntimeConfig(edgeWorkerUrl = "https://markets.mcxross.xyz")
+    CalovanRuntimeConfig(edgeWorkerUrl = "http://127.0.0.1:8787")
+    CalovanRuntimeConfig(edgeWorkerUrl = "http://localhost:8787")
+    CalovanRuntimeConfig(edgeWorkerUrl = "http://10.0.2.2:8787")
     assertFailsWith<IllegalArgumentException> {
-      FlareRuntimeConfig(edgeWorkerUrl = "http://markets.mcxross.xyz")
+      CalovanRuntimeConfig(edgeWorkerUrl = "http://markets.mcxross.xyz")
     }
   }
 

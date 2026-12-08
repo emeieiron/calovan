@@ -38,7 +38,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.calovan.app.data.formatPrice
 import com.calovan.app.data.formatSignedBalance
-import com.calovan.app.design.FlareColors
+import com.calovan.app.design.CalovanColors
 import com.calovan.app.store.PriceAlertEntity
 import com.calovan.app.venue.model.Candle
 import com.calovan.app.venue.model.OpenOrder
@@ -230,7 +230,7 @@ internal fun TradePositionChartVisuals(
           val y = metrics.priceToY(alert.targetPrice)
           if (y in metrics.top..metrics.bottom) {
             drawLine(
-              color = FlareColors.IndicatorOrange.copy(alpha = 0.72f),
+              color = CalovanColors.IndicatorOrange.copy(alpha = 0.72f),
               start = Offset(metrics.left, y),
               end = Offset(metrics.right, y),
               strokeWidth = strokeW,
@@ -247,7 +247,7 @@ internal fun TradePositionChartVisuals(
             val y = metrics.priceToY(price)
             if (y in metrics.top..metrics.bottom) {
               drawLine(
-                color = FlareColors.TextSecondary.copy(alpha = 0.7f),
+                color = CalovanColors.TextSecondary.copy(alpha = 0.7f),
                 start = Offset(metrics.left, y),
                 end = Offset(metrics.right, y),
                 strokeWidth = strokeW,
@@ -261,7 +261,7 @@ internal fun TradePositionChartVisuals(
             val y = metrics.priceToY(price)
             if (y in metrics.top..metrics.bottom) {
               drawLine(
-                color = FlareColors.Positive.copy(alpha = 0.85f),
+                color = CalovanColors.Positive.copy(alpha = 0.85f),
                 start = Offset(metrics.left, y),
                 end = Offset(metrics.right, y),
                 strokeWidth = strokeW,
@@ -275,7 +275,7 @@ internal fun TradePositionChartVisuals(
             val y = metrics.priceToY(price)
             if (y in metrics.top..metrics.bottom) {
               drawLine(
-                color = FlareColors.Negative.copy(alpha = 0.85f),
+                color = CalovanColors.Negative.copy(alpha = 0.85f),
                 start = Offset(metrics.left, y),
                 end = Offset(metrics.right, y),
                 strokeWidth = strokeW,
@@ -289,7 +289,7 @@ internal fun TradePositionChartVisuals(
             val y = metrics.priceToY(price)
             if (y in metrics.top..metrics.bottom) {
               drawLine(
-                color = FlareColors.IndicatorOrange.copy(alpha = 0.6f),
+                color = CalovanColors.IndicatorOrange.copy(alpha = 0.6f),
                 start = Offset(metrics.left, y),
                 end = Offset(metrics.right, y),
                 strokeWidth = strokeW,
@@ -302,7 +302,7 @@ internal fun TradePositionChartVisuals(
       // 3. Active open position & resting orders in MARKET stage (#2).
       if (stage == TradeStage.MARKET) {
         if (activePosition != null) {
-          val accent = if (activePosition.isLong) FlareColors.Positive else FlareColors.Negative
+          val accent = if (activePosition.isLong) CalovanColors.Positive else CalovanColors.Negative
           if (!hideDuplicateSelfEntry && activePosition.entryPrice > 0.0) {
             val entryY = metrics.priceToY(activePosition.entryPrice)
             if (entryY in metrics.top..metrics.bottom) {
@@ -320,7 +320,7 @@ internal fun TradePositionChartVisuals(
               val liqY = metrics.priceToY(liq)
               if (liqY in metrics.top..metrics.bottom) {
                 drawLine(
-                  color = FlareColors.Negative.copy(alpha = 0.55f),
+                  color = CalovanColors.Negative.copy(alpha = 0.55f),
                   start = Offset(metrics.left, liqY),
                   end = Offset(metrics.right, liqY),
                   strokeWidth = 1.2.dp.toPx(),
@@ -340,14 +340,14 @@ internal fun TradePositionChartVisuals(
               val tpY = metrics.priceToY(tp)
               if (tpY in metrics.top..metrics.bottom) {
                 drawLine(
-                  color = FlareColors.Positive.copy(alpha = 0.9f),
+                  color = CalovanColors.Positive.copy(alpha = 0.9f),
                   start = Offset(metrics.left, tpY),
                   end = Offset(metrics.right, tpY),
                   strokeWidth = 1.5.dp.toPx(),
                   pathEffect = FineDash,
                 )
                 drawCircle(
-                  color = FlareColors.Positive,
+                  color = CalovanColors.Positive,
                   radius = 4.5.dp.toPx(),
                   center = Offset(metrics.left + 16.dp.toPx(), tpY),
                 )
@@ -365,14 +365,14 @@ internal fun TradePositionChartVisuals(
               val slY = metrics.priceToY(sl)
               if (slY in metrics.top..metrics.bottom) {
                 drawLine(
-                  color = FlareColors.Negative.copy(alpha = 0.9f),
+                  color = CalovanColors.Negative.copy(alpha = 0.9f),
                   start = Offset(metrics.left, slY),
                   end = Offset(metrics.right, slY),
                   strokeWidth = 1.5.dp.toPx(),
                   pathEffect = FineDash,
                 )
                 drawCircle(
-                  color = FlareColors.Negative,
+                  color = CalovanColors.Negative,
                   radius = 4.5.dp.toPx(),
                   center = Offset(metrics.left + 16.dp.toPx(), slY),
                 )
@@ -396,7 +396,7 @@ internal fun TradePositionChartVisuals(
             val y = metrics.priceToY(previewPrice)
             if (y in metrics.top..metrics.bottom) {
               val accent =
-                if (order.isBuy) FlareColors.IndicatorCyan else FlareColors.IndicatorOrange
+                if (order.isBuy) CalovanColors.IndicatorCyan else CalovanColors.IndicatorOrange
               drawLine(
                 color = accent.copy(alpha = 0.85f),
                 start = Offset(metrics.left, y),
@@ -420,12 +420,12 @@ internal fun TradePositionChartVisuals(
         val sy = metrics.priceToY(snapIndicator.price)
         if (sx in metrics.left..metrics.right && sy in metrics.top..metrics.bottom) {
           drawCircle(
-            color = FlareColors.IndicatorCyan.copy(alpha = 0.25f),
+            color = CalovanColors.IndicatorCyan.copy(alpha = 0.25f),
             radius = 8.dp.toPx(),
             center = Offset(sx, sy),
           )
           drawCircle(
-            color = FlareColors.IndicatorCyan,
+            color = CalovanColors.IndicatorCyan,
             radius = 4.dp.toPx(),
             center = Offset(sx, sy),
             style = Stroke(width = 1.5.dp.toPx()),
@@ -453,7 +453,7 @@ internal fun TradePositionChartVisuals(
             else "$sidePrefix · ${formatPrice(activePosition.entryPrice)}"
           ChartLineTag(
             text = label,
-            accent = if (activePosition.isLong) FlareColors.Positive else FlareColors.Negative,
+            accent = if (activePosition.isLong) CalovanColors.Positive else CalovanColors.Negative,
             offset =
               IntOffset(
                 (metrics.right.roundToInt() - tagWidthEstimatePx).coerceAtLeast(8),
@@ -469,7 +469,7 @@ internal fun TradePositionChartVisuals(
           if (y in metrics.top..metrics.bottom) {
             ChartLineTag(
               text = "LIQ ${formatPrice(liq)}",
-              accent = FlareColors.Negative,
+              accent = CalovanColors.Negative,
               offset =
                 IntOffset(
                   (metrics.left + 8f).roundToInt(),
@@ -496,7 +496,7 @@ internal fun TradePositionChartVisuals(
             val suffix = estUsd?.let { " (${formatSignedBalance(it)})" }.orEmpty()
             ChartLineTag(
               text = "TP ${formatPrice(tp)}$suffix",
-              accent = FlareColors.Positive,
+              accent = CalovanColors.Positive,
               offset =
                 IntOffset(
                   (metrics.right.roundToInt() - tagWidthEstimatePx).coerceAtLeast(8),
@@ -523,7 +523,7 @@ internal fun TradePositionChartVisuals(
             val suffix = estUsd?.let { " (${formatSignedBalance(it)})" }.orEmpty()
             ChartLineTag(
               text = "SL ${formatPrice(sl)}$suffix",
-              accent = FlareColors.Negative,
+              accent = CalovanColors.Negative,
               offset =
                 IntOffset(
                   (metrics.right.roundToInt() - tagWidthEstimatePx).coerceAtLeast(8),
@@ -553,7 +553,7 @@ internal fun TradePositionChartVisuals(
             val sideText = if (order.isBuy) "LIMIT BUY" else "LIMIT SELL"
             ChartLineTag(
               text = "$sideText ${formatPrice(previewPrice)}",
-              accent = if (order.isBuy) FlareColors.IndicatorCyan else FlareColors.IndicatorOrange,
+              accent = if (order.isBuy) CalovanColors.IndicatorCyan else CalovanColors.IndicatorOrange,
               offset =
                 IntOffset(
                   (metrics.left + 8f).roundToInt(),
@@ -572,7 +572,7 @@ internal fun TradePositionChartVisuals(
           if (y in metrics.top..metrics.bottom) {
             ChartLineTag(
               text = "TP ${formatPrice(tp)}",
-              accent = FlareColors.Positive,
+              accent = CalovanColors.Positive,
               offset =
                 IntOffset(
                   (metrics.right.roundToInt() - tagWidthEstimatePx).coerceAtLeast(8),
@@ -588,7 +588,7 @@ internal fun TradePositionChartVisuals(
           if (y in metrics.top..metrics.bottom) {
             ChartLineTag(
               text = "SL ${formatPrice(sl)}",
-              accent = FlareColors.Negative,
+              accent = CalovanColors.Negative,
               offset =
                 IntOffset(
                   (metrics.right.roundToInt() - tagWidthEstimatePx).coerceAtLeast(8),
@@ -604,7 +604,7 @@ internal fun TradePositionChartVisuals(
           if (y in metrics.top..metrics.bottom) {
             ChartLineTag(
               text = "EST LIQ ${formatPrice(liq)}",
-              accent = FlareColors.IndicatorOrange,
+              accent = CalovanColors.IndicatorOrange,
               offset =
                 IntOffset(
                   (metrics.left + 8f).roundToInt(),
@@ -622,7 +622,7 @@ internal fun TradePositionChartVisuals(
         if (y in metrics.top..metrics.bottom) {
           ChartLineTag(
             text = "Alert ${formatPrice(alert.targetPrice)}",
-            accent = FlareColors.IndicatorOrange,
+            accent = CalovanColors.IndicatorOrange,
             offset =
               IntOffset(
                 (metrics.left + 8f).roundToInt(),
@@ -646,8 +646,8 @@ internal fun TradePositionChartVisuals(
           Modifier.align(Alignment.BottomCenter)
             .padding(bottom = 10.dp)
             .clip(CircleShape)
-            .background(FlareColors.Surface.copy(alpha = 0.96f))
-            .border(1.dp, FlareColors.BorderDefault, CircleShape)
+            .background(CalovanColors.Surface.copy(alpha = 0.96f))
+            .border(1.dp, CalovanColors.BorderDefault, CircleShape)
             .padding(horizontal = 12.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -655,20 +655,20 @@ internal fun TradePositionChartVisuals(
         Text(
           text = label,
           style = MaterialTheme.typography.labelSmall,
-          color = FlareColors.TextPrimary,
+          color = CalovanColors.TextPrimary,
           fontWeight = FontWeight.Medium,
           maxLines = 1,
         )
         Text(
           text = "Cancel",
           style = MaterialTheme.typography.labelSmall,
-          color = FlareColors.TextSecondary,
+          color = CalovanColors.TextSecondary,
           modifier = Modifier.clickable(enabled = !chartBusy, onClick = onCancelEdit),
         )
         Text(
           text = if (chartBusy) "Updating…" else "Confirm",
           style = MaterialTheme.typography.labelSmall,
-          color = if (chartBusy) FlareColors.TextDisabled else FlareColors.Positive,
+          color = if (chartBusy) CalovanColors.TextDisabled else CalovanColors.Positive,
           fontWeight = FontWeight.SemiBold,
           modifier = Modifier.clickable(enabled = !chartBusy) { onConfirmEdit(pendingEdit) },
         )
@@ -679,15 +679,15 @@ internal fun TradePositionChartVisuals(
           Modifier.align(Alignment.TopCenter)
             .padding(top = 6.dp)
             .clip(CircleShape)
-            .background(FlareColors.Surface.copy(alpha = 0.95f))
-            .border(1.dp, FlareColors.BorderDefault, CircleShape)
+            .background(CalovanColors.Surface.copy(alpha = 0.95f))
+            .border(1.dp, CalovanColors.BorderDefault, CircleShape)
             .clickable(onClick = onDismissNotice)
             .padding(horizontal = 12.dp, vertical = 5.dp),
       ) {
         Text(
           text = chartNotice,
           style = MaterialTheme.typography.labelSmall,
-          color = FlareColors.TextPrimary,
+          color = CalovanColors.TextPrimary,
           maxLines = 1,
         )
       }
@@ -705,7 +705,7 @@ private fun ChartLineTag(
     modifier =
       Modifier.offset { offset }
         .clip(CircleShape)
-        .background(FlareColors.Surface.copy(alpha = 0.92f))
+        .background(CalovanColors.Surface.copy(alpha = 0.92f))
         .border(1.dp, accent.copy(alpha = 0.55f), CircleShape)
         .padding(horizontal = 7.dp, vertical = 2.dp),
   ) {

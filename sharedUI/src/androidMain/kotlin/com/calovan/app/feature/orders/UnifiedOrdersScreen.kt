@@ -33,8 +33,8 @@ import com.calovan.app.data.formatSignedBalance
 import com.calovan.app.design.ActionNotice
 import com.calovan.app.design.BackBar
 import com.calovan.app.design.EmptyState
-import com.calovan.app.design.FlareChip
-import com.calovan.app.design.FlareColors
+import com.calovan.app.design.CalovanChip
+import com.calovan.app.design.CalovanColors
 import com.calovan.app.design.InstrumentBadge
 import com.calovan.app.design.NoticeTone
 
@@ -55,7 +55,7 @@ fun UnifiedOrdersScreen(
       OrdersSection.TRANSFERS to "Transfers",
     )
 
-  Column(modifier = modifier.fillMaxSize().background(FlareColors.Canvas)) {
+  Column(modifier = modifier.fillMaxSize().background(CalovanColors.Canvas)) {
     if (onBack != null) {
       BackBar(title = "Activity", onBack = onBack)
     }
@@ -76,13 +76,13 @@ fun UnifiedOrdersScreen(
           modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
           horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-          FlareChip(
+          CalovanChip(
             text = "All venues",
             selected = state.selectedVenueFilter == null,
             onClick = { viewModel.selectVenueFilter(null) },
           )
           state.availableVenues.forEach { venue ->
-            FlareChip(
+            CalovanChip(
               text = venue.descriptor.displayName,
               selected = state.selectedVenueFilter == venue.venueId,
               onClick = { viewModel.selectVenueFilter(venue.venueId) },
@@ -96,7 +96,7 @@ fun UnifiedOrdersScreen(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
       ) {
         sections.forEach { (section, label) ->
-          FlareChip(
+          CalovanChip(
             text = label,
             selected = state.selectedSection == section,
             onClick = { viewModel.selectSection(section) },
@@ -121,8 +121,8 @@ fun UnifiedOrdersScreen(
                 modifier =
                   Modifier.fillMaxWidth()
                     .clip(RoundedCornerShape(16.dp))
-                    .background(FlareColors.Surface)
-                    .border(BorderStroke(1.dp, FlareColors.BorderSubtle), RoundedCornerShape(16.dp))
+                    .background(CalovanColors.Surface)
+                    .border(BorderStroke(1.dp, CalovanColors.BorderSubtle), RoundedCornerShape(16.dp))
                     .clickable { onOpenTrade(item.canonicalId, item.venueId, item.order.marketId) }
                     .padding(14.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -137,7 +137,7 @@ fun UnifiedOrdersScreen(
                     Text(
                       if (item.order.isBuy) "Buy" else "Sell",
                       style = MaterialTheme.typography.labelSmall,
-                      color = if (item.order.isBuy) FlareColors.Positive else FlareColors.Negative,
+                      color = if (item.order.isBuy) CalovanColors.Positive else CalovanColors.Negative,
                     )
                     InstrumentBadge(item.venueDisplayName)
                   }
@@ -150,20 +150,20 @@ fun UnifiedOrdersScreen(
                   Text(
                     "$priceText$sizeText",
                     style = MaterialTheme.typography.bodySmall,
-                    color = FlareColors.TextSecondary,
+                    color = CalovanColors.TextSecondary,
                   )
                 }
                 Box(
                   modifier =
                     Modifier.clip(RoundedCornerShape(999.dp))
-                      .background(FlareColors.Negative.copy(alpha = 0.14f))
+                      .background(CalovanColors.Negative.copy(alpha = 0.14f))
                       .clickable(enabled = !cancelling) { viewModel.cancelOrder(item) }
                       .padding(horizontal = 10.dp, vertical = 6.dp),
                 ) {
                   Text(
                     if (cancelling) "…" else "Cancel",
                     style = MaterialTheme.typography.labelMedium,
-                    color = FlareColors.Negative,
+                    color = CalovanColors.Negative,
                   )
                 }
               }
@@ -179,7 +179,7 @@ fun UnifiedOrdersScreen(
                 modifier =
                   Modifier.fillMaxWidth()
                     .clip(RoundedCornerShape(16.dp))
-                    .background(FlareColors.Surface)
+                    .background(CalovanColors.Surface)
                     .padding(14.dp),
                 verticalAlignment = Alignment.CenterVertically,
               ) {
@@ -194,7 +194,7 @@ fun UnifiedOrdersScreen(
                   Text(
                     "${if (item.entry.order.isBuy) "Buy" else "Sell"} · ${item.entry.status}",
                     style = MaterialTheme.typography.bodySmall,
-                    color = FlareColors.TextSecondary,
+                    color = CalovanColors.TextSecondary,
                   )
                 }
                 item.entry.order.price?.let {
@@ -213,7 +213,7 @@ fun UnifiedOrdersScreen(
                 modifier =
                   Modifier.fillMaxWidth()
                     .clip(RoundedCornerShape(16.dp))
-                    .background(FlareColors.Surface)
+                    .background(CalovanColors.Surface)
                     .padding(14.dp),
                 verticalAlignment = Alignment.CenterVertically,
               ) {
@@ -228,7 +228,7 @@ fun UnifiedOrdersScreen(
                   Text(
                     "${item.fill.action.ifBlank { "Fill" }} · ${formatQuantity(item.fill.size, 4)}",
                     style = MaterialTheme.typography.bodySmall,
-                    color = FlareColors.TextSecondary,
+                    color = CalovanColors.TextSecondary,
                   )
                 }
                 Text(formatPrice(item.fill.price), style = MaterialTheme.typography.bodyMedium)
@@ -245,7 +245,7 @@ fun UnifiedOrdersScreen(
                 modifier =
                   Modifier.fillMaxWidth()
                     .clip(RoundedCornerShape(16.dp))
-                    .background(FlareColors.Surface)
+                    .background(CalovanColors.Surface)
                     .padding(14.dp),
                 verticalAlignment = Alignment.CenterVertically,
               ) {
@@ -261,7 +261,7 @@ fun UnifiedOrdersScreen(
                   formatSignedBalance(item.payment.amount),
                   style = MaterialTheme.typography.bodyMedium,
                   color =
-                    if (item.payment.amount >= 0.0) FlareColors.Positive else FlareColors.Negative,
+                    if (item.payment.amount >= 0.0) CalovanColors.Positive else CalovanColors.Negative,
                 )
               }
             }
@@ -279,7 +279,7 @@ fun UnifiedOrdersScreen(
                 modifier =
                   Modifier.fillMaxWidth()
                     .clip(RoundedCornerShape(16.dp))
-                    .background(FlareColors.Surface)
+                    .background(CalovanColors.Surface)
                     .padding(14.dp),
                 verticalAlignment = Alignment.CenterVertically,
               ) {
@@ -301,7 +301,7 @@ fun UnifiedOrdersScreen(
                   Text(
                     item.movement.status,
                     style = MaterialTheme.typography.bodySmall,
-                    color = FlareColors.TextSecondary,
+                    color = CalovanColors.TextSecondary,
                   )
                 }
                 Text(

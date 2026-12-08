@@ -16,7 +16,7 @@ interface Venue {
 
   /**
    * Binds the exchange's repositories (markets, charts, account, trading, wallet and session) on
-   * top of the common bindings in `di/FlareModule.kt`.
+   * top of the common bindings in `di/CalovanModule.kt`.
    */
   fun module(): Module
 }

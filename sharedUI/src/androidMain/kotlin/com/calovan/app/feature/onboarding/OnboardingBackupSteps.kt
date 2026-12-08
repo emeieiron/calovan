@@ -40,9 +40,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.calovan.app.design.FlareButton
-import com.calovan.app.design.FlareColors
-import com.calovan.app.design.FlareIcons
+import com.calovan.app.design.CalovanButton
+import com.calovan.app.design.CalovanColors
+import com.calovan.app.design.CalovanIcons
 import com.calovan.app.design.ProtectFromScreenCapture
 import com.calovan.app.design.rememberReducedMotion
 import kotlinx.coroutines.delay
@@ -62,12 +62,12 @@ internal fun BackupStep(state: OnboardingUiState, onIntent: (OnboardingIntent) -
           Text(
             "Reveal your phrase and write it down to continue.",
             Modifier.fillMaxWidth(),
-            color = FlareColors.TextSecondary,
+            color = CalovanColors.TextSecondary,
             style = MaterialTheme.typography.bodySmall,
             textAlign = TextAlign.Center,
           )
         }
-        FlareButton(
+        CalovanButton(
           "I’ve written it down",
           { onIntent(OnboardingIntent.ReviewBackup) },
           Modifier.fillMaxWidth(),
@@ -85,15 +85,15 @@ internal fun BackupStep(state: OnboardingUiState, onIntent: (OnboardingIntent) -
     )
     Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
       Icon(
-        FlareIcons.Shield,
+        CalovanIcons.Shield,
         contentDescription = null,
         Modifier.size(18.dp),
-        tint = FlareColors.TextTertiary,
+        tint = CalovanColors.TextTertiary,
       )
       Text(
         "Anyone with these words controls your account. Calovan will never ask for them.",
         style = MaterialTheme.typography.bodySmall,
-        color = FlareColors.TextSecondary,
+        color = CalovanColors.TextSecondary,
       )
     }
   }
@@ -126,8 +126,8 @@ private fun PhraseCard(
   Box(
     Modifier.fillMaxWidth()
       .clip(shape)
-      .background(FlareColors.Surface)
-      .border(1.dp, FlareColors.BorderSubtle, shape),
+      .background(CalovanColors.Surface)
+      .border(1.dp, CalovanColors.BorderSubtle, shape),
   ) {
     val rows = (count + 1) / 2
     Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp)) {
@@ -144,7 +144,7 @@ private fun PhraseCard(
     if (!shown) {
       Box(
         Modifier.matchParentSize()
-          .background(FlareColors.Surface.copy(alpha = 0.86f))
+          .background(CalovanColors.Surface.copy(alpha = 0.86f))
           .clickable(
             enabled = !working,
             role = Role.Button,
@@ -155,17 +155,17 @@ private fun PhraseCard(
       ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
           Box(
-            Modifier.size(52.dp).clip(CircleShape).background(FlareColors.Elevated),
+            Modifier.size(52.dp).clip(CircleShape).background(CalovanColors.Elevated),
             contentAlignment = Alignment.Center,
           ) {
             if (working) {
               CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
             } else {
               Icon(
-                FlareIcons.Show,
+                CalovanIcons.Show,
                 contentDescription = null,
                 Modifier.size(22.dp),
-                tint = FlareColors.Positive,
+                tint = CalovanColors.Positive,
               )
             }
           }
@@ -178,7 +178,7 @@ private fun PhraseCard(
             "Make sure no one can see your screen.",
             Modifier.padding(top = 4.dp),
             style = MaterialTheme.typography.bodySmall,
-            color = FlareColors.TextTertiary,
+            color = CalovanColors.TextTertiary,
           )
         }
       }
@@ -203,14 +203,14 @@ private fun PhraseWord(index: Int, word: String?, reveal: () -> Float) {
       (index + 1).toString().padStart(2, '0'),
       Modifier.width(30.dp),
       style = MaterialTheme.typography.labelMedium,
-      color = FlareColors.TextTertiary,
+      color = CalovanColors.TextTertiary,
     )
     Box(contentAlignment = Alignment.CenterStart) {
       Box(
         Modifier.width(PlaceholderWidths[index % PlaceholderWidths.size].dp)
           .height(10.dp)
           .graphicsLayer { alpha = 1f - reveal() }
-          .background(FlareColors.Elevated, RoundedCornerShape(5.dp)),
+          .background(CalovanColors.Elevated, RoundedCornerShape(5.dp)),
       )
       if (word != null) {
         Text(
@@ -238,7 +238,7 @@ internal fun ConfirmBackupStep(state: OnboardingUiState, onIntent: (OnboardingIn
     subtitle = "Tap the right word for each position.",
     actions = {
       SetupActions(state, onIntent) {
-        FlareButton(
+        CalovanButton(
           "Confirm",
           { onIntent(OnboardingIntent.ConfirmBackup) },
           Modifier.fillMaxWidth(),
@@ -289,7 +289,7 @@ private fun WordQuestion(
     Text(
       "Word $position",
       style = MaterialTheme.typography.labelMedium,
-      color = FlareColors.TextSecondary,
+      color = CalovanColors.TextSecondary,
     )
     Row(
       Modifier.fillMaxWidth().padding(top = 10.dp),
@@ -347,27 +347,27 @@ private fun WordChoice(
   val container by
     animateColorAsState(
       when {
-        correct -> FlareColors.PositiveMuted
-        missed -> FlareColors.NegativeMuted
-        else -> FlareColors.Surface
+        correct -> CalovanColors.PositiveMuted
+        missed -> CalovanColors.NegativeMuted
+        else -> CalovanColors.Surface
       },
       label = "Word container",
     )
   val border by
     animateColorAsState(
       when {
-        correct -> FlareColors.Positive
-        missed -> FlareColors.Negative
-        else -> FlareColors.BorderDefault
+        correct -> CalovanColors.Positive
+        missed -> CalovanColors.Negative
+        else -> CalovanColors.BorderDefault
       },
       label = "Word border",
     )
   val content by
     animateColorAsState(
       when {
-        correct -> FlareColors.Positive
-        missed -> FlareColors.Negative
-        else -> FlareColors.TextPrimary
+        correct -> CalovanColors.Positive
+        missed -> CalovanColors.Negative
+        else -> CalovanColors.TextPrimary
       },
       label = "Word text",
     )
@@ -390,7 +390,7 @@ private fun WordChoice(
       horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
       if (correct)
-        Icon(FlareIcons.Check, contentDescription = null, Modifier.size(16.dp), tint = content)
+        Icon(CalovanIcons.Check, contentDescription = null, Modifier.size(16.dp), tint = content)
       Text(word, style = MaterialTheme.typography.labelLarge, color = content, maxLines = 1)
     }
   }

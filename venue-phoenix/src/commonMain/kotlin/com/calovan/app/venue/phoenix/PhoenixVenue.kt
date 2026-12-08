@@ -15,7 +15,7 @@ import com.calovan.app.phoenix.PhoenixConfig
 import com.calovan.app.security.VenueWalletVault
 import com.calovan.app.solana.SolanaAddress
 import com.calovan.app.solana.SolanaTransactionExecutor
-import com.calovan.app.store.FlareDatabase
+import com.calovan.app.store.CalovanDatabase
 import com.calovan.app.strategies.StrategyMarketFeed
 import com.calovan.app.venue.BuilderFeeConfig
 import com.calovan.app.venue.FeePolicy
@@ -160,7 +160,7 @@ private fun phoenixModule(config: PhoenixConfig, descriptor: VenueDescriptor): M
       client = get(),
       exchangeStore = get(),
       preferences = get(),
-      cache = get<FlareDatabase>().marketCacheDao(),
+      cache = get<CalovanDatabase>().marketCacheDao(),
     )
   }
   single<MarketsRepository> { get<PhoenixMarketsRepository>() }
@@ -169,7 +169,7 @@ private fun phoenixModule(config: PhoenixConfig, descriptor: VenueDescriptor): M
   single {
     PhoenixChartRepository(
       client = get(),
-      cache = get<FlareDatabase>().marketCacheDao(),
+      cache = get<CalovanDatabase>().marketCacheDao(),
     )
   }
   single<ChartRepository> { get<PhoenixChartRepository>() }
@@ -190,7 +190,7 @@ private fun phoenixModule(config: PhoenixConfig, descriptor: VenueDescriptor): M
       wallets = get(),
       accounts = get(),
       executor = get(),
-      journal = get<FlareDatabase>().transactionJournalDao(),
+      journal = get<CalovanDatabase>().transactionJournalDao(),
       preferences = get(),
       capabilities = PhoenixVenue.Capabilities,
     )

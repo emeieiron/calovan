@@ -12,7 +12,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
-import com.calovan.app.core.FlareRuntimeConfig
+import com.calovan.app.core.CalovanRuntimeConfig
 import com.calovan.app.data.AssetCatalogRepository
 import com.calovan.app.data.PriceAlertMonitor
 import com.calovan.app.design.LocalVenue
@@ -42,7 +42,7 @@ fun TradeRoute(
   var showStrategies by rememberSaveable { mutableStateOf(false) }
   var showAuto by rememberSaveable { mutableStateOf(false) }
   val assetCatalog: AssetCatalogRepository = koinInject()
-  val runtime: FlareRuntimeConfig = koinInject()
+  val runtime: CalovanRuntimeConfig = koinInject()
   val koinScope = currentKoinScope()
   val alertMonitor = remember(koinScope) { koinScope.getOrNull<PriceAlertMonitor>() }
   val activeRoomController = remember(koinScope) { koinScope.getOrNull<ActiveRoomController>() }

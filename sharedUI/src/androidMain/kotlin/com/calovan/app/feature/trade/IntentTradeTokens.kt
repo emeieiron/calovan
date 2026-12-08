@@ -48,8 +48,8 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import com.calovan.app.data.MarketQuote
 import com.calovan.app.design.AssetIcon
-import com.calovan.app.design.FlareColors
-import com.calovan.app.design.FlareIcons
+import com.calovan.app.design.CalovanColors
+import com.calovan.app.design.CalovanIcons
 import com.calovan.app.design.resolveMarketIdentity
 import kotlin.math.truncate
 
@@ -64,7 +64,7 @@ internal fun SideToken(
   Box(
     modifier =
       Modifier.clip(RoundedCornerShape(12.dp))
-        .background(FlareColors.Elevated)
+        .background(CalovanColors.Elevated)
         .semantics {
           contentDescription =
             if (isSpot) "$label. Tap to switch between buy and sell"
@@ -76,7 +76,7 @@ internal fun SideToken(
     Text(
       text = label,
       style = style,
-      color = if (isBuy) FlareColors.Positive else FlareColors.Negative,
+      color = if (isBuy) CalovanColors.Positive else CalovanColors.Negative,
     )
   }
 }
@@ -92,7 +92,7 @@ internal fun MarketToken(
   Row(
     modifier =
       Modifier.clip(RoundedCornerShape(12.dp))
-        .background(FlareColors.Elevated)
+        .background(CalovanColors.Elevated)
         .semantics { contentDescription = "Open full ${quote.market.symbol} trade screen" }
         .clickable(role = Role.Button, onClick = onClick)
         .padding(horizontal = 10.dp, vertical = 2.dp),
@@ -100,7 +100,7 @@ internal fun MarketToken(
     horizontalArrangement = Arrangement.spacedBy(8.dp),
   ) {
     AssetIcon(asset = identity, size = 24.dp)
-    Text(text = quote.market.symbol, style = style, color = FlareColors.TextPrimary)
+    Text(text = quote.market.symbol, style = style, color = CalovanColors.TextPrimary)
   }
 }
 
@@ -113,18 +113,18 @@ internal fun VenueToken(
   Row(
     modifier =
       Modifier.clip(RoundedCornerShape(12.dp))
-        .background(FlareColors.Elevated)
+        .background(CalovanColors.Elevated)
         .semantics { contentDescription = "Exchange $venueName. Tap to switch exchange" }
         .clickable(role = Role.Button, onClick = onClick)
         .padding(horizontal = 10.dp, vertical = 2.dp),
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(4.dp),
   ) {
-    Text(text = venueName, style = style, color = FlareColors.TextPrimary)
+    Text(text = venueName, style = style, color = CalovanColors.TextPrimary)
     Icon(
-      imageVector = FlareIcons.ChevronDown,
+      imageVector = CalovanIcons.ChevronDown,
       contentDescription = null,
-      tint = FlareColors.TextSecondary,
+      tint = CalovanColors.TextSecondary,
       modifier = Modifier.size(14.dp),
     )
   }
@@ -143,20 +143,20 @@ internal fun AmountToken(
   Row(
     modifier =
       Modifier.clip(RoundedCornerShape(12.dp))
-        .background(if (focused) FlareColors.BorderDefault else FlareColors.Elevated)
+        .background(if (focused) CalovanColors.BorderDefault else CalovanColors.Elevated)
         .clickable(enabled = enabled) { focusRequester.requestFocus() }
         .padding(horizontal = 10.dp, vertical = 2.dp),
     verticalAlignment = Alignment.CenterVertically,
   ) {
-    Text("$", style = style, color = FlareColors.TextTertiary)
+    Text("$", style = style, color = CalovanColors.TextTertiary)
     Spacer(Modifier.width(2.dp))
     BasicTextField(
       value = value,
       onValueChange = onValueChange,
       enabled = enabled,
       singleLine = true,
-      textStyle = style.copy(color = FlareColors.TextPrimary),
-      cursorBrush = SolidColor(FlareColors.Positive),
+      textStyle = style.copy(color = CalovanColors.TextPrimary),
+      cursorBrush = SolidColor(CalovanColors.Positive),
       keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
       modifier =
         Modifier.focusRequester(focusRequester)
@@ -166,7 +166,7 @@ internal fun AmountToken(
           .semantics { contentDescription = "Amount, ${value.text} dollars" },
       decorationBox = { inner ->
         if (value.text.isEmpty()) {
-          Text("0", style = style, color = FlareColors.TextTertiary)
+          Text("0", style = style, color = CalovanColors.TextTertiary)
         }
         inner()
       },
@@ -195,7 +195,7 @@ internal fun LeverageToken(
     Row(
       modifier =
         Modifier.clip(RoundedCornerShape(12.dp))
-          .background(FlareColors.Elevated)
+          .background(CalovanColors.Elevated)
           .semantics {
             contentDescription =
               if (fixed) "Leverage ${leverage}x, locked to open position"
@@ -233,12 +233,12 @@ internal fun LeverageToken(
       verticalAlignment = Alignment.CenterVertically,
       horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-      Text(text = "${leverage}×", style = style, color = FlareColors.TextPrimary)
+      Text(text = "${leverage}×", style = style, color = CalovanColors.TextPrimary)
       if (!fixed) {
         Icon(
-          imageVector = FlareIcons.ChevronUpDown,
+          imageVector = CalovanIcons.ChevronUpDown,
           contentDescription = null,
-          tint = FlareColors.TextTertiary,
+          tint = CalovanColors.TextTertiary,
           modifier = Modifier.size(14.dp),
         )
       }
@@ -248,9 +248,9 @@ internal fun LeverageToken(
       DropdownMenu(
         expanded = menuExpanded,
         onDismissRequest = { menuExpanded = false },
-        containerColor = FlareColors.Surface,
+        containerColor = CalovanColors.Surface,
         shape = RoundedCornerShape(16.dp),
-        border = BorderStroke(1.dp, FlareColors.BorderSubtle),
+        border = BorderStroke(1.dp, CalovanColors.BorderSubtle),
       ) {
         stops.asReversed().forEach { stop ->
           val selected = stop == leverage
@@ -259,16 +259,16 @@ internal fun LeverageToken(
               Text(
                 text = "${stop}×",
                 style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
-                color = if (selected) FlareColors.TextPrimary else FlareColors.TextSecondary,
+                color = if (selected) CalovanColors.TextPrimary else CalovanColors.TextSecondary,
               )
             },
             trailingIcon =
               if (selected) {
                 {
                   Icon(
-                    imageVector = FlareIcons.Check,
+                    imageVector = CalovanIcons.Check,
                     contentDescription = null,
-                    tint = FlareColors.Positive,
+                    tint = CalovanColors.Positive,
                     modifier = Modifier.size(16.dp),
                   )
                 }
@@ -308,7 +308,7 @@ internal fun AmountShortcutRow(
         modifier =
           Modifier.height(32.dp)
             .clip(CircleShape)
-            .background(FlareColors.Elevated)
+            .background(CalovanColors.Elevated)
             .clickable(role = Role.Button) { onSelectAmount(value) }
             .padding(horizontal = 14.dp),
         contentAlignment = Alignment.Center,
@@ -316,7 +316,7 @@ internal fun AmountShortcutRow(
         Text(
           text = label,
           style = MaterialTheme.typography.labelMedium,
-          color = FlareColors.TextPrimary,
+          color = CalovanColors.TextPrimary,
         )
       }
     }
@@ -324,7 +324,7 @@ internal fun AmountShortcutRow(
     Text(
       text = "Done",
       style = MaterialTheme.typography.labelLarge,
-      color = FlareColors.TextPrimary,
+      color = CalovanColors.TextPrimary,
       modifier =
         Modifier.clip(CircleShape)
           .clickable(role = Role.Button, onClick = onDone)

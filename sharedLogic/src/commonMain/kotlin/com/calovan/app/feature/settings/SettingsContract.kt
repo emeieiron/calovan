@@ -3,7 +3,7 @@ package com.calovan.app.feature.settings
 import com.calovan.app.data.SetupNeed
 import com.calovan.app.data.WalletProfile
 import com.calovan.app.feature.referrals.ReferralUiState
-import com.calovan.app.store.FlarePreferences
+import com.calovan.app.store.CalovanPreferences
 import com.calovan.app.store.WithdrawalContinuation
 import com.calovan.app.venue.VenueCapabilities
 import com.calovan.app.venue.model.ActionState
@@ -18,7 +18,7 @@ data class SettingsUiState(
   val showsNetworkFees: Boolean = true,
   /** What the wallet still needs when its setup was left for later; its actions wait meanwhile. */
   val setupNeed: SetupNeed? = null,
-  val preferences: FlarePreferences = FlarePreferences(),
+  val preferences: CalovanPreferences = CalovanPreferences(),
   val profile: WalletProfile = WalletProfile(),
   val proxyUrl: String = "",
   val defaultBuilderAddress: String = "",

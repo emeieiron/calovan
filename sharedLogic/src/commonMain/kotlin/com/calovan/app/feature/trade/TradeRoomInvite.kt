@@ -1,6 +1,6 @@
 package com.calovan.app.feature.trade
 
-import com.calovan.app.core.FlareRuntimeConfig
+import com.calovan.app.core.CalovanRuntimeConfig
 
 data class RoomInvite(
   val roomId: String,
@@ -15,7 +15,7 @@ private val VENUE_ID_REGEX = Regex("^[a-z0-9-]{2,32}$")
 
 fun formatRoomInviteUrl(
   roomId: String,
-  baseUrl: String = FlareRuntimeConfig.DEFAULT_ROOM_BASE_URL,
+  baseUrl: String = CalovanRuntimeConfig.DEFAULT_ROOM_BASE_URL,
   venueId: String? = null,
 ): String {
   val normalizedId = normalizeRoomCode(roomId) ?: roomId.trim()

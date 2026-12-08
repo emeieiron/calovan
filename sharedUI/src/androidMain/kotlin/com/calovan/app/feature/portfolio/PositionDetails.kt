@@ -30,10 +30,10 @@ import com.calovan.app.design.ActionNotice
 import com.calovan.app.design.BackBar
 import com.calovan.app.design.DetailRow
 import com.calovan.app.design.ExitPriceFields
-import com.calovan.app.design.FlareButton
-import com.calovan.app.design.FlareButtonStyle
-import com.calovan.app.design.FlareColors
-import com.calovan.app.design.FlareConfirmSheet
+import com.calovan.app.design.CalovanButton
+import com.calovan.app.design.CalovanButtonStyle
+import com.calovan.app.design.CalovanColors
+import com.calovan.app.design.CalovanConfirmSheet
 import com.calovan.app.design.LocalVenue
 import com.calovan.app.design.NoticeTone
 import com.calovan.app.design.UnavailableNotice
@@ -78,7 +78,7 @@ fun PositionScreen(
   val position = state.account.positions.firstOrNull { it.marketId == market }
   val symbol = state.marketSymbols[market] ?: shortAddress(market)
   var confirmClose by rememberSaveable { mutableStateOf(false) }
-  Column(modifier.fillMaxSize().background(FlareColors.Canvas)) {
+  Column(modifier.fillMaxSize().background(CalovanColors.Canvas)) {
     BackBar(symbol, onBack, backEnabled = !state.busy)
     Column(
       Modifier.weight(1f)
@@ -89,7 +89,7 @@ fun PositionScreen(
       if (position != null) {
         PositionDetails(state, position, onIntent)
         // In the content, not pinned to the bottom edge where the tab bar sits on other screens.
-        FlareButton(
+        CalovanButton(
           "Close position",
           { confirmClose = true },
           Modifier.fillMaxWidth().padding(top = 32.dp),
@@ -97,9 +97,9 @@ fun PositionScreen(
             !state.busy &&
               position.marketId !in state.closingPositions &&
               state.capabilities.unavailableReason(ActionKind.TRADING) == null,
-          style = FlareButtonStyle.SELL,
+          style = CalovanButtonStyle.SELL,
         )
-      } else Text("This position is no longer open", color = FlareColors.TextSecondary)
+      } else Text("This position is no longer open", color = CalovanColors.TextSecondary)
     }
   }
   if (confirmClose && position != null) {
@@ -131,7 +131,7 @@ private fun PositionDetails(
   Text(
     "${if (position.isLong) "Long" else "Short"} ${formatQuantity(abs(size ?: 0.0))} · " +
       "${position.leverage}× · ${if (position.isolated) "isolated" else "cross"}",
-    color = FlareColors.TextSecondary,
+    color = CalovanColors.TextSecondary,
     style = MaterialTheme.typography.bodyMedium,
   )
   DetailRow("Unrealized P&L", pnl?.let(::formatSignedBalance) ?: "—")
@@ -159,7 +159,7 @@ private fun PositionDetails(
     Modifier.fillMaxWidth().padding(top = 12.dp),
     enabled = !state.busy,
   )
-  FlareButton(
+  CalovanButton(
     "Save exits",
     { onIntent(PortfolioIntent.SubmitTpSl) },
     Modifier.fillMaxWidth().padding(top = 16.dp),
@@ -169,7 +169,7 @@ private fun PositionDetails(
   Text(
     "Leverage and margin mode can only change once this position is closed.",
     Modifier.padding(top = 12.dp),
-    color = FlareColors.TextSecondary,
+    color = CalovanColors.TextSecondary,
     style = MaterialTheme.typography.bodySmall,
   )
   if (state.closingMarket == null) {
@@ -204,7 +204,7 @@ fun ClosePositionSheet(
   }
   LaunchedEffect(position.marketId) { onIntent(PortfolioIntent.PrepareClose(position.marketId)) }
   val review = state.closeReview
-  FlareConfirmSheet(
+  CalovanConfirmSheet(
     title = "Close this position?",
     message =
       "Calovan ${if (position.isLong) "sells" else "buys back"} ${formatQuantity(size)} $symbol at " +

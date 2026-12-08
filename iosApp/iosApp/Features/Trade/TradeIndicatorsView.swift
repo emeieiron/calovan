@@ -10,12 +10,12 @@ struct ChartStyleToggleView: View {
     Button(action: onToggle) {
       Image(systemName: nextIsLine ? "chart.xyaxis.line" : "chart.bar.xaxis")
         .font(.system(size: 14, weight: .semibold))
-        .foregroundStyle(FlareColors.textPrimary)
+        .foregroundStyle(CalovanColors.textPrimary)
         .frame(width: 32, height: 32)
-        .background(FlareColors.surface)
+        .background(CalovanColors.surface)
         .clipShape(Circle())
     }
-    .buttonStyle(.flarePress)
+    .buttonStyle(.calovanPress)
     .accessibilityLabel(nextIsLine ? "Show line chart" : "Show candles")
   }
 }
@@ -28,19 +28,19 @@ struct ChartTimeframeButtonView: View {
     Button(action: onClick) {
       HStack(spacing: 3) {
         Text(timeframe.label)
-          .font(FlareTypography.labelMedium)
-          .foregroundStyle(FlareColors.textPrimary)
+          .font(CalovanTypography.labelMedium)
+          .foregroundStyle(CalovanColors.textPrimary)
         Image(systemName: "chevron.down")
           .font(.system(size: 11, weight: .semibold))
-          .foregroundStyle(FlareColors.textSecondary)
+          .foregroundStyle(CalovanColors.textSecondary)
       }
       .frame(height: 32)
       .padding(.leading, 12)
       .padding(.trailing, 8)
-      .background(FlareColors.surface)
+      .background(CalovanColors.surface)
       .clipShape(Capsule())
     }
-    .buttonStyle(.flarePress)
+    .buttonStyle(.calovanPress)
     .accessibilityLabel("Timeframe, \(timeframe.title)")
   }
 }
@@ -59,7 +59,7 @@ struct ChartTimeframeSheetView: View {
   private let columns = Array(repeating: GridItem(.flexible(), spacing: 8), count: 4)
 
   var body: some View {
-    FlareSheetContainer(title: "Timeframe") {
+    CalovanSheetContainer(title: "Timeframe") {
       LazyVGrid(columns: columns, spacing: 8) {
         ForEach(Self.allTimeframes, id: \.self) { timeframe in
           let isSelected = timeframe == selected
@@ -67,20 +67,20 @@ struct ChartTimeframeSheetView: View {
             onSelect(timeframe)
           } label: {
             Text(timeframe.label)
-              .font(FlareTypography.labelLarge)
-              .foregroundStyle(isSelected ? FlareColors.textPrimary : FlareColors.textSecondary)
+              .font(CalovanTypography.labelLarge)
+              .foregroundStyle(isSelected ? CalovanColors.textPrimary : CalovanColors.textSecondary)
               .frame(maxWidth: .infinity)
               .frame(height: 48)
-              .background(isSelected ? FlareColors.elevated : Color.clear)
+              .background(isSelected ? CalovanColors.elevated : Color.clear)
               .clipShape(Capsule())
               .overlay(
                 Capsule().stroke(
-                  isSelected ? FlareColors.elevated : FlareColors.borderDefault,
+                  isSelected ? CalovanColors.elevated : CalovanColors.borderDefault,
                   lineWidth: 1
                 )
               )
           }
-          .buttonStyle(.flarePress)
+          .buttonStyle(.calovanPress)
           .accessibilityLabel(timeframe.title)
         }
       }
@@ -145,8 +145,8 @@ struct TradeIndicatorsView: View {
 
   private var indicatorPlaceholder: some View {
     Text("More candles required")
-      .font(FlareTypography.labelSmall)
-      .foregroundStyle(FlareColors.textTertiary)
+      .font(CalovanTypography.labelSmall)
+      .foregroundStyle(CalovanColors.textTertiary)
       .frame(maxWidth: .infinity, maxHeight: .infinity)
   }
 
@@ -202,13 +202,13 @@ private struct IndicatorPanelView<Content: View>: View {
     VStack(alignment: .leading, spacing: 4) {
       HStack {
         Text(title)
-          .font(FlareTypography.labelSmall)
-          .foregroundStyle(FlareColors.textTertiary)
+          .font(CalovanTypography.labelSmall)
+          .foregroundStyle(CalovanColors.textTertiary)
         Spacer()
         Text(reading ?? "—")
-          .font(FlareTypography.labelSmall)
+          .font(CalovanTypography.labelSmall)
           .monospacedDigit()
-          .foregroundStyle(FlareColors.textSecondary)
+          .foregroundStyle(CalovanColors.textSecondary)
       }
       chart()
         .frame(height: 88)
@@ -235,7 +235,7 @@ private struct RsiCanvasView: View {
         line.move(to: CGPoint(x: 0, y: y))
         line.addLine(to: CGPoint(x: size.width, y: y))
         context.stroke(
-          line, with: .color(FlareColors.borderSubtle),
+          line, with: .color(CalovanColors.borderSubtle),
           style: StrokeStyle(lineWidth: 1, dash: [4, 4]))
       }
 
@@ -246,7 +246,7 @@ private struct RsiCanvasView: View {
         let pt = CGPoint(x: x, y: y)
         if pos == 0 { path.move(to: pt) } else { path.addLine(to: pt) }
       }
-      context.stroke(path, with: .color(FlareColors.indicatorCyan), lineWidth: 1.6)
+      context.stroke(path, with: .color(CalovanColors.indicatorCyan), lineWidth: 1.6)
     }
   }
 }
@@ -284,7 +284,7 @@ private struct MacdCanvasView: View {
         context.fill(
           Path(rect),
           with: .color(
-            (pt.histogram >= 0 ? FlareColors.positive : FlareColors.negative).opacity(0.6))
+            (pt.histogram >= 0 ? CalovanColors.positive : CalovanColors.negative).opacity(0.6))
         )
 
         let mPt = CGPoint(x: x, y: mapY(pt.macd))
@@ -298,8 +298,8 @@ private struct MacdCanvasView: View {
         }
       }
 
-      context.stroke(macdPath, with: .color(FlareColors.indicatorCyan), lineWidth: 1.4)
-      context.stroke(signalPath, with: .color(FlareColors.indicatorOrange), lineWidth: 1.2)
+      context.stroke(macdPath, with: .color(CalovanColors.indicatorCyan), lineWidth: 1.4)
+      context.stroke(signalPath, with: .color(CalovanColors.indicatorOrange), lineWidth: 1.2)
     }
   }
 }

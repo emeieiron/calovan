@@ -24,50 +24,50 @@ struct RoomDrawingToolRailView: View {
         ForEach(Self.tools, id: \.tool) { item in
           let selected = item.tool == activeTool
           Button {
-            FlareHaptics.selection()
+            CalovanHaptics.selection()
             onSelectTool(item.tool)
           } label: {
             Image(systemName: item.icon)
               .font(.system(size: 13, weight: .semibold))
-              .foregroundStyle(selected ? FlareColors.indicatorCyan : FlareColors.textSecondary)
+              .foregroundStyle(selected ? CalovanColors.indicatorCyan : CalovanColors.textSecondary)
               .frame(width: 26, height: 26)
-              .background(selected ? FlareColors.elevated : Color.clear)
+              .background(selected ? CalovanColors.elevated : Color.clear)
               .clipShape(Circle())
               .overlay {
                 if selected {
-                  Circle().stroke(FlareColors.indicatorCyan.opacity(0.5), lineWidth: 1)
+                  Circle().stroke(CalovanColors.indicatorCyan.opacity(0.5), lineWidth: 1)
                 }
               }
           }
-          .buttonStyle(.flarePress)
+          .buttonStyle(.calovanPress)
           .accessibilityLabel(item.label)
         }
 
         Divider()
-          .overlay(FlareColors.borderSubtle)
+          .overlay(CalovanColors.borderSubtle)
           .padding(.horizontal, 7)
           .padding(.vertical, 1)
 
         Button(action: onUndo) {
           Image(systemName: "arrow.uturn.backward")
             .font(.system(size: 13, weight: .semibold))
-            .foregroundStyle(canUndo ? FlareColors.textPrimary : FlareColors.textDisabled)
+            .foregroundStyle(canUndo ? CalovanColors.textPrimary : CalovanColors.textDisabled)
             .frame(width: 26, height: 26)
             .clipShape(Circle())
         }
-        .buttonStyle(.flarePress)
+        .buttonStyle(.calovanPress)
         .disabled(!canUndo)
         .accessibilityLabel("Undo drawing")
 
         Button(action: onDone) {
           Image(systemName: "checkmark")
             .font(.system(size: 13, weight: .bold))
-            .foregroundStyle(FlareColors.canvas)
+            .foregroundStyle(CalovanColors.canvas)
             .frame(width: 26, height: 26)
-            .background(FlareColors.positive)
+            .background(CalovanColors.positive)
             .clipShape(Circle())
         }
-        .buttonStyle(.flarePress)
+        .buttonStyle(.calovanPress)
         .accessibilityLabel("Done drawing")
       }
       .padding(.vertical, 5)
@@ -75,7 +75,7 @@ struct RoomDrawingToolRailView: View {
     .frame(width: 36)
     .frame(maxHeight: 290)
     .fixedSize(horizontal: false, vertical: true)
-    .flareGlass(in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+    .calovanGlass(in: RoundedRectangle(cornerRadius: 18, style: .continuous))
   }
 }
 
@@ -144,7 +144,7 @@ struct TradeRoomOverlayView: View {
             .padding(.leading, 10)
             Spacer()
           }
-          .transition(.flareSlide(.leading, reduceMotion: reduceMotion))
+          .transition(.calovanSlide(.leading, reduceMotion: reduceMotion))
         }
       }
       .animation(.easeOut(duration: 0.16), value: room.editingDrawings)
@@ -290,7 +290,7 @@ struct TradeRoomOverlayView: View {
           minVelocityPxPerSec: flingMinVelocity,
           minDistancePx: flingMinDistance
         ) {
-          FlareHaptics.impact(.medium)
+          CalovanHaptics.impact(.medium)
           selectedDrawingId = nil
           onIntent(
             TradeIntentRemoveRoomDrawing(drawingId: currentTarget.drawing.id, showUndoPill: true))
@@ -318,7 +318,7 @@ struct TradeRoomOverlayView: View {
           nearTimeMs: KotlinLong(value: metrics.xToTimeMs(x: Float(start.x)))
         )
         if snap.snapped {
-          FlareHaptics.selection()
+          CalovanHaptics.selection()
         }
         let created = RoomDrawingGeometryKt.createDraftTarget(
           tool: .level,
@@ -413,7 +413,7 @@ struct TradeRoomOverlayView: View {
                     minVelocityPxPerSec: flingMinVelocity,
                     minDistancePx: flingMinDistance
                   ) {
-                    FlareHaptics.impact(.medium)
+                    CalovanHaptics.impact(.medium)
                     selectedDrawingId = nil
                     onIntent(
                       TradeIntentRemoveRoomDrawing(
@@ -520,7 +520,7 @@ struct TradeRoomOverlayView: View {
       nearTimeMs: KotlinLong(value: pointerTimeMs)
     )
     if snap.snapped && snap.price != lastSnapPrice {
-      FlareHaptics.selection()
+      CalovanHaptics.selection()
     }
     lastSnapPrice = snap.snapped ? snap.price : nil
 
@@ -583,7 +583,7 @@ struct TradeRoomOverlayView: View {
           if let above = verticalOffscreen.abovePrice?.doubleValue {
             chartPillButton(
               text: "↑ \(MarketsRepositoryKt.formatPrice(value: above))",
-              accent: FlareColors.indicatorCyan
+              accent: CalovanColors.indicatorCyan
             ) {}
           }
         }
@@ -598,7 +598,7 @@ struct TradeRoomOverlayView: View {
         HStack(alignment: .bottom) {
           VStack(alignment: .leading, spacing: 6) {
             if showTradeActions && !room.editingDrawings && room.connected {
-              reactionControlsCluster().flareGlassGroup(spacing: 6)
+              reactionControlsCluster().calovanGlassGroup(spacing: 6)
             }
             if offscreenSummary.leftCount > 0,
               let leftMs = offscreenSummary.nearestLeftTimeMs?.int64Value
@@ -616,20 +616,20 @@ struct TradeRoomOverlayView: View {
             if let below = verticalOffscreen.belowPrice?.doubleValue {
               chartPillButton(
                 text: "↓ \(MarketsRepositoryKt.formatPrice(value: below))",
-                accent: FlareColors.indicatorCyan
+                accent: CalovanColors.indicatorCyan
               ) {}
             }
             if let setup = selectedSetup {
               HStack(spacing: 6) {
-                chartPillButton(text: "Alert", accent: FlareColors.indicatorOrange) {
+                chartPillButton(text: "Alert", accent: CalovanColors.indicatorOrange) {
                   onCreateAlertAtPrice(setup.entryPrice)
                 }
-                chartPillButton(text: "Share", accent: FlareColors.textPrimary) {
+                chartPillButton(text: "Share", accent: CalovanColors.textPrimary) {
                   onSharePositionSetup(setup)
                 }
                 chartPillButton(
                   text: "Use setup",
-                  accent: setup.isLong ? FlareColors.positive : FlareColors.negative
+                  accent: setup.isLong ? CalovanColors.positive : CalovanColors.negative
                 ) {
                   onUsePositionSetup(setup)
                 }
@@ -637,7 +637,7 @@ struct TradeRoomOverlayView: View {
             } else if let level = selectedLevel {
               chartPillButton(
                 text: "Alert \(MarketsRepositoryKt.formatPrice(value: level.price))",
-                accent: FlareColors.indicatorOrange
+                accent: CalovanColors.indicatorOrange
               ) {
                 onCreateAlertAtPrice(level.price)
               }
@@ -672,18 +672,18 @@ struct TradeRoomOverlayView: View {
           onIntent(TradeIntentClearRoomNotice.shared)
         } label: {
           Text(notice)
-            .font(FlareTypography.labelSmall)
-            .foregroundStyle(FlareColors.textPrimary)
+            .font(CalovanTypography.labelSmall)
+            .foregroundStyle(CalovanColors.textPrimary)
             .lineLimit(1)
             .padding(.horizontal, 10)
             .padding(.vertical, 4)
-            .flareGlass(in: Capsule())
+            .calovanGlass(in: Capsule())
         }
-        .buttonStyle(.flarePress)
+        .buttonStyle(.calovanPress)
       }
 
       if let callout = room.activeCalloutBanner {
-        let accent = callout.isLong ? FlareColors.positive : FlareColors.negative
+        let accent = callout.isLong ? CalovanColors.positive : CalovanColors.negative
         let actor = TradeRoomPresentationKt.roomMemberLabel(
           room: room, participantId: callout.participantId, displayName: callout.displayName)
         let verb =
@@ -693,12 +693,12 @@ struct TradeRoomOverlayView: View {
         let lev = callout.leverage.map { " \($0.intValue)×" } ?? ""
 
         Text("\(actor) \(verb)\(lev) · \(MarketsRepositoryKt.formatPrice(value: callout.price))")
-          .font(FlareTypography.labelSmall.weight(.semibold))
+          .font(CalovanTypography.labelSmall.weight(.semibold))
           .foregroundStyle(accent)
           .lineLimit(1)
           .padding(.horizontal, 10)
           .padding(.vertical, 4)
-          .flareGlass(in: Capsule(), stroke: accent.opacity(0.55))
+          .calovanGlass(in: Capsule(), stroke: accent.opacity(0.55))
       } else if let alertHit = room.activeAlertBanner {
         let actor = TradeRoomPresentationKt.roomMemberLabel(
           room: room, participantId: alertHit.participantId, displayName: alertHit.displayName)
@@ -708,12 +708,12 @@ struct TradeRoomOverlayView: View {
         Text(
           "\(actor) · \(alertHit.symbol) crossed \(dirWord) \(MarketsRepositoryKt.formatPrice(value: alertHit.targetPrice))"
         )
-        .font(FlareTypography.labelSmall.weight(.semibold))
-        .foregroundStyle(FlareColors.indicatorOrange)
+        .font(CalovanTypography.labelSmall.weight(.semibold))
+        .foregroundStyle(CalovanColors.indicatorOrange)
         .lineLimit(1)
         .padding(.horizontal, 10)
         .padding(.vertical, 4)
-        .flareGlass(in: Capsule(), stroke: FlareColors.indicatorOrange.opacity(0.55))
+        .calovanGlass(in: Capsule(), stroke: CalovanColors.indicatorOrange.opacity(0.55))
       }
     }
     .padding(.top, 6)
@@ -731,25 +731,25 @@ struct TradeRoomOverlayView: View {
         RoomAvatarView(
           participant: presenter,
           size: 15,
-          ringColor: following ? FlareColors.surface : FlareColors.positive
+          ringColor: following ? CalovanColors.surface : CalovanColors.positive
         )
         Text(following ? "Following" : "Follow")
-          .font(FlareTypography.labelSmall.weight(.semibold))
-          .foregroundStyle(following ? FlareColors.textSecondary : .black)
+          .font(CalovanTypography.labelSmall.weight(.semibold))
+          .foregroundStyle(following ? CalovanColors.textSecondary : .black)
       }
       .padding(.leading, 5)
       .padding(.trailing, 10)
       .padding(.vertical, 4)
-      .background(following ? FlareColors.surface.opacity(0.88) : FlareColors.positive)
+      .background(following ? CalovanColors.surface.opacity(0.88) : CalovanColors.positive)
       .clipShape(Capsule())
       .overlay(
         Capsule().stroke(
-          following ? FlareColors.borderDefault : FlareColors.positive,
+          following ? CalovanColors.borderDefault : CalovanColors.positive,
           lineWidth: 1
         )
       )
     }
-    .buttonStyle(.flarePress)
+    .buttonStyle(.calovanPress)
     .disabled(following)
   }
 
@@ -762,41 +762,41 @@ struct TradeRoomOverlayView: View {
         let actor = TradeRoomPresentationKt.roomMemberLabel(
           room: room, participantId: reaction.participantId, displayName: reaction.displayName)
         Text("\(actor) · \(reaction.kind.label)")
-          .font(FlareTypography.labelSmall)
-          .foregroundStyle(FlareColors.textPrimary)
+          .font(CalovanTypography.labelSmall)
+          .foregroundStyle(CalovanColors.textPrimary)
           .lineLimit(1)
           .padding(.horizontal, 8)
           .padding(.vertical, 2)
-          .flareGlass(in: Capsule(), stroke: FlareColors.indicatorCyan.opacity(0.45))
+          .calovanGlass(in: Capsule(), stroke: CalovanColors.indicatorCyan.opacity(0.45))
       }
 
       HStack(spacing: 6) {
         Button {
-          withAnimation(FlareMotion.enter(0.16)) {
+          withAnimation(CalovanMotion.enter(0.16)) {
             reactionsExpanded.toggle()
           }
         } label: {
           Image(systemName: reactionsExpanded ? "xmark" : "face.smiling")
             .font(.system(size: 13, weight: .semibold))
             .foregroundStyle(
-              reactionsExpanded ? FlareColors.indicatorCyan : FlareColors.textSecondary
+              reactionsExpanded ? CalovanColors.indicatorCyan : CalovanColors.textSecondary
             )
             .frame(width: 28, height: 28)
             .contentShape(Circle())
         }
-        .buttonStyle(.flarePress)
-        .flareGlass(
+        .buttonStyle(.calovanPress)
+        .calovanGlass(
           in: Circle(),
           interactive: true,
           stroke: reactionsExpanded
-            ? FlareColors.indicatorCyan.opacity(0.5) : FlareColors.borderDefault
+            ? CalovanColors.indicatorCyan.opacity(0.5) : CalovanColors.borderDefault
         )
         .accessibilityLabel(reactionsExpanded ? "Close reactions" : "Send room reaction")
 
         if reactionsExpanded {
           HStack(spacing: 4) {
             ForEach(reactionKinds, id: \.wireName) { kind in
-              chartPillButton(text: kind.label, accent: FlareColors.textSecondary) {
+              chartPillButton(text: kind.label, accent: CalovanColors.textSecondary) {
                 onIntent(TradeIntentSendRoomReaction(kind: kind, drawingId: selectedDrawingId))
                 reactionsExpanded = false
               }
@@ -812,20 +812,20 @@ struct TradeRoomOverlayView: View {
 
   private func chartPillButton(
     text: String,
-    accent: Color = FlareColors.textPrimary,
+    accent: Color = CalovanColors.textPrimary,
     action: @escaping () -> Void
   ) -> some View {
     Button(action: action) {
       Text(text)
-        .font(FlareTypography.labelSmall.weight(.medium))
+        .font(CalovanTypography.labelSmall.weight(.medium))
         .foregroundStyle(accent)
         .lineLimit(1)
         .padding(.horizontal, 10)
         .padding(.vertical, 5)
         .contentShape(Capsule())
     }
-    .buttonStyle(.flarePress)
-    .flareGlass(in: Capsule())
+    .buttonStyle(.calovanPress)
+    .calovanGlass(in: Capsule())
   }
 
   private func currentUnixMs() -> Int64 {

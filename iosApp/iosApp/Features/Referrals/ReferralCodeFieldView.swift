@@ -27,35 +27,35 @@ struct ReferralCodeFieldView: View {
       if optional {
         HStack(spacing: 8) {
           Text("Referral code")
-            .font(FlareTypography.labelMedium)
-            .foregroundStyle(FlareColors.textSecondary)
+            .font(CalovanTypography.labelMedium)
+            .foregroundStyle(CalovanColors.textSecondary)
           Text("Optional")
-            .font(FlareTypography.labelSmall)
-            .foregroundStyle(FlareColors.textTertiary)
+            .font(CalovanTypography.labelSmall)
+            .foregroundStyle(CalovanColors.textTertiary)
         }
       }
 
       if explainIneligible && state.eligibility == .ineligible {
         Text("No referral code")
-          .font(FlareTypography.bodyMedium)
-          .foregroundStyle(FlareColors.textSecondary)
+          .font(CalovanTypography.bodyMedium)
+          .foregroundStyle(CalovanColors.textSecondary)
         Text("Codes can only be applied before your first deposit or trade.")
-          .font(FlareTypography.bodySmall)
-          .foregroundStyle(FlareColors.textTertiary)
+          .font(CalovanTypography.bodySmall)
+          .foregroundStyle(CalovanColors.textTertiary)
       } else if let readOnlyCode {
-        FlareTextField(
+        CalovanTextField(
           text: .constant(readOnlyCode),
           label: optional ? nil : "Referral code",
           readOnly: true
         )
         if state.pending {
           Text("Referral confirmation pending. Retry to submit the same code again.")
-            .font(FlareTypography.bodySmall)
-            .foregroundStyle(FlareColors.textSecondary)
+            .font(CalovanTypography.bodySmall)
+            .foregroundStyle(CalovanColors.textSecondary)
         }
       } else {
         let isEditable = state.editable && !isBusy
-        FlareTextField(
+        CalovanTextField(
           text: Binding(
             get: { state.input },
             set: onCodeChange
@@ -67,7 +67,7 @@ struct ReferralCodeFieldView: View {
           onTrailingTap: { onCodeChange("") }
         )
         if state.validating {
-          FlareSkeletonBox(width: 140, height: 14)
+          CalovanSkeletonBox(width: 140, height: 14)
             .padding(.top, 2)
             .accessibilityLabel("Checking referral code")
         }
@@ -79,14 +79,14 @@ struct ReferralCodeFieldView: View {
             ? "Calovan may earn referral rewards."
             : "Your referrer may earn rewards."
         )
-        .font(FlareTypography.bodySmall)
-        .foregroundStyle(FlareColors.textTertiary)
+        .font(CalovanTypography.bodySmall)
+        .foregroundStyle(CalovanColors.textTertiary)
       }
 
       if let error = state.error, !(state.pending && error == "Referral confirmation pending") {
         Text(error)
-          .font(FlareTypography.bodySmall)
-          .foregroundStyle(FlareColors.negative)
+          .font(CalovanTypography.bodySmall)
+          .foregroundStyle(CalovanColors.negative)
       }
     }
   }

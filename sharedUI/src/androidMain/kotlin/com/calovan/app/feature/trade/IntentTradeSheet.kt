@@ -56,10 +56,10 @@ import com.calovan.app.data.SetupNeed
 import com.calovan.app.data.assetKey
 import com.calovan.app.data.formatPrice
 import com.calovan.app.data.formatPriceLike
-import com.calovan.app.design.FlareButton
-import com.calovan.app.design.FlareButtonStyle
-import com.calovan.app.design.FlareColors
-import com.calovan.app.design.FlareSheet
+import com.calovan.app.design.CalovanButton
+import com.calovan.app.design.CalovanButtonStyle
+import com.calovan.app.design.CalovanColors
+import com.calovan.app.design.CalovanSheet
 import com.calovan.app.design.LocalFinishSetup
 import com.calovan.app.design.LocalTransactionExplorer
 import com.calovan.app.design.LocalVenue
@@ -68,7 +68,7 @@ import com.calovan.app.design.OutcomeIcon
 import com.calovan.app.design.SlideToConfirm
 import com.calovan.app.design.TradeVenuePickerSheet
 import com.calovan.app.design.TransactionExplorer
-import com.calovan.app.di.FlareAppHost
+import com.calovan.app.di.CalovanAppHost
 import com.calovan.app.di.VenueSummary
 import com.calovan.app.feature.onboarding.LocalCredentialParser
 import com.calovan.app.store.DEFAULT_ENABLED_VENUE_IDS
@@ -104,7 +104,7 @@ private const val DEFAULT_AMOUNT_USD = 100.0
 @Composable
 fun IntentTradeSheetHost(
   target: IntentTradeTarget,
-  host: FlareAppHost,
+  host: CalovanAppHost,
   rootVenueId: String,
   venues: List<Venue>,
   venueSummaries: List<VenueSummary>,
@@ -223,7 +223,7 @@ fun IntentTradeSheetHost(
     }
   }
 
-  FlareSheet(
+  CalovanSheet(
     title = null,
     onDismiss = ::closeSheet,
     dismissible = !sheetBusy,
@@ -397,7 +397,7 @@ private fun IntentTradeSheetBody(
 
   if (quote == null) {
     Box(Modifier.fillMaxWidth().height(220.dp), contentAlignment = Alignment.Center) {
-      CircularProgressIndicator(color = FlareColors.TextSecondary, modifier = Modifier.size(28.dp))
+      CircularProgressIndicator(color = CalovanColors.TextSecondary, modifier = Modifier.size(28.dp))
     }
     return
   }
@@ -567,10 +567,10 @@ private fun IntentTradeComposerContent(
           onValueChange = onAmountFieldChange,
           onFocusChange = onAmountFocusChange,
         )
-        Text("of", style = sentenceStyle, color = FlareColors.TextPrimary)
+        Text("of", style = sentenceStyle, color = CalovanColors.TextPrimary)
         MarketToken(quote = quote, asset = asset, style = sentenceStyle, onClick = onOpenMarket)
         if (venueOptions.size > 1) {
-          Text("on", style = sentenceStyle, color = FlareColors.TextPrimary)
+          Text("on", style = sentenceStyle, color = CalovanColors.TextPrimary)
           VenueToken(
             venueName = venue.displayName,
             style = sentenceStyle,
@@ -582,8 +582,8 @@ private fun IntentTradeComposerContent(
           )
         }
       } else {
-        Text("Open", style = sentenceStyle, color = FlareColors.TextPrimary)
-        Text("a", style = sentenceStyle, color = FlareColors.TextPrimary)
+        Text("Open", style = sentenceStyle, color = CalovanColors.TextPrimary)
+        Text("a", style = sentenceStyle, color = CalovanColors.TextPrimary)
         SideToken(
           isSpot = false,
           isBuy = isBuy,
@@ -593,10 +593,10 @@ private fun IntentTradeComposerContent(
             onToggleSide()
           },
         )
-        Text("on", style = sentenceStyle, color = FlareColors.TextPrimary)
+        Text("on", style = sentenceStyle, color = CalovanColors.TextPrimary)
         MarketToken(quote = quote, asset = asset, style = sentenceStyle, onClick = onOpenMarket)
         if (venueOptions.size > 1) {
-          Text("via", style = sentenceStyle, color = FlareColors.TextPrimary)
+          Text("via", style = sentenceStyle, color = CalovanColors.TextPrimary)
           VenueToken(
             venueName = venue.displayName,
             style = sentenceStyle,
@@ -607,7 +607,7 @@ private fun IntentTradeComposerContent(
             },
           )
         }
-        Text("with", style = sentenceStyle, color = FlareColors.TextPrimary)
+        Text("with", style = sentenceStyle, color = CalovanColors.TextPrimary)
         AmountToken(
           value = amountField,
           focused = amountFocused,
@@ -617,7 +617,7 @@ private fun IntentTradeComposerContent(
           onValueChange = onAmountFieldChange,
           onFocusChange = onAmountFocusChange,
         )
-        Text("at", style = sentenceStyle, color = FlareColors.TextPrimary)
+        Text("at", style = sentenceStyle, color = CalovanColors.TextPrimary)
         LeverageToken(
           leverage = state.leverage,
           maxLeverage = quote.market.maxLeverage.coerceIn(1, 100),
@@ -628,7 +628,7 @@ private fun IntentTradeComposerContent(
             onSetLeverage(next)
           },
         )
-        Text("leverage", style = sentenceStyle, color = FlareColors.TextPrimary)
+        Text("leverage", style = sentenceStyle, color = CalovanColors.TextPrimary)
       }
     }
 
@@ -655,7 +655,7 @@ private fun IntentTradeComposerContent(
         Text(
           text = notice,
           style = MaterialTheme.typography.bodySmall,
-          color = if (inputError != null) FlareColors.Negative else FlareColors.TextSecondary,
+          color = if (inputError != null) CalovanColors.Negative else CalovanColors.TextSecondary,
           textAlign = TextAlign.Center,
           modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
         )
@@ -670,7 +670,7 @@ private fun IntentTradeComposerContent(
       }
     SlideToConfirm(
       label = slideLabel,
-      tint = if (isBuy) FlareColors.Positive else FlareColors.Negative,
+      tint = if (isBuy) CalovanColors.Positive else CalovanColors.Negative,
       onTint = if (isBuy) Color.Black else Color.White,
       enabled = canSlide,
       working = submitPending || state.orderBusy,
@@ -722,7 +722,7 @@ private fun IntentTradeFooter(
   Text(
     text = text,
     style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-    color = FlareColors.TextTertiary,
+    color = CalovanColors.TextTertiary,
     textAlign = TextAlign.Center,
     modifier = modifier,
   )
@@ -756,7 +756,7 @@ private fun IntentTradeResultContent(
     if (pending && !failed) {
       Box(Modifier.size(56.dp), contentAlignment = Alignment.Center) {
         CircularProgressIndicator(
-          color = FlareColors.TextSecondary,
+          color = CalovanColors.TextSecondary,
           strokeWidth = 2.5.dp,
           modifier = Modifier.size(32.dp),
         )
@@ -768,7 +768,7 @@ private fun IntentTradeResultContent(
     Text(
       text = title,
       style = MaterialTheme.typography.headlineSmall,
-      color = FlareColors.TextPrimary,
+      color = CalovanColors.TextPrimary,
       textAlign = TextAlign.Center,
     )
 
@@ -776,7 +776,7 @@ private fun IntentTradeResultContent(
       Text(
         text = state.orderError ?: "Your order wasn’t placed.",
         style = MaterialTheme.typography.bodyMedium,
-        color = FlareColors.TextSecondary,
+        color = CalovanColors.TextSecondary,
         textAlign = TextAlign.Center,
       )
     }
@@ -784,12 +784,12 @@ private fun IntentTradeResultContent(
     Spacer(Modifier.height(10.dp))
 
     if (failed) {
-      FlareButton(text = "Try again", onClick = onRetry, modifier = Modifier.fillMaxWidth())
+      CalovanButton(text = "Try again", onClick = onRetry, modifier = Modifier.fillMaxWidth())
     } else {
-      FlareButton(
+      CalovanButton(
         text = "Done",
         onClick = onDone,
-        style = FlareButtonStyle.OUTLINE,
+        style = CalovanButtonStyle.OUTLINE,
         enabled = !pending,
         modifier = Modifier.fillMaxWidth(),
       )

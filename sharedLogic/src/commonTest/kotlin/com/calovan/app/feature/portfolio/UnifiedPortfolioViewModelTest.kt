@@ -8,7 +8,7 @@ import com.calovan.app.data.RewardsRepository
 import com.calovan.app.data.TradingRepository
 import com.calovan.app.data.VaultsRepository
 import com.calovan.app.data.WalletRepository
-import com.calovan.app.di.FlareAppHost
+import com.calovan.app.di.CalovanAppHost
 import com.calovan.app.di.VenueSetupStatus
 import com.calovan.app.security.VaultPrompt
 import com.calovan.app.store.AccountProfile
@@ -19,7 +19,7 @@ import com.calovan.app.store.VenueStorageProvider
 import com.calovan.app.strategies.StrategyMarketFeed
 import com.calovan.app.testVenue
 import com.calovan.app.testing.FakeMarketsRepository
-import com.calovan.app.testing.MemoryFlareDatabase
+import com.calovan.app.testing.MemoryCalovanDatabase
 import com.calovan.app.testing.MemoryPreferences
 import com.calovan.app.testing.MemoryWalletVault
 import com.calovan.app.testing.SetupAccounts
@@ -254,7 +254,7 @@ class UnifiedPortfolioViewModelTest {
   }
 
   private data class MultiVenueFixture(
-    val host: FlareAppHost,
+    val host: CalovanAppHost,
     val venues: List<Venue>,
     val prefsByVenue: Map<String, MemoryPreferences>,
   ) {
@@ -288,7 +288,7 @@ class UnifiedPortfolioViewModelTest {
         ),
       )
     val host =
-      FlareAppHost(
+      CalovanAppHost(
         walletVault = MemoryWalletVault(),
         storageProvider =
           VenueStorageProvider { venue, namespace ->
@@ -296,7 +296,7 @@ class UnifiedPortfolioViewModelTest {
               databaseBuilder = null,
               preferences = prefsByVenue.getValue(venue.descriptor.id),
               namespace = namespace,
-              databaseOverride = MemoryFlareDatabase(),
+              databaseOverride = MemoryCalovanDatabase(),
             )
           },
         venues = venues,

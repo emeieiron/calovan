@@ -1,6 +1,6 @@
 package com.calovan.app.feature.trade
 
-import com.calovan.app.core.FlareRuntimeConfig
+import com.calovan.app.core.CalovanRuntimeConfig
 import com.calovan.app.data.MarketDetails
 import com.calovan.app.data.MarketQuote
 import com.calovan.app.data.OrderFeeReview
@@ -95,7 +95,7 @@ data class TradeUiState(
   val marketOpenOrders: List<OpenOrder> = emptyList(),
   val marketAlerts: List<PriceAlertEntity> = emptyList(),
   val activeAlerts: List<PriceAlertEntity> = emptyList(),
-  val maxActiveAlerts: Int = FlareRuntimeConfig.DEFAULT_MAX_ACTIVE_ALERTS,
+  val maxActiveAlerts: Int = CalovanRuntimeConfig.DEFAULT_MAX_ACTIVE_ALERTS,
   val alertBusy: Boolean = false,
   val alertError: String? = null,
   val alertCreatedSeq: Long = 0L,

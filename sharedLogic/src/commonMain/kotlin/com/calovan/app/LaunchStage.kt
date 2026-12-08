@@ -1,6 +1,6 @@
 package com.calovan.app
 
-import com.calovan.app.store.FlarePreferences
+import com.calovan.app.store.CalovanPreferences
 import com.calovan.app.store.opensApp
 
 enum class LaunchStage {
@@ -15,7 +15,7 @@ enum class LaunchStage {
  */
 fun appLaunchStage(
   anyVenueHasProfiles: Boolean,
-  activePersisted: FlarePreferences?,
+  activePersisted: CalovanPreferences?,
   walletLoaded: Boolean,
   unlocked: Boolean,
 ): LaunchStage =
@@ -29,7 +29,7 @@ fun appLaunchStage(
  * The wallet the app shows. While another wallet is being set up it becomes the active one, and the
  * app keeps showing [shown], the wallet it had, rather than jumping to another.
  */
-fun shownWallet(persisted: FlarePreferences?, shown: String?): String? {
+fun shownWallet(persisted: CalovanPreferences?, shown: String?): String? {
   val profiles = persisted?.profiles.orEmpty().filter { it.opensApp }
   return (profiles.firstOrNull { it.id == persisted?.activeProfileId }
       ?: profiles.firstOrNull { it.id == shown }

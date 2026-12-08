@@ -2,7 +2,7 @@ package com.calovan.app.venue.decibel
 
 import com.calovan.app.aptos.swap.*
 import com.calovan.app.aptos.transaction.AptosTransactionExecutor
-import com.calovan.app.core.FlareRuntimeConfig
+import com.calovan.app.core.CalovanRuntimeConfig
 import com.calovan.app.data.*
 import com.calovan.app.security.VaultPrompt
 import com.calovan.app.store.*
@@ -397,7 +397,7 @@ private class SwapFixture(dispatcher: CoroutineDispatcher) {
       store,
       journal,
       gate,
-      FlareRuntimeConfig(VenueNetwork.MAINNET),
+      CalovanRuntimeConfig(VenueNetwork.MAINNET),
       now = { now },
     )
 

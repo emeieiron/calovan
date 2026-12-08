@@ -8,7 +8,7 @@ struct LaunchCurtainView: View {
   let onUnlock: () -> Void
 
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
-  @State private var ignition = FlareIgnitionController(initial: 0)
+  @State private var ignition = CalovanIgnitionController(initial: 0)
   @State private var covering: Bool
   @State private var opacity: Double
   /// The ignition plays once per launch; unlocking again just lifts the curtain.
@@ -34,26 +34,26 @@ struct LaunchCurtainView: View {
     Group {
       if covering {
         ZStack {
-          FlareSplashView { bar in ignition.levels[bar] }
+          CalovanSplashView { bar in ignition.levels[bar] }
 
           if stage == .locked && locked {
             VStack {
               Spacer()
               VStack(spacing: 0) {
                 Text("Calovan is locked")
-                  .font(FlareTypography.titleLarge)
-                  .foregroundStyle(FlareColors.textPrimary)
+                  .font(CalovanTypography.titleLarge)
+                  .foregroundStyle(CalovanColors.textPrimary)
                 Text("Confirm it’s you to open your account.")
-                  .font(FlareTypography.bodyMedium)
-                  .foregroundStyle(FlareColors.textSecondary)
+                  .font(CalovanTypography.bodyMedium)
+                  .foregroundStyle(CalovanColors.textSecondary)
                   .padding(.top, 8)
-                FlareButton(text: "Unlock", action: onUnlock)
+                CalovanButton(text: "Unlock", action: onUnlock)
                   .padding(.top, 28)
               }
               .padding(.horizontal, 24)
               .padding(.vertical, 16)
             }
-            .transition(.flareSlide(.bottom, reduceMotion: reduceMotion))
+            .transition(.calovanSlide(.bottom, reduceMotion: reduceMotion))
           }
         }
         .opacity(opacity)
@@ -81,7 +81,7 @@ struct LaunchCurtainView: View {
     case .ready:
       guard covering else { return }
       if ignited {
-        withAnimation(FlareMotion.enter(0.16)) { opacity = 0 }
+        withAnimation(CalovanMotion.enter(0.16)) { opacity = 0 }
         try? await Task.sleep(for: .milliseconds(160))
         covering = false
         return
@@ -99,7 +99,7 @@ struct LaunchCurtainView: View {
       if !reduceMotion {
         try? await Task.sleep(for: .milliseconds(60))
       }
-      withAnimation(FlareMotion.enter(reduceMotion ? 0.12 : 0.24)) {
+      withAnimation(CalovanMotion.enter(reduceMotion ? 0.12 : 0.24)) {
         opacity = 0
       }
       await igniteTask

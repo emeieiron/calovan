@@ -12,7 +12,7 @@ struct IntentTradeTarget: Identifiable {
 /// you change in place, and a slide places it. Built on the trade view model, so validation, fees,
 /// and the liquidation estimate are the trade page's own.
 struct IntentTradeSheet: View {
-  let sessionHost: IosFlareSessionHost
+  let sessionHost: IosCalovanSessionHost
   let canonicalId: String
   /// Opens the full trade page, for anything the sentence doesn't cover.
   let onOpenMarket: () -> Void
@@ -37,7 +37,7 @@ struct IntentTradeSheet: View {
   @FocusState private var amountFocused: Bool
 
   init(
-    sessionHost: IosFlareSessionHost,
+    sessionHost: IosCalovanSessionHost,
     canonicalId: String,
     onOpenMarket: @escaping () -> Void,
     onOpenSetup: @escaping (_ venueId: String) -> Void,
@@ -60,7 +60,7 @@ struct IntentTradeSheet: View {
     _activeMarketAddress = State(initialValue: resolved?.marketId ?? canonicalId)
   }
 
-  private var runtime: IosFlareRuntime {
+  private var runtime: IosCalovanRuntime {
     sessionHost.runtimeFor(venueId: activeVenueId)
   }
 
@@ -88,7 +88,7 @@ struct IntentTradeSheet: View {
         }
       } else {
         ProgressView()
-          .tint(FlareColors.textSecondary)
+          .tint(CalovanColors.textSecondary)
           .frame(maxWidth: .infinity, maxHeight: .infinity)
       }
     }
@@ -98,7 +98,7 @@ struct IntentTradeSheet: View {
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     .contentShape(Rectangle())
     .onTapGesture { amountFocused = false }
-    .animation(FlareMotion.settle, value: amountFocused)
+    .animation(CalovanMotion.settle, value: amountFocused)
     .onAppear(perform: prepare)
     .task(id: sessionKey) {
       prepare()
@@ -139,7 +139,7 @@ struct IntentTradeSheet: View {
         onDismiss: { showVenuePicker = false }
       )
       .presentationDetents([.medium])
-      .presentationBackground(FlareColors.canvas)
+      .presentationBackground(CalovanColors.canvas)
     }
   }
 
@@ -227,7 +227,7 @@ struct IntentTradeSheet: View {
         word("leverage")
       }
     }
-    .animation(FlareMotion.move, value: side)
+    .animation(CalovanMotion.move, value: side)
 
     Spacer(minLength: 20)
 
@@ -244,8 +244,8 @@ struct IntentTradeSheet: View {
         ?? (balanceKnown || state.tradingKeyAddress == nil ? nil : "Checking your balance…")
     {
       Text(notice)
-        .font(FlareTypography.bodySmall)
-        .foregroundStyle(inputError != nil ? FlareColors.negative : FlareColors.textSecondary)
+        .font(CalovanTypography.bodySmall)
+        .foregroundStyle(inputError != nil ? CalovanColors.negative : CalovanColors.textSecondary)
         .frame(maxWidth: .infinity, alignment: .center)
         .multilineTextAlignment(.center)
         .padding(.bottom, 10)
@@ -253,7 +253,7 @@ struct IntentTradeSheet: View {
 
     SlideToConfirm(
       label: slideLabel(isSpot: isSpot),
-      tint: side == .buy ? FlareColors.positive : FlareColors.negative,
+      tint: side == .buy ? CalovanColors.positive : CalovanColors.negative,
       onTint: side == .buy ? Color.black : Color.white,
       enabled: canSlide,
       working: submitPending || state.orderBusy,
@@ -283,43 +283,43 @@ struct IntentTradeSheet: View {
   private func word(_ text: String) -> some View {
     Text(text)
       .font(Self.sentenceFont)
-      .foregroundStyle(FlareColors.textPrimary)
+      .foregroundStyle(CalovanColors.textPrimary)
   }
 
   private func sideToken(isSpot: Bool) -> some View {
     let isBuy = side == .buy
     let label = isSpot ? (isBuy ? "Buy" : "Sell") : (isBuy ? "long" : "short")
     return Button {
-      FlareHaptics.selection()
+      CalovanHaptics.selection()
       side = isBuy ? .sell : .buy
     } label: {
       Text(label)
         .font(Self.sentenceFont)
-        .foregroundStyle(isBuy ? FlareColors.positive : FlareColors.negative)
+        .foregroundStyle(isBuy ? CalovanColors.positive : CalovanColors.negative)
         .contentTransition(.opacity)
         .modifier(IntentToken())
     }
-    .buttonStyle(.flarePress)
+    .buttonStyle(.calovanPress)
     .accessibilityLabel(isSpot ? label : "\(label) position")
     .accessibilityHint("Switches between \(isSpot ? "buy and sell" : "long and short")")
   }
 
   private func venueToken() -> some View {
     Button {
-      FlareHaptics.selection()
+      CalovanHaptics.selection()
       showVenuePicker = true
     } label: {
       HStack(spacing: 5) {
         Text(runtime.venue.descriptor.displayName)
           .font(Self.sentenceFont)
-          .foregroundStyle(FlareColors.textPrimary)
+          .foregroundStyle(CalovanColors.textPrimary)
         Image(systemName: "chevron.down")
           .font(.system(size: 11, weight: .semibold))
-          .foregroundStyle(FlareColors.textSecondary)
+          .foregroundStyle(CalovanColors.textSecondary)
       }
       .modifier(IntentToken())
     }
-    .buttonStyle(.flarePress)
+    .buttonStyle(.calovanPress)
     .accessibilityLabel("Exchange \(runtime.venue.descriptor.displayName)")
     .accessibilityHint("Switches which exchange executes this order")
   }
@@ -328,7 +328,7 @@ struct IntentTradeSheet: View {
     let identity = AssetIdentityKt.resolveMarketIdentity(market: quote.market, metadata: asset)
     return Button(action: onOpenMarket) {
       HStack(spacing: 8) {
-        FlareAssetIconView(
+        CalovanAssetIconView(
           symbol: identity.symbol,
           iconUrl: identity.iconUrl,
           iconSha256: identity.iconSha256,
@@ -336,11 +336,11 @@ struct IntentTradeSheet: View {
         )
         Text(quote.market.symbol)
           .font(Self.sentenceFont)
-          .foregroundStyle(FlareColors.textPrimary)
+          .foregroundStyle(CalovanColors.textPrimary)
       }
       .modifier(IntentToken())
     }
-    .buttonStyle(.flarePress)
+    .buttonStyle(.calovanPress)
     .accessibilityHint("Opens the full \(quote.market.symbol) trade page")
   }
 
@@ -348,10 +348,10 @@ struct IntentTradeSheet: View {
     HStack(spacing: 2) {
       Text("$")
         .font(Self.sentenceFont)
-        .foregroundStyle(FlareColors.textTertiary)
+        .foregroundStyle(CalovanColors.textTertiary)
       TextField("0", text: $amountText)
         .font(Self.sentenceFont)
-        .foregroundStyle(FlareColors.textPrimary)
+        .foregroundStyle(CalovanColors.textPrimary)
         .keyboardType(.decimalPad)
         .focused($amountFocused)
         .fixedSize()
@@ -385,24 +385,24 @@ struct IntentTradeSheet: View {
     HStack(spacing: 8) {
       ForEach(amountShortcuts(state: state), id: \.label) { shortcut in
         Button {
-          FlareHaptics.selection()
+          CalovanHaptics.selection()
           amountText = Self.amountString(shortcut.value)
         } label: {
           Text(shortcut.label)
-            .font(FlareTypography.labelMedium)
-            .foregroundStyle(FlareColors.textPrimary)
+            .font(CalovanTypography.labelMedium)
+            .foregroundStyle(CalovanColors.textPrimary)
             .padding(.horizontal, 14)
             .frame(height: 32)
-            .background(Capsule().fill(FlareColors.elevated))
+            .background(Capsule().fill(CalovanColors.elevated))
         }
-        .buttonStyle(.flarePress)
+        .buttonStyle(.calovanPress)
       }
       Spacer(minLength: 0)
       Button("Done") { amountFocused = false }
-        .font(FlareTypography.labelLarge)
-        .foregroundStyle(FlareColors.textPrimary)
+        .font(CalovanTypography.labelLarge)
+        .foregroundStyle(CalovanColors.textPrimary)
         .frame(height: 32)
-        .buttonStyle(.flarePress)
+        .buttonStyle(.calovanPress)
     }
   }
 
@@ -413,13 +413,13 @@ struct IntentTradeSheet: View {
     let label = HStack(spacing: 4) {
       Text("\(state.leverage)×")
         .font(Self.sentenceFont)
-        .foregroundStyle(FlareColors.textPrimary)
+        .foregroundStyle(CalovanColors.textPrimary)
         .monospacedDigit()
         .contentTransition(.numericText(value: Double(state.leverage)))
       if !fixed {
         Image(systemName: "chevron.up.chevron.down")
           .font(.system(size: 13, weight: .semibold))
-          .foregroundStyle(FlareColors.textTertiary)
+          .foregroundStyle(CalovanColors.textTertiary)
       }
     }
     .modifier(IntentToken())
@@ -481,9 +481,9 @@ struct IntentTradeSheet: View {
       parts.append("Fee \(state.orderNetworkFeeText(chain: runtime.venue.descriptor.chain))")
     }
     return Text(parts.joined(separator: "  ·  "))
-      .font(FlareTypography.labelSmall)
+      .font(CalovanTypography.labelSmall)
       .monospacedDigit()
-      .foregroundStyle(FlareColors.textTertiary)
+      .foregroundStyle(CalovanColors.textTertiary)
       .frame(maxWidth: .infinity)
       .contentTransition(.numericText())
   }
@@ -494,7 +494,7 @@ struct IntentTradeSheet: View {
     guard let state, let quote = state.quote else { return }
     let clamped = min(max(1, value), Int(max(1, min(quote.market.maxLeverage, 100))))
     guard clamped != Int(state.leverage) else { return }
-    FlareHaptics.selection()
+    CalovanHaptics.selection()
     vm?.onIntent(intent: TradeIntentSetLeverage(value: Int32(clamped)))
     DispatchQueue.main.async { syncSize() }
   }
@@ -546,7 +546,7 @@ struct IntentTradeSheet: View {
     "\(canPlace)|\(side)|\(state.sizeInput)|\(state.leverage)"
   }
 
-  private static let sentenceFont = FlareTypography.interFont(size: 30, weight: .medium)
+  private static let sentenceFont = CalovanTypography.interFont(size: 30, weight: .medium)
 
   /// Round numbers people pick, capped at what the market allows.
   private static func leverageStops(upTo max: Int) -> [Int] {
@@ -577,7 +577,7 @@ private struct IntentToken: ViewModifier {
       .padding(.vertical, 2)
       .background(
         RoundedRectangle(cornerRadius: 12, style: .continuous)
-          .fill(highlighted ? FlareColors.borderDefault : FlareColors.elevated)
+          .fill(highlighted ? CalovanColors.borderDefault : CalovanColors.elevated)
       )
       .animation(.easeOut(duration: 0.12), value: highlighted)
   }
@@ -598,27 +598,27 @@ private struct IntentTradeResultView: View {
       Spacer(minLength: 0)
       if pending && !failed {
         ProgressView()
-          .tint(FlareColors.textSecondary)
+          .tint(CalovanColors.textSecondary)
           .frame(width: 56, height: 56)
       } else {
-        FlareOutcomeIconView(outcome: failed ? .failure : .success)
+        CalovanOutcomeIconView(outcome: failed ? .failure : .success)
           .frame(width: 56, height: 56)
       }
       Text(title(failed: failed, pending: pending))
-        .font(FlareTypography.headlineSmall)
-        .foregroundStyle(FlareColors.textPrimary)
+        .font(CalovanTypography.headlineSmall)
+        .foregroundStyle(CalovanColors.textPrimary)
         .multilineTextAlignment(.center)
       if failed {
         Text(state.orderError ?? "Your order wasn’t placed.")
-          .font(FlareTypography.bodyMedium)
-          .foregroundStyle(FlareColors.textSecondary)
+          .font(CalovanTypography.bodyMedium)
+          .foregroundStyle(CalovanColors.textSecondary)
           .multilineTextAlignment(.center)
       }
       Spacer(minLength: 0)
       if failed {
-        FlareButton(text: "Try again", action: onRetry)
+        CalovanButton(text: "Try again", action: onRetry)
       } else {
-        FlareButton(text: "Done", action: onDone, style: .outline, enabled: !pending)
+        CalovanButton(text: "Done", action: onDone, style: .outline, enabled: !pending)
       }
     }
     .frame(maxWidth: .infinity)

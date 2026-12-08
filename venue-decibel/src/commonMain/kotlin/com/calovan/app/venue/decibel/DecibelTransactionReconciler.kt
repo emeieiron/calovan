@@ -1,6 +1,6 @@
 package com.calovan.app.venue.decibel
 
-import com.calovan.app.core.FlareRuntimeConfig
+import com.calovan.app.core.CalovanRuntimeConfig
 import com.calovan.app.data.ReconciliationResult
 import com.calovan.app.store.AppPreferences
 import com.calovan.app.store.TransactionJournalDao
@@ -16,7 +16,7 @@ internal class DecibelTransactionReconciler(
   private val journal: TransactionJournalDao,
   private val aptos: Aptos,
   private val gasSponsorship: GasSponsorshipRepository,
-  private val runtime: FlareRuntimeConfig,
+  private val runtime: CalovanRuntimeConfig,
   private val preferences: AppPreferences,
 ) {
   suspend fun transactionStatus(reference: String): ActionState {

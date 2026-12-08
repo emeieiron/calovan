@@ -53,9 +53,9 @@ struct AutoLimitsSheetView: View {
   var body: some View {
     let isRealMode = config.mode == .real
 
-    FlareSheetContainer(title: "Run limits") {
+    CalovanSheetContainer(title: "Run limits") {
       ScrollView(showsIndicators: false) {
-        VStack(alignment: .leading, spacing: FlareSpacing.md) {
+        VStack(alignment: .leading, spacing: CalovanSpacing.md) {
           if active {
             ActionNoticeView(
               message: "Pause the active run before modifying limits.",
@@ -122,7 +122,7 @@ struct AutoLimitsSheetView: View {
             ActionNoticeView(message: validationError, tone: .alert)
           }
 
-          FlareButton(
+          CalovanButton(
             text: "Save limits",
             action: {
               if let candidateConfig {
@@ -132,9 +132,9 @@ struct AutoLimitsSheetView: View {
             },
             enabled: !active && candidateConfig != nil && validationError == nil
           )
-          .padding(.top, FlareSpacing.xs)
+          .padding(.top, CalovanSpacing.xs)
 
-          FlareButton(text: "Cancel", action: onDismiss, style: .outline)
+          CalovanButton(text: "Cancel", action: onDismiss, style: .outline)
         }
       }
     }
@@ -148,7 +148,7 @@ struct AutoLimitsSheetView: View {
     keyboard: UIKeyboardType,
     enabled: Bool
   ) -> some View {
-    FlareTextField(
+    CalovanTextField(
       text: text,
       label: title,
       enabled: enabled,

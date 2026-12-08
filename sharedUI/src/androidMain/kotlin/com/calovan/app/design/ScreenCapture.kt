@@ -46,7 +46,7 @@ fun ProtectFromScreenCapture() {
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
-internal fun flareSheetProperties(
+internal fun calovanSheetProperties(
   dismissible: Boolean,
   secure: Boolean,
 ): ModalBottomSheetProperties =

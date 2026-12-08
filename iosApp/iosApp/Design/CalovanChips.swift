@@ -1,0 +1,313 @@
+import SwiftUI
+
+struct CalovanChip: View {
+  let text: String
+  let selected: BooleanLiteralType
+  var semanticColor: Color? = nil
+  var enabled: Bool = true
+  let action: () -> Void
+
+  var body: some View {
+    Button(action: action) {
+      Text(text)
+        .font(CalovanTypography.labelMedium)
+        .foregroundStyle(foregroundColor)
+        .lineLimit(1)
+        .minimumScaleFactor(0.75)
+        .frame(minHeight: 40)
+        .padding(.horizontal, 12)
+        .background(selected ? CalovanColors.elevated : Color.clear)
+        .clipShape(Capsule())
+    }
+    .buttonStyle(.calovanPress)
+    .disabled(!enabled)
+  }
+
+  private var foregroundColor: Color {
+    if !enabled { return CalovanColors.textDisabled }
+    if selected { return semanticColor ?? CalovanColors.textPrimary }
+    return CalovanColors.textSecondary
+  }
+}
+
+struct IndicatorChip: View {
+  let text: String
+  let selected: Bool
+  let color: Color
+  let action: () -> Void
+
+  var body: some View {
+    Button(action: action) {
+      HStack(spacing: selected ? 6 : 0) {
+        if selected {
+          Circle()
+            .fill(color)
+            .frame(width: 6, height: 6)
+        }
+        Text(text)
+          .font(CalovanTypography.labelMedium)
+          .foregroundStyle(selected ? CalovanColors.textPrimary : CalovanColors.textSecondary)
+      }
+      .frame(height: 32)
+      .padding(.horizontal, 12)
+      .background(selected ? CalovanColors.elevated : Color.clear)
+      .clipShape(Capsule())
+      .overlay(
+        Capsule()
+          .stroke(selected ? CalovanColors.elevated : CalovanColors.borderDefault, lineWidth: 1)
+      )
+      .animation(.easeOut(duration: 0.16), value: selected)
+    }
+    .buttonStyle(.calovanPress)
+  }
+}
+
+struct CalovanSegmentedControl<Option: Hashable>: View {
+  let options: [Option]
+  let selected: Option
+  let label: (Option) -> String
+  let onSelect: (Option) -> Void
+
+  @State private var frames: [Int: CGRect] = [:]
+  @State private var pressed: Int? = nil
+
+  private var selectedIndex: Int { options.firstIndex(of: selected) ?? 0 }
+
+  var body: some View {
+    HStack(spacing: 4) {
+      ForEach(Array(options.enumerated()), id: \.offset) { index, option in
+        let isSelected = option == selected
+        Button {
+          onSelect(option)
+        } label: {
+          ThumbLabel(text: label(option), emphasis: isSelected ? 1 : 0)
+            .frame(maxWidth: .infinity)
+            .frame(height: 36)
+            .contentShape(Capsule())
+        }
+        .buttonStyle(SlidingThumbItemStyle(index: index, pressed: $pressed))
+        .onGeometryChange(for: CGRect.self) {
+          $0.frame(in: .named(SlidingThumb.space))
+        } action: {
+          frames[index] = $0
+        }
+      }
+    }
+    .background(alignment: .topLeading) {
+      SlidingThumb(
+        frames: frames,
+        position: CGFloat(selectedIndex),
+        pressed: pressed,
+        onGlass: true
+      )
+    }
+    .coordinateSpace(.named(SlidingThumb.space))
+    .padding(4)
+    .calovanGlass(in: Capsule(), interactive: true, stroke: CalovanColors.borderSubtle)
+    .sensoryFeedback(.selection, trigger: selectedIndex)
+  }
+}
+
+/// The selection pill shared by segments and chips. It springs between items and leans toward a
+/// pressed item before the tap lands. On iOS 26 it is Liquid Glass.
+struct SlidingThumb: View {
+  static let space = "slidingThumb"
+
+  let frames: [Int: CGRect]
+  let position: CGFloat
+  let pressed: Int?
+  /// Set when the thumb sits inside a glass track. Glass inside glass flattens out, so there it
+  /// is a lighter translucent fill with a rim, as the tab bar's selection is.
+  var onGlass = false
+
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+  var body: some View {
+    let rect = thumbRect
+    thumb
+      .frame(width: rect.width, height: rect.height)
+      .offset(x: rect.minX, y: rect.minY)
+      .opacity(frames.isEmpty ? 0 : 1)
+      .animation(CalovanMotion.settle, value: pressed)
+      .animation(CalovanMotion.move, value: position)
+      .allowsHitTesting(false)
+  }
+
+  @ViewBuilder
+  private var thumb: some View {
+    if #available(iOS 26.0, *), onGlass {
+      Capsule()
+        .fill(Color.white.opacity(0.1))
+        .overlay(
+          Capsule().strokeBorder(
+            LinearGradient(
+              colors: [Color.white.opacity(0.22), Color.white.opacity(0.04)],
+              startPoint: .top,
+              endPoint: .bottom
+            ),
+            lineWidth: 1
+          )
+        )
+    } else if #available(iOS 26.0, *) {
+      Capsule()
+        .fill(CalovanColors.elevated.opacity(0.55))
+        .glassEffect(.regular, in: Capsule())
+    } else {
+      Capsule().fill(CalovanColors.elevated)
+    }
+  }
+
+  private var thumbRect: CGRect {
+    guard let last = frames.keys.max() else { return .zero }
+    let clamped = min(max(position, 0), CGFloat(last))
+    let lower = Int(clamped.rounded(.down))
+    let upper = min(lower + 1, last)
+    var rect = Self.lerp(
+      frames[lower] ?? .zero, frames[upper] ?? .zero, clamped - CGFloat(lower))
+
+    guard let pressed, let target = frames[pressed] else { return rect }
+    let resting = Int(clamped.rounded())
+    if pressed == resting {
+      // Pressing the selected item squeezes the thumb a little.
+      let squeeze: CGFloat = reduceMotion ? 1 : 0.94
+      rect = rect.insetBy(dx: rect.width * (1 - squeeze) / 2, dy: rect.height * (1 - squeeze) / 2)
+    } else if !reduceMotion {
+      // Pressing another item pulls the thumb toward it, so it reads as liquid, not a jump.
+      rect = Self.lerp(rect, target, 0.14)
+    }
+    return rect
+  }
+
+  static func lerp(_ a: CGRect, _ b: CGRect, _ t: CGFloat) -> CGRect {
+    CGRect(
+      x: a.minX + (b.minX - a.minX) * t,
+      y: a.minY + (b.minY - a.minY) * t,
+      width: a.width + (b.width - a.width) * t,
+      height: a.height + (b.height - a.height) * t
+    )
+  }
+}
+
+/// Items over a sliding thumb dim on press and report it, so the thumb can respond as one piece
+/// with the label instead of the label shrinking away from it.
+struct SlidingThumbItemStyle: ButtonStyle {
+  let index: Int
+  @Binding var pressed: Int?
+
+  func makeBody(configuration: Configuration) -> some View {
+    configuration.label
+      .opacity(configuration.isPressed ? 0.7 : 1)
+      .animation(.easeOut(duration: 0.1), value: configuration.isPressed)
+      .onChange(of: configuration.isPressed) { _, isPressed in
+        if isPressed {
+          pressed = index
+        } else if pressed == index {
+          pressed = nil
+        }
+      }
+  }
+}
+
+struct InstrumentBadge: View {
+  let text: String
+
+  var body: some View {
+    Text(text)
+      .font(.system(size: 9, weight: .semibold))
+      .foregroundStyle(CalovanColors.textSecondary)
+      .padding(.horizontal, 5)
+      .padding(.vertical, 2)
+      .background(CalovanColors.elevated)
+      .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
+      .overlay(
+        RoundedRectangle(cornerRadius: 4, style: .continuous)
+          .stroke(CalovanColors.borderSubtle, lineWidth: 1)
+      )
+  }
+}
+
+struct DeltaLabel: View {
+  let text: String
+  let positive: Bool
+
+  var body: some View {
+    Text(text)
+      .font(CalovanTypography.labelMedium)
+      .monospacedDigit()
+      .foregroundStyle(positive ? CalovanColors.positive : CalovanColors.negative)
+  }
+}
+
+struct CalovanFilterChipsView: View {
+  let labels: [String]
+  let selectedIndex: Int
+  let onSelect: (Int) -> Void
+
+  @State private var frames: [Int: CGRect] = [:]
+  @State private var pressed: Int? = nil
+
+  var body: some View {
+    ScrollViewReader { proxy in
+      ScrollView(.horizontal, showsIndicators: false) {
+        HStack(spacing: 6) {
+          ForEach(Array(labels.enumerated()), id: \.offset) { index, title in
+            let isSelected = index == selectedIndex
+            Button {
+              onSelect(index)
+            } label: {
+              ThumbLabel(text: title, emphasis: isSelected ? 1 : 0)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 8)
+                .contentShape(Capsule())
+            }
+            .buttonStyle(SlidingThumbItemStyle(index: index, pressed: $pressed))
+            .onGeometryChange(for: CGRect.self) {
+              $0.frame(in: .named(SlidingThumb.space))
+            } action: {
+              frames[index] = $0
+            }
+            .id(index)
+          }
+        }
+        .background(alignment: .topLeading) {
+          SlidingThumb(
+            frames: frames,
+            position: CGFloat(selectedIndex),
+            pressed: pressed
+          )
+        }
+        .coordinateSpace(.named(SlidingThumb.space))
+        .padding(.horizontal, CalovanSpacing.xxl)
+      }
+      // Keep the selected chip in view as the pages change under it.
+      .onChange(of: selectedIndex) { _, index in
+        withAnimation(CalovanMotion.move) { proxy.scrollTo(index, anchor: .center) }
+      }
+      .onChange(of: labels) { _, newLabels in
+        frames = frames.filter { $0.key < newLabels.count }
+        proxy.scrollTo(selectedIndex, anchor: .center)
+      }
+    }
+    .padding(.vertical, 4)
+    .sensoryFeedback(.selection, trigger: selectedIndex)
+  }
+}
+
+/// A label that brightens as the thumb arrives instead of switching at once.
+private struct ThumbLabel: View {
+  let text: String
+  let emphasis: CGFloat
+
+  var body: some View {
+    Text(text)
+      .font(CalovanTypography.labelMedium)
+      .foregroundStyle(CalovanColors.textSecondary)
+      .overlay {
+        Text(text)
+          .font(CalovanTypography.labelMedium)
+          .foregroundStyle(CalovanColors.textPrimary)
+          .opacity(emphasis)
+      }
+      .animation(.easeOut(duration: 0.16), value: emphasis)
+  }
+}

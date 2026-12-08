@@ -2,7 +2,7 @@ import SharedLogic
 import SwiftUI
 
 struct TradeSheetsModifier: ViewModifier {
-  let runtime: IosFlareRuntime
+  let runtime: IosCalovanRuntime
   let state: TradeUiState
   let quote: MarketQuote
   @Binding var showTimeframes: Bool
@@ -31,7 +31,7 @@ struct TradeSheetsModifier: ViewModifier {
             onDismiss: { showTimeframes = false }
           )
           .presentationDetents([.medium])
-          .presentationBackground(FlareColors.surface)
+          .presentationBackground(CalovanColors.surface)
         }
       }
       .background {
@@ -66,7 +66,7 @@ struct TradeSheetsModifier: ViewModifier {
             onDismiss: { showAlertsSheet = false }
           )
           .presentationDetents([.medium, .large])
-          .presentationBackground(FlareColors.surface)
+          .presentationBackground(CalovanColors.surface)
         }
       }
       .background {
@@ -80,7 +80,7 @@ struct TradeSheetsModifier: ViewModifier {
             onDismiss: { showStrategies = false }
           )
           .presentationDetents([.large])
-          .presentationBackground(FlareColors.surface)
+          .presentationBackground(CalovanColors.surface)
         }
       }
       .background {
@@ -93,7 +93,7 @@ struct TradeSheetsModifier: ViewModifier {
             onDismiss: { showAutoTrading = false }
           )
           .presentationDetents([.large])
-          .presentationBackground(FlareColors.surface)
+          .presentationBackground(CalovanColors.surface)
         }
       }
       .background {
@@ -145,7 +145,7 @@ struct TradeSheetsModifier: ViewModifier {
             onDismiss: { showRoomSheet = false }
           )
           .presentationDetents(state.room != nil ? [.large] : [.medium, .large])
-          .presentationBackground(FlareColors.surface)
+          .presentationBackground(CalovanColors.surface)
         }
       }
       .onChange(of: state.room?.roomId) { oldValue, newValue in
@@ -155,7 +155,7 @@ struct TradeSheetsModifier: ViewModifier {
       }
       .background {
         Color.clear.sheet(item: $sharePayload) { payload in
-          FlareShareSheet(items: payload.items)
+          CalovanShareSheet(items: payload.items)
         }
       }
   }

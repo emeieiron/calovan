@@ -2,7 +2,7 @@ import SharedLogic
 import SwiftUI
 
 struct TradeView: View {
-  let sessionHost: IosFlareSessionHost
+  let sessionHost: IosCalovanSessionHost
   let initialVenueId: String
   var canonicalId: String? = nil
   let marketAddress: String?
@@ -44,7 +44,7 @@ struct TradeView: View {
   @State var sharePayload: SharePayload? = nil
 
   init(
-    sessionHost: IosFlareSessionHost,
+    sessionHost: IosCalovanSessionHost,
     initialVenueId: String,
     canonicalId: String? = nil,
     marketAddress: String?,
@@ -71,7 +71,7 @@ struct TradeView: View {
     _activeMarketAddress = State(initialValue: marketAddress)
   }
 
-  var runtime: IosFlareRuntime {
+  var runtime: IosCalovanRuntime {
     sessionHost.runtimeFor(venueId: activeVenueId)
   }
 
@@ -307,7 +307,7 @@ struct TradeView: View {
         loadingSkeleton
       }
     }
-    .background(FlareColors.canvas.ignoresSafeArea())
+    .background(CalovanColors.canvas.ignoresSafeArea())
     .onAppear(perform: prepareSession)
     .task(id: sessionKey) {
       prepareSession()
@@ -371,7 +371,7 @@ struct TradeView: View {
         onDismiss: { showVenuePicker = false }
       )
       .presentationDetents([.medium, .large])
-      .presentationBackground(FlareColors.canvas)
+      .presentationBackground(CalovanColors.canvas)
     }
   }
 
@@ -396,22 +396,22 @@ struct TradeView: View {
       } label: {
         Image(systemName: "chevron.left")
           .font(.system(size: 18, weight: .medium))
-          .foregroundStyle(FlareColors.textPrimary)
+          .foregroundStyle(CalovanColors.textPrimary)
           .frame(width: 36, height: 40)
       }
-      .buttonStyle(.flarePress)
+      .buttonStyle(.calovanPress)
       .accessibilityLabel("Back")
       .disabled(state.orderBusy)
 
       if stage == .review {
         Text(state.orderBusy ? "Submitting order" : "Review order")
-          .font(FlareTypography.titleLarge)
-          .foregroundStyle(FlareColors.textPrimary)
+          .font(CalovanTypography.titleLarge)
+          .foregroundStyle(CalovanColors.textPrimary)
           .lineLimit(1)
           .transition(.opacity)
       } else if let identity {
         HStack(alignment: .center, spacing: 10) {
-          FlareAssetIconView(
+          CalovanAssetIconView(
             symbol: identity.symbol,
             iconUrl: identity.iconUrl,
             iconSha256: identity.iconSha256,
@@ -419,20 +419,20 @@ struct TradeView: View {
           )
           VStack(alignment: .leading, spacing: 1) {
             Text(identity.name)
-              .font(FlareTypography.titleMedium)
-              .foregroundStyle(FlareColors.textPrimary)
+              .font(CalovanTypography.titleMedium)
+              .foregroundStyle(CalovanColors.textPrimary)
               .lineLimit(1)
             Text("\(identity.symbol) · \(kindLabel)")
-              .font(FlareTypography.labelSmall)
-              .foregroundStyle(FlareColors.textSecondary)
+              .font(CalovanTypography.labelSmall)
+              .foregroundStyle(CalovanColors.textSecondary)
               .lineLimit(1)
           }
         }
         .layoutPriority(0)
       } else {
         Text("Market")
-          .font(FlareTypography.titleLarge)
-          .foregroundStyle(FlareColors.textPrimary)
+          .font(CalovanTypography.titleLarge)
+          .foregroundStyle(CalovanColors.textPrimary)
           .lineLimit(1)
       }
 
@@ -448,8 +448,8 @@ struct TradeView: View {
           Button("Edit") {
             reviewing = false
           }
-          .font(FlareTypography.labelLarge)
-          .foregroundStyle(FlareColors.positive)
+          .font(CalovanTypography.labelLarge)
+          .foregroundStyle(CalovanColors.positive)
           .padding(.trailing, 4)
         }
       } else if stage != .review {
@@ -473,11 +473,11 @@ struct TradeView: View {
                 Image(systemName: room.editingDrawings ? "pencil.circle.fill" : "pencil.circle")
                   .font(.system(size: 19, weight: .medium))
                   .foregroundStyle(
-                    room.editingDrawings ? FlareColors.indicatorCyan : FlareColors.textSecondary
+                    room.editingDrawings ? CalovanColors.indicatorCyan : CalovanColors.textSecondary
                   )
                   .frame(minWidth: 36, minHeight: 40)
               }
-              .buttonStyle(.flarePress)
+              .buttonStyle(.calovanPress)
               .accessibilityLabel(room.editingDrawings ? "Exit drawing mode" : "Draw on chart")
             }
 
@@ -494,22 +494,22 @@ struct TradeView: View {
                   )
                 } else if let other = state.activeRoomElsewhere {
                   Circle()
-                    .fill(other.connected ? FlareColors.positive : FlareColors.warning)
+                    .fill(other.connected ? CalovanColors.positive : CalovanColors.warning)
                     .frame(width: 7, height: 7)
                   Text(other.marketSymbol ?? "Live room")
-                    .font(FlareTypography.labelSmall)
-                    .foregroundStyle(FlareColors.textPrimary)
+                    .font(CalovanTypography.labelSmall)
+                    .foregroundStyle(CalovanColors.textPrimary)
                     .lineLimit(1)
                 } else {
                   Image(systemName: "person.2")
                     .font(.system(size: 17, weight: .medium))
-                    .foregroundStyle(FlareColors.textPrimary)
+                    .foregroundStyle(CalovanColors.textPrimary)
                 }
               }
               .frame(minWidth: 38, minHeight: 40)
               .padding(.horizontal, state.activeRoomElsewhere != nil && state.room == nil ? 6 : 0)
             }
-            .buttonStyle(.flarePress)
+            .buttonStyle(.calovanPress)
             .accessibilityLabel(state.room != nil ? "Manage live room" : "Start or join live room")
           } else if let room = state.room {
             CompactMicButtonView(muted: room.micMuted) {
@@ -522,19 +522,19 @@ struct TradeView: View {
             } label: {
               Image(systemName: "person.2")
                 .font(.system(size: 17, weight: .medium))
-                .foregroundStyle(FlareColors.textPrimary)
+                .foregroundStyle(CalovanColors.textPrimary)
                 .frame(minWidth: 38, minHeight: 40)
             }
-            .buttonStyle(.flarePress)
+            .buttonStyle(.calovanPress)
             .accessibilityLabel("Start or join live room")
           }
         }
       }
     }
-    .padding(.leading, FlareSpacing.md)
-    .padding(.trailing, FlareSpacing.lg)
-    .padding(.vertical, FlareSpacing.sm)
-    .animation(FlareMotion.enter(0.2), value: stage)
+    .padding(.leading, CalovanSpacing.md)
+    .padding(.trailing, CalovanSpacing.lg)
+    .padding(.vertical, CalovanSpacing.sm)
+    .animation(CalovanMotion.enter(0.2), value: stage)
   }
 
   @ViewBuilder
@@ -606,7 +606,7 @@ struct TradeView: View {
             .padding(.horizontal, 24)
             .padding(.top, stage == .market ? 12 : 0)
             .padding(.bottom, 24)
-            .animation(FlareMotion.enter(0.18), value: stage)
+            .animation(CalovanMotion.enter(0.18), value: stage)
           }
         }
         .onChange(of: stage) { _, _ in
@@ -635,13 +635,13 @@ struct TradeView: View {
         IndicatorChip(
           text: "RSI",
           selected: state.showRsi,
-          color: FlareColors.indicatorCyan,
+          color: CalovanColors.indicatorCyan,
           action: { onIntent(TradeIntentToggleRsi.shared) }
         )
         IndicatorChip(
           text: "MACD",
           selected: state.showMacd,
-          color: FlareColors.indicatorOrange,
+          color: CalovanColors.indicatorOrange,
           action: { onIntent(TradeIntentToggleMacd.shared) }
         )
         Button {
@@ -651,20 +651,20 @@ struct TradeView: View {
           Image(systemName: hasActiveAlert ? "bell.fill" : "bell")
             .font(.system(size: 14, weight: .semibold))
             .foregroundStyle(
-              hasActiveAlert ? FlareColors.indicatorOrange : FlareColors.textSecondary
+              hasActiveAlert ? CalovanColors.indicatorOrange : CalovanColors.textSecondary
             )
             .frame(width: 34, height: 34)
-            .background(hasActiveAlert ? FlareColors.elevated : Color.clear)
+            .background(hasActiveAlert ? CalovanColors.elevated : Color.clear)
             .clipShape(Circle())
             .overlay(
               Circle().stroke(
                 hasActiveAlert
-                  ? FlareColors.indicatorOrange.opacity(0.55) : FlareColors.borderDefault,
+                  ? CalovanColors.indicatorOrange.opacity(0.55) : CalovanColors.borderDefault,
                 lineWidth: 1
               )
             )
         }
-        .buttonStyle(.flarePress)
+        .buttonStyle(.calovanPress)
         .accessibilityLabel("Price alerts")
       }
       .frame(minHeight: 44)
@@ -681,7 +681,7 @@ struct TradeView: View {
             tone: .info
           )
         }
-        .buttonStyle(.flarePress)
+        .buttonStyle(.calovanPress)
         .padding(.top, 8)
       }
 
@@ -788,11 +788,11 @@ struct TradeView: View {
       "\(stage == .edit && enabled && !needsAccountSetup)|\(side)|\(state.sizeInput)|\(state.limitPriceInput)|\(state.orderType)|\(state.leverage)|\(state.takeProfitInput)|\(state.stopLossInput)|\(state.twapDurationMinutesInput)|\(state.twapFrequencyMinutesInput)"
 
     VStack(spacing: 0) {
-      Divider().overlay(FlareColors.borderSubtle)
+      Divider().overlay(CalovanColors.borderSubtle)
       if let notice {
         Text(notice)
-          .font(FlareTypography.bodySmall)
-          .foregroundStyle(FlareColors.textSecondary)
+          .font(CalovanTypography.bodySmall)
+          .foregroundStyle(CalovanColors.textSecondary)
           .frame(maxWidth: .infinity, alignment: .leading)
           .padding(.horizontal, 24)
           .padding(.top, 10)
@@ -841,7 +841,7 @@ struct TradeView: View {
         .padding(.horizontal, 24)
         .padding(.vertical, 12)
       } else {
-        FlareButton(
+        CalovanButton(
           text: actionLabel,
           action: performPrimaryAction,
           enabled: enabled,
@@ -851,7 +851,7 @@ struct TradeView: View {
         .padding(.vertical, 12)
       }
     }
-    .background(FlareColors.canvas)
+    .background(CalovanColors.canvas)
     .task(id: prefetchKey) {
       guard stage == .edit && enabled && !needsAccountSetup else { return }
       try? await Task.sleep(for: .milliseconds(500))
@@ -885,9 +885,9 @@ struct TradeView: View {
 
   private var loadingSkeleton: some View {
     VStack(alignment: .leading, spacing: 16) {
-      FlareSkeletonBox(width: 180, height: 32)
-      FlareSkeletonBox(height: 240)
-      FlareSkeletonBox(height: 52)
+      CalovanSkeletonBox(width: 180, height: 32)
+      CalovanSkeletonBox(height: 240)
+      CalovanSkeletonBox(height: 52)
       Spacer()
     }
     .padding(24)

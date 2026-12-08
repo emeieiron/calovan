@@ -1,6 +1,6 @@
 package com.calovan.app.venue.decibel
 
-import com.calovan.app.core.FlareRuntimeConfig
+import com.calovan.app.core.CalovanRuntimeConfig
 import com.calovan.app.core.toDecimalString
 import com.calovan.app.data.ExactAssetBalance
 import com.calovan.app.data.SessionRepository
@@ -32,7 +32,7 @@ internal class DecibelTradingKeyTopUp(
   private val aptos: Aptos,
   private val wallets: AptosSigningWallet,
   private val sessions: SessionRepository,
-  private val runtime: FlareRuntimeConfig,
+  private val runtime: CalovanRuntimeConfig,
   private val preferences: AppPreferences,
   private val submissionMutex: Mutex,
 ) {

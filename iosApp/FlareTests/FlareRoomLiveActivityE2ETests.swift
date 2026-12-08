@@ -8,9 +8,9 @@ import XCTest
 @MainActor
 final class FlareRoomLiveActivityE2ETests: XCTestCase {
   override func tearDown() async throws {
-    await FlareRoomLiveActivityManager.shared.endAllNow()
-    FlareRoomLiveActivityActionBridge.shared.onToggleMic = nil
-    FlareRoomLiveActivityActionBridge.shared.onLeaveRoom = nil
+    await CalovanRoomLiveActivityManager.shared.endAllNow()
+    CalovanRoomLiveActivityActionBridge.shared.onToggleMic = nil
+    CalovanRoomLiveActivityActionBridge.shared.onLeaveRoom = nil
     try await super.tearDown()
   }
 
@@ -33,12 +33,12 @@ final class FlareRoomLiveActivityE2ETests: XCTestCase {
     // Verify deterministic identicon bitmask & accent index match Kotlin bit-for-bit.
     for seed: Int32 in [0, 1, -1, 42, -987_654, 1_234_567, Int32.max, Int32.min] {
       XCTAssertEqual(
-        FlareRoomActivityFormatter.identiconBits(seed: seed),
+        CalovanRoomActivityFormatter.identiconBits(seed: seed),
         TradeRoomPresentationKt.roomIdenticonBits(seed: seed),
         "identiconBits mismatch for seed \(seed)"
       )
       XCTAssertEqual(
-        FlareRoomActivityFormatter.avatarAccentIndex(seed: seed, paletteSize: 6),
+        CalovanRoomActivityFormatter.avatarAccentIndex(seed: seed, paletteSize: 6),
         Int(TradeRoomPresentationKt.roomAvatarAccentIndex(seed: seed, paletteSize: 6)),
         "avatarAccentIndex mismatch for seed \(seed)"
       )
@@ -178,7 +178,7 @@ final class FlareRoomLiveActivityE2ETests: XCTestCase {
       fundingRateBps: KotlinDouble(double: 0.5)
     )
 
-    let mapped = FlareRoomLiveActivityManager.makeContentState(room: room, quote: quote)
+    let mapped = CalovanRoomLiveActivityManager.makeContentState(room: room, quote: quote)
     XCTAssertEqual(mapped.marketSymbol, "BTC")
     XCTAssertEqual(mapped.markPriceText, "$84,000.00")
     XCTAssertEqual(mapped.compactPriceText, "$84.0K")
@@ -206,7 +206,7 @@ final class FlareRoomLiveActivityE2ETests: XCTestCase {
       "Live Activities must be enabled in Info.plist (NSSupportsLiveActivities=YES)"
     )
 
-    let manager = FlareRoomLiveActivityManager.shared
+    let manager = CalovanRoomLiveActivityManager.shared
     await manager.endAllNow()
     XCTAssertTrue(Activity<FlareRoomActivityAttributes>.activities.isEmpty)
 
@@ -282,8 +282,8 @@ final class FlareRoomLiveActivityE2ETests: XCTestCase {
     // 3. Verify interactive LiveActivityIntents route cleanly through the action bridge.
     var micToggledCount = 0
     var leaveCount = 0
-    FlareRoomLiveActivityActionBridge.shared.onToggleMic = { micToggledCount += 1 }
-    FlareRoomLiveActivityActionBridge.shared.onLeaveRoom = { leaveCount += 1 }
+    CalovanRoomLiveActivityActionBridge.shared.onToggleMic = { micToggledCount += 1 }
+    CalovanRoomLiveActivityActionBridge.shared.onLeaveRoom = { leaveCount += 1 }
 
     _ = try await ToggleFlareRoomMicIntent().perform()
     XCTAssertEqual(micToggledCount, 1)
@@ -300,7 +300,7 @@ final class FlareRoomLiveActivityE2ETests: XCTestCase {
   }
 
   func testOrphanedActivityReconciliation() async throws {
-    let manager = FlareRoomLiveActivityManager.shared
+    let manager = CalovanRoomLiveActivityManager.shared
     await manager.endAllNow()
 
     let orphanAttrs = FlareRoomActivityAttributes(

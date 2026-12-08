@@ -2,7 +2,7 @@ import SharedLogic
 import SwiftUI
 
 struct PositionDetailsView: View {
-  let runtime: IosFlareRuntime
+  let runtime: IosCalovanRuntime
   let market: String
   let onBack: () -> Void
   let onFinishSetup: (SetupNeed) -> Void
@@ -12,7 +12,7 @@ struct PositionDetailsView: View {
   @State private var confirmClose = false
 
   init(
-    runtime: IosFlareRuntime,
+    runtime: IosCalovanRuntime,
     market: String,
     onBack: @escaping () -> Void,
     onFinishSetup: @escaping (SetupNeed) -> Void
@@ -40,7 +40,7 @@ struct PositionDetailsView: View {
             if let position {
               detailsContent(state: state, position: position)
 
-              FlareButton(
+              CalovanButton(
                 text: "Close position",
                 action: { confirmClose = true },
                 style: .sell,
@@ -50,8 +50,8 @@ struct PositionDetailsView: View {
               .padding(.top, 32)
             } else {
               Text("This position is no longer open")
-                .font(FlareTypography.bodyMedium)
-                .foregroundStyle(FlareColors.textSecondary)
+                .font(CalovanTypography.bodyMedium)
+                .foregroundStyle(CalovanColors.textSecondary)
                 .padding(.top, 12)
             }
           }
@@ -61,11 +61,11 @@ struct PositionDetailsView: View {
         }
       } else {
         Spacer()
-        ProgressView().tint(FlareColors.positive)
+        ProgressView().tint(CalovanColors.positive)
         Spacer()
       }
     }
-    .background(FlareColors.canvas)
+    .background(CalovanColors.canvas)
     .sheet(isPresented: $confirmClose) {
       if let state, let position {
         ClosePositionSheetView(
@@ -118,8 +118,8 @@ struct PositionDetailsView: View {
     Text(
       "\(position.isLong ? "Long" : "Short") \(MarketsRepositoryKt.formatQuantity(value: abs(size ?? 0), decimals: 8)) · \(position.leverage)× · \(position.isolated ? "isolated" : "cross")"
     )
-    .font(FlareTypography.bodyMedium)
-    .foregroundStyle(FlareColors.textSecondary)
+    .font(CalovanTypography.bodyMedium)
+    .foregroundStyle(CalovanColors.textSecondary)
 
     DetailRow(
       label: "Unrealized P&L",
@@ -156,8 +156,8 @@ struct PositionDetailsView: View {
         .padding(.top, 24)
     } else {
       Text("Set an exit")
-        .font(FlareTypography.titleMedium)
-        .foregroundStyle(FlareColors.textPrimary)
+        .font(CalovanTypography.titleMedium)
+        .foregroundStyle(CalovanColors.textPrimary)
         .padding(.top, 24)
 
       ExitPriceFieldsView(
@@ -173,7 +173,7 @@ struct PositionDetailsView: View {
       )
       .padding(.top, 12)
 
-      FlareButton(
+      CalovanButton(
         text: "Save exits",
         action: { holder.viewModel.onIntent(intent: PortfolioIntentSubmitTpSl.shared) },
         enabled: exitsChanged && !state.busy && !state.exitsSettling,
@@ -182,8 +182,8 @@ struct PositionDetailsView: View {
       .padding(.top, 16)
 
       Text("Leverage and margin mode can only change once this position is closed.")
-        .font(FlareTypography.bodySmall)
-        .foregroundStyle(FlareColors.textSecondary)
+        .font(CalovanTypography.bodySmall)
+        .foregroundStyle(CalovanColors.textSecondary)
         .padding(.top, 12)
 
       if state.closingMarket == nil, let actionError = state.actionError {
@@ -215,7 +215,7 @@ struct ClosePositionSheetView: View {
       (closing ? state.actionError : nil) ?? review?.paymentError(feeToken: chain.feeToken)
     let markText = mark.map { ", about \(MarketsRepositoryKt.formatPrice(value: $0)) each" } ?? ""
 
-    FlareConfirmSheetView(
+    CalovanConfirmSheetView(
       title: "Close this position?",
       message:
         "Calovan \(position.isLong ? "sells" : "buys back") \(MarketsRepositoryKt.formatQuantity(value: size, decimals: 8)) \(symbol) at the market price\(markText).",

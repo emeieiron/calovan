@@ -6,7 +6,7 @@ import com.calovan.app.core.runSuspendCatching
 import com.calovan.app.data.AccountRepository
 import com.calovan.app.data.AccountSnapshot
 import com.calovan.app.data.UnifiedMarketCatalog
-import com.calovan.app.di.FlareAppHost
+import com.calovan.app.di.CalovanAppHost
 import com.calovan.app.di.VenueSetupStatus
 import com.calovan.app.di.VenueSummary
 import com.calovan.app.security.VaultPrompt
@@ -130,7 +130,7 @@ data class UnifiedPortfolioUiState(
  * all configured venues without eagerly initializing unconfigured venues.
  */
 class UnifiedPortfolioViewModel(
-  private val host: FlareAppHost,
+  private val host: CalovanAppHost,
 ) : ViewModel() {
   private val refreshing = MutableStateFlow(false)
   private val depositChecks = MutableStateFlow<Map<String, Boolean>>(emptyMap())

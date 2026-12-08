@@ -91,55 +91,55 @@ struct TradeChartOverlaysView: View {
     // 1. Enabled price alerts
     for alert in marketAlerts where alert.enabled && alert.targetPrice > 0 {
       let y = CGFloat(metrics.priceToY(price: alert.targetPrice))
-      horizontalLine(y, color: FlareColors.indicatorOrange.opacity(0.72), style: denseDash)
+      horizontalLine(y, color: CalovanColors.indicatorOrange.opacity(0.72), style: denseDash)
     }
 
     // 2. Draft order preview lines in .edit stage
     if stage == .edit, let draftOverlay {
       if let entry = draftOverlay.entryPrice?.doubleValue, entry > 0 {
         let y = CGFloat(metrics.priceToY(price: entry))
-        horizontalLine(y, color: FlareColors.textSecondary.opacity(0.7), style: fineDash)
+        horizontalLine(y, color: CalovanColors.textSecondary.opacity(0.7), style: fineDash)
       }
       if let tp = draftOverlay.takeProfitPrice?.doubleValue, tp > 0 {
         let y = CGFloat(metrics.priceToY(price: tp))
-        horizontalLine(y, color: FlareColors.positive.opacity(0.85), style: fineDash)
+        horizontalLine(y, color: CalovanColors.positive.opacity(0.85), style: fineDash)
       }
       if let sl = draftOverlay.stopLossPrice?.doubleValue, sl > 0 {
         let y = CGFloat(metrics.priceToY(price: sl))
-        horizontalLine(y, color: FlareColors.negative.opacity(0.85), style: fineDash)
+        horizontalLine(y, color: CalovanColors.negative.opacity(0.85), style: fineDash)
       }
       if let liq = draftOverlay.estLiquidationPrice?.doubleValue, liq > 0 {
         let y = CGFloat(metrics.priceToY(price: liq))
-        horizontalLine(y, color: FlareColors.indicatorOrange.opacity(0.6), style: denseDash)
+        horizontalLine(y, color: CalovanColors.indicatorOrange.opacity(0.6), style: denseDash)
       }
     }
 
     // 3. Active position & resting limit orders in .market stage
     if stage == .market {
       if let pos = activePosition {
-        let accent = pos.isLong ? FlareColors.positive : FlareColors.negative
+        let accent = pos.isLong ? CalovanColors.positive : CalovanColors.negative
         if !hideDuplicateSelfEntry && pos.entryPrice > 0 {
           let y = CGFloat(metrics.priceToY(price: pos.entryPrice))
           horizontalLine(y, color: accent.opacity(0.85), style: StrokeStyle(lineWidth: 1.6))
         }
         if let liq = pos.liquidationPrice?.doubleValue, liq > 0 {
           let y = CGFloat(metrics.priceToY(price: liq))
-          horizontalLine(y, color: FlareColors.negative.opacity(0.55), style: denseDash)
+          horizontalLine(y, color: CalovanColors.negative.opacity(0.55), style: denseDash)
         }
         if let tp = resolvedPositionTpPrice(pos), tp > 0 {
           let y = CGFloat(metrics.priceToY(price: tp))
-          horizontalLine(y, color: FlareColors.positive.opacity(0.9), style: fineDash)
+          horizontalLine(y, color: CalovanColors.positive.opacity(0.9), style: fineDash)
           if y >= top && y <= bottom {
             let dot = CGRect(x: left + 12, y: y - 4.5, width: 9, height: 9)
-            context.fill(Path(ellipseIn: dot), with: .color(FlareColors.positive))
+            context.fill(Path(ellipseIn: dot), with: .color(CalovanColors.positive))
           }
         }
         if let sl = resolvedPositionSlPrice(pos), sl > 0 {
           let y = CGFloat(metrics.priceToY(price: sl))
-          horizontalLine(y, color: FlareColors.negative.opacity(0.9), style: fineDash)
+          horizontalLine(y, color: CalovanColors.negative.opacity(0.9), style: fineDash)
           if y >= top && y <= bottom {
             let dot = CGRect(x: left + 12, y: y - 4.5, width: 9, height: 9)
-            context.fill(Path(ellipseIn: dot), with: .color(FlareColors.negative))
+            context.fill(Path(ellipseIn: dot), with: .color(CalovanColors.negative))
           }
         }
       }
@@ -147,7 +147,7 @@ struct TradeChartOverlaysView: View {
       for order in restingLimitOrders {
         let preview = resolvedLimitPrice(order)
         let y = CGFloat(metrics.priceToY(price: preview))
-        let accent = order.isBuy ? FlareColors.indicatorCyan : FlareColors.indicatorOrange
+        let accent = order.isBuy ? CalovanColors.indicatorCyan : CalovanColors.indicatorOrange
         horizontalLine(y, color: accent.opacity(0.85), style: fineDash)
         if y >= top && y <= bottom {
           let dot = CGRect(x: left + 12, y: y - 4, width: 8, height: 8)
@@ -163,11 +163,11 @@ struct TradeChartOverlaysView: View {
       if sx >= left && sx <= right && sy >= top && sy <= bottom {
         context.fill(
           Path(ellipseIn: CGRect(x: sx - 8, y: sy - 8, width: 16, height: 16)),
-          with: .color(FlareColors.indicatorCyan.opacity(0.25))
+          with: .color(CalovanColors.indicatorCyan.opacity(0.25))
         )
         context.stroke(
           Path(ellipseIn: CGRect(x: sx - 4, y: sy - 4, width: 8, height: 8)),
-          with: .color(FlareColors.indicatorCyan),
+          with: .color(CalovanColors.indicatorCyan),
           lineWidth: 1.5
         )
       }
@@ -195,7 +195,7 @@ struct TradeChartOverlaysView: View {
             pnl.map { "\(sidePrefix) · \(MarketsRepositoryKt.formatSignedBalance(value: $0))" }
             ?? "\(sidePrefix) · \(MarketsRepositoryKt.formatPrice(value: pos.entryPrice))"
           ChartLineTagView(
-            text: text, accent: pos.isLong ? FlareColors.positive : FlareColors.negative
+            text: text, accent: pos.isLong ? CalovanColors.positive : CalovanColors.negative
           )
           .position(x: rightTagX, y: y)
         }
@@ -204,7 +204,7 @@ struct TradeChartOverlaysView: View {
         let y = CGFloat(metrics.priceToY(price: liq))
         if y >= top && y <= bottom {
           ChartLineTagView(
-            text: "LIQ \(MarketsRepositoryKt.formatPrice(value: liq))", accent: FlareColors.negative
+            text: "LIQ \(MarketsRepositoryKt.formatPrice(value: liq))", accent: CalovanColors.negative
           )
           .position(x: leftTagX, y: y)
         }
@@ -220,7 +220,7 @@ struct TradeChartOverlaysView: View {
             : ""
           ChartLineTagView(
             text: "TP \(MarketsRepositoryKt.formatPrice(value: tp))\(suffix)",
-            accent: FlareColors.positive
+            accent: CalovanColors.positive
           )
           .position(x: rightTagX, y: y)
         }
@@ -236,7 +236,7 @@ struct TradeChartOverlaysView: View {
             : ""
           ChartLineTagView(
             text: "SL \(MarketsRepositoryKt.formatPrice(value: sl))\(suffix)",
-            accent: FlareColors.negative
+            accent: CalovanColors.negative
           )
           .position(x: rightTagX, y: y)
         }
@@ -251,7 +251,7 @@ struct TradeChartOverlaysView: View {
           let prefix = order.isBuy ? "LIMIT BUY" : "LIMIT SELL"
           ChartLineTagView(
             text: "\(prefix) \(MarketsRepositoryKt.formatPrice(value: price))",
-            accent: order.isBuy ? FlareColors.indicatorCyan : FlareColors.indicatorOrange
+            accent: order.isBuy ? CalovanColors.indicatorCyan : CalovanColors.indicatorOrange
           )
           .position(x: leftTagX, y: y)
         }
@@ -263,7 +263,7 @@ struct TradeChartOverlaysView: View {
         let y = CGFloat(metrics.priceToY(price: tp))
         if y >= top && y <= bottom {
           ChartLineTagView(
-            text: "TP \(MarketsRepositoryKt.formatPrice(value: tp))", accent: FlareColors.positive
+            text: "TP \(MarketsRepositoryKt.formatPrice(value: tp))", accent: CalovanColors.positive
           )
           .position(x: rightTagX, y: y)
         }
@@ -272,7 +272,7 @@ struct TradeChartOverlaysView: View {
         let y = CGFloat(metrics.priceToY(price: sl))
         if y >= top && y <= bottom {
           ChartLineTagView(
-            text: "SL \(MarketsRepositoryKt.formatPrice(value: sl))", accent: FlareColors.negative
+            text: "SL \(MarketsRepositoryKt.formatPrice(value: sl))", accent: CalovanColors.negative
           )
           .position(x: rightTagX, y: y)
         }
@@ -282,7 +282,7 @@ struct TradeChartOverlaysView: View {
         if y >= top && y <= bottom {
           ChartLineTagView(
             text: "EST LIQ \(MarketsRepositoryKt.formatPrice(value: liq))",
-            accent: FlareColors.indicatorOrange
+            accent: CalovanColors.indicatorOrange
           )
           .position(x: leftTagX, y: y)
         }
@@ -294,7 +294,7 @@ struct TradeChartOverlaysView: View {
       if y >= top && y <= bottom {
         ChartLineTagView(
           text: "Alert \(MarketsRepositoryKt.formatPrice(value: alert.targetPrice))",
-          accent: FlareColors.indicatorOrange
+          accent: CalovanColors.indicatorOrange
         )
         .position(x: leftTagX, y: y)
       }
@@ -316,28 +316,28 @@ struct TradeChartOverlaysView: View {
 
     return HStack(spacing: 10) {
       Text(label)
-        .font(FlareTypography.labelSmall)
-        .foregroundStyle(FlareColors.textPrimary)
+        .font(CalovanTypography.labelSmall)
+        .foregroundStyle(CalovanColors.textPrimary)
         .lineLimit(1)
       Button("Cancel") {
         pendingEdit = nil
       }
-      .font(FlareTypography.labelSmall)
-      .foregroundStyle(FlareColors.textSecondary)
+      .font(CalovanTypography.labelSmall)
+      .foregroundStyle(CalovanColors.textSecondary)
       .disabled(chartBusy)
       Button(chartBusy ? "Updating…" : "Confirm") {
         onConfirmPositionEdit(edit)
         pendingEdit = nil
       }
-      .font(FlareTypography.labelSmall)
-      .foregroundStyle(chartBusy ? FlareColors.textDisabled : FlareColors.positive)
+      .font(CalovanTypography.labelSmall)
+      .foregroundStyle(chartBusy ? CalovanColors.textDisabled : CalovanColors.positive)
       .disabled(chartBusy)
     }
     .padding(.horizontal, 12)
     .padding(.vertical, 6)
-    .background(FlareColors.surface.opacity(0.96))
+    .background(CalovanColors.surface.opacity(0.96))
     .clipShape(Capsule())
-    .overlay(Capsule().stroke(FlareColors.borderDefault, lineWidth: 1))
+    .overlay(Capsule().stroke(CalovanColors.borderDefault, lineWidth: 1))
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
     .padding(.bottom, 10)
   }
@@ -345,16 +345,16 @@ struct TradeChartOverlaysView: View {
   private func chartNoticePill(message: String) -> some View {
     Button(action: onDismissPositionNotice) {
       Text(message)
-        .font(FlareTypography.labelSmall)
-        .foregroundStyle(FlareColors.textPrimary)
+        .font(CalovanTypography.labelSmall)
+        .foregroundStyle(CalovanColors.textPrimary)
         .lineLimit(1)
         .padding(.horizontal, 12)
         .padding(.vertical, 5)
-        .background(FlareColors.surface.opacity(0.95))
+        .background(CalovanColors.surface.opacity(0.95))
         .clipShape(Capsule())
-        .overlay(Capsule().stroke(FlareColors.borderDefault, lineWidth: 1))
+        .overlay(Capsule().stroke(CalovanColors.borderDefault, lineWidth: 1))
     }
-    .buttonStyle(.flarePress)
+    .buttonStyle(.calovanPress)
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     .padding(.top, 6)
   }
@@ -385,7 +385,7 @@ struct TradeChartOverlaysView: View {
           nearTimeMs: nil
         )
         if snap.snapped && snap.price != lastSnappedPrice {
-          FlareHaptics.selection()
+          CalovanHaptics.selection()
         }
         lastSnappedPrice = snap.snapped ? snap.price : nil
         snapIndicator = snap.snapped ? snap : nil
@@ -467,13 +467,13 @@ private struct ChartLineTagView: View {
 
   var body: some View {
     Text(text)
-      .font(FlareTypography.labelSmall)
+      .font(CalovanTypography.labelSmall)
       .monospacedDigit()
       .foregroundStyle(accent)
       .lineLimit(1)
       .padding(.horizontal, 7)
       .padding(.vertical, 2)
-      .background(FlareColors.surface.opacity(0.92))
+      .background(CalovanColors.surface.opacity(0.92))
       .clipShape(Capsule())
       .overlay(Capsule().stroke(accent.opacity(0.55), lineWidth: 1))
   }

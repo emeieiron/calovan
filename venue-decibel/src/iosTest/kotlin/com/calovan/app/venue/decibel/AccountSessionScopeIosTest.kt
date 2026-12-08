@@ -1,6 +1,6 @@
 package com.calovan.app.venue.decibel
 
-import com.calovan.app.core.FlareRuntimeConfig
+import com.calovan.app.core.CalovanRuntimeConfig
 import com.calovan.app.data.*
 import com.calovan.app.decibel.*
 import com.calovan.app.decibel.api.DecibelCommand
@@ -212,7 +212,7 @@ class AccountSessionScopeIosTest {
     val workerSessions =
       WorkerSessionRepository(
         http,
-        FlareRuntimeConfig(Network.MAINNET),
+        CalovanRuntimeConfig(Network.MAINNET),
         DecibelRuntimeConfig("https://worker.example"),
         preferences,
         wallets,

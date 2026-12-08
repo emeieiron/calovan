@@ -1,6 +1,6 @@
 package com.calovan.app.venue.decibel
 
-import com.calovan.app.core.FlareRuntimeConfig
+import com.calovan.app.core.CalovanRuntimeConfig
 import com.calovan.app.data.SessionRepository
 import com.calovan.app.data.SessionRole
 import com.calovan.app.data.SessionStatus
@@ -66,7 +66,7 @@ class WorkerGasSponsorshipRepositoryTest {
           expected,
           WorkerGasSponsorshipRepository(
               client,
-              FlareRuntimeConfig(),
+              CalovanRuntimeConfig(),
               DecibelRuntimeConfig(),
               session,
             )
@@ -110,7 +110,7 @@ class WorkerGasSponsorshipRepositoryTest {
         null,
         WorkerGasSponsorshipRepository(
             client,
-            FlareRuntimeConfig(),
+            CalovanRuntimeConfig(),
             DecibelRuntimeConfig(),
             session,
           )
@@ -151,7 +151,7 @@ class WorkerGasSponsorshipRepositoryTest {
         false,
         WorkerGasSponsorshipRepository(
             client,
-            FlareRuntimeConfig(),
+            CalovanRuntimeConfig(),
             DecibelRuntimeConfig(),
             TestSessionRepository,
           )
@@ -183,7 +183,7 @@ class WorkerGasSponsorshipRepositoryTest {
           null,
           WorkerGasSponsorshipRepository(
               client,
-              FlareRuntimeConfig(),
+              CalovanRuntimeConfig(),
               DecibelRuntimeConfig(),
               session,
             )
@@ -229,7 +229,7 @@ class WorkerGasSponsorshipRepositoryTest {
         val repository =
           WorkerGasSponsorshipRepository(
             client,
-            FlareRuntimeConfig(),
+            CalovanRuntimeConfig(),
             DecibelRuntimeConfig(),
             TestSessionRepository,
           )
@@ -259,7 +259,7 @@ class WorkerGasSponsorshipRepositoryTest {
         false,
         WorkerGasSponsorshipRepository(
             client,
-            FlareRuntimeConfig(),
+            CalovanRuntimeConfig(),
             DecibelRuntimeConfig(),
             TestSessionRepository,
           )
@@ -380,7 +380,7 @@ class WorkerGasSponsorshipRepositoryTest {
   private suspend fun submit(client: HttpClient, ownerOnly: Boolean = true) =
     WorkerGasSponsorshipRepository(
         client,
-        FlareRuntimeConfig(),
+        CalovanRuntimeConfig(),
         DecibelRuntimeConfig(),
         TestSessionRepository,
       )
@@ -409,7 +409,7 @@ class WorkerGasSponsorshipRepositoryTest {
     val repository =
       WorkerGasSponsorshipRepository(
         client = HttpClient(engine) { install(ContentNegotiation) { json() } },
-        runtime = FlareRuntimeConfig(),
+        runtime = CalovanRuntimeConfig(),
         decibelConfig = DecibelRuntimeConfig(),
         sessions = TestSessionRepository,
       )
@@ -432,7 +432,7 @@ class WorkerGasSponsorshipRepositoryTest {
     val repository =
       WorkerGasSponsorshipRepository(
         client = HttpClient(engine) { install(ContentNegotiation) { json() } },
-        runtime = FlareRuntimeConfig(),
+        runtime = CalovanRuntimeConfig(),
         decibelConfig = DecibelRuntimeConfig(),
         sessions = TestSessionRepository,
       )

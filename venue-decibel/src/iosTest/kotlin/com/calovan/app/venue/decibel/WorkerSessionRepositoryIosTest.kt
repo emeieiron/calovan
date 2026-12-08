@@ -1,6 +1,6 @@
 package com.calovan.app.venue.decibel
 
-import com.calovan.app.core.FlareRuntimeConfig
+import com.calovan.app.core.CalovanRuntimeConfig
 import com.calovan.app.data.SessionRole
 import com.calovan.app.security.ForegroundWalletVault
 import com.calovan.app.security.VaultPrompt
@@ -101,7 +101,7 @@ class WorkerSessionRepositoryIosTest {
     val repository =
       WorkerSessionRepository(
         client = client,
-        runtime = FlareRuntimeConfig(Network.MAINNET),
+        runtime = CalovanRuntimeConfig(Network.MAINNET),
         decibelConfig = DecibelRuntimeConfig("http://127.0.0.1:8787"),
         preferences = preferences,
         wallets = wallets,
@@ -221,7 +221,7 @@ class WorkerSessionRepositoryIosTest {
     val repository =
       WorkerSessionRepository(
         client = HttpClient(engine) { install(ContentNegotiation) { json(Json) } },
-        runtime = FlareRuntimeConfig(Network.MAINNET),
+        runtime = CalovanRuntimeConfig(Network.MAINNET),
         decibelConfig = DecibelRuntimeConfig("http://127.0.0.1:8787"),
         preferences = preferences,
         wallets = wallets,
@@ -287,7 +287,7 @@ class WorkerSessionRepositoryIosTest {
     val repository =
       WorkerSessionRepository(
         client = HttpClient(engine) { install(ContentNegotiation) { json(Json) } },
-        runtime = FlareRuntimeConfig(Network.MAINNET),
+        runtime = CalovanRuntimeConfig(Network.MAINNET),
         decibelConfig = DecibelRuntimeConfig("http://127.0.0.1:8787"),
         preferences = preferences,
         wallets = wallets,

@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
   The Flare mark for the launch splash. The splash shows an icon without a background on a 288dp
-  canvas, so the mark's 72dp box sits at its centre: the same size and position as FlareSplashScreen.
-  The bars follow drawFlareMark in the shared design system.
+  canvas, so the mark's 72dp box sits at its centre: the same size and position as CalovanSplashScreen.
+  The bars follow drawCalovanMark in the shared design system.
 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="288dp"

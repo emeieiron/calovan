@@ -1,0 +1,157 @@
+import CryptoKit
+import Foundation
+import SharedLogic
+import SwiftDraw
+import SwiftUI
+import UIKit
+
+actor VerifiedAssetImageLoader {
+  static let shared = VerifiedAssetImageLoader()
+  private static let maxAssetIconBytes = 1024 * 1024
+
+  private let cache = NSCache<NSString, UIImage>()
+  private let session: URLSession
+  private var inFlight: [String: Task<UIImage?, Never>] = [:]
+
+  private init() {
+    let config = URLSessionConfiguration.default
+    config.timeoutIntervalForRequest = 10
+    config.requestCachePolicy = .returnCacheDataElseLoad
+    self.session = URLSession(
+      configuration: config, delegate: RedirectBlockingDelegate(), delegateQueue: nil)
+  }
+
+  func loadImage(urlString: String, expectedSha256: String?, targetSizePt: CGFloat) async
+    -> UIImage?
+  {
+    guard let url = validatedHttpsURL(urlString) else { return nil }
+    let cleanHash = expectedSha256?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    let key = "\(url.absoluteString)|\(cleanHash ?? "")|\(Int(targetSizePt))"
+    if let cached = cache.object(forKey: key as NSString) {
+      return cached
+    }
+    if let existing = inFlight[key] {
+      return await existing.value
+    }
+
+    let task = Task<UIImage?, Never> {
+      await fetchAndDecode(url: url, expectedSha256: cleanHash, targetSizePt: targetSizePt)
+    }
+    inFlight[key] = task
+    let decoded = await task.value
+    inFlight[key] = nil
+    if let decoded {
+      cache.setObject(decoded, forKey: key as NSString)
+    }
+    return decoded
+  }
+
+  private func fetchAndDecode(
+    url: URL,
+    expectedSha256: String?,
+    targetSizePt: CGFloat
+  ) async -> UIImage? {
+    do {
+      var request = URLRequest(url: url)
+      request.httpMethod = "GET"
+      let (data, response) = try await session.data(for: request)
+      guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
+        return nil
+      }
+      if let finalUrl = http.url, finalUrl.scheme?.lowercased() != "https" {
+        return nil
+      }
+      guard !data.isEmpty, data.count <= Self.maxAssetIconBytes else {
+        return nil
+      }
+      if let expectedSha256, !expectedSha256.isEmpty {
+        let digest = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+        guard digest == expectedSha256 else { return nil }
+      }
+      return decodeImage(data: data, targetSizePt: targetSizePt)
+    } catch {
+      return nil
+    }
+  }
+
+  private func decodeImage(data: Data, targetSizePt: CGFloat) -> UIImage? {
+    if let svg = SVG(data: data) {
+      let size = CGSize(width: targetSizePt, height: targetSizePt)
+      return svg.rasterize(size: size, scale: UIScreen.main.scale)
+    }
+    return UIImage(data: data)
+  }
+
+  private func validatedHttpsURL(_ raw: String) -> URL? {
+    guard
+      let components = URLComponents(string: raw.trimmingCharacters(in: .whitespacesAndNewlines)),
+      components.scheme?.lowercased() == "https",
+      let host = components.host, !host.isEmpty,
+      components.user == nil,
+      components.password == nil,
+      let url = components.url
+    else {
+      return nil
+    }
+    return url
+  }
+}
+
+private final class RedirectBlockingDelegate: NSObject, URLSessionTaskDelegate, Sendable {
+  func urlSession(
+    _ session: URLSession,
+    task: URLSessionTask,
+    willPerformHTTPRedirection response: HTTPURLResponse,
+    newRequest request: URLRequest,
+    completionHandler: @escaping (URLRequest?) -> Void
+  ) {
+    // Mirror VerifyingAssetNetworkClient(followRedirects = false).
+    completionHandler(nil)
+  }
+}
+
+struct CalovanAssetIconView: View {
+  let symbol: String
+  var iconUrl: String? = nil
+  var iconSha256: String? = nil
+  var size: CGFloat = 32
+
+  @State private var loadedImage: UIImage?
+
+  var body: some View {
+    Group {
+      if let image = loadedImage {
+        Image(uiImage: image)
+          .resizable()
+          .scaledToFit()
+          .clipShape(Circle())
+      } else {
+        monogramFallback
+      }
+    }
+    .frame(width: size, height: size)
+    .task(id: "\(symbol)|\(iconUrl ?? "")|\(iconSha256 ?? "")") {
+      guard let url = iconUrl?.trimmingCharacters(in: .whitespacesAndNewlines), !url.isEmpty else {
+        loadedImage = nil
+        return
+      }
+      loadedImage = await VerifiedAssetImageLoader.shared.loadImage(
+        urlString: url,
+        expectedSha256: iconSha256,
+        targetSizePt: size
+      )
+    }
+  }
+
+  private var monogramFallback: some View {
+    ZStack {
+      Circle()
+        .fill(CalovanColors.elevated)
+        .overlay(Circle().stroke(CalovanColors.borderSubtle, lineWidth: 1))
+      Text(AssetIdentityKt.assetMonogram(symbol: symbol))
+        .font(.system(size: max(9, size * 0.36), weight: .semibold))
+        .foregroundStyle(CalovanColors.textSecondary)
+        .lineLimit(1)
+    }
+  }
+}

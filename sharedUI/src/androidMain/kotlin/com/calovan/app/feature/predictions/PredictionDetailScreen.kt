@@ -37,10 +37,10 @@ import com.calovan.app.data.formatQuantity
 import com.calovan.app.design.BackBar
 import com.calovan.app.design.DetailRow
 import com.calovan.app.design.EmptyState
-import com.calovan.app.design.FlareButton
-import com.calovan.app.design.FlareButtonStyle
-import com.calovan.app.design.FlareColors
-import com.calovan.app.design.FlareSkeletonBox
+import com.calovan.app.design.CalovanButton
+import com.calovan.app.design.CalovanButtonStyle
+import com.calovan.app.design.CalovanColors
+import com.calovan.app.design.CalovanSkeletonBox
 import com.calovan.app.design.InstrumentBadge
 import com.calovan.app.design.UnavailableNotice
 import com.calovan.app.venue.model.PredictionMarketOption
@@ -85,7 +85,7 @@ fun PredictionDetailScreen(
   var rulesExpanded by rememberSaveable { mutableStateOf(false) }
   var showAllOutcomes by rememberSaveable(state.event?.eventId) { mutableStateOf(false) }
 
-  Column(modifier.fillMaxSize().background(FlareColors.Canvas)) {
+  Column(modifier.fillMaxSize().background(CalovanColors.Canvas)) {
     BackBar(state.event?.category?.label ?: "Prediction", onBack)
 
     val errorMessage = state.error
@@ -93,11 +93,11 @@ fun PredictionDetailScreen(
     when {
       state.loading && event == null -> {
         Column(Modifier.fillMaxSize().padding(horizontal = 24.dp)) {
-          FlareSkeletonBox(Modifier.fillMaxWidth(0.75f).height(28.dp))
+          CalovanSkeletonBox(Modifier.fillMaxWidth(0.75f).height(28.dp))
           Spacer(Modifier.height(12.dp))
-          FlareSkeletonBox(Modifier.fillMaxWidth().height(96.dp))
+          CalovanSkeletonBox(Modifier.fillMaxWidth().height(96.dp))
           Spacer(Modifier.height(16.dp))
-          FlareSkeletonBox(Modifier.fillMaxWidth().height(64.dp))
+          CalovanSkeletonBox(Modifier.fillMaxWidth().height(64.dp))
         }
       }
       errorMessage != null && event == null -> {
@@ -130,14 +130,14 @@ fun PredictionDetailScreen(
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                     modifier =
                       Modifier.clip(RoundedCornerShape(50))
-                        .background(FlareColors.Elevated)
+                        .background(CalovanColors.Elevated)
                         .padding(horizontal = 8.dp, vertical = 3.dp),
                   ) {
-                    Box(Modifier.size(6.dp).clip(CircleShape).background(FlareColors.Positive))
+                    Box(Modifier.size(6.dp).clip(CircleShape).background(CalovanColors.Positive))
                     Text(
                       "LIVE",
                       style = MaterialTheme.typography.labelSmall,
-                      color = FlareColors.Positive,
+                      color = CalovanColors.Positive,
                     )
                   }
                 }
@@ -145,7 +145,7 @@ fun PredictionDetailScreen(
               Text(
                 event.title,
                 style = MaterialTheme.typography.headlineSmall,
-                color = FlareColors.TextPrimary,
+                color = CalovanColors.TextPrimary,
               )
               event.subtitle
                 ?.takeIf { it.isNotBlank() }
@@ -153,20 +153,20 @@ fun PredictionDetailScreen(
                   Text(
                     subtitle,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = FlareColors.TextSecondary,
+                    color = CalovanColors.TextSecondary,
                   )
                 }
               Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 Text(
                   "Volume ${formatCompactUsd(event.volumeUsd)}",
                   style = MaterialTheme.typography.labelMedium,
-                  color = FlareColors.TextSecondary,
+                  color = CalovanColors.TextSecondary,
                 )
                 if (event.tvlUsd > 0.0) {
                   Text(
                     "Liquidity ${formatCompactUsd(event.tvlUsd)}",
                     style = MaterialTheme.typography.labelMedium,
-                    color = FlareColors.TextSecondary,
+                    color = CalovanColors.TextSecondary,
                   )
                 }
               }
@@ -187,7 +187,7 @@ fun PredictionDetailScreen(
               Column(
                 Modifier.fillMaxWidth()
                   .clip(RoundedCornerShape(16.dp))
-                  .background(FlareColors.Surface)
+                  .background(CalovanColors.Surface)
                   .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
               ) {
@@ -199,13 +199,13 @@ fun PredictionDetailScreen(
                   Text(
                     market.outcomeLabel ?: market.title,
                     style = MaterialTheme.typography.titleMedium,
-                    color = FlareColors.TextPrimary,
+                    color = CalovanColors.TextPrimary,
                     modifier = Modifier.weight(1f),
                   )
                   Text(
                     "${market.yesPercent}% chance",
                     style = MaterialTheme.typography.labelLarge,
-                    color = FlareColors.Positive,
+                    color = CalovanColors.Positive,
                   )
                 }
 
@@ -214,14 +214,14 @@ fun PredictionDetailScreen(
                   Modifier.fillMaxWidth()
                     .height(6.dp)
                     .clip(RoundedCornerShape(50))
-                    .background(FlareColors.Negative.copy(alpha = 0.28f)),
+                    .background(CalovanColors.Negative.copy(alpha = 0.28f)),
                 ) {
                   val yesFraction = market.yesPriceUsd.toFloat().coerceIn(0.02f, 0.98f)
                   Box(
                     Modifier.fillMaxWidth(yesFraction)
                       .height(6.dp)
                       .clip(RoundedCornerShape(50))
-                      .background(FlareColors.Positive),
+                      .background(CalovanColors.Positive),
                   )
                 }
 
@@ -267,19 +267,19 @@ fun PredictionDetailScreen(
                 Column(
                   Modifier.fillMaxWidth()
                     .clip(RoundedCornerShape(16.dp))
-                    .background(FlareColors.Surface)
+                    .background(CalovanColors.Surface)
                     .padding(16.dp),
                   verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                   Text(
                     "Your position",
                     style = MaterialTheme.typography.titleSmall,
-                    color = FlareColors.TextPrimary,
+                    color = CalovanColors.TextPrimary,
                   )
                   DetailRow("Side", position.side.label)
                   DetailRow("Shares", formatQuantity(position.contracts))
                   DetailRow("Value", formatBalance(position.valueUsd))
-                  FlareButton(
+                  CalovanButton(
                     text = "Sell position",
                     onClick = {
                       onIntent(
@@ -287,7 +287,7 @@ fun PredictionDetailScreen(
                       )
                     },
                     modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-                    style = FlareButtonStyle.OUTLINE,
+                    style = CalovanButtonStyle.OUTLINE,
                   )
                 }
               }
@@ -311,7 +311,7 @@ fun PredictionDetailScreen(
               Text(
                 "Outcomes",
                 style = MaterialTheme.typography.titleMedium,
-                color = FlareColors.TextPrimary,
+                color = CalovanColors.TextPrimary,
               )
             }
             items(visibleMarkets, key = { it.marketId }) { option ->
@@ -326,7 +326,7 @@ fun PredictionDetailScreen(
                 Row(
                   Modifier.fillMaxWidth()
                     .clip(RoundedCornerShape(14.dp))
-                    .background(FlareColors.Surface)
+                    .background(CalovanColors.Surface)
                     .clickable { showAllOutcomes = !showAllOutcomes }
                     .padding(horizontal = 16.dp, vertical = 14.dp),
                   horizontalArrangement = Arrangement.SpaceBetween,
@@ -336,12 +336,12 @@ fun PredictionDetailScreen(
                     if (showAllOutcomes) "Show fewer outcomes"
                     else "Show all ${event.markets.size} outcomes",
                     style = MaterialTheme.typography.labelLarge,
-                    color = FlareColors.TextPrimary,
+                    color = CalovanColors.TextPrimary,
                   )
                   Text(
                     if (showAllOutcomes) "Less" else "+${event.markets.size - visibleMarkets.size}",
                     style = MaterialTheme.typography.labelMedium,
-                    color = FlareColors.Positive,
+                    color = CalovanColors.Positive,
                   )
                 }
               }
@@ -359,7 +359,7 @@ fun PredictionDetailScreen(
                 Column(
                   Modifier.fillMaxWidth()
                     .clip(RoundedCornerShape(16.dp))
-                    .background(FlareColors.Surface)
+                    .background(CalovanColors.Surface)
                     .clickable { rulesExpanded = !rulesExpanded }
                     .padding(16.dp),
                   verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -372,19 +372,19 @@ fun PredictionDetailScreen(
                     Text(
                       "Resolution rules",
                       style = MaterialTheme.typography.titleSmall,
-                      color = FlareColors.TextPrimary,
+                      color = CalovanColors.TextPrimary,
                     )
                     Text(
                       if (rulesExpanded) "Hide" else "Show",
                       style = MaterialTheme.typography.labelMedium,
-                      color = FlareColors.TextSecondary,
+                      color = CalovanColors.TextSecondary,
                     )
                   }
                   if (rulesExpanded) {
                     Text(
                       rules,
                       style = MaterialTheme.typography.bodySmall,
-                      color = FlareColors.TextSecondary,
+                      color = CalovanColors.TextSecondary,
                     )
                     market.rulesSecondary
                       ?.takeIf { it.isNotBlank() && it != rules }
@@ -392,7 +392,7 @@ fun PredictionDetailScreen(
                         Text(
                           secondary,
                           style = MaterialTheme.typography.bodySmall,
-                          color = FlareColors.TextTertiary,
+                          color = CalovanColors.TextTertiary,
                         )
                       }
                   }
@@ -423,10 +423,10 @@ private fun PredictionOutcomeOptionCard(
   Row(
     Modifier.fillMaxWidth()
       .clip(RoundedCornerShape(14.dp))
-      .background(if (selected) FlareColors.Elevated else FlareColors.Surface)
+      .background(if (selected) CalovanColors.Elevated else CalovanColors.Surface)
       .border(
         width = 1.dp,
-        color = if (selected) FlareColors.Positive else FlareColors.BorderSubtle,
+        color = if (selected) CalovanColors.Positive else CalovanColors.BorderSubtle,
         shape = RoundedCornerShape(14.dp),
       )
       .clickable(onClick = onSelect)
@@ -438,19 +438,19 @@ private fun PredictionOutcomeOptionCard(
       Text(
         option.outcomeLabel ?: option.title,
         style = MaterialTheme.typography.titleSmall,
-        color = FlareColors.TextPrimary,
+        color = CalovanColors.TextPrimary,
       )
       Text(
         "Vol ${formatCompactUsd(option.volumeUsd)}",
         style = MaterialTheme.typography.labelSmall,
-        color = FlareColors.TextSecondary,
+        color = CalovanColors.TextSecondary,
       )
     }
     Text(
       "${option.yesPercent}%",
       style = MaterialTheme.typography.titleMedium,
       fontWeight = FontWeight.SemiBold,
-      color = FlareColors.Positive,
+      color = CalovanColors.Positive,
     )
   }
 }
@@ -465,11 +465,11 @@ private fun OutcomePriceButton(
   modifier: Modifier = Modifier,
   onClick: () -> Unit,
 ) {
-  val accent = if (positive) FlareColors.Positive else FlareColors.Negative
+  val accent = if (positive) CalovanColors.Positive else CalovanColors.Negative
   Column(
     modifier
       .clip(RoundedCornerShape(50))
-      .background(if (selected) accent.copy(alpha = 0.18f) else FlareColors.Elevated)
+      .background(if (selected) accent.copy(alpha = 0.18f) else CalovanColors.Elevated)
       .border(
         width = 1.dp,
         color = if (selected) accent else accent.copy(alpha = 0.45f),
@@ -483,7 +483,7 @@ private fun OutcomePriceButton(
       "$label · $priceCents",
       style = MaterialTheme.typography.labelLarge,
       fontWeight = FontWeight.SemiBold,
-      color = if (enabled) accent else FlareColors.TextTertiary,
+      color = if (enabled) accent else CalovanColors.TextTertiary,
     )
   }
 }
@@ -494,16 +494,16 @@ private fun PredictionOrderbookSnapshot(book: PredictionOrderbook) {
   Column(
     Modifier.fillMaxWidth()
       .clip(RoundedCornerShape(16.dp))
-      .background(FlareColors.Surface)
+      .background(CalovanColors.Surface)
       .padding(16.dp),
     verticalArrangement = Arrangement.spacedBy(8.dp),
   ) {
     Text(
       "Orderbook depth",
       style = MaterialTheme.typography.titleSmall,
-      color = FlareColors.TextPrimary,
+      color = CalovanColors.TextPrimary,
     )
-    HorizontalDivider(color = FlareColors.BorderSubtle)
+    HorizontalDivider(color = CalovanColors.BorderSubtle)
     val rows = minOf(4, maxOf(book.yesLevels.size, book.noLevels.size))
     for (i in 0 until rows) {
       val yes = book.yesLevels.getOrNull(i)
@@ -512,12 +512,12 @@ private fun PredictionOrderbookSnapshot(book: PredictionOrderbook) {
         Text(
           yes?.let { "YES ${formatPredictionCents(it.priceUsd)} × ${it.contracts}" } ?: "—",
           style = MaterialTheme.typography.labelMedium,
-          color = FlareColors.Positive,
+          color = CalovanColors.Positive,
         )
         Text(
           no?.let { "NO ${formatPredictionCents(it.priceUsd)} × ${it.contracts}" } ?: "—",
           style = MaterialTheme.typography.labelMedium,
-          color = FlareColors.Negative,
+          color = CalovanColors.Negative,
         )
       }
     }

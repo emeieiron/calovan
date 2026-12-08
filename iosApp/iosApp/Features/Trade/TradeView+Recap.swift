@@ -11,8 +11,8 @@ extension TradeView {
 
     return HStack(spacing: 8) {
       Text("Room recap · \(recap.symbol) (\(durText))")
-        .font(FlareTypography.labelSmall)
-        .foregroundStyle(FlareColors.textPrimary)
+        .font(CalovanTypography.labelSmall)
+        .foregroundStyle(CalovanColors.textPrimary)
         .lineLimit(1)
       Spacer()
       Button("Share") {
@@ -24,22 +24,22 @@ extension TradeView {
         sharePayload = SharePayload(items: items)
         runtime.activeRoomController.dismissLastRoomRecap()
       }
-      .font(FlareTypography.labelSmall)
-      .foregroundStyle(FlareColors.positive)
+      .font(CalovanTypography.labelSmall)
+      .foregroundStyle(CalovanColors.positive)
 
       Button {
         runtime.activeRoomController.dismissLastRoomRecap()
       } label: {
         Image(systemName: "xmark")
           .font(.system(size: 12, weight: .semibold))
-          .foregroundStyle(FlareColors.textSecondary)
+          .foregroundStyle(CalovanColors.textSecondary)
       }
-      .buttonStyle(.flarePress)
+      .buttonStyle(.calovanPress)
       .accessibilityLabel("Dismiss recap")
     }
     .padding(.horizontal, 12)
     .padding(.vertical, 8)
-    .flareGlass(in: Capsule())
+    .calovanGlass(in: Capsule())
     .padding(.top, 8)
   }
 

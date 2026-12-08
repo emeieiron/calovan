@@ -10,7 +10,7 @@ import com.calovan.app.data.CancelOrdersUpdate
 import com.calovan.app.data.FeePayment
 import com.calovan.app.data.TradingRepository
 import com.calovan.app.data.UnifiedMarketCatalog
-import com.calovan.app.di.FlareAppHost
+import com.calovan.app.di.CalovanAppHost
 import com.calovan.app.di.VenueSummary
 import com.calovan.app.security.VaultPrompt
 import com.calovan.app.venue.model.Fill
@@ -108,7 +108,7 @@ data class UnifiedOrdersUiState(
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class UnifiedOrdersViewModel(
-  private val host: FlareAppHost,
+  private val host: CalovanAppHost,
 ) : ViewModel() {
   private val selectedSection = MutableStateFlow(OrdersSection.OPEN)
   private val selectedVenueFilter = MutableStateFlow<String?>(null)

@@ -28,10 +28,10 @@ struct OrderEditorView: View {
                 isSpot
                 ? (value == .buy ? "Buy" : "Sell")
                 : (value == .buy ? "Buy / Long" : "Sell / Short")
-              FlareChip(
+              CalovanChip(
                 text: label,
                 selected: side == value,
-                semanticColor: value == .buy ? FlareColors.positive : FlareColors.negative,
+                semanticColor: value == .buy ? CalovanColors.positive : CalovanColors.negative,
                 enabled: !state.orderBusy,
                 action: { onSideChange(value) }
               )
@@ -42,7 +42,7 @@ struct OrderEditorView: View {
           let orderTypes: [OrderType] = isSpot ? [.market, .limit] : [.market, .limit, .twap]
           HStack(spacing: 8) {
             ForEach(orderTypes, id: \.self) { type in
-              FlareChip(
+              CalovanChip(
                 text: orderTypeLabel(type),
                 selected: state.orderType == type,
                 enabled: !state.orderBusy,
@@ -60,7 +60,7 @@ struct OrderEditorView: View {
               ? MarketsRepositoryKt.formatBalance(value: 0)
               : (estimate.map { MarketsRepositoryKt.formatBalance(value: $0.value) } ?? "—"))
 
-          FlareAmountField(
+          CalovanAmountField(
             value: Binding(
               get: { state.sizeInput },
               set: { onIntent(TradeIntentSetSize(value: $0)) }
@@ -73,15 +73,15 @@ struct OrderEditorView: View {
 
           HStack {
             Text(quote.market.rules.minimumSize.map { "Min \($0) \(quote.market.symbol)" } ?? "")
-              .font(FlareTypography.labelSmall)
-              .foregroundStyle(FlareColors.textSecondary)
+              .font(CalovanTypography.labelSmall)
+              .foregroundStyle(CalovanColors.textSecondary)
               .lineLimit(1)
             Spacer()
             if let available = state.availableDisplay(side: side) {
               Text("Available \(available)")
-                .font(FlareTypography.labelSmall)
+                .font(CalovanTypography.labelSmall)
                 .monospacedDigit()
-                .foregroundStyle(FlareColors.textSecondary)
+                .foregroundStyle(CalovanColors.textSecondary)
                 .lineLimit(1)
             }
           }
@@ -108,7 +108,7 @@ struct OrderEditorView: View {
           }
 
           if state.orderType == .limit {
-            FlareAmountField(
+            CalovanAmountField(
               value: Binding(
                 get: { state.limitPriceInput },
                 set: { onIntent(TradeIntentSetLimitPrice(value: $0)) }
@@ -122,33 +122,33 @@ struct OrderEditorView: View {
             if let basisNote = state.appliedSetupBasisNote {
               HStack(spacing: 8) {
                 Text(basisNote)
-                  .font(FlareTypography.labelSmall)
-                  .foregroundStyle(FlareColors.textSecondary)
+                  .font(CalovanTypography.labelSmall)
+                  .foregroundStyle(CalovanColors.textSecondary)
                   .lineLimit(2)
                 Spacer()
                 Button {
                   onIntent(TradeIntentMatchSetupToMark.shared)
                 } label: {
                   Text("Match mark")
-                    .font(FlareTypography.labelSmall)
-                    .foregroundStyle(FlareColors.indicatorCyan)
+                    .font(CalovanTypography.labelSmall)
+                    .foregroundStyle(CalovanColors.indicatorCyan)
                     .padding(.horizontal, 9)
                     .padding(.vertical, 4)
-                    .background(FlareColors.indicatorCyan.opacity(0.14))
+                    .background(CalovanColors.indicatorCyan.opacity(0.14))
                     .clipShape(Capsule())
                     .overlay(
-                      Capsule().stroke(FlareColors.indicatorCyan.opacity(0.45), lineWidth: 1))
+                      Capsule().stroke(CalovanColors.indicatorCyan.opacity(0.45), lineWidth: 1))
                 }
-                .buttonStyle(.flarePress)
+                .buttonStyle(.calovanPress)
                 .disabled(state.orderBusy)
               }
               .padding(.horizontal, 10)
               .padding(.vertical, 7)
-              .background(FlareColors.surface)
-              .clipShape(RoundedRectangle(cornerRadius: FlareRadius.sm, style: .continuous))
+              .background(CalovanColors.surface)
+              .clipShape(RoundedRectangle(cornerRadius: CalovanRadius.sm, style: .continuous))
               .overlay(
-                RoundedRectangle(cornerRadius: FlareRadius.sm, style: .continuous)
-                  .stroke(FlareColors.borderDefault, lineWidth: 1)
+                RoundedRectangle(cornerRadius: CalovanRadius.sm, style: .continuous)
+                  .stroke(CalovanColors.borderDefault, lineWidth: 1)
               )
               .padding(.top, 4)
             }
@@ -156,7 +156,7 @@ struct OrderEditorView: View {
 
           if state.orderType == .twap {
             HStack(spacing: 10) {
-              FlareAmountField(
+              CalovanAmountField(
                 value: Binding(
                   get: { state.twapDurationMinutesInput },
                   set: { onIntent(TradeIntentSetTwapDurationMinutes(value: $0)) }
@@ -167,7 +167,7 @@ struct OrderEditorView: View {
                 compact: true
               )
               if state.capabilities.twapInterval {
-                FlareAmountField(
+                CalovanAmountField(
                   value: Binding(
                     get: { state.twapFrequencyMinutesInput },
                     set: { onIntent(TradeIntentSetTwapFrequencyMinutes(value: $0)) }
@@ -182,8 +182,8 @@ struct OrderEditorView: View {
             .padding(.top, 8)
 
             Text("TWAP divides the order into regular slices across the duration.")
-              .font(FlareTypography.bodySmall)
-              .foregroundStyle(FlareColors.textSecondary)
+              .font(CalovanTypography.bodySmall)
+              .foregroundStyle(CalovanColors.textSecondary)
               .padding(.top, 2)
           }
         }
@@ -199,24 +199,24 @@ struct OrderEditorView: View {
         if !isSpot && state.orderType != .twap {
           VStack(alignment: .leading, spacing: 10) {
             Button {
-              withAnimation(FlareMotion.move) {
+              withAnimation(CalovanMotion.move) {
                 exitsOpen.toggle()
               }
             } label: {
               HStack {
                 Text(hasExits ? "Take profit & stop loss set" : "Take profit / Stop loss")
-                  .font(FlareTypography.bodyMedium)
-                  .foregroundStyle(hasExits ? FlareColors.textPrimary : FlareColors.textSecondary)
+                  .font(CalovanTypography.bodyMedium)
+                  .foregroundStyle(hasExits ? CalovanColors.textPrimary : CalovanColors.textSecondary)
                 Spacer()
                 Image(systemName: "chevron.down")
                   .font(.system(size: 13, weight: .semibold))
-                  .foregroundStyle(FlareColors.textSecondary)
+                  .foregroundStyle(CalovanColors.textSecondary)
                   .rotationEffect(.degrees(exitsOpen ? 180 : 0))
               }
               .frame(minHeight: 40)
               .contentShape(Rectangle())
             }
-            .buttonStyle(.flarePress)
+            .buttonStyle(.calovanPress)
             .disabled(state.orderBusy)
 
             if exitsOpen {

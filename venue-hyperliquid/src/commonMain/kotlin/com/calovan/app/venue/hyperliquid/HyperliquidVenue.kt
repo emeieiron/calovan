@@ -13,7 +13,7 @@ import com.calovan.app.hyperliquid.HyperliquidClient
 import com.calovan.app.hyperliquid.HyperliquidConfig
 import com.calovan.app.hyperliquid.HyperliquidDeployment
 import com.calovan.app.security.VenueWalletVault
-import com.calovan.app.store.FlareDatabase
+import com.calovan.app.store.CalovanDatabase
 import com.calovan.app.strategies.StrategyMarketFeed
 import com.calovan.app.venue.BuilderFeeConfig
 import com.calovan.app.venue.FeePolicy
@@ -149,7 +149,7 @@ class HyperliquidVenue(builderAddress: String = "") : Venue {
   }
 }
 
-/** Hyperliquid's repositories, on the common bindings from `flareModule`. */
+/** Hyperliquid's repositories, on the common bindings from `calovanModule`. */
 private fun hyperliquidModule(builder: String?) = module {
   single {
     HyperliquidClient(
@@ -169,7 +169,7 @@ private fun hyperliquidModule(builder: String?) = module {
   single { HyperliquidNonces(get()) }
   single {
     HyperliquidActions(
-      journal = get<FlareDatabase>().transactionJournalDao(),
+      journal = get<CalovanDatabase>().transactionJournalDao(),
       preferences = get(),
       wallets = get(),
       client = get(),

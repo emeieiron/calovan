@@ -42,10 +42,10 @@ struct TradeRoomSheetView: View {
       if let room {
         connectedRoomContent(room: room)
       } else {
-        VStack(alignment: .leading, spacing: FlareSpacing.lg) {
+        VStack(alignment: .leading, spacing: CalovanSpacing.lg) {
           Text("Live room")
-            .font(FlareTypography.titleLarge)
-            .foregroundStyle(FlareColors.textPrimary)
+            .font(CalovanTypography.titleLarge)
+            .foregroundStyle(CalovanColors.textPrimary)
 
           if let other = activeRoomElsewhere {
             activeElsewhereContent(other: other)
@@ -54,14 +54,14 @@ struct TradeRoomSheetView: View {
           }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, FlareSpacing.xxl)
+        .padding(.horizontal, CalovanSpacing.xxl)
         .padding(.top, 28)
         .padding(.bottom, 28)
-        .background(FlareColors.surface)
+        .background(CalovanColors.surface)
       }
     }
     .presentationDragIndicator(.visible)
-    .presentationBackground(FlareColors.surface)
+    .presentationBackground(CalovanColors.surface)
     .interactiveDismissDisabled(roomBusy)
     .onAppear {
       aliasDraft = room?.selfDisplayName ?? ""
@@ -80,10 +80,10 @@ struct TradeRoomSheetView: View {
     let otherSymbol = other.marketSymbol ?? other.marketId ?? "other"
     VStack(alignment: .leading, spacing: 0) {
       Text("You’re currently in a live \(otherSymbol) room (\(other.roomId)).")
-        .font(FlareTypography.bodyMedium)
-        .foregroundStyle(FlareColors.textSecondary)
+        .font(CalovanTypography.bodyMedium)
+        .foregroundStyle(CalovanColors.textSecondary)
 
-      FlareButton(
+      CalovanButton(
         text: "Return to \(otherSymbol) room",
         action: {
           onReturnToActiveRoom(other)
@@ -92,7 +92,7 @@ struct TradeRoomSheetView: View {
       .padding(.top, 18)
 
       if other.isHost {
-        FlareButton(
+        CalovanButton(
           text: "Move room to \(marketSymbol)",
           action: onMoveRoomHere,
           style: .outline
@@ -100,7 +100,7 @@ struct TradeRoomSheetView: View {
         .padding(.top, 10)
       }
 
-      FlareButton(
+      CalovanButton(
         text: "Leave \(otherSymbol) room",
         action: onLeaveRoom,
         style: .destructive
@@ -118,15 +118,15 @@ struct TradeRoomSheetView: View {
           ? "Annotate \(marketSymbol) together and talk live."
           : "Annotate \(marketSymbol) together, sync open positions, and talk live."
       )
-      .font(FlareTypography.bodyMedium)
-      .foregroundStyle(FlareColors.textSecondary)
+      .font(CalovanTypography.bodyMedium)
+      .foregroundStyle(CalovanColors.textSecondary)
 
       if let roomError {
         ActionNoticeView(message: roomError, tone: .alert)
           .padding(.top, 14)
       }
 
-      FlareButton(
+      CalovanButton(
         text: "Start \(marketSymbol) room",
         action: onStartRoom,
         enabled: !roomBusy,
@@ -135,15 +135,15 @@ struct TradeRoomSheetView: View {
       .padding(.top, 20)
 
       HStack(spacing: 12) {
-        Rectangle().fill(FlareColors.borderSubtle).frame(height: 1)
+        Rectangle().fill(CalovanColors.borderSubtle).frame(height: 1)
         Text("or join")
-          .font(FlareTypography.labelSmall)
-          .foregroundStyle(FlareColors.textTertiary)
-        Rectangle().fill(FlareColors.borderSubtle).frame(height: 1)
+          .font(CalovanTypography.labelSmall)
+          .foregroundStyle(CalovanColors.textTertiary)
+        Rectangle().fill(CalovanColors.borderSubtle).frame(height: 1)
       }
       .padding(.vertical, 18)
 
-      FlareTextField(
+      CalovanTextField(
         text: Binding(
           get: { inviteInput },
           set: { next in
@@ -155,7 +155,7 @@ struct TradeRoomSheetView: View {
         enabled: !roomBusy
       )
 
-      FlareButton(
+      CalovanButton(
         text: "Join room",
         action: {
           if parsedInvite != nil {
@@ -181,18 +181,18 @@ struct TradeRoomSheetView: View {
     VStack(alignment: .leading, spacing: 0) {
       VStack(alignment: .leading, spacing: 6) {
         Text("Live room")
-          .font(FlareTypography.titleLarge)
-          .foregroundStyle(FlareColors.textPrimary)
+          .font(CalovanTypography.titleLarge)
+          .foregroundStyle(CalovanColors.textPrimary)
 
         HStack(spacing: 8) {
           RoomLiveDotView(connected: room.connected)
           Text(room.connected ? "Connected · \(peopleLabel)\(lockTag)" : "Reconnecting…")
-            .font(FlareTypography.bodyMedium)
-            .foregroundStyle(FlareColors.textSecondary)
+            .font(CalovanTypography.bodyMedium)
+            .foregroundStyle(CalovanColors.textSecondary)
         }
       }
       .frame(maxWidth: .infinity, alignment: .leading)
-      .padding(.horizontal, FlareSpacing.xxl)
+      .padding(.horizontal, CalovanSpacing.xxl)
       .padding(.top, 28)
       .padding(.bottom, 16)
 
@@ -227,7 +227,7 @@ struct TradeRoomSheetView: View {
           }
 
           if room.isHost {
-            FlareButton(
+            CalovanButton(
               text: "Leave room",
               action: {
                 onLeaveRoom()
@@ -236,7 +236,7 @@ struct TradeRoomSheetView: View {
             )
             .padding(.top, 24)
 
-            FlareButton(
+            CalovanButton(
               text: "End room for everyone",
               action: {
                 onEndRoomForEveryone()
@@ -245,7 +245,7 @@ struct TradeRoomSheetView: View {
             )
             .padding(.top, 10)
           } else {
-            FlareButton(
+            CalovanButton(
               text: "Leave room",
               action: {
                 onLeaveRoom()
@@ -255,13 +255,13 @@ struct TradeRoomSheetView: View {
             .padding(.top, 24)
           }
         }
-        .padding(.horizontal, FlareSpacing.xxl)
+        .padding(.horizontal, CalovanSpacing.xxl)
         .padding(.top, 2)
         .padding(.bottom, 32)
       }
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-    .background(FlareColors.surface)
+    .background(CalovanColors.surface)
     .task(id: copied) {
       guard copied else { return }
       try? await Task.sleep(for: .seconds(2))
@@ -274,52 +274,52 @@ struct TradeRoomSheetView: View {
       HStack {
         VStack(alignment: .leading, spacing: 2) {
           Text("Room code")
-            .font(FlareTypography.labelSmall)
-            .foregroundStyle(FlareColors.textTertiary)
+            .font(CalovanTypography.labelSmall)
+            .foregroundStyle(CalovanColors.textTertiary)
           Text(room.roomId)
-            .font(FlareTypography.titleLarge.weight(.semibold))
+            .font(CalovanTypography.titleLarge.weight(.semibold))
             .monospacedDigit()
-            .foregroundStyle(FlareColors.textPrimary)
+            .foregroundStyle(CalovanColors.textPrimary)
         }
         Spacer()
 
         HStack(spacing: 12) {
           Button {
             UIPasteboard.general.string = inviteUrl
-            FlareHaptics.selection()
+            CalovanHaptics.selection()
             copied = true
           } label: {
             Label(copied ? "Copied" : "Copy", systemImage: copied ? "checkmark" : "doc.on.doc")
-              .font(FlareTypography.labelMedium)
-              .foregroundStyle(FlareColors.positive)
+              .font(CalovanTypography.labelMedium)
+              .foregroundStyle(CalovanColors.positive)
           }
-          .buttonStyle(.flarePress)
+          .buttonStyle(.calovanPress)
 
           Button {
             let text = "Trade \(marketSymbol) with me on Calovan (room \(room.roomId)): \(inviteUrl)"
             onShareInvite(SharePayload(items: [text]))
           } label: {
             Label("Share", systemImage: "square.and.arrow.up")
-              .font(FlareTypography.labelMedium)
-              .foregroundStyle(FlareColors.positive)
+              .font(CalovanTypography.labelMedium)
+              .foregroundStyle(CalovanColors.positive)
           }
-          .buttonStyle(.flarePress)
+          .buttonStyle(.calovanPress)
         }
       }
 
       Text(inviteUrl)
-        .font(FlareTypography.bodySmall)
-        .foregroundStyle(FlareColors.textTertiary)
+        .font(CalovanTypography.bodySmall)
+        .foregroundStyle(CalovanColors.textTertiary)
         .lineLimit(1)
         .truncationMode(.middle)
     }
     .padding(.horizontal, 16)
     .padding(.vertical, 14)
-    .background(FlareColors.elevated)
+    .background(CalovanColors.elevated)
     .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
     .overlay(
       RoundedRectangle(cornerRadius: 16, style: .continuous)
-        .stroke(FlareColors.borderSubtle, lineWidth: 1)
+        .stroke(CalovanColors.borderSubtle, lineWidth: 1)
     )
   }
 
@@ -333,36 +333,36 @@ struct TradeRoomSheetView: View {
     return HStack(spacing: 10) {
       Image(systemName: "person.wave.2")
         .font(.system(size: 13, weight: .medium))
-        .foregroundStyle(room.isPresenter ? FlareColors.positive : FlareColors.textSecondary)
+        .foregroundStyle(room.isPresenter ? CalovanColors.positive : CalovanColors.textSecondary)
 
       Text(label)
-        .font(FlareTypography.bodySmall)
-        .foregroundStyle(FlareColors.textSecondary)
+        .font(CalovanTypography.bodySmall)
+        .foregroundStyle(CalovanColors.textSecondary)
 
       Spacer()
 
       HStack(spacing: 12) {
         if !room.isPresenter && !room.followingPresenter {
           Button("Follow", action: onFollowPresenter)
-            .font(FlareTypography.labelMedium)
-            .foregroundStyle(FlareColors.positive)
+            .font(CalovanTypography.labelMedium)
+            .foregroundStyle(CalovanColors.positive)
         }
         if !room.isPresenter && (room.isHost || !room.hostOnlyDraw) {
           Button("Present") {
             onSetPresenter(room.participantId)
           }
-          .font(FlareTypography.labelMedium)
-          .foregroundStyle(FlareColors.positive)
+          .font(CalovanTypography.labelMedium)
+          .foregroundStyle(CalovanColors.positive)
         }
       }
     }
     .padding(.horizontal, 14)
     .padding(.vertical, 10)
-    .background(FlareColors.elevated)
+    .background(CalovanColors.elevated)
     .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
     .overlay(
       RoundedRectangle(cornerRadius: 12, style: .continuous)
-        .stroke(FlareColors.borderSubtle, lineWidth: 1)
+        .stroke(CalovanColors.borderSubtle, lineWidth: 1)
     )
   }
 
@@ -372,11 +372,11 @@ struct TradeRoomSheetView: View {
 
     return VStack(alignment: .leading, spacing: 10) {
       Text("Your name & privacy")
-        .font(FlareTypography.labelSmall)
-        .foregroundStyle(FlareColors.textTertiary)
+        .font(CalovanTypography.labelSmall)
+        .foregroundStyle(CalovanColors.textTertiary)
 
       HStack(spacing: 8) {
-        FlareTextField(
+        CalovanTextField(
           text: Binding(
             get: { aliasDraft },
             set: { aliasDraft = String($0.prefix(32)) }
@@ -388,8 +388,8 @@ struct TradeRoomSheetView: View {
           Button("Save") {
             onUpdateDisplayName(aliasDraft)
           }
-          .font(FlareTypography.labelMedium)
-          .foregroundStyle(FlareColors.positive)
+          .font(CalovanTypography.labelMedium)
+          .foregroundStyle(CalovanColors.positive)
         }
       }
 
@@ -420,8 +420,8 @@ struct TradeRoomSheetView: View {
   private func hostControlsSection(room: TradeRoomState) -> some View {
     VStack(alignment: .leading, spacing: 8) {
       Text("Host controls")
-        .font(FlareTypography.labelSmall)
-        .foregroundStyle(FlareColors.textTertiary)
+        .font(CalovanTypography.labelSmall)
+        .foregroundStyle(CalovanColors.textTertiary)
 
       VStack(spacing: 2) {
         roomSwitchRow(
@@ -441,7 +441,7 @@ struct TradeRoomSheetView: View {
       }
 
       if !room.drawings.isEmpty {
-        FlareButton(
+        CalovanButton(
           text: "Clear all drawings (\(room.drawings.count))",
           action: onClearDrawings,
           style: .outline
@@ -454,18 +454,18 @@ struct TradeRoomSheetView: View {
   private func roomSwitchRow(title: String, isOn: Binding<Bool>) -> some View {
     Toggle(isOn: isOn) {
       Text(title)
-        .font(FlareTypography.bodyMedium)
-        .foregroundStyle(FlareColors.textPrimary)
+        .font(CalovanTypography.bodyMedium)
+        .foregroundStyle(CalovanColors.textPrimary)
     }
-    .tint(FlareColors.positive)
+    .tint(CalovanColors.positive)
     .padding(.vertical, 4)
   }
 
   private func audioDevicesSection(room: TradeRoomState) -> some View {
     VStack(alignment: .leading, spacing: 10) {
       Text("Audio output")
-        .font(FlareTypography.labelSmall)
-        .foregroundStyle(FlareColors.textTertiary)
+        .font(CalovanTypography.labelSmall)
+        .foregroundStyle(CalovanColors.textTertiary)
 
       ScrollView(.horizontal, showsIndicators: false) {
         HStack(spacing: 8) {
@@ -475,20 +475,20 @@ struct TradeRoomSheetView: View {
               onSelectAudioDevice(device.id)
             } label: {
               Text(device.label)
-                .font(FlareTypography.labelMedium)
-                .foregroundStyle(selected ? FlareColors.textPrimary : FlareColors.textSecondary)
+                .font(CalovanTypography.labelMedium)
+                .foregroundStyle(selected ? CalovanColors.textPrimary : CalovanColors.textSecondary)
                 .padding(.horizontal, 14)
                 .padding(.vertical, 8)
-                .background(selected ? FlareColors.elevated : FlareColors.surface)
+                .background(selected ? CalovanColors.elevated : CalovanColors.surface)
                 .clipShape(Capsule())
                 .overlay(
                   Capsule().stroke(
-                    selected ? FlareColors.positive : FlareColors.borderDefault,
+                    selected ? CalovanColors.positive : CalovanColors.borderDefault,
                     lineWidth: 1
                   )
                 )
             }
-            .buttonStyle(.flarePress)
+            .buttonStyle(.calovanPress)
           }
         }
         .padding(.horizontal, 1)
@@ -500,8 +500,8 @@ struct TradeRoomSheetView: View {
   private func participantsSection(room: TradeRoomState) -> some View {
     VStack(alignment: .leading, spacing: 12) {
       Text("In room")
-        .font(FlareTypography.labelSmall)
-        .foregroundStyle(FlareColors.textTertiary)
+        .font(CalovanTypography.labelSmall)
+        .foregroundStyle(CalovanColors.textTertiary)
 
       ForEach(Array(room.participants.prefix(12)), id: \.id) { participant in
         participantRow(room: room, participant: participant)
@@ -537,20 +537,20 @@ struct TradeRoomSheetView: View {
       RoomAvatarView(
         participant: participant,
         size: 26,
-        ringColor: FlareColors.canvas,
+        ringColor: CalovanColors.canvas,
         speaking: isSpeaking
       )
 
       Text(fullLabel)
-        .font(FlareTypography.bodyMedium)
-        .foregroundStyle(FlareColors.textPrimary)
+        .font(CalovanTypography.bodyMedium)
+        .foregroundStyle(CalovanColors.textPrimary)
         .lineLimit(1)
 
       Spacer(minLength: 4)
 
       Image(systemName: isUnmuted ? "mic.fill" : "mic.slash.fill")
         .font(.system(size: 14))
-        .foregroundStyle(isUnmuted ? FlareColors.positive : FlareColors.textTertiary)
+        .foregroundStyle(isUnmuted ? CalovanColors.positive : CalovanColors.textTertiary)
         .accessibilityLabel(isUnmuted ? "Mic active" : "Muted")
 
       if room.isHost && !isSelf {
@@ -558,8 +558,8 @@ struct TradeRoomSheetView: View {
           Button("Present") {
             onSetPresenter(participant.id)
           }
-          .font(FlareTypography.labelSmall)
-          .foregroundStyle(FlareColors.positive)
+          .font(CalovanTypography.labelSmall)
+          .foregroundStyle(CalovanColors.positive)
         }
         if isUnmuted {
           Button {
@@ -567,10 +567,10 @@ struct TradeRoomSheetView: View {
           } label: {
             Image(systemName: "mic.slash")
               .font(.system(size: 14))
-              .foregroundStyle(FlareColors.textSecondary)
+              .foregroundStyle(CalovanColors.textSecondary)
               .frame(width: 32, height: 32)
           }
-          .buttonStyle(.flarePress)
+          .buttonStyle(.calovanPress)
           .accessibilityLabel("Mute participant")
         }
         Button {
@@ -578,10 +578,10 @@ struct TradeRoomSheetView: View {
         } label: {
           Image(systemName: "xmark")
             .font(.system(size: 13, weight: .semibold))
-            .foregroundStyle(FlareColors.negative)
+            .foregroundStyle(CalovanColors.negative)
             .frame(width: 32, height: 32)
         }
-        .buttonStyle(.flarePress)
+        .buttonStyle(.calovanPress)
         .accessibilityLabel("Remove participant")
       }
     }

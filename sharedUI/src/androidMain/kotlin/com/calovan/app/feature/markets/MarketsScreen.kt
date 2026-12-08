@@ -31,7 +31,7 @@ import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import com.calovan.app.core.runSuspendCatching
-import com.calovan.app.design.FlareColors
+import com.calovan.app.design.CalovanColors
 import com.calovan.app.feature.predictions.PredictionBetTarget
 import com.calovan.app.feature.predictions.PredictionFeedContent
 import com.calovan.app.feature.trade.ActiveRoomController
@@ -241,7 +241,7 @@ fun MarketsScreen(
       }
   }
 
-  Column(modifier = modifier.fillMaxSize().background(FlareColors.Canvas)) {
+  Column(modifier = modifier.fillMaxSize().background(CalovanColors.Canvas)) {
     if (state.searching) {
       Column(Modifier.padding(horizontal = 24.dp)) {
         MarketSearchBar(state.query, { onIntent(MarketsIntent.Search(it)) }, closeSearch)

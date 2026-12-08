@@ -43,14 +43,14 @@ import com.calovan.app.data.formatBalance
 import com.calovan.app.data.formatPrice
 import com.calovan.app.data.formatQuantity
 import com.calovan.app.data.formatSignedBalance
-import com.calovan.app.design.FlareButton
-import com.calovan.app.design.FlareButtonStyle
-import com.calovan.app.design.FlareColors
-import com.calovan.app.design.FlareIcons
+import com.calovan.app.design.CalovanButton
+import com.calovan.app.design.CalovanButtonStyle
+import com.calovan.app.design.CalovanColors
+import com.calovan.app.design.CalovanIcons
 import com.calovan.app.design.InstrumentBadge
 import com.calovan.app.design.SectionLabel
 import com.calovan.app.design.shortAddress
-import com.calovan.app.di.FlareAppHost
+import com.calovan.app.di.CalovanAppHost
 import com.calovan.app.di.VenueSetupStatus
 import com.calovan.app.feature.onboarding.CONTINUE
 import com.calovan.app.feature.onboarding.SETUP
@@ -61,7 +61,7 @@ import kotlin.math.abs
 
 @Composable
 fun UnifiedPortfolioScreen(
-  host: FlareAppHost,
+  host: CalovanAppHost,
   venues: List<Venue>,
   viewModel: UnifiedPortfolioViewModel,
   onOpenVenueFunding: (venueId: String) -> Unit,
@@ -86,7 +86,7 @@ fun UnifiedPortfolioScreen(
 
   AnimatedContent(
     targetState = inlineFlow to state.walletStage,
-    modifier = modifier.fillMaxSize().background(FlareColors.Canvas),
+    modifier = modifier.fillMaxSize().background(CalovanColors.Canvas),
     transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(150)) },
     label = "Portfolio inline wallet flow",
     // A running flow keeps its screen when the wallet stage changes, so it isn't started again.
@@ -236,7 +236,7 @@ private fun LivePortfolioContent(
   Column(
     modifier =
       Modifier.fillMaxSize()
-        .background(FlareColors.Canvas)
+        .background(CalovanColors.Canvas)
         .verticalScroll(rememberScrollState())
         .padding(horizontal = 24.dp, vertical = 16.dp),
     verticalArrangement = Arrangement.spacedBy(20.dp),
@@ -250,7 +250,7 @@ private fun LivePortfolioContent(
         Text(
           text = "Portfolio",
           style = MaterialTheme.typography.labelLarge,
-          color = FlareColors.TextSecondary,
+          color = CalovanColors.TextSecondary,
         )
         PortfolioHeaderUtilityActions(
           onOpenActivity = onOpenActivity,
@@ -260,7 +260,7 @@ private fun LivePortfolioContent(
       Text(
         text = state.totalEquityUsd?.let(::formatBalance) ?: "$0.00",
         style = MaterialTheme.typography.displaySmall,
-        color = FlareColors.TextPrimary,
+        color = CalovanColors.TextPrimary,
       )
       Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         if (abs(state.totalUnrealizedPnlUsd) >= 0.005) {
@@ -268,14 +268,14 @@ private fun LivePortfolioContent(
             Text(
               "Open P&L",
               style = MaterialTheme.typography.bodySmall,
-              color = FlareColors.TextSecondary,
+              color = CalovanColors.TextSecondary,
             )
             Text(
               formatSignedBalance(state.totalUnrealizedPnlUsd),
               style = MaterialTheme.typography.bodySmall,
               color =
-                if (state.totalUnrealizedPnlUsd >= 0.0) FlareColors.Positive
-                else FlareColors.Negative,
+                if (state.totalUnrealizedPnlUsd >= 0.0) CalovanColors.Positive
+                else CalovanColors.Negative,
             )
           }
         }
@@ -284,12 +284,12 @@ private fun LivePortfolioContent(
             Text(
               "Available",
               style = MaterialTheme.typography.bodySmall,
-              color = FlareColors.TextSecondary,
+              color = CalovanColors.TextSecondary,
             )
             Text(
               formatBalance(state.totalAvailableToTradeUsd),
               style = MaterialTheme.typography.bodySmall,
-              color = FlareColors.TextPrimary,
+              color = CalovanColors.TextPrimary,
             )
           }
         }
@@ -302,8 +302,8 @@ private fun LivePortfolioContent(
         modifier =
           Modifier.fillMaxWidth()
             .clip(shape)
-            .background(FlareColors.Surface)
-            .border(BorderStroke(1.dp, FlareColors.Warning.copy(alpha = 0.4f)), shape)
+            .background(CalovanColors.Surface)
+            .border(BorderStroke(1.dp, CalovanColors.Warning.copy(alpha = 0.4f)), shape)
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
       ) {
@@ -312,13 +312,13 @@ private fun LivePortfolioContent(
           state.actionError
             ?: "Some venues haven’t derived addresses from your recovery phrase yet.",
           style = MaterialTheme.typography.bodySmall,
-          color = FlareColors.TextSecondary,
+          color = CalovanColors.TextSecondary,
         )
-        FlareButton(
+        CalovanButton(
           text = "Sync remaining venues",
           onClick = onRetryMissingVenues,
           modifier = Modifier.fillMaxWidth(),
-          style = FlareButtonStyle.OUTLINE,
+          style = CalovanButtonStyle.OUTLINE,
           working = state.workingAction,
         )
       }
@@ -334,13 +334,13 @@ private fun LivePortfolioContent(
         if (state.totalVenueCount > 0 && state.readyVenueCount < state.totalVenueCount) {
           Box(
             Modifier.clip(RoundedCornerShape(999.dp))
-              .background(FlareColors.Elevated)
+              .background(CalovanColors.Elevated)
               .padding(horizontal = 8.dp, vertical = 3.dp),
           ) {
             Text(
               "${state.readyVenueCount} of ${state.totalVenueCount} ready",
               style = MaterialTheme.typography.labelSmall,
-              color = FlareColors.TextSecondary,
+              color = CalovanColors.TextSecondary,
             )
           }
         }
@@ -380,8 +380,8 @@ private fun LivePortfolioContent(
             modifier =
               Modifier.fillMaxWidth()
                 .clip(RoundedCornerShape(16.dp))
-                .background(FlareColors.Surface)
-                .border(BorderStroke(1.dp, FlareColors.BorderSubtle), RoundedCornerShape(16.dp))
+                .background(CalovanColors.Surface)
+                .border(BorderStroke(1.dp, CalovanColors.BorderSubtle), RoundedCornerShape(16.dp))
                 .padding(14.dp),
             verticalAlignment = Alignment.CenterVertically,
           ) {
@@ -399,7 +399,7 @@ private fun LivePortfolioContent(
               Text(
                 formatQuantity(item.balance.amount, 4),
                 style = MaterialTheme.typography.bodySmall,
-                color = FlareColors.TextSecondary,
+                color = CalovanColors.TextSecondary,
               )
             }
             Text(
@@ -425,11 +425,11 @@ private fun VenuePortfolioCardView(
 ) {
   val dotColor =
     when {
-      card.readyToEnableTrading -> FlareColors.Positive
-      card.setupStatus == VenueSetupStatus.READY -> FlareColors.Positive
+      card.readyToEnableTrading -> CalovanColors.Positive
+      card.setupStatus == VenueSetupStatus.READY -> CalovanColors.Positive
       card.setupStatus == VenueSetupStatus.AWAITING_FUNDS ||
-        card.setupStatus == VenueSetupStatus.NEEDS_SETUP -> FlareColors.Warning
-      else -> FlareColors.TextTertiary
+        card.setupStatus == VenueSetupStatus.NEEDS_SETUP -> CalovanColors.Warning
+      else -> CalovanColors.TextTertiary
     }
   val needsInlineActivation = card.continuesSetup
   val shape = RoundedCornerShape(16.dp)
@@ -437,8 +437,8 @@ private fun VenuePortfolioCardView(
     modifier =
       Modifier.fillMaxWidth()
         .clip(shape)
-        .background(FlareColors.Surface)
-        .border(BorderStroke(1.dp, FlareColors.BorderSubtle), shape)
+        .background(CalovanColors.Surface)
+        .border(BorderStroke(1.dp, CalovanColors.BorderSubtle), shape)
         .clickable {
           when {
             needsInlineActivation -> onInlineActivate()
@@ -467,7 +467,7 @@ private fun VenuePortfolioCardView(
           Text(
             card.descriptor.chainSubtitle,
             style = MaterialTheme.typography.labelSmall,
-            color = FlareColors.TextTertiary,
+            color = CalovanColors.TextTertiary,
           )
         }
         val subtitle =
@@ -480,7 +480,7 @@ private fun VenuePortfolioCardView(
           style = MaterialTheme.typography.bodySmall,
           color =
             if (card.setupStatus == VenueSetupStatus.READY || !card.hasWallet) {
-              FlareColors.TextSecondary
+              CalovanColors.TextSecondary
             } else {
               dotColor
             },
@@ -499,14 +499,14 @@ private fun VenuePortfolioCardView(
           Text(
             "${card.openPositionCount} open",
             style = MaterialTheme.typography.labelSmall,
-            color = FlareColors.Positive,
+            color = CalovanColors.Positive,
           )
         }
       }
       Icon(
-        FlareIcons.ChevronRight,
+        CalovanIcons.ChevronRight,
         contentDescription = null,
-        tint = FlareColors.TextTertiary,
+        tint = CalovanColors.TextTertiary,
         modifier = Modifier.size(16.dp),
       )
     }
@@ -518,7 +518,7 @@ private fun VenuePortfolioCardView(
         Box(
           modifier =
             Modifier.clip(RoundedCornerShape(999.dp))
-              .background(FlareColors.Positive.copy(alpha = 0.14f))
+              .background(CalovanColors.Positive.copy(alpha = 0.14f))
               .clickable {
                 when {
                   needsInlineActivation -> onInlineActivate()
@@ -533,21 +533,21 @@ private fun VenuePortfolioCardView(
           Text(
             actionHint,
             style = MaterialTheme.typography.labelMedium,
-            color = FlareColors.Positive,
+            color = CalovanColors.Positive,
           )
         }
         if (card.hasWallet && card.setupStatus != VenueSetupStatus.AWAITING_FUNDS) {
           Box(
             modifier =
               Modifier.clip(RoundedCornerShape(999.dp))
-                .background(FlareColors.Elevated)
+                .background(CalovanColors.Elevated)
                 .clickable { onOpenReceive() }
                 .padding(horizontal = 12.dp, vertical = 7.dp),
           ) {
             Text(
               "Receive",
               style = MaterialTheme.typography.labelMedium,
-              color = FlareColors.TextSecondary,
+              color = CalovanColors.TextSecondary,
             )
           }
         }
@@ -556,11 +556,11 @@ private fun VenuePortfolioCardView(
       Box(
         modifier =
           Modifier.clip(RoundedCornerShape(999.dp))
-            .background(FlareColors.Positive.copy(alpha = 0.14f))
+            .background(CalovanColors.Positive.copy(alpha = 0.14f))
             .clickable { onOpenReceive() }
             .padding(horizontal = 12.dp, vertical = 7.dp),
       ) {
-        Text("Deposit", style = MaterialTheme.typography.labelMedium, color = FlareColors.Positive)
+        Text("Deposit", style = MaterialTheme.typography.labelMedium, color = CalovanColors.Positive)
       }
     }
   }
@@ -572,14 +572,14 @@ private fun MultiVenuePositionCard(
   onClick: () -> Unit,
 ) {
   val shape = RoundedCornerShape(16.dp)
-  val sideColor = if (item.position.isLong) FlareColors.Positive else FlareColors.Negative
-  val pnlColor = if (item.unrealizedPnlUsd >= 0.0) FlareColors.Positive else FlareColors.Negative
+  val sideColor = if (item.position.isLong) CalovanColors.Positive else CalovanColors.Negative
+  val pnlColor = if (item.unrealizedPnlUsd >= 0.0) CalovanColors.Positive else CalovanColors.Negative
   Row(
     modifier =
       Modifier.fillMaxWidth()
         .clip(shape)
-        .background(FlareColors.Surface)
-        .border(BorderStroke(1.dp, FlareColors.BorderSubtle), shape)
+        .background(CalovanColors.Surface)
+        .border(BorderStroke(1.dp, CalovanColors.BorderSubtle), shape)
         .clickable(onClick = onClick)
         .padding(14.dp),
     verticalAlignment = Alignment.CenterVertically,
@@ -604,7 +604,7 @@ private fun MultiVenuePositionCard(
         text =
           "Size ${item.position.absoluteSize} · Entry ${formatPrice(item.position.entryPrice)}",
         style = MaterialTheme.typography.bodySmall,
-        color = FlareColors.TextSecondary,
+        color = CalovanColors.TextSecondary,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
       )
@@ -618,7 +618,7 @@ private fun MultiVenuePositionCard(
       Text(
         formatPrice(item.markPrice),
         style = MaterialTheme.typography.bodySmall,
-        color = FlareColors.TextSecondary,
+        color = CalovanColors.TextSecondary,
       )
     }
   }

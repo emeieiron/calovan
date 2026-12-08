@@ -67,13 +67,13 @@ internal fun FundingSwapContent(state: FundingSwapState, onIntent: (PortfolioInt
         explorer.url(reference)?.let { url ->
           com.calovan.app.design.ActionRow(
             explorer.label,
-            icon = com.calovan.app.design.FlareIcons.External,
+            icon = com.calovan.app.design.CalovanIcons.External,
             onClick = { runCatching { browser.openUri(url) } },
           )
         }
       }
     } else {
-      FlareAmountField(
+      CalovanAmountField(
         value = pay,
         onValueChange = {
           onIntent(PortfolioIntent.ChangeSwapAmount(it, SwapAmountKind.EXACT_INPUT))
@@ -98,7 +98,7 @@ internal fun FundingSwapContent(state: FundingSwapState, onIntent: (PortfolioInt
         loading = !exactInput && state.quoting,
       )
       Spacer(Modifier.height(8.dp))
-      FlareAmountField(
+      CalovanAmountField(
         value = receive,
         onValueChange = {
           onIntent(PortfolioIntent.ChangeSwapAmount(it, SwapAmountKind.EXACT_OUTPUT))
@@ -161,7 +161,7 @@ internal fun FundingSwapContent(state: FundingSwapState, onIntent: (PortfolioInt
       state.selfPay -> "Pay fees and swap"
       else -> "Swap"
     }
-  FlareButton(
+  CalovanButton(
     text,
     {
       onIntent(
@@ -188,7 +188,7 @@ internal fun FundingSwapContent(state: FundingSwapState, onIntent: (PortfolioInt
 
 @Composable
 private fun QuoteValueRow(label: String, value: String, loading: Boolean) {
-  val shimmer = rememberFlareShimmer()
+  val shimmer = rememberCalovanShimmer()
   val reducedMotion = rememberReducedMotion()
   Row(
     Modifier.fillMaxWidth().padding(vertical = 16.dp),
@@ -199,10 +199,10 @@ private fun QuoteValueRow(label: String, value: String, loading: Boolean) {
       label,
       Modifier.weight(1f),
       style = MaterialTheme.typography.bodyMedium,
-      color = FlareColors.TextSecondary,
+      color = CalovanColors.TextSecondary,
     )
     if (loading)
-      FlareSkeletonBox(
+      CalovanSkeletonBox(
         Modifier.width(120.dp)
           .height(20.dp)
           .then(if (reducedMotion) Modifier else Modifier.shimmer(shimmer))
@@ -210,5 +210,5 @@ private fun QuoteValueRow(label: String, value: String, loading: Boolean) {
       )
     else Text(value, style = MaterialTheme.typography.bodyMedium)
   }
-  HorizontalDivider(color = FlareColors.BorderSubtle)
+  HorizontalDivider(color = CalovanColors.BorderSubtle)
 }

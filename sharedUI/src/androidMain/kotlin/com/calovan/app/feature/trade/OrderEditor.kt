@@ -48,12 +48,12 @@ import com.calovan.app.data.formatPrice
 import com.calovan.app.data.formatSignedBalance
 import com.calovan.app.design.ActionNotice
 import com.calovan.app.design.ExitPriceFields
-import com.calovan.app.design.FlareChip
-import com.calovan.app.design.FlareColors
-import com.calovan.app.design.FlareIcons
-import com.calovan.app.design.FlareSkeletonBox
+import com.calovan.app.design.CalovanChip
+import com.calovan.app.design.CalovanColors
+import com.calovan.app.design.CalovanIcons
+import com.calovan.app.design.CalovanSkeletonBox
 import com.calovan.app.design.NoticeTone
-import com.calovan.app.design.rememberFlareShimmer
+import com.calovan.app.design.rememberCalovanShimmer
 import com.calovan.app.venue.model.MarketKind
 import com.calovan.app.venue.model.OrderSide
 import com.calovan.app.venue.model.OrderType
@@ -82,7 +82,7 @@ internal fun OrderEditor(
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
       Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OrderSide.entries.forEach { value ->
-          FlareChip(
+          CalovanChip(
             if (isSpot) {
               if (value == OrderSide.BUY) "Buy" else "Sell"
             } else {
@@ -92,7 +92,7 @@ internal fun OrderEditor(
             { onSideChange(value) },
             Modifier.weight(1f),
             semanticColor =
-              if (value == OrderSide.BUY) FlareColors.Positive else FlareColors.Negative,
+              if (value == OrderSide.BUY) CalovanColors.Positive else CalovanColors.Negative,
             enabled = !state.orderBusy,
           )
         }
@@ -102,7 +102,7 @@ internal fun OrderEditor(
           if (isSpot) listOf(OrderType.MARKET, OrderType.LIMIT)
           else listOf(OrderType.MARKET, OrderType.LIMIT, OrderType.TWAP)
         orderTypes.forEach { type ->
-          FlareChip(
+          CalovanChip(
             text =
               if (type == OrderType.TWAP) "TWAP"
               else type.name.lowercase().replaceFirstChar(Char::uppercase),
@@ -137,17 +137,17 @@ internal fun OrderEditor(
           quote.market.rules.minimumSize?.let { "Min $it ${quote.market.symbol}" }.orEmpty(),
           Modifier.weight(1f, fill = false).padding(end = 12.dp),
           style = MaterialTheme.typography.labelSmall,
-          color = FlareColors.TextSecondary,
+          color = CalovanColors.TextSecondary,
           maxLines = 1,
         )
         state.availableDisplay(side)?.let { available ->
           Text(
             buildAnnotatedString {
               append("Available ")
-              withStyle(SpanStyle(color = FlareColors.TextPrimary)) { append(available) }
+              withStyle(SpanStyle(color = CalovanColors.TextPrimary)) { append(available) }
             },
             style = MaterialTheme.typography.labelSmall,
-            color = FlareColors.TextSecondary,
+            color = CalovanColors.TextSecondary,
             maxLines = 1,
           )
         }
@@ -189,8 +189,8 @@ internal fun OrderEditor(
               Modifier.fillMaxWidth()
                 .padding(top = 8.dp)
                 .clip(RoundedCornerShape(10.dp))
-                .background(FlareColors.Surface)
-                .border(1.dp, FlareColors.BorderDefault, RoundedCornerShape(10.dp))
+                .background(CalovanColors.Surface)
+                .border(1.dp, CalovanColors.BorderDefault, RoundedCornerShape(10.dp))
                 .padding(horizontal = 10.dp, vertical = 7.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -199,14 +199,14 @@ internal fun OrderEditor(
               note,
               modifier = Modifier.weight(1f),
               style = MaterialTheme.typography.labelSmall,
-              color = FlareColors.TextSecondary,
+              color = CalovanColors.TextSecondary,
               maxLines = 2,
             )
             Box(
               modifier =
                 Modifier.clip(CircleShape)
-                  .background(FlareColors.IndicatorCyan.copy(alpha = 0.14f))
-                  .border(1.dp, FlareColors.IndicatorCyan.copy(alpha = 0.45f), CircleShape)
+                  .background(CalovanColors.IndicatorCyan.copy(alpha = 0.14f))
+                  .border(1.dp, CalovanColors.IndicatorCyan.copy(alpha = 0.45f), CircleShape)
                   .clickable(enabled = !state.orderBusy) {
                     onIntent(TradeIntent.MatchSetupToMark)
                   }
@@ -214,7 +214,7 @@ internal fun OrderEditor(
             ) {
               Text(
                 "Match mark",
-                color = FlareColors.IndicatorCyan,
+                color = CalovanColors.IndicatorCyan,
                 style = MaterialTheme.typography.labelSmall,
               )
             }
@@ -247,7 +247,7 @@ internal fun OrderEditor(
         Text(
           "TWAP divides the order into regular slices across the duration.",
           style = MaterialTheme.typography.bodySmall,
-          color = FlareColors.TextSecondary,
+          color = CalovanColors.TextSecondary,
           modifier = Modifier.padding(top = 6.dp),
         )
       }
@@ -374,7 +374,7 @@ private fun ExitsDisclosure(
 ) {
   val rotation by animateFloatAsState(if (expanded) 45f else 0f, label = "exitsDisclosure")
   Column(Modifier.fillMaxWidth()) {
-    HorizontalDivider(color = FlareColors.BorderSubtle)
+    HorizontalDivider(color = CalovanColors.BorderSubtle)
     Row(
       Modifier.fillMaxWidth()
         .heightIn(min = 56.dp)
@@ -390,39 +390,39 @@ private fun ExitsDisclosure(
       horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
       Box(
-        Modifier.size(28.dp).background(FlareColors.Elevated, CircleShape),
+        Modifier.size(28.dp).background(CalovanColors.Elevated, CircleShape),
         contentAlignment = Alignment.Center,
       ) {
         Icon(
-          FlareIcons.Add,
+          CalovanIcons.Add,
           contentDescription = null,
           modifier = Modifier.size(16.dp).rotate(rotation),
-          tint = if (enabled) FlareColors.Positive else FlareColors.TextDisabled,
+          tint = if (enabled) CalovanColors.Positive else CalovanColors.TextDisabled,
         )
       }
       Text(
         "Take profit and stop loss",
         Modifier.weight(1f),
         style = MaterialTheme.typography.bodyMedium,
-        color = if (enabled) FlareColors.TextPrimary else FlareColors.TextDisabled,
+        color = if (enabled) CalovanColors.TextPrimary else CalovanColors.TextDisabled,
       )
       Text(
         if (added && !expanded) "Added" else "Optional",
         style = MaterialTheme.typography.labelSmall,
-        color = if (added && !expanded) FlareColors.TextPrimary else FlareColors.TextTertiary,
+        color = if (added && !expanded) CalovanColors.TextPrimary else CalovanColors.TextTertiary,
       )
     }
-    HorizontalDivider(color = FlareColors.BorderSubtle)
+    HorizontalDivider(color = CalovanColors.BorderSubtle)
   }
 }
 
 @Composable
 private fun OrderConnectionNotice() {
   Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-    FlareSkeletonBox(Modifier.width(40.dp).height(3.dp).shimmer(rememberFlareShimmer()))
+    CalovanSkeletonBox(Modifier.width(40.dp).height(3.dp).shimmer(rememberCalovanShimmer()))
     Text(
       "Live prices unavailable",
-      color = FlareColors.TextSecondary,
+      color = CalovanColors.TextSecondary,
       style = MaterialTheme.typography.bodySmall,
     )
   }
@@ -450,7 +450,7 @@ private fun RiskSizingRow(
     Text(
       "Risk",
       style = MaterialTheme.typography.labelSmall,
-      color = FlareColors.TextSecondary,
+      color = CalovanColors.TextSecondary,
       modifier = Modifier.padding(end = 2.dp),
     )
     if (hasAccountBalance) {
@@ -473,15 +473,15 @@ private fun RiskPresetPill(
   Box(
     modifier =
       Modifier.clip(CircleShape)
-        .background(FlareColors.Surface)
-        .border(1.dp, FlareColors.BorderDefault, CircleShape)
+        .background(CalovanColors.Surface)
+        .border(1.dp, CalovanColors.BorderDefault, CircleShape)
         .clickable(enabled = enabled, onClick = onClick)
         .padding(horizontal = 9.dp, vertical = 4.dp),
   ) {
     Text(
       text = label,
       style = MaterialTheme.typography.labelSmall,
-      color = if (enabled) FlareColors.TextPrimary else FlareColors.TextDisabled,
+      color = if (enabled) CalovanColors.TextPrimary else CalovanColors.TextDisabled,
       maxLines = 1,
     )
   }
@@ -499,26 +499,26 @@ private fun OrderRiskSummaryLine(
       var needSep = false
       if (loss != null) {
         append("Stop ")
-        withStyle(SpanStyle(color = FlareColors.Negative)) { append(formatSignedBalance(loss)) }
+        withStyle(SpanStyle(color = CalovanColors.Negative)) { append(formatSignedBalance(loss)) }
         needSep = true
       }
       if (profit != null) {
         if (needSep) append(" · ")
         append("Target ")
-        withStyle(SpanStyle(color = FlareColors.Positive)) { append(formatSignedBalance(profit)) }
+        withStyle(SpanStyle(color = CalovanColors.Positive)) { append(formatSignedBalance(profit)) }
         needSep = true
       }
       if (estLiquidation != null) {
         if (needSep) append(" · ")
         append("Est. liq ")
-        withStyle(SpanStyle(color = FlareColors.TextPrimary)) {
+        withStyle(SpanStyle(color = CalovanColors.TextPrimary)) {
           append(formatPrice(estLiquidation))
         }
       }
     },
     modifier = modifier,
     style = MaterialTheme.typography.labelSmall,
-    color = FlareColors.TextSecondary,
+    color = CalovanColors.TextSecondary,
     maxLines = 1,
   )
 }

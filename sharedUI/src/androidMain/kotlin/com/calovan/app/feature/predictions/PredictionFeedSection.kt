@@ -54,9 +54,9 @@ import coil3.compose.LocalPlatformContext
 import coil3.compose.rememberAsyncImagePainter
 import coil3.request.ImageRequest
 import com.calovan.app.design.EmptyState
-import com.calovan.app.design.FlareColors
-import com.calovan.app.design.FlareIcons
-import com.calovan.app.design.FlareSkeletonBox
+import com.calovan.app.design.CalovanColors
+import com.calovan.app.design.CalovanIcons
+import com.calovan.app.design.CalovanSkeletonBox
 import com.calovan.app.venue.model.PredictionCategory
 import com.calovan.app.venue.model.PredictionEvent
 import com.calovan.app.venue.model.PredictionMarketOption
@@ -100,15 +100,15 @@ fun PredictionFeedContent(
       modifier = modifier.fillMaxSize().padding(top = 8.dp),
       verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-      FlareSkeletonBox(
+      CalovanSkeletonBox(
         Modifier.padding(horizontal = 16.dp).width(200.dp).height(14.dp),
       )
       Box(
-        Modifier.fillMaxWidth().aspectRatio(1f).background(FlareColors.Surface).semantics {
+        Modifier.fillMaxWidth().aspectRatio(1f).background(CalovanColors.Surface).semantics {
           contentDescription = "Loading predictions"
         },
       )
-      FlareSkeletonBox(
+      CalovanSkeletonBox(
         Modifier.padding(horizontal = 16.dp).fillMaxWidth(0.85f).height(22.dp),
       )
     }
@@ -174,7 +174,7 @@ private fun PredictionPostItem(
             lineHeight = 26.sp,
             fontWeight = FontWeight.Medium,
           ),
-        color = FlareColors.TextPrimary,
+        color = CalovanColors.TextPrimary,
         modifier = Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onOpen),
       )
 
@@ -212,11 +212,11 @@ private fun PredictionPostHeader(
     horizontalArrangement = Arrangement.spacedBy(6.dp),
   ) {
     if (event.isLive) {
-      Box(Modifier.size(6.dp).clip(CircleShape).background(FlareColors.Positive))
+      Box(Modifier.size(6.dp).clip(CircleShape).background(CalovanColors.Positive))
       Text(
         text = "Live",
         style = MaterialTheme.typography.labelMedium,
-        color = FlareColors.Positive,
+        color = CalovanColors.Positive,
         maxLines = 1,
       )
     }
@@ -225,12 +225,12 @@ private fun PredictionPostHeader(
       remember(showCategory, event.category, ends) {
         buildAnnotatedString {
           if (showCategory) {
-            withStyle(SpanStyle(color = FlareColors.TextPrimary)) {
+            withStyle(SpanStyle(color = CalovanColors.TextPrimary)) {
               append(event.category.label)
             }
           }
           if (ends != null) {
-            withStyle(SpanStyle(color = FlareColors.TextSecondary)) {
+            withStyle(SpanStyle(color = CalovanColors.TextSecondary)) {
               if (showCategory) append(" · ")
               append(ends)
             }
@@ -252,7 +252,7 @@ private fun PredictionPostHeader(
       Text(
         text = "${formatCompactUsd(event.volumeUsd)} vol",
         style = MaterialTheme.typography.labelMedium,
-        color = FlareColors.TextTertiary,
+        color = CalovanColors.TextTertiary,
         maxLines = 1,
       )
     }
@@ -292,7 +292,7 @@ private fun PredictionPostImage(
     modifier =
       Modifier.fillMaxWidth()
         .aspectRatio(resolvedAspect)
-        .background(if (isSuccess) FlareColors.Canvas else FlareColors.Surface)
+        .background(if (isSuccess) CalovanColors.Canvas else CalovanColors.Surface)
         .clickable(role = Role.Button, onClick = onClick)
         .semantics { contentDescription = title },
   ) {
@@ -325,13 +325,13 @@ private fun PredictionBinarySection(
             fontWeight = FontWeight.Medium,
             fontFeatureSettings = "tnum",
           ),
-        color = FlareColors.TextPrimary,
+        color = CalovanColors.TextPrimary,
         modifier = Modifier.alignByBaseline(),
       )
       Text(
         text = "chance of Yes",
         style = MaterialTheme.typography.bodyMedium,
-        color = FlareColors.TextSecondary,
+        color = CalovanColors.TextSecondary,
         modifier = Modifier.alignByBaseline(),
       )
     }
@@ -384,14 +384,14 @@ private fun PredictionOutcomeList(
           Text(
             text = market.outcomeLabel ?: market.title,
             style = MaterialTheme.typography.titleSmall,
-            color = FlareColors.TextPrimary,
+            color = CalovanColors.TextPrimary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
           )
           Text(
             text = "${market.yesPercent}%",
             style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
-            color = FlareColors.TextSecondary,
+            color = CalovanColors.TextSecondary,
             maxLines = 1,
           )
         }
@@ -422,12 +422,12 @@ private fun PredictionOutcomeList(
         Text(
           text = "See all ${outcomes.size} outcomes",
           style = MaterialTheme.typography.labelMedium,
-          color = FlareColors.TextSecondary,
+          color = CalovanColors.TextSecondary,
         )
         Icon(
-          imageVector = FlareIcons.ChevronRight,
+          imageVector = CalovanIcons.ChevronRight,
           contentDescription = null,
-          tint = FlareColors.TextSecondary,
+          tint = CalovanColors.TextSecondary,
           modifier = Modifier.size(14.dp),
         )
       }
@@ -441,7 +441,7 @@ private fun PredictionOutcomeThumbnail(url: String, size: androidx.compose.ui.un
   val request = remember(url, context) { ImageRequest.Builder(context).data(url).size(96).build() }
   val painter = rememberAsyncImagePainter(model = request, contentScale = ContentScale.Crop)
   Box(
-    modifier = Modifier.size(size).clip(CircleShape).background(FlareColors.Elevated),
+    modifier = Modifier.size(size).clip(CircleShape).background(CalovanColors.Elevated),
   ) {
     Image(
       painter = painter,
@@ -474,7 +474,7 @@ private fun PredictionBetPill(
       modifier
         .then(if (large) Modifier.height(48.dp) else Modifier.width(78.dp).height(34.dp))
         .clip(CircleShape)
-        .background(if (isYes) FlareColors.Positive else FlareColors.NegativeMuted)
+        .background(if (isYes) CalovanColors.Positive else CalovanColors.NegativeMuted)
         .semantics { contentDescription = "Bet $sideWord on $targetName, $cents a share" }
         .clickable(role = Role.Button) {
           haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -487,7 +487,7 @@ private fun PredictionBetPill(
       style =
         (if (large) MaterialTheme.typography.labelLarge else MaterialTheme.typography.labelMedium)
           .copy(fontFeatureSettings = "tnum"),
-      color = if (isYes) YesButtonContentColor else FlareColors.Negative,
+      color = if (isYes) YesButtonContentColor else CalovanColors.Negative,
       maxLines = 1,
     )
   }
@@ -506,13 +506,13 @@ private fun ProbabilityBar(yes: Double) {
     horizontalArrangement = Arrangement.spacedBy(3.dp),
   ) {
     Box(
-      Modifier.weight(share).fillMaxSize().clip(CircleShape).background(FlareColors.Positive),
+      Modifier.weight(share).fillMaxSize().clip(CircleShape).background(CalovanColors.Positive),
     )
     Box(
       Modifier.weight(1f - share)
         .fillMaxSize()
         .clip(CircleShape)
-        .background(FlareColors.Negative.copy(alpha = 0.7f)),
+        .background(CalovanColors.Negative.copy(alpha = 0.7f)),
     )
   }
 }

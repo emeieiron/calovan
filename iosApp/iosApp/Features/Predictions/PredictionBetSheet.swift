@@ -6,7 +6,7 @@ import UIKit
 /// change; what it would pay is worked out as you type. A slide places it. Built on the prediction
 /// view model, so limits, balance checks, and the order itself are the event page's own.
 struct PredictionBetSheet: View {
-  let runtime: IosFlareRuntime
+  let runtime: IosCalovanRuntime
   let target: PredictionBetTarget
   let onOpenSetup: () -> Void
   let onFinishSetup: (SetupNeed) -> Void
@@ -32,7 +32,7 @@ struct PredictionBetSheet: View {
           composer(state: state, market: market)
         }
       } else {
-        ProgressView().tint(FlareColors.textSecondary)
+        ProgressView().tint(CalovanColors.textSecondary)
           .frame(maxWidth: .infinity, maxHeight: .infinity)
       }
     }
@@ -42,7 +42,7 @@ struct PredictionBetSheet: View {
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     .contentShape(Rectangle())
     .onTapGesture { stakeFocused = false }
-    .flareSheetDismissDisabled(state?.submitting == true)
+    .calovanSheetDismissDisabled(state?.submitting == true)
     .onAppear(perform: prepare)
     .task {
       prepare()
@@ -78,7 +78,7 @@ struct PredictionBetSheet: View {
   private func composer(state: PredictionDetailUiState, market: PredictionMarketOption) -> some View
   {
     let isYes = state.selectedSide == .yes
-    let tint = isYes ? FlareColors.positive : FlareColors.negative
+    let tint = isYes ? CalovanColors.positive : CalovanColors.negative
 
     header(market: market)
 
@@ -93,10 +93,10 @@ struct PredictionBetSheet: View {
         .monospacedDigit()
         .foregroundStyle(tint)
         .contentTransition(.numericText(value: state.estimatedMaxPayoutUsd))
-        .animation(FlareMotion.settle, value: state.estimatedMaxPayoutUsd)
+        .animation(CalovanMotion.settle, value: state.estimatedMaxPayoutUsd)
     }
     .padding(.top, 22)
-    .animation(FlareMotion.move, value: isYes)
+    .animation(CalovanMotion.move, value: isYes)
 
     presetRow(state: state)
       .padding(.top, 16)
@@ -105,8 +105,8 @@ struct PredictionBetSheet: View {
 
     if !state.needsSetup, let notice = notice(state: state, market: market) {
       Text(notice.text)
-        .font(FlareTypography.bodySmall)
-        .foregroundStyle(notice.alert ? FlareColors.negative : FlareColors.textSecondary)
+        .font(CalovanTypography.bodySmall)
+        .foregroundStyle(notice.alert ? CalovanColors.negative : CalovanColors.textSecondary)
         .multilineTextAlignment(.center)
         .frame(maxWidth: .infinity)
         .padding(.bottom, 10)
@@ -133,8 +133,8 @@ struct PredictionBetSheet: View {
     Text(
       "\(PredictionModelsKt.formatPredictionCents(priceUsd: state.sharePriceUsd)) a share · each pays $1 if \(isYes ? "Yes" : "No")"
     )
-    .font(FlareTypography.labelSmall)
-    .foregroundStyle(FlareColors.textTertiary)
+    .font(CalovanTypography.labelSmall)
+    .foregroundStyle(CalovanColors.textTertiary)
     .frame(maxWidth: .infinity)
     .padding(.top, 12)
   }
@@ -142,19 +142,19 @@ struct PredictionBetSheet: View {
   private func header(market: PredictionMarketOption) -> some View {
     HStack(spacing: 12) {
       PredictionImage(url: market.imageUrl ?? target.event.imageUrl, maxPixel: 132) {
-        RoundedRectangle(cornerRadius: 10, style: .continuous).fill(FlareColors.elevated)
+        RoundedRectangle(cornerRadius: 10, style: .continuous).fill(CalovanColors.elevated)
       }
       .frame(width: 44, height: 44)
       .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
       VStack(alignment: .leading, spacing: 2) {
         Text(target.event.title)
-          .font(FlareTypography.titleSmall)
-          .foregroundStyle(FlareColors.textPrimary)
+          .font(CalovanTypography.titleSmall)
+          .foregroundStyle(CalovanColors.textPrimary)
           .lineLimit(2)
         if target.event.markets.count > 1 {
           Text(market.outcomeLabel ?? market.title)
-            .font(FlareTypography.labelMedium)
-            .foregroundStyle(FlareColors.textSecondary)
+            .font(CalovanTypography.labelMedium)
+            .foregroundStyle(CalovanColors.textSecondary)
             .lineLimit(1)
         }
       }
@@ -164,17 +164,17 @@ struct PredictionBetSheet: View {
   private func word(_ text: String) -> some View {
     Text(text)
       .font(Self.sentenceFont)
-      .foregroundStyle(FlareColors.textPrimary)
+      .foregroundStyle(CalovanColors.textPrimary)
   }
 
   private var stakeToken: some View {
     HStack(spacing: 2) {
       Text("$")
         .font(Self.sentenceFont)
-        .foregroundStyle(FlareColors.textTertiary)
+        .foregroundStyle(CalovanColors.textTertiary)
       TextField("0", text: $stakeText)
         .font(Self.sentenceFont)
-        .foregroundStyle(FlareColors.textPrimary)
+        .foregroundStyle(CalovanColors.textPrimary)
         .keyboardType(.decimalPad)
         .focused($stakeFocused)
         .fixedSize()
@@ -198,7 +198,7 @@ struct PredictionBetSheet: View {
     .padding(.vertical, 2)
     .background(
       RoundedRectangle(cornerRadius: 12, style: .continuous)
-        .fill(stakeFocused ? FlareColors.borderDefault : FlareColors.elevated)
+        .fill(stakeFocused ? CalovanColors.borderDefault : CalovanColors.elevated)
     )
     .contentShape(Rectangle())
     .onTapGesture { stakeFocused = true }
@@ -208,7 +208,7 @@ struct PredictionBetSheet: View {
 
   private func sideToken(isYes: Bool, tint: Color) -> some View {
     Button {
-      FlareHaptics.selection()
+      CalovanHaptics.selection()
       vm?.onIntent(intent: PredictionDetailIntentSelectSide(side: isYes ? .no : .yes))
     } label: {
       Text(isYes ? "Yes" : "No")
@@ -218,9 +218,9 @@ struct PredictionBetSheet: View {
         .padding(.horizontal, 10)
         .padding(.vertical, 2)
         .background(
-          RoundedRectangle(cornerRadius: 12, style: .continuous).fill(FlareColors.elevated))
+          RoundedRectangle(cornerRadius: 12, style: .continuous).fill(CalovanColors.elevated))
     }
-    .buttonStyle(.flarePress)
+    .buttonStyle(.calovanPress)
     .accessibilityHint("Switches between Yes and No")
   }
 
@@ -230,30 +230,30 @@ struct PredictionBetSheet: View {
       ForEach(Self.presets, id: \.self) { preset in
         let selected = state.parsedStakeUsd == preset
         Button {
-          FlareHaptics.selection()
+          CalovanHaptics.selection()
           stakeText = Self.amountString(preset)
         } label: {
           Text("$\(Int(preset))")
-            .font(FlareTypography.labelMedium)
+            .font(CalovanTypography.labelMedium)
             .monospacedDigit()
-            .foregroundStyle(selected ? Color.black : FlareColors.textPrimary)
+            .foregroundStyle(selected ? Color.black : CalovanColors.textPrimary)
             .padding(.horizontal, 14)
             .frame(height: 32)
-            .background(Capsule().fill(selected ? FlareColors.textPrimary : FlareColors.elevated))
+            .background(Capsule().fill(selected ? CalovanColors.textPrimary : CalovanColors.elevated))
         }
-        .buttonStyle(.flarePress)
+        .buttonStyle(.calovanPress)
       }
       Spacer(minLength: 0)
       if stakeFocused {
         Button("Done") { stakeFocused = false }
-          .font(FlareTypography.labelLarge)
-          .foregroundStyle(FlareColors.textPrimary)
+          .font(CalovanTypography.labelLarge)
+          .foregroundStyle(CalovanColors.textPrimary)
           .frame(height: 32)
-          .buttonStyle(.flarePress)
+          .buttonStyle(.calovanPress)
           .transition(.opacity)
       }
     }
-    .animation(FlareMotion.settle, value: stakeFocused)
+    .animation(CalovanMotion.settle, value: stakeFocused)
   }
 
   private func notice(state: PredictionDetailUiState, market: PredictionMarketOption) -> (
@@ -284,26 +284,26 @@ struct PredictionBetSheet: View {
     let shares = MarketsRepositoryKt.formatQuantity(value: receipt.estimatedContracts, decimals: 2)
     return VStack(spacing: 12) {
       Spacer(minLength: 0)
-      FlareOutcomeIconView(outcome: .success)
+      CalovanOutcomeIconView(outcome: .success)
         .frame(width: 56, height: 56)
       Text("You bought \(shares) \(side) shares")
-        .font(FlareTypography.headlineSmall)
-        .foregroundStyle(FlareColors.textPrimary)
+        .font(CalovanTypography.headlineSmall)
+        .foregroundStyle(CalovanColors.textPrimary)
         .multilineTextAlignment(.center)
       Text(
         "Pays \(MarketsRepositoryKt.formatBalance(value: receipt.estimatedContracts)) if \(market.outcomeLabel ?? side)"
       )
-      .font(FlareTypography.bodyMedium)
-      .foregroundStyle(FlareColors.textSecondary)
+      .font(CalovanTypography.bodyMedium)
+      .foregroundStyle(CalovanColors.textSecondary)
       .multilineTextAlignment(.center)
       Spacer(minLength: 0)
-      FlareButton(text: "Done", action: onClose, style: .outline)
+      CalovanButton(text: "Done", action: onClose, style: .outline)
     }
     .frame(maxWidth: .infinity)
     .sensoryFeedback(.success, trigger: receipt.orderId)
   }
 
-  private static let sentenceFont = FlareTypography.interFont(size: 30, weight: .medium)
+  private static let sentenceFont = CalovanTypography.interFont(size: 30, weight: .medium)
 
   private static func amountString(_ value: Double) -> String {
     value.rounded() == value ? String(Int(value)) : String(format: "%.2f", value)

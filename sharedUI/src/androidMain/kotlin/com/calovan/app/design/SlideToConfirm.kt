@@ -149,7 +149,7 @@ fun SlideToConfirm(
       Text(
         text = label,
         style = MaterialTheme.typography.labelLarge,
-        color = if (enabled) tint else FlareColors.TextDisabled,
+        color = if (enabled) tint else CalovanColors.TextDisabled,
         maxLines = 1,
         modifier = Modifier.graphicsLayer { alpha = (1f - progress * 1.4f).coerceIn(0f, 1f) },
       )
@@ -164,7 +164,7 @@ fun SlideToConfirm(
             scaleY = thumbScale
           }
           .clip(CircleShape)
-          .background(if (enabled) tint else FlareColors.Elevated)
+          .background(if (enabled) tint else CalovanColors.Elevated)
           .pointerInput(travelPx, enabled, working) {
             if (!enabled || working) return@pointerInput
             var rawOffset = 0f
@@ -220,9 +220,9 @@ fun SlideToConfirm(
         )
       } else {
         Icon(
-          imageVector = FlareIcons.ArrowForward,
+          imageVector = CalovanIcons.ArrowForward,
           contentDescription = null,
-          tint = if (enabled) onTint else FlareColors.TextDisabled,
+          tint = if (enabled) onTint else CalovanColors.TextDisabled,
           modifier = Modifier.size(20.dp),
         )
       }

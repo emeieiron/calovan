@@ -4,7 +4,7 @@ import SwiftUI
 /// Multi-venue Activity view merging open orders, order history, fills, funding, and transfers
 /// across every configured venue with venue badges, venue filter chips, and venue-accurate cancel.
 struct UnifiedOrdersView: View {
-  let sessionHost: IosFlareSessionHost
+  let sessionHost: IosCalovanSessionHost
   let onOpenTrade: (_ canonicalId: String?, _ venueId: String, _ marketId: String) -> Void
 
   @State private var state = UnifiedOrdersUiState.companion.Empty
@@ -15,20 +15,20 @@ struct UnifiedOrdersView: View {
     ScrollView(showsIndicators: false) {
       VStack(alignment: .leading, spacing: 14) {
         Text("Activity")
-          .font(FlareTypography.headlineMedium)
-          .foregroundStyle(FlareColors.textPrimary)
-          .padding(.top, FlareSpacing.sm)
+          .font(CalovanTypography.headlineMedium)
+          .foregroundStyle(CalovanColors.textPrimary)
+          .padding(.top, CalovanSpacing.sm)
 
         if state.availableVenues.count > 1 {
           ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
-              FlareChip(
+              CalovanChip(
                 text: "All venues",
                 selected: state.selectedVenueFilter == nil,
                 action: { sessionHost.unifiedOrdersViewModel.selectVenueFilter(venueId: nil) }
               )
               ForEach(state.availableVenues, id: \.venueId) { venue in
-                FlareChip(
+                CalovanChip(
                   text: venue.descriptor.displayName,
                   selected: state.selectedVenueFilter == venue.venueId,
                   action: {
@@ -40,7 +40,7 @@ struct UnifiedOrdersView: View {
           }
         }
 
-        FlareFilterChipsView(
+        CalovanFilterChipsView(
           labels: sections.map { $0 == .open ? "Open" : $0.label },
           selectedIndex: sections.firstIndex(of: state.selectedSection) ?? 0,
           onSelect: { idx in
@@ -62,7 +62,7 @@ struct UnifiedOrdersView: View {
     .refreshable {
       sessionHost.unifiedOrdersViewModel.refresh()
     }
-    .background(FlareColors.canvas.ignoresSafeArea())
+    .background(CalovanColors.canvas.ignoresSafeArea())
     .task {
       let vm = sessionHost.unifiedOrdersViewModel
       state = vm.uiState.value
@@ -103,26 +103,26 @@ struct UnifiedOrdersView: View {
               VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
                   Text(item.symbol)
-                    .font(FlareTypography.titleMedium)
-                    .foregroundStyle(FlareColors.textPrimary)
+                    .font(CalovanTypography.titleMedium)
+                    .foregroundStyle(CalovanColors.textPrimary)
                   venueBadge(item.venueDisplayName)
                 }
                 Text("\(item.entry.order.isBuy ? "Buy" : "Sell") · \(item.entry.status)")
-                  .font(FlareTypography.bodySmall)
-                  .foregroundStyle(FlareColors.textSecondary)
+                  .font(CalovanTypography.bodySmall)
+                  .foregroundStyle(CalovanColors.textSecondary)
               }
               Spacer()
               if let px = item.entry.order.price?.doubleValue {
                 Text(MarketsRepositoryKt.formatPrice(value: px))
-                  .font(FlareTypography.bodyMedium)
+                  .font(CalovanTypography.bodyMedium)
                   .monospacedDigit()
-                  .foregroundStyle(FlareColors.textPrimary)
+                  .foregroundStyle(CalovanColors.textPrimary)
               }
             }
             .padding(14)
             .background(
-              FlareColors.surface,
-              in: RoundedRectangle(cornerRadius: FlareRadius.md, style: .continuous)
+              CalovanColors.surface,
+              in: RoundedRectangle(cornerRadius: CalovanRadius.md, style: .continuous)
             )
           }
         }
@@ -140,26 +140,26 @@ struct UnifiedOrdersView: View {
               VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
                   Text(item.symbol)
-                    .font(FlareTypography.titleMedium)
-                    .foregroundStyle(FlareColors.textPrimary)
+                    .font(CalovanTypography.titleMedium)
+                    .foregroundStyle(CalovanColors.textPrimary)
                   venueBadge(item.venueDisplayName)
                 }
                 Text(
                   "\(item.fill.action.isEmpty ? "Fill" : item.fill.action) · \(MarketsRepositoryKt.formatQuantity(value: item.fill.size, decimals: 4))"
                 )
-                .font(FlareTypography.bodySmall)
-                .foregroundStyle(FlareColors.textSecondary)
+                .font(CalovanTypography.bodySmall)
+                .foregroundStyle(CalovanColors.textSecondary)
               }
               Spacer()
               Text(MarketsRepositoryKt.formatPrice(value: item.fill.price))
-                .font(FlareTypography.bodyMedium)
+                .font(CalovanTypography.bodyMedium)
                 .monospacedDigit()
-                .foregroundStyle(FlareColors.textPrimary)
+                .foregroundStyle(CalovanColors.textPrimary)
             }
             .padding(14)
             .background(
-              FlareColors.surface,
-              in: RoundedRectangle(cornerRadius: FlareRadius.md, style: .continuous)
+              CalovanColors.surface,
+              in: RoundedRectangle(cornerRadius: CalovanRadius.md, style: .continuous)
             )
           }
         }
@@ -176,22 +176,22 @@ struct UnifiedOrdersView: View {
             HStack {
               HStack(spacing: 6) {
                 Text(item.symbol)
-                  .font(FlareTypography.titleMedium)
-                  .foregroundStyle(FlareColors.textPrimary)
+                  .font(CalovanTypography.titleMedium)
+                  .foregroundStyle(CalovanColors.textPrimary)
                 venueBadge(item.venueDisplayName)
               }
               Spacer()
               Text(MarketsRepositoryKt.formatSignedBalance(value: item.payment.amount))
-                .font(FlareTypography.bodyMedium)
+                .font(CalovanTypography.bodyMedium)
                 .monospacedDigit()
                 .foregroundStyle(
-                  item.payment.amount >= 0 ? FlareColors.positive : FlareColors.negative
+                  item.payment.amount >= 0 ? CalovanColors.positive : CalovanColors.negative
                 )
             }
             .padding(14)
             .background(
-              FlareColors.surface,
-              in: RoundedRectangle(cornerRadius: FlareRadius.md, style: .continuous)
+              CalovanColors.surface,
+              in: RoundedRectangle(cornerRadius: CalovanRadius.md, style: .continuous)
             )
           }
         }
@@ -212,24 +212,24 @@ struct UnifiedOrdersView: View {
                     .replacingOccurrences(of: "_", with: " ")
                     .capitalized
                   Text(kindLabel)
-                    .font(FlareTypography.titleMedium)
-                    .foregroundStyle(FlareColors.textPrimary)
+                    .font(CalovanTypography.titleMedium)
+                    .foregroundStyle(CalovanColors.textPrimary)
                   venueBadge(item.venueDisplayName)
                 }
                 Text(item.movement.status)
-                  .font(FlareTypography.bodySmall)
-                  .foregroundStyle(FlareColors.textSecondary)
+                  .font(CalovanTypography.bodySmall)
+                  .foregroundStyle(CalovanColors.textSecondary)
               }
               Spacer()
               Text(MarketsRepositoryKt.formatBalance(value: item.movement.amount))
-                .font(FlareTypography.bodyMedium)
+                .font(CalovanTypography.bodyMedium)
                 .monospacedDigit()
-                .foregroundStyle(FlareColors.textPrimary)
+                .foregroundStyle(CalovanColors.textPrimary)
             }
             .padding(14)
             .background(
-              FlareColors.surface,
-              in: RoundedRectangle(cornerRadius: FlareRadius.md, style: .continuous)
+              CalovanColors.surface,
+              in: RoundedRectangle(cornerRadius: CalovanRadius.md, style: .continuous)
             )
           }
         }
@@ -246,11 +246,11 @@ struct UnifiedOrdersView: View {
         VStack(alignment: .leading, spacing: 3) {
           HStack(spacing: 6) {
             Text(item.symbol)
-              .font(FlareTypography.titleMedium)
-              .foregroundStyle(FlareColors.textPrimary)
+              .font(CalovanTypography.titleMedium)
+              .foregroundStyle(CalovanColors.textPrimary)
             Text(item.order.isBuy ? "Buy" : "Sell")
-              .font(FlareTypography.labelSmall)
-              .foregroundStyle(item.order.isBuy ? FlareColors.positive : FlareColors.negative)
+              .font(CalovanTypography.labelSmall)
+              .foregroundStyle(item.order.isBuy ? CalovanColors.positive : CalovanColors.negative)
             venueBadge(item.venueDisplayName)
           }
           let priceText =
@@ -264,47 +264,47 @@ struct UnifiedOrdersView: View {
               MarketsRepositoryKt.formatQuantity(value: $0.doubleValue, decimals: 4)
             } ?? ""
           Text("\(priceText)\(sizeText.isEmpty ? "" : " · \(sizeText)")")
-            .font(FlareTypography.bodySmall)
+            .font(CalovanTypography.bodySmall)
             .monospacedDigit()
-            .foregroundStyle(FlareColors.textSecondary)
+            .foregroundStyle(CalovanColors.textSecondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
       }
-      .buttonStyle(.flarePress)
+      .buttonStyle(.calovanPress)
 
       Button {
         sessionHost.unifiedOrdersViewModel.cancelOrder(item: item)
       } label: {
         if cancelling {
-          ProgressView().tint(FlareColors.textSecondary)
+          ProgressView().tint(CalovanColors.textSecondary)
         } else {
           Text("Cancel")
-            .font(FlareTypography.labelMedium)
-            .foregroundStyle(FlareColors.negative)
+            .font(CalovanTypography.labelMedium)
+            .foregroundStyle(CalovanColors.negative)
             .padding(.horizontal, 10)
             .padding(.vertical, 6)
-            .background(FlareColors.negative.opacity(0.12), in: Capsule())
+            .background(CalovanColors.negative.opacity(0.12), in: Capsule())
         }
       }
       .disabled(cancelling)
-      .buttonStyle(.flarePress)
+      .buttonStyle(.calovanPress)
     }
     .padding(14)
     .background(
-      FlareColors.surface, in: RoundedRectangle(cornerRadius: FlareRadius.md, style: .continuous)
+      CalovanColors.surface, in: RoundedRectangle(cornerRadius: CalovanRadius.md, style: .continuous)
     )
     .overlay(
-      RoundedRectangle(cornerRadius: FlareRadius.md, style: .continuous)
-        .stroke(FlareColors.borderSubtle, lineWidth: 1)
+      RoundedRectangle(cornerRadius: CalovanRadius.md, style: .continuous)
+        .stroke(CalovanColors.borderSubtle, lineWidth: 1)
     )
   }
 
   private func venueBadge(_ name: String) -> some View {
     Text(name)
-      .font(FlareTypography.labelSmall)
-      .foregroundStyle(FlareColors.textSecondary)
+      .font(CalovanTypography.labelSmall)
+      .foregroundStyle(CalovanColors.textSecondary)
       .padding(.horizontal, 6)
       .padding(.vertical, 2)
-      .background(FlareColors.elevated, in: Capsule())
+      .background(CalovanColors.elevated, in: Capsule())
   }
 }

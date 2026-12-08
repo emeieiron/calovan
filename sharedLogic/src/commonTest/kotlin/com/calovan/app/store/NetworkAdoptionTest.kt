@@ -15,7 +15,7 @@ import kotlinx.coroutines.test.runTest
 class NetworkAdoptionTest {
   /** Installations from before the marker, and those that marked testnet, were testnet builds. */
   @Test
-  fun stateFromTestnetBelongsToNoNetworkFlareTrades() = runTest {
+  fun stateFromTestnetBelongsToNoNetworkCalovanTrades() = runTest {
     assertNull(AppPreferences(MemoryPreferences()).storedNetwork())
     val testnet = MemoryPreferences(preferencesOf(stringPreferencesKey("network") to "TESTNET"))
     assertNull(AppPreferences(testnet).storedNetwork())

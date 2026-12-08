@@ -22,11 +22,11 @@ fun UnavailableNotice(reason: String, need: SetupNeed?, modifier: Modifier = Mod
     ActionNotice(reason, tone = NoticeTone.INFO)
     if (need != null && reason == need.reason) {
       val finish = LocalFinishSetup.current
-      FlareButton(
+      CalovanButton(
         need.actionLabel,
         { finish(need) },
         Modifier.fillMaxWidth().padding(top = 12.dp),
-        style = FlareButtonStyle.OUTLINE,
+        style = CalovanButtonStyle.OUTLINE,
       )
     }
   }

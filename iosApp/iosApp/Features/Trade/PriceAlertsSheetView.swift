@@ -39,22 +39,22 @@ struct PriceAlertsSheetView: View {
         : "Triggers when \(symbol) crosses below \(formatted)"
     }()
 
-    FlareSheetContainer(title: "\(symbol) alerts") {
+    CalovanSheetContainer(title: "\(symbol) alerts") {
       ScrollView(showsIndicators: false) {
-        VStack(alignment: .leading, spacing: FlareSpacing.md) {
+        VStack(alignment: .leading, spacing: CalovanSpacing.md) {
           HStack {
             Text("\(activeCount) / \(limit) active alerts")
-              .font(FlareTypography.labelMedium)
-              .foregroundStyle(atLimit ? FlareColors.warning : FlareColors.textSecondary)
+              .font(CalovanTypography.labelMedium)
+              .foregroundStyle(atLimit ? CalovanColors.warning : CalovanColors.textSecondary)
             Spacer()
             if atLimit {
               Text("Limit reached")
-                .font(FlareTypography.labelSmall)
-                .foregroundStyle(FlareColors.warning)
+                .font(CalovanTypography.labelSmall)
+                .foregroundStyle(CalovanColors.warning)
             }
           }
 
-          FlareAmountField(
+          CalovanAmountField(
             value: Binding(
               get: { priceInput },
               set: { next in
@@ -68,8 +68,8 @@ struct PriceAlertsSheetView: View {
 
           if let directionHint {
             Text(directionHint)
-              .font(FlareTypography.labelSmall)
-              .foregroundStyle(FlareColors.textSecondary)
+              .font(CalovanTypography.labelSmall)
+              .foregroundStyle(CalovanColors.textSecondary)
           }
 
           if let alertError {
@@ -90,7 +90,7 @@ struct PriceAlertsSheetView: View {
             )
           }
 
-          FlareButton(
+          CalovanButton(
             text: alertBusy ? "Saving alert…" : "Set alert",
             action: {
               guard let target = parsedTarget else { return }
@@ -102,10 +102,10 @@ struct PriceAlertsSheetView: View {
           )
 
           if !alerts.isEmpty {
-            Divider().overlay(FlareColors.borderSubtle)
+            Divider().overlay(CalovanColors.borderSubtle)
             Text("Saved for \(symbol)")
-              .font(FlareTypography.labelMedium)
-              .foregroundStyle(FlareColors.textSecondary)
+              .font(CalovanTypography.labelMedium)
+              .foregroundStyle(CalovanColors.textSecondary)
 
             ForEach(alerts, id: \.id) { alert in
               AlertRowItemView(
@@ -117,10 +117,10 @@ struct PriceAlertsSheetView: View {
           }
 
           if !otherActiveAlerts.isEmpty {
-            Divider().overlay(FlareColors.borderSubtle)
+            Divider().overlay(CalovanColors.borderSubtle)
             Text("Active on other markets")
-              .font(FlareTypography.labelMedium)
-              .foregroundStyle(FlareColors.textSecondary)
+              .font(CalovanTypography.labelMedium)
+              .foregroundStyle(CalovanColors.textSecondary)
 
             ForEach(otherActiveAlerts, id: \.id) { alert in
               AlertRowItemView(
@@ -186,27 +186,27 @@ private struct AlertRowItemView: View {
 
     HStack(spacing: 10) {
       Text(isAbove ? "Above" : "Below")
-        .font(FlareTypography.labelSmall)
-        .foregroundStyle(alert.enabled ? FlareColors.indicatorOrange : FlareColors.textTertiary)
+        .font(CalovanTypography.labelSmall)
+        .foregroundStyle(alert.enabled ? CalovanColors.indicatorOrange : CalovanColors.textTertiary)
         .padding(.horizontal, 8)
         .padding(.vertical, 3)
-        .background(FlareColors.elevated)
+        .background(CalovanColors.elevated)
         .clipShape(Capsule())
         .overlay(
           Capsule().stroke(
-            alert.enabled ? FlareColors.indicatorOrange.opacity(0.55) : FlareColors.borderSubtle,
+            alert.enabled ? CalovanColors.indicatorOrange.opacity(0.55) : CalovanColors.borderSubtle,
             lineWidth: 1
           )
         )
 
       VStack(alignment: .leading, spacing: 2) {
         Text("\(titlePrefix)\(MarketsRepositoryKt.formatPrice(value: alert.targetPrice))")
-          .font(FlareTypography.bodyMedium)
+          .font(CalovanTypography.bodyMedium)
           .monospacedDigit()
-          .foregroundStyle(alert.enabled ? FlareColors.textPrimary : FlareColors.textSecondary)
+          .foregroundStyle(alert.enabled ? CalovanColors.textPrimary : CalovanColors.textSecondary)
         Text(statusLabel)
-          .font(FlareTypography.labelSmall)
-          .foregroundStyle(FlareColors.textTertiary)
+          .font(CalovanTypography.labelSmall)
+          .foregroundStyle(CalovanColors.textTertiary)
       }
 
       Spacer()
@@ -214,11 +214,11 @@ private struct AlertRowItemView: View {
       Button(action: onDelete) {
         Image(systemName: "xmark")
           .font(.system(size: 13, weight: .semibold))
-          .foregroundStyle(FlareColors.textSecondary)
+          .foregroundStyle(CalovanColors.textSecondary)
           .frame(width: 36, height: 36)
           .contentShape(Rectangle())
       }
-      .buttonStyle(.flarePress)
+      .buttonStyle(.calovanPress)
       .accessibilityLabel("Delete alert")
     }
     .padding(.vertical, 4)

@@ -36,8 +36,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.calovan.app.design.FlareColors
-import com.calovan.app.design.FlareIcons
+import com.calovan.app.design.CalovanColors
+import com.calovan.app.design.CalovanIcons
 import kotlin.math.abs
 
 /**
@@ -155,17 +155,17 @@ internal fun MarketsModeHeader(
               Text(
                 text = item.label,
                 style = labelStyle,
-                color = FlareColors.TextPrimary,
+                color = CalovanColors.TextPrimary,
                 maxLines = 1,
                 softWrap = false,
               )
               if (item.hasFilter) {
                 Icon(
-                  imageVector = FlareIcons.ChevronDown,
+                  imageVector = CalovanIcons.ChevronDown,
                   contentDescription = null,
                   tint =
-                    if (item.isActive && item.selectedCategory != null) FlareColors.Positive
-                    else FlareColors.TextSecondary,
+                    if (item.isActive && item.selectedCategory != null) CalovanColors.Positive
+                    else CalovanColors.TextSecondary,
                   modifier = Modifier.size(chevronSize).padding(top = 1.dp),
                 )
               }
@@ -174,9 +174,9 @@ internal fun MarketsModeHeader(
               DropdownMenu(
                 expanded = menuExpanded,
                 onDismissRequest = { menuExpanded = false },
-                containerColor = FlareColors.Surface,
+                containerColor = CalovanColors.Surface,
                 shape = RoundedCornerShape(16.dp),
-                border = BorderStroke(1.dp, FlareColors.BorderSubtle),
+                border = BorderStroke(1.dp, CalovanColors.BorderSubtle),
               ) {
                 val allSelected = item.selectedCategory == null
                 DropdownMenuItem(
@@ -185,16 +185,16 @@ internal fun MarketsModeHeader(
                       text = "All ${instrumentModeTitle(item.instrument)}",
                       style = MaterialTheme.typography.bodyMedium,
                       color =
-                        if (allSelected) FlareColors.TextPrimary else FlareColors.TextSecondary,
+                        if (allSelected) CalovanColors.TextPrimary else CalovanColors.TextSecondary,
                     )
                   },
                   trailingIcon =
                     if (allSelected) {
                       {
                         Icon(
-                          imageVector = FlareIcons.Check,
+                          imageVector = CalovanIcons.Check,
                           contentDescription = null,
-                          tint = FlareColors.Positive,
+                          tint = CalovanColors.Positive,
                           modifier = Modifier.size(16.dp),
                         )
                       }
@@ -214,16 +214,16 @@ internal fun MarketsModeHeader(
                         text = marketCategoryLabel(option),
                         style = MaterialTheme.typography.bodyMedium,
                         color =
-                          if (isSelected) FlareColors.TextPrimary else FlareColors.TextSecondary,
+                          if (isSelected) CalovanColors.TextPrimary else CalovanColors.TextSecondary,
                       )
                     },
                     trailingIcon =
                       if (isSelected) {
                         {
                           Icon(
-                            imageVector = FlareIcons.Check,
+                            imageVector = CalovanIcons.Check,
                             contentDescription = null,
-                            tint = FlareColors.Positive,
+                            tint = CalovanColors.Positive,
                             modifier = Modifier.size(16.dp),
                           )
                         }
@@ -248,13 +248,13 @@ internal fun MarketsModeHeader(
         onClick = onOpenJoinRoom,
         modifier = Modifier.size(44.dp).semantics { contentDescription = "Join live room" },
       ) {
-        Icon(FlareIcons.Room, null, tint = FlareColors.TextPrimary)
+        Icon(CalovanIcons.Room, null, tint = CalovanColors.TextPrimary)
       }
       IconButton(
         onClick = onOpenSearch,
         modifier = Modifier.size(44.dp).semantics { contentDescription = "Search markets" },
       ) {
-        Icon(FlareIcons.Search, null, tint = FlareColors.TextPrimary)
+        Icon(CalovanIcons.Search, null, tint = CalovanColors.TextPrimary)
       }
     }
   }

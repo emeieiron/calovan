@@ -32,22 +32,22 @@ struct WalletIntroSurfaceView<TopBar: View, Actions: View>: View {
           HStack(spacing: 6) {
             Image(systemName: "shield.lefthalf.filled")
               .font(.system(size: 12, weight: .semibold))
-              .foregroundStyle(FlareColors.positive)
+              .foregroundStyle(CalovanColors.positive)
             Text(eyebrow)
-              .font(FlareTypography.labelSmall)
+              .font(CalovanTypography.labelSmall)
               .tracking(0.8)
               .foregroundStyle(eyebrowColor)
           }
           .padding(.top, 16)
 
           Text("One wallet.\nEvery venue.")
-            .font(FlareTypography.headlineLarge)
-            .foregroundStyle(FlareColors.textPrimary)
+            .font(CalovanTypography.headlineLarge)
+            .foregroundStyle(CalovanColors.textPrimary)
             .padding(.top, 10)
 
           Text(subtitle)
-            .font(FlareTypography.bodyMedium)
-            .foregroundStyle(FlareColors.textSecondary)
+            .font(CalovanTypography.bodyMedium)
+            .foregroundStyle(CalovanColors.textSecondary)
             .fixedSize(horizontal: false, vertical: true)
             .padding(.top, 10)
 
@@ -64,24 +64,24 @@ struct WalletIntroSurfaceView<TopBar: View, Actions: View>: View {
                       Text(row.name)
                         .font(
                           row.subtitle != nil
-                            ? FlareTypography.labelLarge : FlareTypography.titleSmall
+                            ? CalovanTypography.labelLarge : CalovanTypography.titleSmall
                         )
-                        .foregroundStyle(FlareColors.textPrimary)
+                        .foregroundStyle(CalovanColors.textPrimary)
 
                       if let badge = row.highlightedBadge {
                         Text(badge)
-                          .font(FlareTypography.labelSmall)
-                          .foregroundStyle(FlareColors.positive)
+                          .font(CalovanTypography.labelSmall)
+                          .foregroundStyle(CalovanColors.positive)
                           .padding(.horizontal, 7)
                           .padding(.vertical, 2)
-                          .background(FlareColors.positiveMuted, in: Capsule())
+                          .background(CalovanColors.positiveMuted, in: Capsule())
                       }
                     }
 
                     if let sub = row.subtitle {
                       Text(sub)
-                        .font(FlareTypography.bodySmall)
-                        .foregroundStyle(FlareColors.textTertiary)
+                        .font(CalovanTypography.bodySmall)
+                        .foregroundStyle(CalovanColors.textTertiary)
                     }
                   }
 
@@ -89,21 +89,21 @@ struct WalletIntroSurfaceView<TopBar: View, Actions: View>: View {
 
                   if row.trailingIsPill {
                     Text(row.trailing)
-                      .font(FlareTypography.labelSmall)
+                      .font(CalovanTypography.labelSmall)
                       .foregroundStyle(
-                        row.trailingAccent ? FlareColors.positive : FlareColors.textSecondary
+                        row.trailingAccent ? CalovanColors.positive : CalovanColors.textSecondary
                       )
                       .padding(.horizontal, 8)
                       .padding(.vertical, 4)
                       .background(
                         row.trailingAccent
-                          ? FlareColors.positive.opacity(0.12) : FlareColors.elevated,
+                          ? CalovanColors.positive.opacity(0.12) : CalovanColors.elevated,
                         in: Capsule()
                       )
                   } else {
                     Text(row.trailing)
-                      .font(FlareTypography.labelSmall)
-                      .foregroundStyle(FlareColors.textSecondary)
+                      .font(CalovanTypography.labelSmall)
+                      .foregroundStyle(CalovanColors.textSecondary)
                       .lineLimit(1)
                   }
                 }
@@ -112,19 +112,19 @@ struct WalletIntroSurfaceView<TopBar: View, Actions: View>: View {
 
                 if index < venueRows.count - 1 {
                   Rectangle()
-                    .fill(FlareColors.borderSubtle)
+                    .fill(CalovanColors.borderSubtle)
                     .frame(height: 1)
                     .padding(.leading, row.subtitle != nil ? 16 : 35)
                 }
               }
             }
             .background(
-              FlareColors.surface,
+              CalovanColors.surface,
               in: RoundedRectangle(cornerRadius: 16, style: .continuous)
             )
             .overlay(
               RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .stroke(FlareColors.borderSubtle, lineWidth: 1)
+                .stroke(CalovanColors.borderSubtle, lineWidth: 1)
             )
             .padding(.top, 24)
           }
@@ -132,13 +132,13 @@ struct WalletIntroSurfaceView<TopBar: View, Actions: View>: View {
           HStack(alignment: .top, spacing: 8) {
             Image(systemName: "lock.fill")
               .font(.system(size: 12))
-              .foregroundStyle(FlareColors.textTertiary)
+              .foregroundStyle(CalovanColors.textTertiary)
               .padding(.top, 2)
             Text(
               "Generated locally on this device. Only you hold your keys — Calovan never sees your recovery phrase."
             )
-            .font(FlareTypography.labelSmall)
-            .foregroundStyle(FlareColors.textTertiary)
+            .font(CalovanTypography.labelSmall)
+            .foregroundStyle(CalovanColors.textTertiary)
             .fixedSize(horizontal: false, vertical: true)
           }
           .padding(.top, 16)
@@ -159,7 +159,7 @@ struct WalletIntroSurfaceView<TopBar: View, Actions: View>: View {
       .padding(.top, 12)
       .padding(.bottom, 18)
     }
-    .background(FlareColors.canvas.ignoresSafeArea())
+    .background(CalovanColors.canvas.ignoresSafeArea())
   }
 }
 
@@ -188,10 +188,10 @@ struct WelcomeView: View {
 
   private var venueRows: [WalletIntroVenueRow] {
     let entries: [(String, String, String, Color)] = [
-      ("decibel", "Decibel", "Aptos · Perps & Spot", FlareColors.info),
-      ("hyperliquid", "Hyperliquid", "HyperCore · Perps & Spot", FlareColors.indicatorCyan),
-      ("jupiter", "Jupiter", "Solana · Perps & Predictions", FlareColors.positive),
-      ("phoenix", "Phoenix", "Solana · Orderbook Perps", FlareColors.indicatorOrange),
+      ("decibel", "Decibel", "Aptos · Perps & Spot", CalovanColors.info),
+      ("hyperliquid", "Hyperliquid", "HyperCore · Perps & Spot", CalovanColors.indicatorCyan),
+      ("jupiter", "Jupiter", "Solana · Perps & Predictions", CalovanColors.positive),
+      ("phoenix", "Phoenix", "Solana · Orderbook Perps", CalovanColors.indicatorOrange),
     ]
     return entries.map { id, name, detail, accent in
       WalletIntroVenueRow(
@@ -209,7 +209,7 @@ struct WelcomeView: View {
     WalletIntroSurfaceView(
       eyebrow: isVenueTargeted
         ? "SELF-CUSTODY · \(venue.displayName.uppercased())" : "SELF-CUSTODY WALLET",
-      eyebrowColor: FlareColors.textTertiary,
+      eyebrowColor: CalovanColors.textTertiary,
       subtitle: isVenueTargeted
         ? "One recovery phrase unlocks Decibel, Hyperliquid, Jupiter, and Phoenix — starting with \(venue.displayName)."
         : "One recovery phrase generated on your device unlocks trading across every venue in Calovan.",
@@ -217,18 +217,18 @@ struct WelcomeView: View {
       error: error
     ) {
       HStack {
-        FlareMarkView(glow: { _ in FlareMarkMetrics.ignitionRest })
+        CalovanMarkView(glow: { _ in CalovanMarkMetrics.ignitionRest })
           .frame(width: 24, height: 24)
         Spacer()
         if let onBack {
           Button(action: onBack) {
             Image(systemName: "xmark")
               .font(.system(size: 13, weight: .semibold))
-              .foregroundStyle(FlareColors.textSecondary)
+              .foregroundStyle(CalovanColors.textSecondary)
               .frame(width: 32, height: 32)
-              .background(FlareColors.elevated, in: Circle())
+              .background(CalovanColors.elevated, in: Circle())
           }
-          .buttonStyle(.flarePress)
+          .buttonStyle(.calovanPress)
           .disabled(busy)
           .accessibilityLabel("Close")
         }
@@ -241,7 +241,7 @@ struct WelcomeView: View {
           reusablePhraseSources.count == 1
           ? "Use \(reusablePhraseSources[0].venueDisplayName) recovery phrase"
           : "Use existing Calovan phrase"
-        FlareButton(
+        CalovanButton(
           text: reuseLabel,
           action: {
             if reusablePhraseSources.count == 1 {
@@ -254,14 +254,14 @@ struct WelcomeView: View {
         )
       }
 
-      FlareButton(
+      CalovanButton(
         text: "Create wallet",
         action: onCreate,
         style: hasReusableSources ? .outline : .primary,
         enabled: !busy
       )
 
-      FlareButton(
+      CalovanButton(
         text: "Import recovery phrase or key",
         action: onImport,
         style: .outline,
@@ -270,55 +270,55 @@ struct WelcomeView: View {
     }
     .sheet(isPresented: $showPhrasePicker) {
       if let onReusePhrase {
-        FlareSheetContainer(title: "Choose recovery phrase") {
-          VStack(alignment: .leading, spacing: FlareSpacing.md) {
+        CalovanSheetContainer(title: "Choose recovery phrase") {
+          VStack(alignment: .leading, spacing: CalovanSpacing.md) {
             Text(
               "Derive your \(venue.chain.name) wallet from a recovery phrase already secured on this device."
             )
-            .font(FlareTypography.bodyMedium)
-            .foregroundStyle(FlareColors.textSecondary)
+            .font(CalovanTypography.bodyMedium)
+            .foregroundStyle(CalovanColors.textSecondary)
 
             ForEach(reusablePhraseSources, id: \.profileId) { source in
               Button {
                 showPhrasePicker = false
                 onReusePhrase(source)
               } label: {
-                HStack(spacing: FlareSpacing.sm) {
+                HStack(spacing: CalovanSpacing.sm) {
                   Image(systemName: "key")
                     .font(.system(size: 16, weight: .medium))
-                    .foregroundStyle(FlareColors.positive)
+                    .foregroundStyle(CalovanColors.positive)
                     .frame(width: 32, height: 32)
-                    .background(FlareColors.elevated, in: Circle())
+                    .background(CalovanColors.elevated, in: Circle())
                   VStack(alignment: .leading, spacing: 2) {
                     Text("\(source.venueDisplayName) wallet")
-                      .font(FlareTypography.bodyLarge)
-                      .foregroundStyle(FlareColors.textPrimary)
+                      .font(CalovanTypography.bodyLarge)
+                      .foregroundStyle(CalovanColors.textPrimary)
                     Text(AddressFormatKt.shortAddress(address: source.ownerAddress))
-                      .font(FlareTypography.bodySmall)
-                      .foregroundStyle(FlareColors.textSecondary)
+                      .font(CalovanTypography.bodySmall)
+                      .foregroundStyle(CalovanColors.textSecondary)
                   }
                   Spacer()
                   Image(systemName: "chevron.right")
                     .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(FlareColors.textTertiary)
+                    .foregroundStyle(CalovanColors.textTertiary)
                 }
-                .padding(FlareSpacing.md)
+                .padding(CalovanSpacing.md)
                 .background(
-                  FlareColors.surface,
-                  in: RoundedRectangle(cornerRadius: FlareRadius.md, style: .continuous)
+                  CalovanColors.surface,
+                  in: RoundedRectangle(cornerRadius: CalovanRadius.md, style: .continuous)
                 )
                 .overlay(
-                  RoundedRectangle(cornerRadius: FlareRadius.md, style: .continuous)
-                    .stroke(FlareColors.borderSubtle, lineWidth: 1)
+                  RoundedRectangle(cornerRadius: CalovanRadius.md, style: .continuous)
+                    .stroke(CalovanColors.borderSubtle, lineWidth: 1)
                 )
               }
-              .buttonStyle(.flarePress)
+              .buttonStyle(.calovanPress)
               .disabled(busy)
             }
           }
         }
         .presentationDetents([.medium])
-        .presentationBackground(FlareColors.surface)
+        .presentationBackground(CalovanColors.surface)
       }
     }
     .onAppear {

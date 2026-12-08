@@ -12,7 +12,7 @@ import androidx.compose.ui.unit.dp
 import com.calovan.app.data.formatBalance
 import com.calovan.app.design.ActionRow
 import com.calovan.app.design.DetailRow
-import com.calovan.app.design.FlareColors
+import com.calovan.app.design.CalovanColors
 import com.calovan.app.design.LocalVenue
 import com.calovan.app.design.Outcome
 import com.calovan.app.design.OutcomeIcon
@@ -86,7 +86,7 @@ private fun OrderOutcome(
           message,
           Modifier.padding(top = 6.dp),
           style = MaterialTheme.typography.bodyMedium,
-          color = FlareColors.TextSecondary,
+          color = CalovanColors.TextSecondary,
         )
       }
     }

@@ -1,6 +1,6 @@
 package com.calovan.app.venue.decibel
 
-import com.calovan.app.core.FlareRuntimeConfig
+import com.calovan.app.core.CalovanRuntimeConfig
 import com.calovan.app.data.ExactAssetBalance
 import com.calovan.app.data.FeePayment
 import com.calovan.app.data.OrderFeeReview
@@ -12,7 +12,7 @@ import com.calovan.app.decibel.api.DecibelCommand
 import com.calovan.app.decibel.model.isLong
 import com.calovan.app.security.VaultPrompt
 import com.calovan.app.store.AppPreferences
-import com.calovan.app.store.FlareDatabase
+import com.calovan.app.store.CalovanDatabase
 import com.calovan.app.store.PendingTransactionEntity
 import com.calovan.app.store.TransactionJournalDao
 import com.calovan.app.venue.model.ActionState
@@ -33,13 +33,13 @@ import kotlinx.coroutines.withContext
 import xyz.mcxross.kaptos.Aptos
 
 class DefaultTradingRepository(
-  database: FlareDatabase,
+  database: CalovanDatabase,
   private val client: DecibelClient,
   aptos: Aptos,
   private val wallets: AptosSigningWallet,
   private val sessions: SessionRepository,
   gasSponsorship: GasSponsorshipRepository,
-  runtime: FlareRuntimeConfig,
+  runtime: CalovanRuntimeConfig,
   private val preferences: AppPreferences,
   submissionGate: AptosSubmissionGate,
   feeMetadata: FundingFeeMetadata = FundingFeeMetadata(aptos),

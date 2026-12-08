@@ -18,11 +18,11 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import com.calovan.app.design.FlareColors
-import com.calovan.app.design.FlareIcons
-import com.calovan.app.design.FlareSkeletonBox
-import com.calovan.app.design.FlareTextField
-import com.calovan.app.design.rememberFlareShimmer
+import com.calovan.app.design.CalovanColors
+import com.calovan.app.design.CalovanIcons
+import com.calovan.app.design.CalovanSkeletonBox
+import com.calovan.app.design.CalovanTextField
+import com.calovan.app.design.rememberCalovanShimmer
 import com.valentinilk.shimmer.shimmer
 
 @Composable
@@ -45,13 +45,13 @@ fun ReferralCodeField(
         Text(
           "Referral code",
           style = MaterialTheme.typography.labelMedium,
-          color = FlareColors.TextSecondary,
+          color = CalovanColors.TextSecondary,
         )
         Text(
           "Optional",
           Modifier.padding(start = 8.dp),
           style = MaterialTheme.typography.labelSmall,
-          color = FlareColors.TextTertiary,
+          color = CalovanColors.TextTertiary,
         )
       }
     }
@@ -59,15 +59,15 @@ fun ReferralCodeField(
       Text(
         "No referral code",
         style = MaterialTheme.typography.bodyMedium,
-        color = FlareColors.TextSecondary,
+        color = CalovanColors.TextSecondary,
       )
       Text(
         "Codes can only be applied before your first deposit or trade.",
         style = MaterialTheme.typography.bodySmall,
-        color = FlareColors.TextTertiary,
+        color = CalovanColors.TextTertiary,
       )
     } else if (readOnlyCode != null) {
-      FlareTextField(
+      CalovanTextField(
         readOnlyCode,
         {},
         Modifier.fillMaxWidth(),
@@ -78,11 +78,11 @@ fun ReferralCodeField(
         Text(
           "Referral confirmation pending. Retry to submit the same code again.",
           style = MaterialTheme.typography.bodySmall,
-          color = FlareColors.TextSecondary,
+          color = CalovanColors.TextSecondary,
         )
       }
     } else {
-      FlareTextField(
+      CalovanTextField(
         value = state.input,
         onValueChange = onCodeChange,
         modifier = Modifier.fillMaxWidth(),
@@ -101,18 +101,18 @@ fun ReferralCodeField(
                 contentAlignment = Alignment.Center,
               ) {
                 Icon(
-                  FlareIcons.Close,
+                  CalovanIcons.Close,
                   contentDescription = null,
                   modifier = Modifier.size(20.dp),
-                  tint = FlareColors.TextTertiary,
+                  tint = CalovanColors.TextTertiary,
                 )
               }
             }
           } else null,
       )
       if (state.validating) {
-        val shimmer = rememberFlareShimmer()
-        FlareSkeletonBox(
+        val shimmer = rememberCalovanShimmer()
+        CalovanSkeletonBox(
           Modifier.fillMaxWidth(0.42f).padding(top = 2.dp).shimmer(shimmer).semantics {
             contentDescription = "Checking referral code"
           },
@@ -125,11 +125,11 @@ fun ReferralCodeField(
           "Calovan may earn referral rewards."
         else "Your referrer may earn rewards.",
         style = MaterialTheme.typography.bodySmall,
-        color = FlareColors.TextTertiary,
+        color = CalovanColors.TextTertiary,
       )
     }
     state.error
       ?.takeUnless { state.pending && it == "Referral confirmation pending" }
-      ?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = FlareColors.Negative) }
+      ?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = CalovanColors.Negative) }
   }
 }

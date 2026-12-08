@@ -38,14 +38,14 @@ import com.calovan.app.data.formatTokenBalance
 import com.calovan.app.design.ActionNotice
 import com.calovan.app.design.ActionRow
 import com.calovan.app.design.DetailRow
-import com.calovan.app.design.FlareAddressField
-import com.calovan.app.design.FlareAmountField
-import com.calovan.app.design.FlareButton
-import com.calovan.app.design.FlareColors
-import com.calovan.app.design.FlareIcons
-import com.calovan.app.design.FlareQrCode
-import com.calovan.app.design.FlareSegmentedControl
-import com.calovan.app.design.FlareSheet
+import com.calovan.app.design.CalovanAddressField
+import com.calovan.app.design.CalovanAmountField
+import com.calovan.app.design.CalovanButton
+import com.calovan.app.design.CalovanColors
+import com.calovan.app.design.CalovanIcons
+import com.calovan.app.design.CalovanQrCode
+import com.calovan.app.design.CalovanSegmentedControl
+import com.calovan.app.design.CalovanSheet
 import com.calovan.app.design.LocalTransactionExplorer
 import com.calovan.app.design.LocalVenue
 import com.calovan.app.design.NoticeTone
@@ -104,17 +104,17 @@ fun VenueReceiveSheet(
     clipboard.setText(AnnotatedString(address))
     copied = true
   }
-  FlareSheet("Receive · ${venue.displayName}", onDismiss, heightFraction = 0.9f) {
+  CalovanSheet("Receive · ${venue.displayName}", onDismiss, heightFraction = 0.9f) {
     Text(
       receive?.summary
         ?: "Send ${chain.depositAssets.joinToString(" or ")} on the ${chain.name} network to $accountLabel.",
-      color = FlareColors.TextSecondary,
+      color = CalovanColors.TextSecondary,
       style = MaterialTheme.typography.bodyMedium,
     )
     BoxWithConstraints(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
       val codeSize = minOf(maxWidth * 0.84f, maxHeight - 112.dp, 320.dp).coerceAtLeast(168.dp)
       Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        FlareQrCode(address, "QR code for your ${chain.name} address", Modifier.size(codeSize))
+        CalovanQrCode(address, "QR code for your ${chain.name} address", Modifier.size(codeSize))
         ReceiveAddress(address, onCopy, Modifier.padding(top = 20.dp))
       }
     }
@@ -124,7 +124,7 @@ fun VenueReceiveSheet(
           "from other networks can be lost for good."),
       tone = NoticeTone.INFO,
     )
-    FlareButton(
+    CalovanButton(
       text = if (copied) "Copied" else "Copy address",
       onClick = onCopy,
       modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
@@ -210,7 +210,7 @@ fun WithdrawSheet(
       reviewing || state.withdrawing -> WithdrawStage.REVIEW
       else -> WithdrawStage.FORM
     }
-  FlareSheet(
+  CalovanSheet(
     title =
       when (stage) {
         WithdrawStage.FORM -> "Withdraw"
@@ -258,7 +258,7 @@ private fun WithdrawForm(
   val canReview =
     credentials.isAddress(destination) && amount != null && amount > 0.0 && !exceeds && coversFee
   if (terms?.internalTransfers == true) {
-    FlareSegmentedControl(
+    CalovanSegmentedControl(
       listOf(false, true),
       state.withdrawOnVenue,
       { onIntent(SettingsIntent.SetWithdrawOnVenue(it)) },
@@ -269,10 +269,10 @@ private fun WithdrawForm(
   Text(
     if (state.withdrawOnVenue) "Send USDC from your trading account to another $chainName account."
     else "Send USDC from your trading account to any $chainName address.",
-    color = FlareColors.TextSecondary,
+    color = CalovanColors.TextSecondary,
     style = MaterialTheme.typography.bodyMedium,
   )
-  FlareAddressField(
+  CalovanAddressField(
     state.withdrawDestination,
     { onIntent(SettingsIntent.ChangeWithdrawDestination(it)) },
     Modifier.fillMaxWidth().padding(top = 20.dp),
@@ -281,7 +281,7 @@ private fun WithdrawForm(
     isError = addressInvalid,
     supportingText = if (addressInvalid) "Enter a valid $chainName address." else null,
   )
-  FlareAmountField(
+  CalovanAmountField(
     value = state.withdrawAmount,
     onValueChange = { onIntent(SettingsIntent.ChangeWithdrawAmount(it)) },
     label = "Amount",
@@ -310,7 +310,7 @@ private fun WithdrawForm(
       NoticeTone.ALERT,
     )
   }
-  FlareButton(
+  CalovanButton(
     "Review withdrawal",
     onReview,
     Modifier.fillMaxWidth().padding(top = 24.dp),
@@ -343,13 +343,13 @@ private fun WithdrawReview(
   Text(
     "From your trading account",
     Modifier.padding(top = 4.dp),
-    color = FlareColors.TextSecondary,
+    color = CalovanColors.TextSecondary,
     style = MaterialTheme.typography.bodyMedium,
   )
   Text(
     "To",
     Modifier.padding(top = 24.dp),
-    color = FlareColors.TextSecondary,
+    color = CalovanColors.TextSecondary,
     style = MaterialTheme.typography.labelMedium,
   )
   Text(
@@ -357,7 +357,7 @@ private fun WithdrawReview(
     Modifier.padding(top = 6.dp),
     style = MaterialTheme.typography.bodyLarge,
   )
-  HorizontalDivider(Modifier.padding(top = 16.dp), color = FlareColors.BorderSubtle)
+  HorizontalDivider(Modifier.padding(top = 16.dp), color = CalovanColors.BorderSubtle)
   val venue = LocalVenue.current
   val chain = venue.chain
   DetailRow(
@@ -381,13 +381,13 @@ private fun WithdrawReview(
     Text(
       "${chain.name} may charge a one-time fee to activate an address that has never used it.",
       Modifier.padding(top = 12.dp),
-      color = FlareColors.TextSecondary,
+      color = CalovanColors.TextSecondary,
       style = MaterialTheme.typography.bodySmall,
     )
   Text(
     "Withdrawals can’t be reversed. Check the address before you confirm.",
     Modifier.padding(top = 12.dp),
-    color = FlareColors.TextSecondary,
+    color = CalovanColors.TextSecondary,
     style = MaterialTheme.typography.bodySmall,
   )
   (state.withdrawError ?: state.withdrawFeeError)
@@ -399,7 +399,7 @@ private fun WithdrawReview(
         NoticeTone.ALERT,
       )
     }
-  FlareButton(
+  CalovanButton(
     when {
       state.withdrawing && sendsOn && state.pendingWithdrawal?.withdrawalCommitted == true ->
         "Sending to recipient…"
@@ -431,7 +431,7 @@ private fun WithdrawSent(state: SettingsUiState, hash: String, onDone: () -> Uni
     Text(
       "$amount USDC was sent to $recipient.",
       Modifier.padding(top = 6.dp),
-      color = FlareColors.TextSecondary,
+      color = CalovanColors.TextSecondary,
       style = MaterialTheme.typography.bodyMedium,
     )
   }
@@ -441,12 +441,12 @@ private fun WithdrawSent(state: SettingsUiState, hash: String, onDone: () -> Uni
     explorer.url(hash)?.let { url ->
       ActionRow(
         explorer.label,
-        icon = FlareIcons.External,
+        icon = CalovanIcons.External,
         onClick = { runCatching { browser.openUri(url) } },
       )
     }
   }
-  FlareButton("Done", onDone, Modifier.fillMaxWidth().padding(top = 24.dp))
+  CalovanButton("Done", onDone, Modifier.fillMaxWidth().padding(top = 24.dp))
 }
 
 @Composable
@@ -481,7 +481,7 @@ private fun WithdrawFailed(
     Text(
       listOfNotNull(cause, funds).joinToString(" "),
       Modifier.padding(top = 6.dp),
-      color = FlareColors.TextSecondary,
+      color = CalovanColors.TextSecondary,
       style = MaterialTheme.typography.bodyMedium,
     )
   }
@@ -489,7 +489,7 @@ private fun WithdrawFailed(
     DetailRow("Amount", "${withdrawAmountText(state)} USDC")
     DetailRow("To", shortAddress(state.withdrawDestination.trim()))
   }
-  FlareButton(
+  CalovanButton(
     "Try again",
     { onIntent(SettingsIntent.SubmitWithdraw) },
     Modifier.fillMaxWidth().padding(top = 24.dp),
@@ -507,7 +507,7 @@ private fun QuietAction(label: String, onClick: () -> Unit, enabled: Boolean = t
   ) {
     Text(
       label,
-      color = if (enabled) FlareColors.TextSecondary else FlareColors.TextDisabled,
+      color = if (enabled) CalovanColors.TextSecondary else CalovanColors.TextDisabled,
       style = MaterialTheme.typography.labelLarge,
     )
   }

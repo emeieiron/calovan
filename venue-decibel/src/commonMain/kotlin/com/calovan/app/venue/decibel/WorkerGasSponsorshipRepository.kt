@@ -1,6 +1,6 @@
 package com.calovan.app.venue.decibel
 
-import com.calovan.app.core.FlareRuntimeConfig
+import com.calovan.app.core.CalovanRuntimeConfig
 import com.calovan.app.data.SessionRepository
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
@@ -29,7 +29,7 @@ import xyz.mcxross.kaptos.model.ExternalFeePayerRequest
  */
 class WorkerGasSponsorshipRepository(
   private val client: HttpClient,
-  private val runtime: FlareRuntimeConfig,
+  private val runtime: CalovanRuntimeConfig,
   private val decibelConfig: DecibelRuntimeConfig,
   private val sessions: SessionRepository,
 ) : GasSponsorshipRepository {

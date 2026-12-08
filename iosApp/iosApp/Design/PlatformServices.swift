@@ -2,7 +2,7 @@ import Foundation
 import SwiftUI
 import UIKit
 
-enum FlareHaptics {
+enum CalovanHaptics {
   static func impact(_ style: UIImpactFeedbackGenerator.FeedbackStyle) {
     UIImpactFeedbackGenerator(style: style).impactOccurred()
   }
@@ -30,7 +30,7 @@ enum SensitiveClipboard {
   }
 }
 
-enum FlareAppInfo {
+enum CalovanAppInfo {
   static var versionString: String {
     let short =
       Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0"
@@ -44,7 +44,7 @@ struct SharePayload: Identifiable {
   let items: [Any]
 }
 
-struct FlareShareSheet: UIViewControllerRepresentable {
+struct CalovanShareSheet: UIViewControllerRepresentable {
   let items: [Any]
 
   func makeUIViewController(context: Context) -> UIActivityViewController {
@@ -66,18 +66,18 @@ private struct SensitiveContentProtectionModifier: ViewModifier {
     content
       .overlay {
         if obscured {
-          FlareColors.canvas
+          CalovanColors.canvas
             .ignoresSafeArea()
             .overlay {
-              VStack(spacing: FlareSpacing.md) {
+              VStack(spacing: CalovanSpacing.md) {
                 Image(systemName: "eye.slash.fill")
                   .font(.system(size: 28))
-                  .foregroundStyle(FlareColors.textSecondary)
+                  .foregroundStyle(CalovanColors.textSecondary)
                 Text("Hidden while screen is captured or inactive")
-                  .font(FlareTypography.bodyMedium)
-                  .foregroundStyle(FlareColors.textSecondary)
+                  .font(CalovanTypography.bodyMedium)
+                  .foregroundStyle(CalovanColors.textSecondary)
               }
-              .padding(FlareSpacing.xxl)
+              .padding(CalovanSpacing.xxl)
             }
             .allowsHitTesting(false)
         }

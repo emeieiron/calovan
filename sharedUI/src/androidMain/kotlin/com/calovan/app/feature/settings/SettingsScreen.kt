@@ -38,27 +38,27 @@ import com.calovan.app.design.ActionNotice
 import com.calovan.app.design.ActionRow
 import com.calovan.app.design.BackBar
 import com.calovan.app.design.DetailRow
-import com.calovan.app.design.FlareButton
-import com.calovan.app.design.FlareButtonStyle
-import com.calovan.app.design.FlareChip
-import com.calovan.app.design.FlareColors
-import com.calovan.app.design.FlareConfirmSheet
-import com.calovan.app.design.FlareIcons
-import com.calovan.app.design.FlareSheet
-import com.calovan.app.design.FlareSkeletonBox
+import com.calovan.app.design.CalovanButton
+import com.calovan.app.design.CalovanButtonStyle
+import com.calovan.app.design.CalovanChip
+import com.calovan.app.design.CalovanColors
+import com.calovan.app.design.CalovanConfirmSheet
+import com.calovan.app.design.CalovanIcons
+import com.calovan.app.design.CalovanSheet
+import com.calovan.app.design.CalovanSkeletonBox
 import com.calovan.app.design.LocalVenue
 import com.calovan.app.design.NoticeTone
 import com.calovan.app.design.SectionLabel
 import com.calovan.app.design.SwitchRow
 import com.calovan.app.design.UnavailableNotice
 import com.calovan.app.design.rememberAppVersion
-import com.calovan.app.design.rememberFlareShimmer
+import com.calovan.app.design.rememberCalovanShimmer
 import com.calovan.app.design.rememberSensitiveClipboard
 import com.calovan.app.design.shortAddress
 import com.calovan.app.feature.auto.AutoTradingRuntime
 import com.calovan.app.feature.referrals.ReferralCodeField
 import com.calovan.app.feature.referrals.ReferralEligibility
-import com.calovan.app.store.FlarePreferences
+import com.calovan.app.store.CalovanPreferences
 import com.calovan.app.store.walletDisplayName
 import com.calovan.app.venue.Network
 import com.calovan.app.venue.model.ActionKind
@@ -140,7 +140,7 @@ fun SettingsScreen(
   Column(
     modifier
       .fillMaxSize()
-      .background(FlareColors.Canvas)
+      .background(CalovanColors.Canvas)
       .verticalScroll(rememberScrollState())
       .padding(horizontal = 24.dp),
   ) {
@@ -156,7 +156,7 @@ fun SettingsScreen(
       Text(
         "Preferred exchange when an asset trades on multiple venues.",
         Modifier.padding(top = 6.dp),
-        color = FlareColors.TextSecondary,
+        color = CalovanColors.TextSecondary,
         style = MaterialTheme.typography.bodySmall,
       )
       Row(
@@ -164,7 +164,7 @@ fun SettingsScreen(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
       ) {
         unifiedState.venues.forEach { summary ->
-          FlareChip(
+          CalovanChip(
             text = summary.descriptor.displayName,
             selected = unifiedState.defaultVenueId == summary.venueId,
             onClick = { onSelectDefaultVenue(summary.venueId) },
@@ -184,7 +184,7 @@ fun SettingsScreen(
           enabled = unifiedState.canDisableVenue(summary.venueId),
         )
       }
-      HorizontalDivider(Modifier.padding(vertical = 16.dp), color = FlareColors.BorderSubtle)
+      HorizontalDivider(Modifier.padding(vertical = 16.dp), color = CalovanColors.BorderSubtle)
     }
 
     SectionLabel("Trading")
@@ -196,7 +196,7 @@ fun SettingsScreen(
     Text(
       "Global default across all venues. Orders cancel if price moves beyond this threshold.",
       Modifier.padding(top = 6.dp),
-      color = FlareColors.TextSecondary,
+      color = CalovanColors.TextSecondary,
       style = MaterialTheme.typography.bodySmall,
     )
     Row(
@@ -205,7 +205,7 @@ fun SettingsScreen(
     ) {
       val currentSlippage = unifiedState?.globalSlippageBps ?: state.preferences.slippageBps
       listOf(10, 50, 100, 200).forEach { bps ->
-        FlareChip(
+        CalovanChip(
           "${bps / 100.0}%",
           currentSlippage == bps,
           { onSetGlobalSlippage(bps) },
@@ -237,7 +237,7 @@ fun SettingsScreen(
     ActionRow(
       "Trading access",
       "Devices and keys that can place orders",
-      FlareIcons.Device,
+      CalovanIcons.Device,
       onClick = {
         showAccess = true
         onIntent(SettingsIntent.LoadDelegations)
@@ -249,7 +249,7 @@ fun SettingsScreen(
       if (jevState.metadata.enabled) "Enabled"
       else if (jevState.metadata.configured) "API key saved · Off"
       else "Optional strategy second opinion",
-      FlareIcons.Key,
+      CalovanIcons.Key,
       onClick = { onJevIntent(JevSettingsIntent.Open) },
     )
 
@@ -264,7 +264,7 @@ fun SettingsScreen(
         ActionRow(
           "Builder support",
           builderStatus(state.preferences),
-          FlareIcons.Heart,
+          CalovanIcons.Heart,
           onClick = { showBuilderSheet = true },
         )
       }
@@ -277,7 +277,7 @@ fun SettingsScreen(
               state.referral.appliedCode.orEmpty()
             else -> "Enter a referral code"
           },
-          FlareIcons.Gift,
+          CalovanIcons.Gift,
           onClick = { showReferralSheet = true },
         )
       }
@@ -286,7 +286,7 @@ fun SettingsScreen(
     ActionRow(
       "Security & recovery",
       "Back up keys and manage this device",
-      FlareIcons.Key,
+      CalovanIcons.Key,
       onClick = { showSecurity = true },
     )
 
@@ -305,11 +305,11 @@ fun SettingsScreen(
 
   // A confirmation takes the place of the sheet that asked for it, rather than stacking on it.
   if (showAccess && revokeAddress == null) {
-    FlareSheet("Trading access", { showAccess = false }) {
+    CalovanSheet("Trading access", { showAccess = false }) {
       Text(
         "These keys can place and cancel orders for your trading account. Only your wallet can " +
           "move funds.",
-        color = FlareColors.TextSecondary,
+        color = CalovanColors.TextSecondary,
         style = MaterialTheme.typography.bodyMedium,
       )
       Spacer(Modifier.height(12.dp))
@@ -326,7 +326,7 @@ fun SettingsScreen(
         Text("Nothing can trade for this account yet.")
       }
       if (!state.delegationsLoaded && state.error == null) {
-        val shimmer = rememberFlareShimmer()
+        val shimmer = rememberCalovanShimmer()
         Column(
           Modifier.fillMaxWidth().padding(top = 12.dp).semantics {
             contentDescription = "Loading authorized keys"
@@ -334,7 +334,7 @@ fun SettingsScreen(
           verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
           repeat(2) {
-            FlareSkeletonBox(Modifier.fillMaxWidth().height(52.dp).shimmer(shimmer))
+            CalovanSkeletonBox(Modifier.fillMaxWidth().height(52.dp).shimmer(shimmer))
           }
         }
       }
@@ -344,7 +344,7 @@ fun SettingsScreen(
 
   revokeAddress?.let { address ->
     val thisDevice = address.equals(state.profile.apiWalletAddress, ignoreCase = true)
-    FlareConfirmSheet(
+    CalovanConfirmSheet(
       title = if (thisDevice) "Turn off trading here?" else "Revoke trading access?",
       message =
         if (thisDevice) {
@@ -363,7 +363,7 @@ fun SettingsScreen(
   }
 
   if (showSecurity && state.revealedSecret == null && removal == null) {
-    FlareSheet("Security & recovery", { showSecurity = false }) {
+    CalovanSheet("Security & recovery", { showSecurity = false }) {
       if (state.profile.ownerAddress != null) {
         ActionRow(
           "Show recovery phrase",
@@ -396,7 +396,7 @@ fun SettingsScreen(
         Text(
           "Deposits and withdrawals require your main wallet.",
           Modifier.padding(top = 16.dp),
-          color = FlareColors.TextSecondary,
+          color = CalovanColors.TextSecondary,
           style = MaterialTheme.typography.bodyMedium,
         )
       }
@@ -404,7 +404,7 @@ fun SettingsScreen(
   }
 
   state.revealedSecret?.let { secret ->
-    FlareSheet(
+    CalovanSheet(
       state.revealedSecretLabel.orEmpty(),
       { onIntent(SettingsIntent.HideSecret) },
       secure = true,
@@ -413,7 +413,7 @@ fun SettingsScreen(
       var copied by remember(secret) { mutableStateOf(false) }
       Text(
         "Keep this private. Anyone who has it can use your account.",
-        color = FlareColors.TextSecondary,
+        color = CalovanColors.TextSecondary,
         style = MaterialTheme.typography.bodyMedium,
       )
       Text(secret, Modifier.padding(vertical = 24.dp), style = MaterialTheme.typography.bodyLarge)
@@ -421,20 +421,20 @@ fun SettingsScreen(
         Text(
           "Copied. Clipboard clears automatically in 60 seconds.",
           Modifier.padding(bottom = 12.dp),
-          color = FlareColors.TextSecondary,
+          color = CalovanColors.TextSecondary,
           style = MaterialTheme.typography.bodySmall,
         )
       }
-      FlareButton(
+      CalovanButton(
         if (copied) "Copied" else "Copy",
         onClick = {
           sensitiveClipboard.copy(state.revealedSecretLabel ?: "Secret", secret)
           copied = true
         },
         Modifier.fillMaxWidth(),
-        style = FlareButtonStyle.OUTLINE,
+        style = CalovanButtonStyle.OUTLINE,
       )
-      FlareButton(
+      CalovanButton(
         "Done",
         { onIntent(SettingsIntent.HideSecret) },
         Modifier.fillMaxWidth().padding(top = 12.dp),
@@ -461,7 +461,7 @@ fun SettingsScreen(
           "Trading stops on this device until you enable trading again, which makes a new key."
         else -> "Save its private key first. You’ll need it to trade from this device again."
       }
-    FlareConfirmSheet(
+    CalovanConfirmSheet(
       title = "Remove from this device?",
       message = "This removes $removed. $advice",
       confirmLabel = "Remove",
@@ -476,7 +476,7 @@ fun SettingsScreen(
 
   if (showBuilderSheet && revokeProduct == null) {
     val preferences = state.preferences
-    FlareSheet("Builder support", { showBuilderSheet = false }) {
+    CalovanSheet("Builder support", { showBuilderSheet = false }) {
       val maxRateText =
         builderRateLabel(venue.maxBuilderFeeBps.takeIf { it > 0 } ?: state.maxBuilderFeeBps)
       Text(
@@ -485,7 +485,7 @@ fun SettingsScreen(
           else "rate, under one on-chain approval") +
           ", capped at $maxRateText by ${venue.displayName}. " +
           "It applies to every trading account in this wallet.",
-        color = FlareColors.TextSecondary,
+        color = CalovanColors.TextSecondary,
         style = MaterialTheme.typography.bodyMedium,
       )
       listOf(
@@ -495,7 +495,7 @@ fun SettingsScreen(
         .filter { (product) -> product == MarketKind.PERP || state.capabilities.spot }
         .forEachIndexed { index, (product, approved, bps) ->
           if (index > 0)
-            HorizontalDivider(Modifier.padding(top = 24.dp), color = FlareColors.BorderSubtle)
+            HorizontalDivider(Modifier.padding(top = 24.dp), color = CalovanColors.BorderSubtle)
           BuilderProductSection(
             title = if (product == MarketKind.PERP) "Perpetuals" else "Spot",
             approved = approved,
@@ -516,7 +516,7 @@ fun SettingsScreen(
             "${venue.chain.feeAmount(offer.estimate)}.",
           Modifier.padding(top = 16.dp),
         )
-        FlareButton(
+        CalovanButton(
           if (offer.basisPoints == null) "Pay the fee and revoke" else "Pay the fee and approve",
           { onIntent(SettingsIntent.ConfirmBuilderSelfPay) },
           Modifier.fillMaxWidth().padding(top = 12.dp),
@@ -530,7 +530,7 @@ fun SettingsScreen(
       Spacer(Modifier.height(24.dp))
       Text(
         "Paid to Calovan’s builder address, ${shortAddress(preferences.builderAddress ?: state.defaultBuilderAddress)}",
-        color = FlareColors.TextTertiary,
+        color = CalovanColors.TextTertiary,
         style = MaterialTheme.typography.bodySmall,
       )
       state.error?.let {
@@ -541,7 +541,7 @@ fun SettingsScreen(
   }
 
   if (showReferralSheet && state.referralManaged) {
-    FlareSheet("Referral code", { showReferralSheet = false }) {
+    CalovanSheet("Referral code", { showReferralSheet = false }) {
       ReferralCodeField(
         state.referral,
         { onIntent(SettingsIntent.ChangeReferralCode(it)) },
@@ -552,7 +552,7 @@ fun SettingsScreen(
           state.referral.eligibility != ReferralEligibility.BOUND
       ) {
         Spacer(Modifier.height(20.dp))
-        FlareButton(
+        CalovanButton(
           if (state.referral.pending) "Retry referral" else "Apply code",
           { onIntent(SettingsIntent.RedeemReferralCode) },
           Modifier.fillMaxWidth(),
@@ -565,7 +565,7 @@ fun SettingsScreen(
 
   revokeProduct?.let { product ->
     val name = if (product == MarketKind.PERP) "perpetuals" else "spot"
-    FlareConfirmSheet(
+    CalovanConfirmSheet(
       title = "Revoke $name approval?",
       message =
         "This submits an on-chain transaction. Your $name orders will stop including the builder fee.",
@@ -587,7 +587,7 @@ private fun builderRateLabel(bps: Int): String =
   BuilderRates.firstOrNull { it.first == bps }?.second ?: "${bps / 100.0}%"
 
 /** Each product's live rate, e.g. "Perpetuals 0.05% · Spot 0.02%". */
-private fun builderStatus(preferences: FlarePreferences): String =
+private fun builderStatus(preferences: CalovanPreferences): String =
   listOfNotNull(
       "Perpetuals ${builderRateLabel(preferences.builderFeeBps)}"
         .takeIf {
@@ -629,7 +629,7 @@ private fun BuilderProductSection(
           else -> "Not approved. Picking a rate asks your wallet to approve it."
         },
         Modifier.padding(top = 4.dp),
-        color = FlareColors.TextSecondary,
+        color = CalovanColors.TextSecondary,
         style = MaterialTheme.typography.bodySmall,
       )
     }
@@ -638,7 +638,7 @@ private fun BuilderProductSection(
       TextButton(onRevoke, enabled = enabled, contentPadding = PaddingValues(start = 12.dp)) {
         Text(
           "Revoke",
-          color = if (enabled) FlareColors.TextSecondary else FlareColors.TextDisabled,
+          color = if (enabled) CalovanColors.TextSecondary else CalovanColors.TextDisabled,
           style = MaterialTheme.typography.labelLarge,
         )
       }
@@ -649,7 +649,7 @@ private fun BuilderProductSection(
     // Nothing is charged without an approval, so the rate reads as off until one exists.
     val effective = if (approved) basisPoints else 0
     BuilderRates.forEach { (bps, label) ->
-      FlareChip(label, effective == bps, { onRate(bps) }, Modifier.weight(1f), enabled = enabled)
+      CalovanChip(label, effective == bps, { onRate(bps) }, Modifier.weight(1f), enabled = enabled)
     }
   }
 }

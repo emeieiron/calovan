@@ -7,7 +7,7 @@ final class ScopedViewModelHolder<VM>: ObservableObject {
   private let owner: IosViewModelOwner
   let viewModel: VM
 
-  init(runtime: IosFlareRuntime, build: (IosViewModelOwner) -> VM) {
+  init(runtime: IosCalovanRuntime, build: (IosViewModelOwner) -> VM) {
     let owner = runtime.createViewModelOwner()
     self.owner = owner
     self.viewModel = build(owner)

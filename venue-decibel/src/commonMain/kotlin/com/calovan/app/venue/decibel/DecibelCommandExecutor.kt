@@ -1,7 +1,7 @@
 package com.calovan.app.venue.decibel
 
 import com.calovan.app.aptos.transaction.AptosSimulationIdentity
-import com.calovan.app.core.FlareRuntimeConfig
+import com.calovan.app.core.CalovanRuntimeConfig
 import com.calovan.app.core.toDecimalString
 import com.calovan.app.data.FeePayment
 import com.calovan.app.data.PendingTransaction
@@ -38,7 +38,7 @@ internal class DecibelCommandExecutor(
   private val wallets: AptosSigningWallet,
   private val sessions: SessionRepository,
   private val gasSponsorship: GasSponsorshipRepository,
-  private val runtime: FlareRuntimeConfig,
+  private val runtime: CalovanRuntimeConfig,
   private val preferences: AppPreferences,
   private val submissionMutex: Mutex,
   private val feeEstimator: DecibelOrderFeeEstimator,

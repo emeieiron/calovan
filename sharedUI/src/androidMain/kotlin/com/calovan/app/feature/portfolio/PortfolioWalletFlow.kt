@@ -52,18 +52,18 @@ import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import com.calovan.app.data.CredentialParser
 import com.calovan.app.design.ActionNotice
-import com.calovan.app.design.FlareButton
-import com.calovan.app.design.FlareButtonStyle
-import com.calovan.app.design.FlareColors
-import com.calovan.app.design.FlareIcons
-import com.calovan.app.design.FlareMark
-import com.calovan.app.design.FlareSegmentedControl
+import com.calovan.app.design.CalovanButton
+import com.calovan.app.design.CalovanButtonStyle
+import com.calovan.app.design.CalovanColors
+import com.calovan.app.design.CalovanIcons
+import com.calovan.app.design.CalovanMark
+import com.calovan.app.design.CalovanSegmentedControl
 import com.calovan.app.design.LocalTransactionExplorer
 import com.calovan.app.design.LocalVenue
 import com.calovan.app.design.NoticeTone
 import com.calovan.app.design.TransactionExplorer
 import com.calovan.app.design.shortAddress
-import com.calovan.app.di.FlareAppHost
+import com.calovan.app.di.CalovanAppHost
 import com.calovan.app.di.VenueSetupStatus
 import com.calovan.app.feature.onboarding.LocalCredentialParser
 import com.calovan.app.feature.onboarding.OnboardingRoute
@@ -90,17 +90,17 @@ internal sealed interface PortfolioInlineFlow {
 
 private fun venueAccentDot(venueId: String): Color =
   when (venueId.lowercase()) {
-    "jupiter" -> FlareColors.Positive
-    "decibel" -> FlareColors.Info
-    "hyperliquid" -> FlareColors.Warning
-    "phoenix" -> FlareColors.IndicatorOrange
-    else -> FlareColors.TextTertiary
+    "jupiter" -> CalovanColors.Positive
+    "decibel" -> CalovanColors.Info
+    "hyperliquid" -> CalovanColors.Warning
+    "phoenix" -> CalovanColors.IndicatorOrange
+    else -> CalovanColors.TextTertiary
   }
 
 @Composable
 internal fun InlineVenueOnboardingHost(
   flowKey: String,
-  host: FlareAppHost,
+  host: CalovanAppHost,
   venue: Venue,
   initialMode: String,
   profileId: String? = null,
@@ -156,13 +156,13 @@ internal fun PortfolioHeaderUtilityActions(
       onClick = onOpenActivity,
       modifier = Modifier.size(44.dp).semantics { contentDescription = "Activity" },
     ) {
-      Icon(FlareIcons.Activity, null, tint = FlareColors.TextPrimary)
+      Icon(CalovanIcons.Activity, null, tint = CalovanColors.TextPrimary)
     }
     IconButton(
       onClick = onOpenAccount,
       modifier = Modifier.size(44.dp).semantics { contentDescription = "Accounts and settings" },
     ) {
-      Icon(FlareIcons.Account, null, tint = FlareColors.TextPrimary)
+      Icon(CalovanIcons.Account, null, tint = CalovanColors.TextPrimary)
     }
   }
 }
@@ -191,7 +191,7 @@ internal fun PortfolioNoWalletContent(
     }
   WalletIntroSurface(
     eyebrow = "SELF-CUSTODY WALLET",
-    eyebrowColor = FlareColors.Positive,
+    eyebrowColor = CalovanColors.Positive,
     subtitle = "Create or import a single recovery phrase to trade across Calovan.",
     venueRows = rows,
     topBar = {
@@ -200,11 +200,11 @@ internal fun PortfolioNoWalletContent(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
       ) {
-        FlareMark(Modifier.size(22.dp), barColor = { FlareColors.Positive })
+        CalovanMark(Modifier.size(22.dp), barColor = { CalovanColors.Positive })
         Text(
           "Portfolio",
           style = MaterialTheme.typography.labelLarge,
-          color = FlareColors.TextSecondary,
+          color = CalovanColors.TextSecondary,
         )
         Spacer(Modifier.weight(1f))
         PortfolioHeaderUtilityActions(
@@ -214,12 +214,12 @@ internal fun PortfolioNoWalletContent(
       }
     },
   ) {
-    FlareButton("Create wallet", onCreateWallet, Modifier.fillMaxWidth())
-    FlareButton(
+    CalovanButton("Create wallet", onCreateWallet, Modifier.fillMaxWidth())
+    CalovanButton(
       "Import recovery phrase or key",
       onImportWallet,
       Modifier.fillMaxWidth(),
-      style = FlareButtonStyle.OUTLINE,
+      style = CalovanButtonStyle.OUTLINE,
     )
   }
 }
@@ -242,9 +242,9 @@ internal fun PortfolioBackupPendingContent(
   if (confirmStartOver) {
     AlertDialog(
       onDismissRequest = { confirmStartOver = false },
-      containerColor = FlareColors.Surface,
-      titleContentColor = FlareColors.TextPrimary,
-      textContentColor = FlareColors.TextSecondary,
+      containerColor = CalovanColors.Surface,
+      titleContentColor = CalovanColors.TextPrimary,
+      textContentColor = CalovanColors.TextSecondary,
       title = { Text("Discard unverified wallet?") },
       text = {
         Text(
@@ -258,18 +258,18 @@ internal fun PortfolioBackupPendingContent(
             onStartOver()
           },
         ) {
-          Text("Start over", color = FlareColors.Negative)
+          Text("Start over", color = CalovanColors.Negative)
         }
       },
       dismissButton = {
         TextButton(onClick = { confirmStartOver = false }) {
-          Text("Cancel", color = FlareColors.TextSecondary)
+          Text("Cancel", color = CalovanColors.TextSecondary)
         }
       },
     )
   }
 
-  Column(Modifier.fillMaxSize().background(FlareColors.Canvas)) {
+  Column(Modifier.fillMaxSize().background(CalovanColors.Canvas)) {
     Column(
       Modifier.weight(1f)
         .fillMaxWidth()
@@ -281,14 +281,14 @@ internal fun PortfolioBackupPendingContent(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
       ) {
-        FlareMark(
+        CalovanMark(
           Modifier.size(22.dp),
-          barColor = { bar -> if (bar == 0) FlareColors.Positive else FlareColors.BorderStrong },
+          barColor = { bar -> if (bar == 0) CalovanColors.Positive else CalovanColors.BorderStrong },
         )
         Text(
           "Portfolio",
           style = MaterialTheme.typography.labelLarge,
-          color = FlareColors.TextSecondary,
+          color = CalovanColors.TextSecondary,
         )
         Spacer(Modifier.weight(1f))
         PortfolioHeaderUtilityActions(
@@ -300,16 +300,16 @@ internal fun PortfolioBackupPendingContent(
       Row(
         Modifier.padding(top = 24.dp)
           .clip(RoundedCornerShape(999.dp))
-          .background(FlareColors.Warning.copy(alpha = 0.14f))
+          .background(CalovanColors.Warning.copy(alpha = 0.14f))
           .padding(horizontal = 10.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
       ) {
-        Box(Modifier.size(6.dp).clip(CircleShape).background(FlareColors.Warning))
+        Box(Modifier.size(6.dp).clip(CircleShape).background(CalovanColors.Warning))
         Text(
           "STEP 1 OF 2 · BACKUP INCOMPLETE",
           style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.8.sp),
-          color = FlareColors.Warning,
+          color = CalovanColors.Warning,
         )
       }
 
@@ -322,7 +322,7 @@ internal fun PortfolioBackupPendingContent(
         "Your recovery phrase was created on this device, but hasn’t been verified yet. Confirm it to unlock your venues.",
         Modifier.padding(top = 8.dp),
         style = MaterialTheme.typography.bodyMedium,
-        color = FlareColors.TextSecondary,
+        color = CalovanColors.TextSecondary,
       )
 
       val cardShape = RoundedCornerShape(16.dp)
@@ -330,8 +330,8 @@ internal fun PortfolioBackupPendingContent(
         Modifier.fillMaxWidth()
           .padding(top = 24.dp, bottom = 20.dp)
           .clip(cardShape)
-          .background(FlareColors.Surface)
-          .border(BorderStroke(1.dp, FlareColors.BorderSubtle), cardShape)
+          .background(CalovanColors.Surface)
+          .border(BorderStroke(1.dp, CalovanColors.BorderSubtle), cardShape)
           .padding(horizontal = 16.dp),
       ) {
         BackupProgressRow(
@@ -339,13 +339,13 @@ internal fun PortfolioBackupPendingContent(
           subtitle = "Encrypted in your hardware vault",
           status = BackupRowStatus.DONE,
         )
-        HorizontalDivider(color = FlareColors.BorderSubtle)
+        HorizontalDivider(color = CalovanColors.BorderSubtle)
         BackupProgressRow(
           title = "Verify recovery phrase",
           subtitle = "Reveal and confirm 3 words to continue",
           status = BackupRowStatus.CURRENT,
         )
-        HorizontalDivider(color = FlareColors.BorderSubtle)
+        HorizontalDivider(color = CalovanColors.BorderSubtle)
         BackupProgressRow(
           title = "Unlock venues",
           subtitle = "Jupiter, Phoenix, Decibel & Hyperliquid addresses",
@@ -361,12 +361,12 @@ internal fun PortfolioBackupPendingContent(
       if (error != null) {
         ActionNotice(error, tone = NoticeTone.ALERT)
       }
-      FlareButton("Resume backup", onResumeBackup, Modifier.fillMaxWidth(), enabled = !working)
-      FlareButton(
+      CalovanButton("Resume backup", onResumeBackup, Modifier.fillMaxWidth(), enabled = !working)
+      CalovanButton(
         "Start over",
         { confirmStartOver = true },
         Modifier.fillMaxWidth(),
-        style = FlareButtonStyle.OUTLINE,
+        style = CalovanButtonStyle.OUTLINE,
         enabled = !working,
         working = working,
       )
@@ -391,20 +391,20 @@ private fun BackupProgressRow(title: String, subtitle: String, status: BackupRow
       when (status) {
         BackupRowStatus.DONE ->
           Icon(
-            FlareIcons.CheckCircle,
+            CalovanIcons.CheckCircle,
             contentDescription = null,
             modifier = Modifier.size(18.dp),
-            tint = FlareColors.Positive,
+            tint = CalovanColors.Positive,
           )
         BackupRowStatus.CURRENT ->
           Box(
-            Modifier.size(16.dp).border(2.dp, FlareColors.Warning, CircleShape),
+            Modifier.size(16.dp).border(2.dp, CalovanColors.Warning, CircleShape),
             contentAlignment = Alignment.Center,
           ) {
-            Box(Modifier.size(6.dp).clip(CircleShape).background(FlareColors.Warning))
+            Box(Modifier.size(6.dp).clip(CircleShape).background(CalovanColors.Warning))
           }
         BackupRowStatus.PENDING ->
-          Box(Modifier.size(16.dp).border(1.5.dp, FlareColors.BorderStrong, CircleShape))
+          Box(Modifier.size(16.dp).border(1.5.dp, CalovanColors.BorderStrong, CircleShape))
       }
     }
     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -412,14 +412,14 @@ private fun BackupProgressRow(title: String, subtitle: String, status: BackupRow
         title,
         style = MaterialTheme.typography.labelLarge,
         color =
-          if (status == BackupRowStatus.PENDING) FlareColors.TextSecondary
-          else FlareColors.TextPrimary,
+          if (status == BackupRowStatus.PENDING) CalovanColors.TextSecondary
+          else CalovanColors.TextPrimary,
       )
       Text(
         subtitle,
         style = MaterialTheme.typography.bodySmall,
         color =
-          if (status == BackupRowStatus.CURRENT) FlareColors.Warning else FlareColors.TextTertiary,
+          if (status == BackupRowStatus.CURRENT) CalovanColors.Warning else CalovanColors.TextTertiary,
       )
     }
   }
@@ -432,7 +432,7 @@ private enum class InlineImportMode {
 
 @Composable
 internal fun PortfolioInlineImportContent(
-  host: FlareAppHost,
+  host: CalovanAppHost,
   venues: List<Venue>,
   onUniversalImported: () -> Unit,
   onSingleVenueImported: () -> Unit,
@@ -453,7 +453,7 @@ internal fun PortfolioInlineImportContent(
 
   val accessory: @Composable () -> Unit = {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-      FlareSegmentedControl(
+      CalovanSegmentedControl(
         options = listOf(InlineImportMode.RECOVERY_PHRASE, InlineImportMode.SINGLE_VENUE),
         selectedOption = importMode,
         onOptionSelected = { importMode = it },
@@ -466,11 +466,11 @@ internal fun PortfolioInlineImportContent(
             val selected = venue.descriptor.id == selectedVenueId
             Row(
               Modifier.clip(RoundedCornerShape(999.dp))
-                .background(if (selected) FlareColors.Elevated else FlareColors.Surface)
+                .background(if (selected) CalovanColors.Elevated else CalovanColors.Surface)
                 .border(
                   1.dp,
-                  if (selected) FlareColors.Positive.copy(alpha = 0.7f)
-                  else FlareColors.BorderSubtle,
+                  if (selected) CalovanColors.Positive.copy(alpha = 0.7f)
+                  else CalovanColors.BorderSubtle,
                   RoundedCornerShape(999.dp),
                 )
                 .clickable(role = Role.Button) { selectedVenueId = venue.descriptor.id }
@@ -486,7 +486,7 @@ internal fun PortfolioInlineImportContent(
               Text(
                 venue.descriptor.displayName,
                 style = MaterialTheme.typography.labelMedium,
-                color = if (selected) FlareColors.TextPrimary else FlareColors.TextSecondary,
+                color = if (selected) CalovanColors.TextPrimary else CalovanColors.TextSecondary,
               )
             }
           }
@@ -494,7 +494,7 @@ internal fun PortfolioInlineImportContent(
         Text(
           "A private key unlocks only the selected venue. Use a recovery phrase for all venues.",
           style = MaterialTheme.typography.bodySmall,
-          color = FlareColors.TextTertiary,
+          color = CalovanColors.TextTertiary,
         )
       }
     }
@@ -548,26 +548,26 @@ internal fun PortfolioVenueReadinessContent(
       orderedCards.firstOrNull { it.setupStatus == VenueSetupStatus.NEEDS_SETUP }
     }
 
-  Column(Modifier.fillMaxSize().background(FlareColors.Canvas)) {
+  Column(Modifier.fillMaxSize().background(CalovanColors.Canvas)) {
     Row(
       Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 24.dp),
       verticalAlignment = Alignment.CenterVertically,
       horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-      FlareMark(Modifier.size(24.dp), barColor = { FlareColors.Positive })
+      CalovanMark(Modifier.size(24.dp), barColor = { CalovanColors.Positive })
       Box(
         Modifier.size(32.dp)
           .clip(CircleShape)
-          .background(FlareColors.Elevated)
+          .background(CalovanColors.Elevated)
           .clickable(role = Role.Button, onClickLabel = "Done", onClick = onDone)
           .semantics { contentDescription = "Done" },
         contentAlignment = Alignment.Center,
       ) {
         Icon(
-          FlareIcons.Close,
+          CalovanIcons.Close,
           contentDescription = null,
           modifier = Modifier.size(16.dp),
-          tint = FlareColors.TextSecondary,
+          tint = CalovanColors.TextSecondary,
         )
       }
     }
@@ -581,21 +581,21 @@ internal fun PortfolioVenueReadinessContent(
       Row(
         Modifier.padding(top = 8.dp)
           .clip(RoundedCornerShape(999.dp))
-          .background(FlareColors.Positive.copy(alpha = 0.12f))
+          .background(CalovanColors.Positive.copy(alpha = 0.12f))
           .padding(horizontal = 10.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
       ) {
         Icon(
-          FlareIcons.CheckCircle,
+          CalovanIcons.CheckCircle,
           contentDescription = null,
           modifier = Modifier.size(14.dp),
-          tint = FlareColors.Positive,
+          tint = CalovanColors.Positive,
         )
         Text(
           if (imported) "WALLET IMPORTED" else "WALLET BACKED UP",
           style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.8.sp),
-          color = FlareColors.Positive,
+          color = CalovanColors.Positive,
         )
       }
 
@@ -608,7 +608,7 @@ internal fun PortfolioVenueReadinessContent(
         "One recovery phrase now powers your addresses across Calovan. Here’s where each venue stands:",
         Modifier.padding(top = 8.dp),
         style = MaterialTheme.typography.bodyMedium,
-        color = FlareColors.TextSecondary,
+        color = CalovanColors.TextSecondary,
       )
 
       val cardShape = RoundedCornerShape(16.dp)
@@ -616,13 +616,13 @@ internal fun PortfolioVenueReadinessContent(
         Modifier.fillMaxWidth()
           .padding(top = 22.dp)
           .clip(cardShape)
-          .background(FlareColors.Surface)
-          .border(BorderStroke(1.dp, FlareColors.BorderSubtle), cardShape)
+          .background(CalovanColors.Surface)
+          .border(BorderStroke(1.dp, CalovanColors.BorderSubtle), cardShape)
           .padding(horizontal = 16.dp),
       ) {
         orderedCards.forEachIndexed { index, card ->
           if (index > 0) {
-            HorizontalDivider(color = FlareColors.BorderSubtle)
+            HorizontalDivider(color = CalovanColors.BorderSubtle)
           }
           VenueReadinessRow(card)
         }
@@ -638,11 +638,11 @@ internal fun PortfolioVenueReadinessContent(
               ?: "One or more venues didn’t finish deriving from your recovery phrase.",
             tone = NoticeTone.ALERT,
           )
-          FlareButton(
+          CalovanButton(
             "Retry syncing venues",
             onRetryMissingVenues,
             Modifier.fillMaxWidth(),
-            style = FlareButtonStyle.OUTLINE,
+            style = CalovanButtonStyle.OUTLINE,
             working = state.workingAction,
           )
         }
@@ -660,21 +660,21 @@ internal fun PortfolioVenueReadinessContent(
       verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
       if (nextSetupVenue != null) {
-        FlareButton(
+        CalovanButton(
           text =
             if (nextSetupVenue.tradingAccountOpened) "Finish ${nextSetupVenue.displayName} setup"
             else "Set up ${nextSetupVenue.displayName} now",
           onClick = { onSetupVenue(nextSetupVenue.venueId, nextSetupVenue.activeProfileId) },
           modifier = Modifier.fillMaxWidth(),
         )
-        FlareButton(
+        CalovanButton(
           text = "Go to Portfolio",
           onClick = onDone,
           modifier = Modifier.fillMaxWidth(),
-          style = FlareButtonStyle.OUTLINE,
+          style = CalovanButtonStyle.OUTLINE,
         )
       } else {
-        FlareButton("Go to Portfolio", onDone, Modifier.fillMaxWidth())
+        CalovanButton("Go to Portfolio", onDone, Modifier.fillMaxWidth())
       }
     }
   }
@@ -687,15 +687,15 @@ private fun VenueReadinessRow(card: VenuePortfolioCard) {
       VenueSetupStatus.READY ->
         ReadinessDisplay(
           badgeText = "Ready",
-          badgeColor = FlareColors.Positive,
-          badgeBg = FlareColors.Positive.copy(alpha = 0.14f),
+          badgeColor = CalovanColors.Positive,
+          badgeBg = CalovanColors.Positive.copy(alpha = 0.14f),
           detail = "Fund your wallet and trade immediately.",
         )
       VenueSetupStatus.NEEDS_SETUP ->
         ReadinessDisplay(
           badgeText = if (card.tradingAccountOpened) "1 step left" else "Setup needed",
-          badgeColor = FlareColors.Warning,
-          badgeBg = FlareColors.Warning.copy(alpha = 0.14f),
+          badgeColor = CalovanColors.Warning,
+          badgeBg = CalovanColors.Warning.copy(alpha = 0.14f),
           detail =
             if (card.tradingAccountOpened) "Trading account open · Enable trading on this phone."
             else "Free 1-step setup · Network fees covered by Calovan.",
@@ -704,23 +704,23 @@ private fun VenueReadinessRow(card: VenuePortfolioCard) {
         if (card.readyToEnableTrading) {
           ReadinessDisplay(
             badgeText = "Enable trading",
-            badgeColor = FlareColors.Positive,
-            badgeBg = FlareColors.Positive.copy(alpha = 0.14f),
+            badgeColor = CalovanColors.Positive,
+            badgeBg = CalovanColors.Positive.copy(alpha = 0.14f),
             detail = "Deposit detected · Ready to enable trading.",
           )
         } else {
           ReadinessDisplay(
             badgeText = card.awaitingFundsBadge,
-            badgeColor = FlareColors.TextSecondary,
-            badgeBg = FlareColors.Elevated,
+            badgeColor = CalovanColors.TextSecondary,
+            badgeBg = CalovanColors.Elevated,
             detail = card.awaitingFundsDetail,
           )
         }
       VenueSetupStatus.NOT_CONFIGURED ->
         ReadinessDisplay(
           badgeText = "Not synced",
-          badgeColor = FlareColors.Warning,
-          badgeBg = FlareColors.Warning.copy(alpha = 0.14f),
+          badgeColor = CalovanColors.Warning,
+          badgeBg = CalovanColors.Warning.copy(alpha = 0.14f),
           detail = "Tap Retry syncing venues below to derive this address.",
         )
     }
@@ -736,10 +736,10 @@ private fun VenueReadinessRow(card: VenuePortfolioCard) {
     ) {
       if (card.setupStatus == VenueSetupStatus.READY) {
         Icon(
-          FlareIcons.CheckCircle,
+          CalovanIcons.CheckCircle,
           contentDescription = null,
           modifier = Modifier.size(16.dp),
-          tint = FlareColors.Positive,
+          tint = CalovanColors.Positive,
         )
       } else {
         Box(
@@ -750,7 +750,7 @@ private fun VenueReadinessRow(card: VenuePortfolioCard) {
       Text(
         card.descriptor.chainSubtitle,
         style = MaterialTheme.typography.labelSmall,
-        color = FlareColors.TextTertiary,
+        color = CalovanColors.TextTertiary,
       )
       Spacer(Modifier.weight(1f))
       Box(
@@ -766,7 +766,7 @@ private fun VenueReadinessRow(card: VenuePortfolioCard) {
       detail,
       Modifier.padding(start = 24.dp),
       style = MaterialTheme.typography.bodySmall,
-      color = FlareColors.TextSecondary,
+      color = CalovanColors.TextSecondary,
     )
 
     card.ownerAddress?.let { address ->
@@ -774,7 +774,7 @@ private fun VenueReadinessRow(card: VenuePortfolioCard) {
         shortAddress(address),
         Modifier.padding(start = 24.dp),
         style = MaterialTheme.typography.labelSmall,
-        color = FlareColors.TextTertiary,
+        color = CalovanColors.TextTertiary,
       )
     }
   }

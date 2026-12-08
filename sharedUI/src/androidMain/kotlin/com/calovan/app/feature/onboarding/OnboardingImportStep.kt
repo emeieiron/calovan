@@ -56,11 +56,11 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.calovan.app.data.CredentialFormat
 import com.calovan.app.data.CredentialParser
-import com.calovan.app.design.FlareAddressField
-import com.calovan.app.design.FlareButton
-import com.calovan.app.design.FlareColors
-import com.calovan.app.design.FlareIcons
-import com.calovan.app.design.FlareSegmentedControl
+import com.calovan.app.design.CalovanAddressField
+import com.calovan.app.design.CalovanButton
+import com.calovan.app.design.CalovanColors
+import com.calovan.app.design.CalovanIcons
+import com.calovan.app.design.CalovanSegmentedControl
 import com.calovan.app.design.LocalVenue
 import com.calovan.app.design.ProtectFromScreenCapture
 import kotlinx.coroutines.launch
@@ -105,7 +105,7 @@ internal fun ImportStep(
       },
     actions = {
       SetupActions(state, onIntent) {
-        FlareButton(
+        CalovanButton(
           "Import",
           { onIntent(OnboardingIntent.ImportCredential) },
           Modifier.fillMaxWidth(),
@@ -165,7 +165,7 @@ internal fun ImportStep(
         (format == CredentialFormat.PRIVATE_KEY || state.apiImport),
     ) {
       Column(Modifier.padding(top = 20.dp)) {
-        FlareSegmentedControl(
+        CalovanSegmentedControl(
           listOf(false, true),
           state.apiImport,
           { onIntent(OnboardingIntent.SetApiImport(it)) },
@@ -181,7 +181,7 @@ internal fun ImportStep(
           },
           Modifier.padding(top = 10.dp),
           style = MaterialTheme.typography.bodySmall,
-          color = FlareColors.TextSecondary,
+          color = CalovanColors.TextSecondary,
         )
         if (state.apiImport) {
           // Scrolled into view together, so the hint isn't left under the keyboard.
@@ -192,7 +192,7 @@ internal fun ImportStep(
             }
           }
           Column(Modifier.bringIntoViewRequester(tradingAccountView)) {
-            FlareAddressField(
+            CalovanAddressField(
               state.tradingAccountInput,
               { onIntent(OnboardingIntent.ChangeTradingAccount(it)) },
               Modifier.fillMaxWidth().padding(top = 16.dp),
@@ -246,9 +246,9 @@ private fun SecretField(
   val border by
     animateColorAsState(
       when {
-        recognized -> FlareColors.Positive.copy(alpha = 0.6f)
-        focused -> FlareColors.BorderStrong
-        else -> FlareColors.BorderSubtle
+        recognized -> CalovanColors.Positive.copy(alpha = 0.6f)
+        focused -> CalovanColors.BorderStrong
+        else -> CalovanColors.BorderSubtle
       },
       label = "Secret field border",
     )
@@ -260,7 +260,7 @@ private fun SecretField(
     modifier =
       Modifier.fillMaxWidth()
         .clip(shape)
-        .background(FlareColors.Surface)
+        .background(CalovanColors.Surface)
         .border(1.dp, border, shape)
         .padding(horizontal = 16.dp, vertical = 14.dp),
     enabled = enabled,
@@ -278,8 +278,8 @@ private fun SecretField(
       if (visible) VisualTransformation.None else PasswordVisualTransformation(),
     interactionSource = interaction,
     textStyle =
-      style.copy(color = if (enabled) FlareColors.TextPrimary else FlareColors.TextDisabled),
-    cursorBrush = SolidColor(FlareColors.Positive),
+      style.copy(color = if (enabled) CalovanColors.TextPrimary else CalovanColors.TextDisabled),
+    cursorBrush = SolidColor(CalovanColors.Positive),
     decorationBox = { field ->
       Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(
@@ -290,12 +290,12 @@ private fun SecretField(
             if (recoveryPhraseOnly) "Recovery phrase" else "Recovery phrase or private key",
             Modifier.weight(1f),
             style = MaterialTheme.typography.labelSmall,
-            color = FlareColors.TextTertiary,
+            color = CalovanColors.TextTertiary,
           )
           if (value.isEmpty()) {
             Box(
               Modifier.clip(RoundedCornerShape(8.dp))
-                .border(1.dp, FlareColors.BorderDefault, RoundedCornerShape(8.dp))
+                .border(1.dp, CalovanColors.BorderDefault, RoundedCornerShape(8.dp))
                 .clickable(enabled = enabled, role = Role.Button, onClickLabel = "Paste") {
                   val pasted = clipboardText.getText()?.text?.trim().orEmpty()
                   if (pasted.isNotEmpty()) {
@@ -310,18 +310,18 @@ private fun SecretField(
               Text(
                 "Paste",
                 style = MaterialTheme.typography.labelMedium,
-                color = FlareColors.Positive,
+                color = CalovanColors.Positive,
               )
             }
           } else {
             FieldAction(
-              if (visible) FlareIcons.Hide else FlareIcons.Show,
+              if (visible) CalovanIcons.Hide else CalovanIcons.Show,
               if (visible) "Hide" else "Show",
               enabled,
             ) {
               visible = !visible
             }
-            FieldAction(FlareIcons.Close, "Clear", enabled) { onValueChange("") }
+            FieldAction(CalovanIcons.Close, "Clear", enabled) { onValueChange("") }
           }
         }
         Box {
@@ -329,7 +329,7 @@ private fun SecretField(
             Text(
               if (recoveryPhraseOnly) "12 or 24 words" else "12 or 24 words, or a private key",
               style = style,
-              color = FlareColors.TextDisabled,
+              color = CalovanColors.TextDisabled,
             )
           }
           field()
@@ -348,7 +348,7 @@ private fun FieldAction(icon: ImageVector, label: String, enabled: Boolean, onCl
       .clickable(enabled = enabled, role = Role.Button, onClickLabel = label, onClick = onClick),
     contentAlignment = Alignment.Center,
   ) {
-    Icon(icon, contentDescription = label, Modifier.size(18.dp), tint = FlareColors.TextSecondary)
+    Icon(icon, contentDescription = label, Modifier.size(18.dp), tint = CalovanColors.TextSecondary)
   }
 }
 
@@ -376,16 +376,16 @@ private fun CredentialHint(hint: Hint?) {
     } else {
       val color =
         when (shown.tone) {
-          HintTone.RECOGNIZED -> FlareColors.Positive
-          HintTone.ALERT -> FlareColors.Negative
-          HintTone.NEUTRAL -> FlareColors.TextTertiary
+          HintTone.RECOGNIZED -> CalovanColors.Positive
+          HintTone.ALERT -> CalovanColors.Negative
+          HintTone.NEUTRAL -> CalovanColors.TextTertiary
         }
       Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
       ) {
         if (shown.tone == HintTone.RECOGNIZED) {
-          Icon(FlareIcons.Check, contentDescription = null, Modifier.size(16.dp), tint = color)
+          Icon(CalovanIcons.Check, contentDescription = null, Modifier.size(16.dp), tint = color)
         }
         Text(shown.message, style = MaterialTheme.typography.bodySmall, color = color)
       }

@@ -1,12 +1,12 @@
 package com.calovan.app.venue.decibel
 
-import com.calovan.app.core.FlareRuntimeConfig
+import com.calovan.app.core.CalovanRuntimeConfig
 import com.calovan.app.data.*
 import com.calovan.app.decibel.*
 import com.calovan.app.decibel.api.DecibelCommand
 import com.calovan.app.security.VaultPrompt
 import com.calovan.app.store.*
-import com.calovan.app.testing.MemoryFlareDatabase
+import com.calovan.app.testing.MemoryCalovanDatabase
 import com.calovan.app.testing.MemoryPreferences
 import com.calovan.app.venue.model.*
 import io.ktor.client.HttpClient
@@ -347,13 +347,13 @@ private class TransferFixture(dispatcher: CoroutineDispatcher) {
     }
   val trading =
     DefaultTradingRepository(
-      MemoryFlareDatabase(transactionJournal = journal),
+      MemoryCalovanDatabase(transactionJournal = journal),
       client,
       aptos,
       wallets,
       sessions,
       gas,
-      FlareRuntimeConfig(),
+      CalovanRuntimeConfig(),
       preferences,
       AptosSubmissionGate(),
     )

@@ -53,12 +53,12 @@ fun emphasizedAddress(address: String): AnnotatedString {
   val hex = address.removePrefix(prefix)
   val breakAt = (hex.length + 1) / 2
   return buildAnnotatedString {
-    withStyle(SpanStyle(color = FlareColors.TextPrimary)) { append(prefix) }
+    withStyle(SpanStyle(color = CalovanColors.TextPrimary)) { append(prefix) }
     hex.forEachIndexed { index, char ->
       if (index == breakAt && hex.length > 2 * ADDRESS_EMPHASIS) append('\n')
       val bright = index < ADDRESS_EMPHASIS || index >= hex.length - ADDRESS_EMPHASIS
       withStyle(
-        SpanStyle(color = if (bright) FlareColors.TextPrimary else FlareColors.TextTertiary),
+        SpanStyle(color = if (bright) CalovanColors.TextPrimary else CalovanColors.TextTertiary),
       ) {
         append(char)
       }
@@ -67,11 +67,11 @@ fun emphasizedAddress(address: String): AnnotatedString {
 }
 
 /**
- * An address input on the same surface as [FlareAmountField]: the label sits inside, the border
+ * An address input on the same surface as [CalovanAmountField]: the label sits inside, the border
  * only appears for an error. Empty, it offers to paste; filled, to clear.
  */
 @Composable
-fun FlareAddressField(
+fun CalovanAddressField(
   value: String,
   onValueChange: (String) -> Unit,
   modifier: Modifier = Modifier,
@@ -89,10 +89,10 @@ fun FlareAddressField(
   val labelColor by
     animateColorAsState(
       when {
-        !enabled -> FlareColors.TextDisabled
-        isError -> FlareColors.Negative
-        focused -> FlareColors.TextPrimary
-        else -> FlareColors.TextTertiary
+        !enabled -> CalovanColors.TextDisabled
+        isError -> CalovanColors.Negative
+        focused -> CalovanColors.TextPrimary
+        else -> CalovanColors.TextTertiary
       },
     )
   val shape = RoundedCornerShape(18.dp)
@@ -104,8 +104,8 @@ fun FlareAddressField(
       modifier =
         Modifier.fillMaxWidth()
           .clip(shape)
-          .background(FlareColors.Surface)
-          .then(if (isError) Modifier.border(1.dp, FlareColors.Negative, shape) else Modifier)
+          .background(CalovanColors.Surface)
+          .then(if (isError) Modifier.border(1.dp, CalovanColors.Negative, shape) else Modifier)
           .padding(horizontal = 16.dp, vertical = 14.dp),
       enabled = enabled,
       singleLine = false,
@@ -121,16 +121,16 @@ fun FlareAddressField(
       interactionSource = interactionSource,
       textStyle =
         valueStyle.copy(
-          color = if (enabled) FlareColors.TextPrimary else FlareColors.TextDisabled,
+          color = if (enabled) CalovanColors.TextPrimary else CalovanColors.TextDisabled,
         ),
-      cursorBrush = SolidColor(if (isError) FlareColors.Negative else FlareColors.Positive),
+      cursorBrush = SolidColor(if (isError) CalovanColors.Negative else CalovanColors.Positive),
       decorationBox = { innerTextField ->
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
           Text(text = label, style = MaterialTheme.typography.labelSmall, color = labelColor)
           Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) {
               if (value.isEmpty()) {
-                Text(text = placeholder, style = valueStyle, color = FlareColors.TextDisabled)
+                Text(text = placeholder, style = valueStyle, color = CalovanColors.TextDisabled)
               }
               innerTextField()
             }
@@ -138,7 +138,7 @@ fun FlareAddressField(
               Box(
                 Modifier.padding(start = 10.dp)
                   .clip(RoundedCornerShape(8.dp))
-                  .border(1.dp, FlareColors.BorderDefault, RoundedCornerShape(8.dp))
+                  .border(1.dp, CalovanColors.BorderDefault, RoundedCornerShape(8.dp))
                   .clickable(
                     enabled = enabled,
                     role = Role.Button,
@@ -151,7 +151,7 @@ fun FlareAddressField(
                 Text(
                   "Paste",
                   style = MaterialTheme.typography.labelMedium,
-                  color = FlareColors.Positive,
+                  color = CalovanColors.Positive,
                 )
               }
             } else if (enabled) {
@@ -159,7 +159,7 @@ fun FlareAddressField(
                 Modifier.padding(start = 10.dp)
                   .size(24.dp)
                   .clip(CircleShape)
-                  .background(FlareColors.Elevated)
+                  .background(CalovanColors.Elevated)
                   .semantics { contentDescription = "Clear address" }
                   .clickable(role = Role.Button, onClickLabel = "Clear address") {
                     onValueChange("")
@@ -167,10 +167,10 @@ fun FlareAddressField(
                 contentAlignment = Alignment.Center,
               ) {
                 Icon(
-                  FlareIcons.Close,
+                  CalovanIcons.Close,
                   contentDescription = null,
                   modifier = Modifier.size(14.dp),
-                  tint = FlareColors.TextSecondary,
+                  tint = CalovanColors.TextSecondary,
                 )
               }
             }
@@ -182,7 +182,7 @@ fun FlareAddressField(
       Text(
         text = supportingText,
         style = MaterialTheme.typography.bodySmall,
-        color = if (isError) FlareColors.Negative else FlareColors.TextSecondary,
+        color = if (isError) CalovanColors.Negative else CalovanColors.TextSecondary,
       )
     }
   }

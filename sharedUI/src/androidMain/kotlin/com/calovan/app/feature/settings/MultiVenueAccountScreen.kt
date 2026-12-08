@@ -32,11 +32,11 @@ import androidx.compose.ui.unit.dp
 import com.calovan.app.data.formatBalance
 import com.calovan.app.design.ActionRow
 import com.calovan.app.design.BackBar
-import com.calovan.app.design.FlareButton
-import com.calovan.app.design.FlareButtonStyle
-import com.calovan.app.design.FlareColors
-import com.calovan.app.design.FlareIcons
-import com.calovan.app.design.FlareTopBar
+import com.calovan.app.design.CalovanButton
+import com.calovan.app.design.CalovanButtonStyle
+import com.calovan.app.design.CalovanColors
+import com.calovan.app.design.CalovanIcons
+import com.calovan.app.design.CalovanTopBar
 import com.calovan.app.design.shortAddress
 import com.calovan.app.di.VenueSetupStatus
 import com.calovan.app.di.VenueSummary
@@ -52,7 +52,7 @@ fun MultiVenueAccountScreen(
   modifier: Modifier = Modifier,
   onBack: (() -> Unit)? = null,
 ) {
-  Column(modifier = modifier.fillMaxSize().background(FlareColors.Canvas)) {
+  Column(modifier = modifier.fillMaxSize().background(CalovanColors.Canvas)) {
     if (onBack != null) {
       BackBar(
         title = "Accounts",
@@ -62,7 +62,7 @@ fun MultiVenueAccountScreen(
             onClick = onOpenSettings,
             modifier = Modifier.size(48.dp).semantics { contentDescription = "Settings" },
           ) {
-            Icon(FlareIcons.Settings, null, tint = FlareColors.TextPrimary)
+            Icon(CalovanIcons.Settings, null, tint = CalovanColors.TextPrimary)
           }
         },
       )
@@ -76,14 +76,14 @@ fun MultiVenueAccountScreen(
       verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
       if (onBack == null) {
-        FlareTopBar(
+        CalovanTopBar(
           title = "Accounts",
           action = {
             IconButton(
               onClick = onOpenSettings,
               modifier = Modifier.size(48.dp).semantics { contentDescription = "Settings" },
             ) {
-              Icon(FlareIcons.Settings, null, tint = FlareColors.TextPrimary)
+              Icon(CalovanIcons.Settings, null, tint = CalovanColors.TextPrimary)
             }
           },
         )
@@ -92,7 +92,7 @@ fun MultiVenueAccountScreen(
       Text(
         text = "Self-custody wallets & trading accounts across venues.",
         style = MaterialTheme.typography.bodySmall,
-        color = FlareColors.TextSecondary,
+        color = CalovanColors.TextSecondary,
       )
 
       summaries.forEach { summary ->
@@ -127,10 +127,10 @@ private fun VenueCustodyCard(
   val descriptor = summary.descriptor
   val dotColor =
     when (summary.setupStatus) {
-      VenueSetupStatus.READY -> FlareColors.Positive
+      VenueSetupStatus.READY -> CalovanColors.Positive
       VenueSetupStatus.AWAITING_FUNDS,
-      VenueSetupStatus.NEEDS_SETUP -> FlareColors.Warning
-      VenueSetupStatus.NOT_CONFIGURED -> FlareColors.TextTertiary
+      VenueSetupStatus.NEEDS_SETUP -> CalovanColors.Warning
+      VenueSetupStatus.NOT_CONFIGURED -> CalovanColors.TextTertiary
     }
   val statusText =
     when (summary.setupStatus) {
@@ -150,8 +150,8 @@ private fun VenueCustodyCard(
     modifier =
       Modifier.fillMaxWidth()
         .clip(shape)
-        .background(FlareColors.Surface)
-        .border(BorderStroke(1.dp, FlareColors.BorderSubtle), shape)
+        .background(CalovanColors.Surface)
+        .border(BorderStroke(1.dp, CalovanColors.BorderSubtle), shape)
         .padding(16.dp),
     verticalArrangement = Arrangement.spacedBy(12.dp),
   ) {
@@ -170,14 +170,14 @@ private fun VenueCustodyCard(
           Text(
             descriptor.chainSubtitle,
             style = MaterialTheme.typography.labelSmall,
-            color = FlareColors.TextTertiary,
+            color = CalovanColors.TextTertiary,
           )
         }
         summary.ownerAddress?.let { owner ->
           Text(
             "Main wallet: ${shortAddress(owner)}",
             style = MaterialTheme.typography.bodySmall,
-            color = FlareColors.TextSecondary,
+            color = CalovanColors.TextSecondary,
           )
         }
         if (
@@ -188,7 +188,7 @@ private fun VenueCustodyCard(
           Text(
             "Trading account: ${shortAddress(summary.selectedSubaccount!!)}",
             style = MaterialTheme.typography.bodySmall,
-            color = FlareColors.TextSecondary,
+            color = CalovanColors.TextSecondary,
           )
         }
       }
@@ -196,8 +196,8 @@ private fun VenueCustodyCard(
         text = statusText,
         style = MaterialTheme.typography.labelMedium,
         color =
-          if (summary.setupStatus == VenueSetupStatus.READY) FlareColors.TextPrimary
-          else FlareColors.Warning,
+          if (summary.setupStatus == VenueSetupStatus.READY) CalovanColors.TextPrimary
+          else CalovanColors.Warning,
       )
     }
 
@@ -210,42 +210,42 @@ private fun VenueCustodyCard(
         Box(
           modifier =
             Modifier.clip(RoundedCornerShape(999.dp))
-              .background(FlareColors.Elevated)
+              .background(CalovanColors.Elevated)
               .clickable(onClick = onReceive)
               .padding(horizontal = 12.dp, vertical = 7.dp),
         ) {
           Text(
             "Receive",
             style = MaterialTheme.typography.labelMedium,
-            color = FlareColors.TextPrimary,
+            color = CalovanColors.TextPrimary,
           )
         }
         if (summary.setupStatus == VenueSetupStatus.NEEDS_SETUP) {
           Box(
             modifier =
               Modifier.clip(RoundedCornerShape(999.dp))
-                .background(FlareColors.Positive.copy(alpha = 0.14f))
+                .background(CalovanColors.Positive.copy(alpha = 0.14f))
                 .clickable(onClick = onSetup)
                 .padding(horizontal = 12.dp, vertical = 7.dp),
           ) {
             Text(
               "Finish setup",
               style = MaterialTheme.typography.labelMedium,
-              color = FlareColors.Positive,
+              color = CalovanColors.Positive,
             )
           }
         } else if (descriptor.capabilities.inAppDeposit) {
           Box(
             modifier =
               Modifier.clip(RoundedCornerShape(999.dp))
-                .background(FlareColors.Positive.copy(alpha = 0.14f))
+                .background(CalovanColors.Positive.copy(alpha = 0.14f))
                 .clickable(onClick = onTopUp)
                 .padding(horizontal = 12.dp, vertical = 7.dp),
           ) {
             Text(
               "Top up trading account",
               style = MaterialTheme.typography.labelMedium,
-              color = FlareColors.Positive,
+              color = CalovanColors.Positive,
             )
           }
         }
@@ -254,18 +254,18 @@ private fun VenueCustodyCard(
           Text(
             text = "Withdraw",
             style = MaterialTheme.typography.labelMedium,
-            color = FlareColors.TextSecondary,
+            color = CalovanColors.TextSecondary,
             modifier =
               Modifier.clickable(onClick = onWithdraw).padding(horizontal = 6.dp, vertical = 6.dp),
           )
         }
       }
     } else {
-      FlareButton(
+      CalovanButton(
         text = "Set up ${descriptor.displayName} wallet",
         onClick = onSetup,
         modifier = Modifier.fillMaxWidth(),
-        style = FlareButtonStyle.OUTLINE,
+        style = CalovanButtonStyle.OUTLINE,
       )
     }
   }

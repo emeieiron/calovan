@@ -30,22 +30,22 @@ struct OnboardingBackupStepView: View {
         HStack(alignment: .top, spacing: 10) {
           Image(systemName: "shield")
             .font(.system(size: 16))
-            .foregroundStyle(FlareColors.textTertiary)
+            .foregroundStyle(CalovanColors.textTertiary)
           Text("Anyone with these words controls your account. Calovan will never ask for them.")
-            .font(FlareTypography.bodySmall)
-            .foregroundStyle(FlareColors.textSecondary)
+            .font(CalovanTypography.bodySmall)
+            .foregroundStyle(CalovanColors.textSecondary)
         }
       }
     } actions: {
       OnboardingSetupActionsView(state: state, chain: chain, onIntent: onIntent) {
         if !state.backupRevealed {
           Text("Reveal your phrase and write it down to continue.")
-            .font(FlareTypography.bodySmall)
-            .foregroundStyle(FlareColors.textSecondary)
+            .font(CalovanTypography.bodySmall)
+            .foregroundStyle(CalovanColors.textSecondary)
             .frame(maxWidth: .infinity)
             .multilineTextAlignment(.center)
         }
-        FlareButton(
+        CalovanButton(
           text: "I’ve written it down",
           action: { onIntent(OnboardingIntentReviewBackup.shared) },
           enabled: state.backupRevealed && !state.backupWords.isEmpty && !state.busy
@@ -95,39 +95,39 @@ struct OnboardingBackupStepView: View {
           VStack(spacing: 0) {
             ZStack {
               Circle()
-                .fill(FlareColors.elevated)
+                .fill(CalovanColors.elevated)
                 .frame(width: 52, height: 52)
               if state.busy {
                 ProgressView()
-                  .tint(FlareColors.positive)
+                  .tint(CalovanColors.positive)
               } else {
                 Image(systemName: "eye")
                   .font(.system(size: 20, weight: .medium))
-                  .foregroundStyle(FlareColors.positive)
+                  .foregroundStyle(CalovanColors.positive)
               }
             }
             Text("Tap to reveal")
-              .font(FlareTypography.labelLarge)
-              .foregroundStyle(FlareColors.textPrimary)
+              .font(CalovanTypography.labelLarge)
+              .foregroundStyle(CalovanColors.textPrimary)
               .padding(.top, 12)
             Text("Make sure no one can see your screen.")
-              .font(FlareTypography.bodySmall)
-              .foregroundStyle(FlareColors.textTertiary)
+              .font(CalovanTypography.bodySmall)
+              .foregroundStyle(CalovanColors.textTertiary)
               .padding(.top, 4)
           }
           .frame(maxWidth: .infinity, maxHeight: .infinity)
-          .background(FlareColors.surface.opacity(0.88))
+          .background(CalovanColors.surface.opacity(0.88))
         }
-        .buttonStyle(.flarePress)
+        .buttonStyle(.calovanPress)
         .disabled(state.busy)
         .accessibilityLabel("Reveal recovery phrase")
       }
     }
-    .background(FlareColors.surface)
-    .clipShape(RoundedRectangle(cornerRadius: FlareRadius.lg, style: .continuous))
+    .background(CalovanColors.surface)
+    .clipShape(RoundedRectangle(cornerRadius: CalovanRadius.lg, style: .continuous))
     .overlay(
-      RoundedRectangle(cornerRadius: FlareRadius.lg, style: .continuous)
-        .stroke(FlareColors.borderSubtle, lineWidth: 1)
+      RoundedRectangle(cornerRadius: CalovanRadius.lg, style: .continuous)
+        .stroke(CalovanColors.borderSubtle, lineWidth: 1)
     )
   }
 
@@ -141,21 +141,21 @@ struct OnboardingBackupStepView: View {
     let revealed = wordRevealFraction(index: index)
     return HStack(spacing: 0) {
       Text(String(format: "%02d", index + 1))
-        .font(FlareTypography.labelMedium)
+        .font(CalovanTypography.labelMedium)
         .monospacedDigit()
-        .foregroundStyle(FlareColors.textTertiary)
+        .foregroundStyle(CalovanColors.textTertiary)
         .frame(width: 30, alignment: .leading)
 
       ZStack(alignment: .leading) {
         RoundedRectangle(cornerRadius: 5, style: .continuous)
-          .fill(FlareColors.elevated)
+          .fill(CalovanColors.elevated)
           .frame(width: placeholderWidths[index % placeholderWidths.count], height: 10)
           .opacity(1 - revealed)
 
         if let word {
           Text(word)
-            .font(FlareTypography.interFont(size: 16, weight: .medium))
-            .foregroundStyle(FlareColors.textPrimary)
+            .font(CalovanTypography.interFont(size: 16, weight: .medium))
+            .foregroundStyle(CalovanColors.textPrimary)
             .opacity(revealed)
             .offset(y: (1 - revealed) * 6)
         }
@@ -209,7 +209,7 @@ struct OnboardingConfirmBackupStepView: View {
       }
     } actions: {
       OnboardingSetupActionsView(state: state, chain: chain, onIntent: onIntent) {
-        FlareButton(
+        CalovanButton(
           text: "Confirm",
           action: { onIntent(OnboardingIntentConfirmBackup.shared) },
           enabled: confirmed,
@@ -234,8 +234,8 @@ private struct WordQuestionView: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 10) {
       Text("Word \(position)")
-        .font(FlareTypography.labelMedium)
-        .foregroundStyle(FlareColors.textSecondary)
+        .font(CalovanTypography.labelMedium)
+        .foregroundStyle(CalovanColors.textSecondary)
 
       HStack(spacing: 8) {
         ForEach(options, id: \.self) { option in
@@ -247,9 +247,9 @@ private struct WordQuestionView: View {
             enabled: enabled && chosen == nil
           ) {
             if option == answer {
-              FlareHaptics.notification(.success)
+              CalovanHaptics.notification(.success)
             } else {
-              FlareHaptics.notification(.error)
+              CalovanHaptics.notification(.error)
               missedOption = option
             }
             onChoose(option)
@@ -277,21 +277,21 @@ private struct WordChoiceChip: View {
   @State private var shakeOffset: CGFloat = 0
 
   private var containerColor: Color {
-    if correct { return FlareColors.positiveMuted }
-    if missed { return FlareColors.negativeMuted }
-    return FlareColors.surface
+    if correct { return CalovanColors.positiveMuted }
+    if missed { return CalovanColors.negativeMuted }
+    return CalovanColors.surface
   }
 
   private var borderColor: Color {
-    if correct { return FlareColors.positive }
-    if missed { return FlareColors.negative }
-    return FlareColors.borderDefault
+    if correct { return CalovanColors.positive }
+    if missed { return CalovanColors.negative }
+    return CalovanColors.borderDefault
   }
 
   private var textColor: Color {
-    if correct { return FlareColors.positive }
-    if missed { return FlareColors.negative }
-    return FlareColors.textPrimary
+    if correct { return CalovanColors.positive }
+    if missed { return CalovanColors.negative }
+    return CalovanColors.textPrimary
   }
 
   var body: some View {
@@ -303,22 +303,22 @@ private struct WordChoiceChip: View {
             .foregroundStyle(textColor)
         }
         Text(word)
-          .font(FlareTypography.labelLarge)
+          .font(CalovanTypography.labelLarge)
           .foregroundStyle(textColor)
           .lineLimit(1)
       }
       .frame(maxWidth: .infinity)
       .frame(height: 52)
       .background(containerColor)
-      .clipShape(RoundedRectangle(cornerRadius: FlareRadius.md, style: .continuous))
+      .clipShape(RoundedRectangle(cornerRadius: CalovanRadius.md, style: .continuous))
       .overlay(
-        RoundedRectangle(cornerRadius: FlareRadius.md, style: .continuous)
+        RoundedRectangle(cornerRadius: CalovanRadius.md, style: .continuous)
           .stroke(borderColor, lineWidth: 1)
       )
       .opacity(faded ? 0.4 : 1.0)
       .offset(x: shakeOffset)
     }
-    .buttonStyle(.flarePress)
+    .buttonStyle(.calovanPress)
     .disabled(!enabled)
     .task(id: missed) {
       guard missed, !reduceMotion else {

@@ -13,8 +13,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.calovan.app.design.FlareSplashScreen
-import com.calovan.app.design.FlareTheme
+import com.calovan.app.design.CalovanSplashScreen
+import com.calovan.app.design.CalovanTheme
 import com.calovan.app.feature.trade.RoomInvite
 import com.calovan.app.feature.trade.parseRoomInvite
 import com.calovan.app.security.UnavailableWalletVault
@@ -35,7 +35,7 @@ class MainActivity : FragmentActivity() {
     installSplashScreen().setOnExitAnimationListener { splash -> splash.remove() }
     enableEdgeToEdge()
     super.onCreate(savedInstanceState)
-    val app = application as FlareApplication
+    val app = application as CalovanApplication
     app.walletVault.attach(this)
     captureRoomInvite(intent)
 
@@ -53,7 +53,7 @@ class MainActivity : FragmentActivity() {
       val resolvedAppState = appState
       val resolvedMultiVenueStatus = multiVenueStatus
       if (resolvedAppState == null || resolvedMultiVenueStatus == null) {
-        FlareTheme { FlareSplashScreen() }
+        CalovanTheme { CalovanSplashScreen() }
       } else {
         val showFirstInstallIntro =
           !resolvedAppState.hasSeenIntro && !resolvedMultiVenueStatus.anyVenueHasProfiles
@@ -108,7 +108,7 @@ fun AppAndroidPreview() {
     }
   val host =
     remember(context) {
-      com.calovan.app.di.FlareAppHost(
+      com.calovan.app.di.CalovanAppHost(
         walletVault = UnavailableWalletVault(),
         storageProvider = storageProvider,
         namespaceForVenue = { VenueStorageNamespace.Namespaced(it.descriptor.id) },

@@ -82,8 +82,8 @@ struct TradeRoomDrawingCanvasView: View {
         )
         let rewardGradient = Gradient(
           colors: yTarget <= yEntry
-            ? [FlareColors.positive.opacity(0.22), FlareColors.positive.opacity(0.05)]
-            : [FlareColors.positive.opacity(0.05), FlareColors.positive.opacity(0.22)]
+            ? [CalovanColors.positive.opacity(0.22), CalovanColors.positive.opacity(0.05)]
+            : [CalovanColors.positive.opacity(0.05), CalovanColors.positive.opacity(0.22)]
         )
         context.fill(
           Path(rewardRect),
@@ -104,8 +104,8 @@ struct TradeRoomDrawingCanvasView: View {
         )
         let riskGradient = Gradient(
           colors: yStop >= yEntry
-            ? [FlareColors.negative.opacity(0.05), FlareColors.negative.opacity(0.22)]
-            : [FlareColors.negative.opacity(0.22), FlareColors.negative.opacity(0.05)]
+            ? [CalovanColors.negative.opacity(0.05), CalovanColors.negative.opacity(0.22)]
+            : [CalovanColors.negative.opacity(0.22), CalovanColors.negative.opacity(0.05)]
         )
         context.fill(
           Path(riskRect),
@@ -120,21 +120,21 @@ struct TradeRoomDrawingCanvasView: View {
           context: &context,
           from: CGPoint(x: leftX, y: yTarget),
           to: CGPoint(x: rightX, y: yTarget),
-          color: FlareColors.positive,
+          color: CalovanColors.positive,
           style: thinDashStyle
         )
         strokeSegment(
           context: &context,
           from: CGPoint(x: leftX, y: yStop),
           to: CGPoint(x: rightX, y: yStop),
-          color: FlareColors.negative,
+          color: CalovanColors.negative,
           style: thinDashStyle
         )
         strokeSegment(
           context: &context,
           from: CGPoint(x: leftX, y: yEntry),
           to: CGPoint(x: rightX, y: yEntry),
-          color: setup.isLong ? FlareColors.positive : FlareColors.negative,
+          color: setup.isLong ? CalovanColors.positive : CalovanColors.negative,
           style: StrokeStyle(lineWidth: 1.75)
         )
 
@@ -142,16 +142,16 @@ struct TradeRoomDrawingCanvasView: View {
           let midX = (leftX + rightX) / 2
           drawHandle(
             &context, center: CGPoint(x: midX, y: yTarget), radius: handleRadius,
-            color: FlareColors.positive)
+            color: CalovanColors.positive)
           drawHandle(
             &context, center: CGPoint(x: midX, y: yStop), radius: handleRadius,
-            color: FlareColors.negative)
+            color: CalovanColors.negative)
           drawHandle(
             &context, center: CGPoint(x: leftX, y: yEntry), radius: handleRadius,
-            color: FlareColors.indicatorCyan)
+            color: CalovanColors.indicatorCyan)
           drawHandle(
             &context, center: CGPoint(x: rightX, y: yEntry), radius: handleRadius,
-            color: FlareColors.indicatorCyan)
+            color: CalovanColors.indicatorCyan)
         }
       } else if let level = drawing as? SyncedChartDrawingHorizontalLevel {
         let y = CGFloat(metrics.priceToY(price: level.price))
@@ -160,14 +160,14 @@ struct TradeRoomDrawingCanvasView: View {
             context: &context,
             from: CGPoint(x: left, y: y),
             to: CGPoint(x: right, y: y),
-            color: FlareColors.indicatorCyan.opacity(0.9),
+            color: CalovanColors.indicatorCyan.opacity(0.9),
             style: dashStyle
           )
           if showHandles {
             let hx = max(left + 20, right - sideInset * 2)
             drawHandle(
               &context, center: CGPoint(x: hx, y: y), radius: handleRadius,
-              color: FlareColors.indicatorCyan)
+              color: CalovanColors.indicatorCyan)
           }
         }
       } else if let trend = drawing as? SyncedChartDrawingTrendLine {
@@ -181,13 +181,13 @@ struct TradeRoomDrawingCanvasView: View {
           context: &context,
           from: start,
           to: end,
-          color: FlareColors.indicatorCyan,
+          color: CalovanColors.indicatorCyan,
           style: StrokeStyle(lineWidth: 1.75, lineCap: .round)
         )
         if showHandles {
           drawHandle(
-            &context, center: start, radius: handleRadius, color: FlareColors.indicatorCyan)
-          drawHandle(&context, center: end, radius: handleRadius, color: FlareColors.indicatorCyan)
+            &context, center: start, radius: handleRadius, color: CalovanColors.indicatorCyan)
+          drawHandle(&context, center: end, radius: handleRadius, color: CalovanColors.indicatorCyan)
         }
       } else if let rect = drawing as? SyncedChartDrawingRectangle {
         let sx = CGFloat(metrics.timeToX(timeMs: rect.startTimeMs))
@@ -201,15 +201,15 @@ struct TradeRoomDrawingCanvasView: View {
           height: max(1, abs(ey - sy))
         )
         let path = Path(frame)
-        context.fill(path, with: .color(FlareColors.indicatorCyan.opacity(0.12)))
-        context.stroke(path, with: .color(FlareColors.indicatorCyan.opacity(0.8)), lineWidth: 1.25)
+        context.fill(path, with: .color(CalovanColors.indicatorCyan.opacity(0.12)))
+        context.stroke(path, with: .color(CalovanColors.indicatorCyan.opacity(0.8)), lineWidth: 1.25)
         if showHandles {
           drawHandle(
             &context, center: CGPoint(x: sx, y: sy), radius: handleRadius,
-            color: FlareColors.indicatorCyan)
+            color: CalovanColors.indicatorCyan)
           drawHandle(
             &context, center: CGPoint(x: ex, y: ey), radius: handleRadius,
-            color: FlareColors.indicatorCyan)
+            color: CalovanColors.indicatorCyan)
         }
       } else if let fib = drawing as? SyncedChartDrawingFibRetracement {
         let sx = CGFloat(metrics.timeToX(timeMs: fib.startTimeMs))
@@ -227,15 +227,15 @@ struct TradeRoomDrawingCanvasView: View {
           width: rightX - leftX,
           height: max(1, abs(yGolden - yHalf))
         )
-        context.fill(Path(pocketRect), with: .color(FlareColors.warning.opacity(0.09)))
+        context.fill(Path(pocketRect), with: .color(CalovanColors.warning.opacity(0.09)))
 
         for ratio in fibRatios {
           let y = sy + (ey - sy) * CGFloat(ratio)
           let color: Color =
             switch ratio {
-            case 0.5, 0.618: FlareColors.warning.opacity(0.85)
-            case 0.0, 1.0: FlareColors.textSecondary.opacity(0.8)
-            default: FlareColors.indicatorCyan.opacity(0.65)
+            case 0.5, 0.618: CalovanColors.warning.opacity(0.85)
+            case 0.0, 1.0: CalovanColors.textSecondary.opacity(0.8)
+            default: CalovanColors.indicatorCyan.opacity(0.65)
             }
           strokeSegment(
             context: &context,
@@ -249,17 +249,17 @@ struct TradeRoomDrawingCanvasView: View {
         if showHandles {
           drawHandle(
             &context, center: CGPoint(x: sx, y: sy), radius: handleRadius,
-            color: FlareColors.indicatorCyan)
+            color: CalovanColors.indicatorCyan)
           drawHandle(
             &context, center: CGPoint(x: ex, y: ey), radius: handleRadius,
-            color: FlareColors.indicatorCyan)
+            color: CalovanColors.indicatorCyan)
         }
       } else if let range = drawing as? SyncedChartDrawingPriceRange {
         let sx = CGFloat(metrics.timeToX(timeMs: range.startTimeMs))
         let sy = CGFloat(metrics.priceToY(price: range.startPrice))
         let ex = CGFloat(metrics.timeToX(timeMs: range.endTimeMs))
         let ey = CGFloat(metrics.priceToY(price: range.endPrice))
-        let tint = range.endPrice >= range.startPrice ? FlareColors.positive : FlareColors.negative
+        let tint = range.endPrice >= range.startPrice ? CalovanColors.positive : CalovanColors.negative
         let frame = CGRect(
           x: min(sx, ex),
           y: min(sy, ey),
@@ -306,7 +306,7 @@ struct TradeRoomDrawingCanvasView: View {
     for pos in room.positions {
       let y = CGFloat(metrics.priceToY(price: pos.entryPrice))
       guard y >= top - 2 && y <= bottom + 2 else { continue }
-      let color = (pos.isLong ? FlareColors.positive : FlareColors.negative).opacity(0.55)
+      let color = (pos.isLong ? CalovanColors.positive : CalovanColors.negative).opacity(0.55)
       strokeSegment(
         context: &context,
         from: CGPoint(x: left, y: y),
@@ -329,7 +329,7 @@ struct TradeRoomDrawingCanvasView: View {
       let cy = CGFloat(metrics.priceToY(price: callout.price))
       guard cx >= left && cx <= right && cy >= top && cy <= bottom else { continue }
 
-      let tint = callout.isLong ? FlareColors.positive : FlareColors.negative
+      let tint = callout.isLong ? CalovanColors.positive : CalovanColors.negative
       let halo = CGRect(x: cx - r * 1.9, y: cy - r * 1.9, width: r * 3.8, height: r * 3.8)
       context.fill(Path(ellipseIn: halo), with: .color(tint.opacity(0.24)))
 
@@ -356,16 +356,16 @@ struct TradeRoomDrawingCanvasView: View {
 
       context.fill(
         Path(ellipseIn: CGRect(x: px - 14, y: py - 14, width: 28, height: 28)),
-        with: .color(FlareColors.indicatorCyan.opacity(0.22))
+        with: .color(CalovanColors.indicatorCyan.opacity(0.22))
       )
       context.stroke(
         Path(ellipseIn: CGRect(x: px - 7, y: py - 7, width: 14, height: 14)),
-        with: .color(FlareColors.indicatorCyan.opacity(0.65)),
+        with: .color(CalovanColors.indicatorCyan.opacity(0.65)),
         lineWidth: 1.25
       )
       context.fill(
         Path(ellipseIn: CGRect(x: px - 3.5, y: py - 3.5, width: 7, height: 7)),
-        with: .color(FlareColors.indicatorCyan)
+        with: .color(CalovanColors.indicatorCyan)
       )
     }
   }
@@ -384,12 +384,12 @@ struct TradeRoomDrawingCanvasView: View {
         let label = pointer.displayName
       {
         Text(label)
-          .font(FlareTypography.labelSmall)
-          .foregroundStyle(FlareColors.indicatorCyan)
+          .font(CalovanTypography.labelSmall)
+          .foregroundStyle(CalovanColors.indicatorCyan)
           .lineLimit(1)
           .padding(.horizontal, 6)
           .padding(.vertical, 2)
-          .flareGlass(in: Capsule(), stroke: FlareColors.indicatorCyan.opacity(0.5))
+          .calovanGlass(in: Capsule(), stroke: CalovanColors.indicatorCyan.opacity(0.5))
           .offset(x: px + 10, y: max(0, py - 10))
       }
     }
@@ -436,8 +436,8 @@ struct TradeRoomDrawingCanvasView: View {
           Text(
             "Target \(MarketsRepositoryKt.formatPrice(value: setup.targetPrice)) (\(formatSignedPercent(setup.targetPercent)))"
           )
-          .font(FlareTypography.labelSmall)
-          .foregroundStyle(FlareColors.positive)
+          .font(CalovanTypography.labelSmall)
+          .foregroundStyle(CalovanColors.positive)
           .lineLimit(1)
           .offset(x: labelX, y: targetLabelY)
         }
@@ -446,8 +446,8 @@ struct TradeRoomDrawingCanvasView: View {
           let xRight = min(max(rightX - 110, labelX), max(labelX, maxW - 116))
           let entryY = min(max(yEntry - labelHeight - 2, pillTopMargin), maxLabelY)
           Text("Entry \(MarketsRepositoryKt.formatPrice(value: setup.entryPrice))")
-            .font(FlareTypography.labelSmall)
-            .foregroundStyle(setup.isLong ? FlareColors.positive : FlareColors.negative)
+            .font(CalovanTypography.labelSmall)
+            .foregroundStyle(setup.isLong ? CalovanColors.positive : CalovanColors.negative)
             .lineLimit(1)
             .offset(x: xRight, y: entryY)
         }
@@ -456,8 +456,8 @@ struct TradeRoomDrawingCanvasView: View {
           Text(
             "Stop \(MarketsRepositoryKt.formatPrice(value: setup.stopPrice)) (\(formatSignedPercent(setup.stopPercent)))"
           )
-          .font(FlareTypography.labelSmall)
-          .foregroundStyle(FlareColors.negative)
+          .font(CalovanTypography.labelSmall)
+          .foregroundStyle(CalovanColors.negative)
           .lineLimit(1)
           .offset(x: labelX, y: stopLabelY)
         }
@@ -486,19 +486,19 @@ struct TradeRoomDrawingCanvasView: View {
       ) {
         let delta = range.endPrice - range.startPrice
         let pct = range.startPrice > 0 ? (delta / range.startPrice) * 100.0 : 0.0
-        let tint = delta >= 0 ? FlareColors.positive : FlareColors.negative
+        let tint = delta >= 0 ? CalovanColors.positive : CalovanColors.negative
         let centerX = min(max((sx + ex) / 2, 56), max(56, maxW - 80))
         let labelY = min(
           max((sy + ey) / 2 - pillHeight / 2, pillTopMargin),
           max(0, maxH - pillHeight - pillTopMargin))
 
         Text(formatSignedPercent(pct))
-          .font(FlareTypography.labelSmall.weight(.semibold))
+          .font(CalovanTypography.labelSmall.weight(.semibold))
           .monospacedDigit()
           .foregroundStyle(tint)
           .padding(.horizontal, 7)
           .padding(.vertical, 2)
-          .background(FlareColors.surface.opacity(0.94))
+          .background(CalovanColors.surface.opacity(0.94))
           .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
           .overlay(
             RoundedRectangle(cornerRadius: 8, style: .continuous)
@@ -559,16 +559,16 @@ struct TradeRoomDrawingCanvasView: View {
         HStack {
           Spacer()
           Text(MarketsRepositoryKt.formatPrice(value: level.price))
-            .font(FlareTypography.labelSmall)
+            .font(CalovanTypography.labelSmall)
             .monospacedDigit()
-            .foregroundStyle(FlareColors.indicatorCyan)
+            .foregroundStyle(CalovanColors.indicatorCyan)
             .padding(.horizontal, 7)
             .padding(.vertical, 2)
-            .background(FlareColors.surface.opacity(0.94))
+            .background(CalovanColors.surface.opacity(0.94))
             .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
             .overlay(
               RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .stroke(FlareColors.indicatorCyan.opacity(0.55), lineWidth: 1)
+                .stroke(CalovanColors.indicatorCyan.opacity(0.55), lineWidth: 1)
             )
             .padding(.trailing, sideInset)
         }
@@ -589,7 +589,7 @@ struct TradeRoomDrawingCanvasView: View {
         if anchor.x >= metrics.left && anchor.x <= metrics.right
           && anchor.y >= metrics.top && anchor.y <= metrics.bottom
         {
-          RoomAvatarView(participant: peer, size: 16, ringColor: FlareColors.indicatorCyan)
+          RoomAvatarView(participant: peer, size: 16, ringColor: CalovanColors.indicatorCyan)
             .offset(x: CGFloat(anchor.x) - 8, y: max(4, CGFloat(anchor.y) - 20))
         }
       }
@@ -623,7 +623,7 @@ struct TradeRoomDrawingCanvasView: View {
       ellipseIn: CGRect(
         x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2))
     context.fill(circle, with: .color(color))
-    context.stroke(circle, with: .color(FlareColors.canvas), lineWidth: 2)
+    context.stroke(circle, with: .color(CalovanColors.canvas), lineWidth: 2)
   }
 }
 
@@ -632,7 +632,7 @@ private struct SyncedPositionChipView: View {
   let markPrice: Double
 
   var body: some View {
-    let accent = position.isLong ? FlareColors.positive : FlareColors.negative
+    let accent = position.isLong ? CalovanColors.positive : CalovanColors.negative
     let sideText = position.isLong ? "L" : "S"
     let sizeSuffix =
       position.sizeLabel.flatMap {
@@ -652,11 +652,11 @@ private struct SyncedPositionChipView: View {
     )
 
     HStack(spacing: 5) {
-      RoomAvatarView(participant: avatarParticipant, size: 14, ringColor: FlareColors.surface)
+      RoomAvatarView(participant: avatarParticipant, size: 14, ringColor: CalovanColors.surface)
       Text(
         "\(sideText) \(position.leverage)× · \(MarketsRepositoryKt.formatPrice(value: position.entryPrice))\(sizeSuffix)\(roeSuffix)"
       )
-      .font(FlareTypography.labelSmall.weight(.semibold))
+      .font(CalovanTypography.labelSmall.weight(.semibold))
       .monospacedDigit()
       .foregroundStyle(accent)
       .lineLimit(1)
@@ -664,7 +664,7 @@ private struct SyncedPositionChipView: View {
     .frame(height: 22)
     .padding(.leading, 3)
     .padding(.trailing, 8)
-    .flareGlass(in: Capsule(), stroke: accent.opacity(0.55))
+    .calovanGlass(in: Capsule(), stroke: accent.opacity(0.55))
   }
 }
 

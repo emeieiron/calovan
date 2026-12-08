@@ -2,12 +2,12 @@ package com.calovan.app.feature.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.calovan.app.di.FlareAppHost
+import com.calovan.app.di.CalovanAppHost
 import com.calovan.app.di.VenueSummary
 import com.calovan.app.store.DEFAULT_ENABLED_VENUE_IDS
 import com.calovan.app.store.DEFAULT_GLOBAL_SLIPPAGE_BPS
 import com.calovan.app.store.DEFAULT_VENUE_ID
-import com.calovan.app.store.FlareAppState
+import com.calovan.app.store.CalovanAppState
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -32,9 +32,9 @@ data class UnifiedSettingsUiState(
  * enabled venues shown in Markets and Trade, and global maximum slippage synced to every venue.
  */
 class UnifiedSettingsViewModel(
-  private val host: FlareAppHost,
+  private val host: CalovanAppHost,
 ) : ViewModel() {
-  private val fallbackState = MutableStateFlow(FlareAppState())
+  private val fallbackState = MutableStateFlow(CalovanAppState())
   private val appStateFlow = host.appStatePreferences?.values ?: fallbackState
 
   val uiState: StateFlow<UnifiedSettingsUiState> =

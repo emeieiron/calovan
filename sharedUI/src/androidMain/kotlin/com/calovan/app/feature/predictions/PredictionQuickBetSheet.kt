@@ -61,10 +61,10 @@ import coil3.request.ImageRequest
 import com.calovan.app.data.SetupNeed
 import com.calovan.app.data.formatBalance
 import com.calovan.app.data.formatQuantity
-import com.calovan.app.design.FlareButton
-import com.calovan.app.design.FlareButtonStyle
-import com.calovan.app.design.FlareColors
-import com.calovan.app.design.FlareSheet
+import com.calovan.app.design.CalovanButton
+import com.calovan.app.design.CalovanButtonStyle
+import com.calovan.app.design.CalovanColors
+import com.calovan.app.design.CalovanSheet
 import com.calovan.app.design.Outcome
 import com.calovan.app.design.OutcomeIcon
 import com.calovan.app.venue.model.PredictionMarketOption
@@ -149,7 +149,7 @@ private fun PredictionQuickBetSheetContent(
     }
   }
 
-  FlareSheet(
+  CalovanSheet(
     title = null,
     onDismiss = ::closeSheet,
     dismissible = !state.submitting,
@@ -161,11 +161,11 @@ private fun PredictionQuickBetSheetContent(
     if (market == null) {
       Box(Modifier.fillMaxWidth().height(200.dp), contentAlignment = Alignment.Center) {
         CircularProgressIndicator(
-          color = FlareColors.TextSecondary,
+          color = CalovanColors.TextSecondary,
           modifier = Modifier.size(28.dp),
         )
       }
-      return@FlareSheet
+      return@CalovanSheet
     }
 
     val receipt = state.receipt
@@ -203,7 +203,7 @@ private fun QuickBetComposerContent(
   val focusManager = LocalFocusManager.current
   val haptics = LocalHapticFeedback.current
   val isYes = state.selectedSide == PredictionOutcomeSide.YES
-  val tint = if (isYes) FlareColors.Positive else FlareColors.Negative
+  val tint = if (isYes) CalovanColors.Positive else CalovanColors.Negative
   val sideWord = if (isYes) "Yes" else "No"
   val sentenceStyle =
     MaterialTheme.typography.headlineSmall.copy(
@@ -229,7 +229,7 @@ private fun QuickBetComposerContent(
         val painter = rememberAsyncImagePainter(model = request, contentScale = ContentScale.Crop)
         Box(
           modifier =
-            Modifier.size(44.dp).clip(RoundedCornerShape(10.dp)).background(FlareColors.Elevated),
+            Modifier.size(44.dp).clip(RoundedCornerShape(10.dp)).background(CalovanColors.Elevated),
         ) {
           Image(
             painter = painter,
@@ -243,7 +243,7 @@ private fun QuickBetComposerContent(
         Text(
           text = target.event.title,
           style = MaterialTheme.typography.titleSmall,
-          color = FlareColors.TextPrimary,
+          color = CalovanColors.TextPrimary,
           maxLines = 2,
           overflow = TextOverflow.Ellipsis,
         )
@@ -251,7 +251,7 @@ private fun QuickBetComposerContent(
           Text(
             text = market.outcomeLabel ?: market.title,
             style = MaterialTheme.typography.labelMedium,
-            color = FlareColors.TextSecondary,
+            color = CalovanColors.TextSecondary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
           )
@@ -265,24 +265,24 @@ private fun QuickBetComposerContent(
       verticalArrangement = Arrangement.spacedBy(8.dp),
       itemVerticalAlignment = Alignment.CenterVertically,
     ) {
-      Text("Put", style = sentenceStyle, color = FlareColors.TextPrimary)
+      Text("Put", style = sentenceStyle, color = CalovanColors.TextPrimary)
 
       Row(
         modifier =
           Modifier.clip(RoundedCornerShape(12.dp))
-            .background(FlareColors.Elevated)
+            .background(CalovanColors.Elevated)
             .padding(horizontal = 10.dp, vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
       ) {
-        Text("$", style = sentenceStyle, color = FlareColors.TextTertiary)
+        Text("$", style = sentenceStyle, color = CalovanColors.TextTertiary)
         Spacer(Modifier.width(2.dp))
         BasicTextField(
           value = state.stakeInput,
           onValueChange = { onIntent(PredictionDetailIntent.ChangeStake(it)) },
           enabled = !state.submitting,
           singleLine = true,
-          textStyle = sentenceStyle.copy(color = FlareColors.TextPrimary),
-          cursorBrush = SolidColor(FlareColors.Positive),
+          textStyle = sentenceStyle.copy(color = CalovanColors.TextPrimary),
+          cursorBrush = SolidColor(CalovanColors.Positive),
           keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
           modifier =
             Modifier.width(IntrinsicSize.Min).widthIn(min = 24.dp, max = 110.dp).semantics {
@@ -290,19 +290,19 @@ private fun QuickBetComposerContent(
             },
           decorationBox = { inner ->
             if (state.stakeInput.isEmpty()) {
-              Text("0", style = sentenceStyle, color = FlareColors.TextTertiary)
+              Text("0", style = sentenceStyle, color = CalovanColors.TextTertiary)
             }
             inner()
           },
         )
       }
 
-      Text("on", style = sentenceStyle, color = FlareColors.TextPrimary)
+      Text("on", style = sentenceStyle, color = CalovanColors.TextPrimary)
 
       Box(
         modifier =
           Modifier.clip(RoundedCornerShape(12.dp))
-            .background(FlareColors.Elevated)
+            .background(CalovanColors.Elevated)
             .semantics { contentDescription = "Selected $sideWord. Tap to switch side" }
             .clickable(enabled = !state.submitting, role = Role.Button) {
               haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -314,7 +314,7 @@ private fun QuickBetComposerContent(
         Text(text = sideWord, style = sentenceStyle, color = tint)
       }
 
-      Text("to win", style = sentenceStyle, color = FlareColors.TextPrimary)
+      Text("to win", style = sentenceStyle, color = CalovanColors.TextPrimary)
 
       Text(
         text = formatBalance(state.estimatedMaxPayoutUsd),
@@ -333,7 +333,7 @@ private fun QuickBetComposerContent(
           modifier =
             Modifier.height(34.dp)
               .clip(CircleShape)
-              .background(if (selected) FlareColors.TextPrimary else FlareColors.Elevated)
+              .background(if (selected) CalovanColors.TextPrimary else CalovanColors.Elevated)
               .clickable(enabled = !state.submitting, role = Role.Button) {
                 haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 onIntent(PredictionDetailIntent.PresetStake(preset))
@@ -344,7 +344,7 @@ private fun QuickBetComposerContent(
           Text(
             text = "$${preset.toInt()}",
             style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
-            color = if (selected) FlareColors.Canvas else FlareColors.TextPrimary,
+            color = if (selected) CalovanColors.Canvas else CalovanColors.TextPrimary,
           )
         }
       }
@@ -357,7 +357,7 @@ private fun QuickBetComposerContent(
       Text(
         text = notice.first,
         style = MaterialTheme.typography.bodySmall,
-        color = if (notice.second) FlareColors.Negative else FlareColors.TextSecondary,
+        color = if (notice.second) CalovanColors.Negative else CalovanColors.TextSecondary,
         textAlign = TextAlign.Center,
         modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
       )
@@ -372,11 +372,11 @@ private fun QuickBetComposerContent(
       }
     val buttonStyle =
       when {
-        state.needsSetup -> FlareButtonStyle.PRIMARY
-        isYes -> FlareButtonStyle.PRIMARY
-        else -> FlareButtonStyle.DESTRUCTIVE
+        state.needsSetup -> CalovanButtonStyle.PRIMARY
+        isYes -> CalovanButtonStyle.PRIMARY
+        else -> CalovanButtonStyle.DESTRUCTIVE
       }
-    FlareButton(
+    CalovanButton(
       text = buttonText,
       onClick = {
         focusManager.clearFocus()
@@ -398,7 +398,7 @@ private fun QuickBetComposerContent(
     Text(
       text = "${formatPredictionCents(state.sharePriceUsd)} a share · each pays $1 if $sideWord",
       style = MaterialTheme.typography.labelSmall,
-      color = FlareColors.TextTertiary,
+      color = CalovanColors.TextTertiary,
       textAlign = TextAlign.Center,
       modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
     )
@@ -435,21 +435,21 @@ private fun QuickBetReceiptContent(
     Text(
       text = "You bought $shares $sideWord shares",
       style = MaterialTheme.typography.headlineSmall,
-      color = FlareColors.TextPrimary,
+      color = CalovanColors.TextPrimary,
       textAlign = TextAlign.Center,
     )
     Text(
       text =
         "Pays ${formatBalance(receipt.estimatedContracts)} if ${market.outcomeLabel ?: sideWord}",
       style = MaterialTheme.typography.bodyMedium,
-      color = FlareColors.TextSecondary,
+      color = CalovanColors.TextSecondary,
       textAlign = TextAlign.Center,
     )
     Spacer(Modifier.height(12.dp))
-    FlareButton(
+    CalovanButton(
       text = "Done",
       onClick = onDone,
-      style = FlareButtonStyle.OUTLINE,
+      style = CalovanButtonStyle.OUTLINE,
       modifier = Modifier.fillMaxWidth(),
     )
   }

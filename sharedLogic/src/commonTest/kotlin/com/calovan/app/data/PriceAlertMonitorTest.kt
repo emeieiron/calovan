@@ -1,7 +1,7 @@
 package com.calovan.app.data
 
 import com.calovan.app.BareCapabilities
-import com.calovan.app.core.FlareRuntimeConfig
+import com.calovan.app.core.CalovanRuntimeConfig
 import com.calovan.app.design.PlatformNotifier
 import com.calovan.app.store.AppPreferences
 import com.calovan.app.store.PriceAlertEntity
@@ -332,7 +332,7 @@ class PriceAlertMonitorTest {
   ): WorkerPriceAlertRemoteSync =
     WorkerPriceAlertRemoteSync(
       http = client,
-      runtime = FlareRuntimeConfig(roomBaseUrl = "https://live.mcxross.xyz"),
+      runtime = CalovanRuntimeConfig(roomBaseUrl = "https://live.mcxross.xyz"),
       venue =
         testVenue(capabilities = BareCapabilities, builderFee = null)
           .copy(

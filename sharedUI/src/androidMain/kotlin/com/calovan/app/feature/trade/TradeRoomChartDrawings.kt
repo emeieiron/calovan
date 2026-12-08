@@ -9,7 +9,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
-import com.calovan.app.design.FlareColors
+import com.calovan.app.design.CalovanColors
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
@@ -51,13 +51,13 @@ internal fun DrawScope.drawSyncedChartDrawings(
               colors =
                 if (yTarget <= yEntry)
                   listOf(
-                    FlareColors.Positive.copy(alpha = 0.22f),
-                    FlareColors.Positive.copy(alpha = 0.05f),
+                    CalovanColors.Positive.copy(alpha = 0.22f),
+                    CalovanColors.Positive.copy(alpha = 0.05f),
                   )
                 else
                   listOf(
-                    FlareColors.Positive.copy(alpha = 0.05f),
-                    FlareColors.Positive.copy(alpha = 0.22f),
+                    CalovanColors.Positive.copy(alpha = 0.05f),
+                    CalovanColors.Positive.copy(alpha = 0.22f),
                   ),
               startY = rewardTop,
               endY = max(rewardBottom, rewardTop + 1f),
@@ -74,13 +74,13 @@ internal fun DrawScope.drawSyncedChartDrawings(
               colors =
                 if (yStop >= yEntry)
                   listOf(
-                    FlareColors.Negative.copy(alpha = 0.05f),
-                    FlareColors.Negative.copy(alpha = 0.22f),
+                    CalovanColors.Negative.copy(alpha = 0.05f),
+                    CalovanColors.Negative.copy(alpha = 0.22f),
                   )
                 else
                   listOf(
-                    FlareColors.Negative.copy(alpha = 0.22f),
-                    FlareColors.Negative.copy(alpha = 0.05f),
+                    CalovanColors.Negative.copy(alpha = 0.22f),
+                    CalovanColors.Negative.copy(alpha = 0.05f),
                   ),
               startY = riskTop,
               endY = max(riskBottom, riskTop + 1f),
@@ -90,21 +90,21 @@ internal fun DrawScope.drawSyncedChartDrawings(
         )
 
         drawLine(
-          color = FlareColors.Positive,
+          color = CalovanColors.Positive,
           start = Offset(leftX, yTarget),
           end = Offset(rightX, yTarget),
           strokeWidth = thinStrokePx,
           pathEffect = dash,
         )
         drawLine(
-          color = FlareColors.Negative,
+          color = CalovanColors.Negative,
           start = Offset(leftX, yStop),
           end = Offset(rightX, yStop),
           strokeWidth = thinStrokePx,
           pathEffect = dash,
         )
         drawLine(
-          color = if (drawing.isLong) FlareColors.Positive else FlareColors.Negative,
+          color = if (drawing.isLong) CalovanColors.Positive else CalovanColors.Negative,
           start = Offset(leftX, yEntry),
           end = Offset(rightX, yEntry),
           strokeWidth = lineStrokePx,
@@ -115,13 +115,13 @@ internal fun DrawScope.drawSyncedChartDrawings(
             Offset(midX, yTarget),
             handleRadiusPx,
             handleStrokePx,
-            FlareColors.Positive,
+            CalovanColors.Positive,
           )
           drawDragHandle(
             Offset(midX, yStop),
             handleRadiusPx,
             handleStrokePx,
-            FlareColors.Negative,
+            CalovanColors.Negative,
           )
           drawDragHandle(Offset(leftX, yEntry), handleRadiusPx, handleStrokePx)
           drawDragHandle(Offset(rightX, yEntry), handleRadiusPx, handleStrokePx)
@@ -131,7 +131,7 @@ internal fun DrawScope.drawSyncedChartDrawings(
         val y = metrics.priceToY(drawing.price)
         if (y >= metrics.top - 4f && y <= metrics.bottom + 4f) {
           drawLine(
-            color = FlareColors.IndicatorCyan.copy(alpha = 0.9f),
+            color = CalovanColors.IndicatorCyan.copy(alpha = 0.9f),
             start = Offset(metrics.left, y),
             end = Offset(metrics.right, y),
             strokeWidth = lineStrokePx,
@@ -149,7 +149,7 @@ internal fun DrawScope.drawSyncedChartDrawings(
           Offset(metrics.timeToX(drawing.startTimeMs), metrics.priceToY(drawing.startPrice))
         val end = Offset(metrics.timeToX(drawing.endTimeMs), metrics.priceToY(drawing.endPrice))
         drawLine(
-          color = FlareColors.IndicatorCyan,
+          color = CalovanColors.IndicatorCyan,
           start = start,
           end = end,
           strokeWidth = lineStrokePx,
@@ -168,12 +168,12 @@ internal fun DrawScope.drawSyncedChartDrawings(
         val topLeft = Offset(min(sx, ex), min(sy, ey))
         val boxSize = Size(abs(ex - sx).coerceAtLeast(1f), abs(ey - sy).coerceAtLeast(1f))
         drawRect(
-          color = FlareColors.IndicatorCyan.copy(alpha = 0.12f),
+          color = CalovanColors.IndicatorCyan.copy(alpha = 0.12f),
           topLeft = topLeft,
           size = boxSize,
         )
         drawRect(
-          color = FlareColors.IndicatorCyan.copy(alpha = 0.8f),
+          color = CalovanColors.IndicatorCyan.copy(alpha = 0.8f),
           topLeft = topLeft,
           size = boxSize,
           style = Stroke(width = thinStrokePx),
@@ -194,7 +194,7 @@ internal fun DrawScope.drawSyncedChartDrawings(
         val yHalf = sy + (ey - sy) * 0.5f
         val yGolden = sy + (ey - sy) * 0.618f
         drawRect(
-          color = FlareColors.Warning.copy(alpha = 0.09f),
+          color = CalovanColors.Warning.copy(alpha = 0.09f),
           topLeft = Offset(leftX, min(yHalf, yGolden)),
           size = Size(rightX - leftX, abs(yGolden - yHalf).coerceAtLeast(1f)),
         )
@@ -203,10 +203,10 @@ internal fun DrawScope.drawSyncedChartDrawings(
           val color =
             when (ratio) {
               0.618f,
-              0.5f -> FlareColors.Warning.copy(alpha = 0.85f)
+              0.5f -> CalovanColors.Warning.copy(alpha = 0.85f)
               0f,
-              1f -> FlareColors.TextSecondary.copy(alpha = 0.8f)
-              else -> FlareColors.IndicatorCyan.copy(alpha = 0.65f)
+              1f -> CalovanColors.TextSecondary.copy(alpha = 0.8f)
+              else -> CalovanColors.IndicatorCyan.copy(alpha = 0.65f)
             }
           drawLine(
             color = color,
@@ -227,7 +227,7 @@ internal fun DrawScope.drawSyncedChartDrawings(
         val ex = metrics.timeToX(drawing.endTimeMs)
         val ey = metrics.priceToY(drawing.endPrice)
         val rising = drawing.endPrice >= drawing.startPrice
-        val tint = if (rising) FlareColors.Positive else FlareColors.Negative
+        val tint = if (rising) CalovanColors.Positive else CalovanColors.Negative
         val topLeft = Offset(min(sx, ex), min(sy, ey))
         val boxSize = Size(abs(ex - sx).coerceAtLeast(1f), abs(ey - sy).coerceAtLeast(1f))
         drawRect(color = tint.copy(alpha = 0.11f), topLeft = topLeft, size = boxSize)
@@ -265,7 +265,7 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawDragHandle(
   center: Offset,
   radius: Float,
   strokeWidth: Float,
-  color: Color = FlareColors.IndicatorCyan,
+  color: Color = CalovanColors.IndicatorCyan,
 ) {
   drawCircle(
     color = color.copy(alpha = 0.22f),
@@ -274,7 +274,7 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawDragHandle(
   )
   drawCircle(color = color, radius = radius, center = center)
   drawCircle(
-    color = FlareColors.Canvas,
+    color = CalovanColors.Canvas,
     radius = radius,
     center = center,
     style = Stroke(width = strokeWidth),

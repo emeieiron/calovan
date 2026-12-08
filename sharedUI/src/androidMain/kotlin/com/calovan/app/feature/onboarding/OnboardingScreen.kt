@@ -55,12 +55,12 @@ import androidx.navigationevent.compose.rememberNavigationEventState
 import com.calovan.app.core.toDecimalString
 import com.calovan.app.data.formatTokenBalance
 import com.calovan.app.design.ActionNotice
-import com.calovan.app.design.FlareButton
-import com.calovan.app.design.FlareButtonStyle
-import com.calovan.app.design.FlareColors
-import com.calovan.app.design.FlareIcons
-import com.calovan.app.design.FlareMark
-import com.calovan.app.design.FlarePageTransition
+import com.calovan.app.design.CalovanButton
+import com.calovan.app.design.CalovanButtonStyle
+import com.calovan.app.design.CalovanColors
+import com.calovan.app.design.CalovanIcons
+import com.calovan.app.design.CalovanMark
+import com.calovan.app.design.CalovanPageTransition
 import com.calovan.app.design.IGNITION_REST
 import com.calovan.app.design.LocalVenue
 import com.calovan.app.design.NoticeTone
@@ -68,7 +68,7 @@ import com.calovan.app.design.pagePopEnter
 import com.calovan.app.design.pagePopExit
 import com.calovan.app.design.pagePushEnter
 import com.calovan.app.design.pagePushExit
-import com.calovan.app.design.rememberFlareIgnition
+import com.calovan.app.design.rememberCalovanIgnition
 import com.calovan.app.design.rememberReducedMotion
 import com.calovan.app.design.shortAddress
 import com.calovan.app.venue.VenueChain
@@ -202,7 +202,7 @@ private fun SetupFlow(
   importTopAccessory: (@Composable () -> Unit)? = null,
 ) {
   val containerModifier =
-    Modifier.fillMaxSize().background(FlareColors.Canvas).let {
+    Modifier.fillMaxSize().background(CalovanColors.Canvas).let {
       if (applySafeDrawingPadding) it.safeDrawingPadding() else it
     }
   Column(containerModifier) {
@@ -216,13 +216,13 @@ private fun SetupFlow(
         enabled = canGoBack,
       ) {
         Icon(
-          FlareIcons.ArrowBack,
+          CalovanIcons.ArrowBack,
           null,
-          tint = if (canGoBack) FlareColors.TextPrimary else FlareColors.TextDisabled,
+          tint = if (canGoBack) CalovanColors.TextPrimary else CalovanColors.TextDisabled,
         )
       }
       // Making only the wallet has no later stages to count.
-      if (state.walletOnly) FlareMark(Modifier.align(Alignment.Center).size(28.dp))
+      if (state.walletOnly) CalovanMark(Modifier.align(Alignment.Center).size(28.dp))
       else SetupProgress(state.stage, Modifier.align(Alignment.Center).size(28.dp))
       if (onClose != null && canGoBack) {
         Box(
@@ -230,21 +230,21 @@ private fun SetupFlow(
             .padding(end = 16.dp)
             .size(32.dp)
             .clip(CircleShape)
-            .background(FlareColors.Elevated)
+            .background(CalovanColors.Elevated)
             .clickable(role = Role.Button, onClickLabel = "Close", onClick = onClose)
             .semantics { contentDescription = "Close" },
           contentAlignment = Alignment.Center,
         ) {
           Icon(
-            FlareIcons.Close,
+            CalovanIcons.Close,
             contentDescription = null,
             modifier = Modifier.size(16.dp),
-            tint = FlareColors.TextSecondary,
+            tint = CalovanColors.TextSecondary,
           )
         }
       }
     }
-    FlarePageTransition(state.step, depth = { it.order }, modifier = Modifier.weight(1f)) { step ->
+    CalovanPageTransition(state.step, depth = { it.order }, modifier = Modifier.weight(1f)) { step ->
       when (step) {
         // A setup opened from the account screen shows this only while it finds where to begin.
         OnboardingStep.WELCOME ->
@@ -310,11 +310,11 @@ private val OnboardingStep.order: Int
 private fun SetupProgress(stage: Int, modifier: Modifier = Modifier) {
   val reduceMotion = rememberReducedMotion()
   val haptics = LocalHapticFeedback.current
-  val ignition = rememberFlareIgnition()
+  val ignition = rememberCalovanIgnition()
   val colors =
     List(3) { bar ->
       animateColorAsState(
-        if (bar <= stage) FlareColors.Positive else FlareColors.BorderStrong,
+        if (bar <= stage) CalovanColors.Positive else CalovanColors.BorderStrong,
         tween(320),
         label = "Setup stage $bar",
       )
@@ -333,7 +333,7 @@ private fun SetupProgress(stage: Int, modifier: Modifier = Modifier) {
       }
     }
   }
-  FlareMark(
+  CalovanMark(
     modifier.semantics { contentDescription = "Step ${stage + 1} of 3" },
     barColor = { colors[it].value },
     glow = ignition::level,
@@ -364,7 +364,7 @@ internal fun StepLayout(
           subtitle,
           Modifier.padding(top = 12.dp),
           style = MaterialTheme.typography.bodyLarge,
-          color = FlareColors.TextSecondary,
+          color = CalovanColors.TextSecondary,
         )
       }
       Spacer(Modifier.height(28.dp))
@@ -393,7 +393,7 @@ internal fun ColumnScope.SetupActions(
   val chain = LocalVenue.current.chain
   state.builderNotice?.let { notice ->
     ActionNotice(notice)
-    FlareButton(
+    CalovanButton(
       "Continue",
       { onIntent(OnboardingIntent.FinishSetup) },
       Modifier.fillMaxWidth(),
@@ -411,18 +411,18 @@ internal fun ColumnScope.SetupActions(
         "Calovan couldn’t cover this step’s network fee. Your wallet can pay it: about " +
           "${chain.roundedFee(fee.estimate)}, from its ${chain.roundedBalance(fee.balance)}.",
       )
-      FlareButton(
+      CalovanButton(
         "Pay ${chain.roundedFee(fee.estimate)} and continue",
         { onIntent(OnboardingIntent.ConfirmSetupSelfPay) },
         Modifier.fillMaxWidth(),
         working = state.busy,
       )
-      FlareButton(
+      CalovanButton(
         "Try again without paying",
         { onIntent(OnboardingIntent.RetrySetup) },
         Modifier.fillMaxWidth(),
         enabled = !state.busy,
-        style = FlareButtonStyle.OUTLINE,
+        style = CalovanButtonStyle.OUTLINE,
       )
     }
     is SetupFee.WalletNeedsFunds -> {
@@ -433,7 +433,7 @@ internal fun ColumnScope.SetupActions(
         tone = NoticeTone.ALERT,
       )
       FundingAddress(fee.address)
-      FlareButton(
+      CalovanButton(
         "Try again",
         { onIntent(OnboardingIntent.RetrySetup) },
         Modifier.fillMaxWidth(),
@@ -445,7 +445,7 @@ internal fun ColumnScope.SetupActions(
         "Calovan couldn’t cover the network fee just now. A new wallet has no ${chain.feeToken}, " +
           "so nothing was charged, and everything that went through is saved. Try again in a moment.",
       )
-      FlareButton(
+      CalovanButton(
         "Try again",
         { onIntent(OnboardingIntent.RetrySetup) },
         Modifier.fillMaxWidth(),
@@ -457,7 +457,7 @@ internal fun ColumnScope.SetupActions(
         "Calovan couldn’t cover this step’s network fee just now. Nothing was charged, and your " +
           "progress is saved.",
       )
-      FlareButton(
+      CalovanButton(
         "Try again",
         { onIntent(OnboardingIntent.RetrySetup) },
         Modifier.fillMaxWidth(),
@@ -476,7 +476,7 @@ internal fun FundingAddress(address: String, modifier: Modifier = Modifier) {
     modifier
       .fillMaxWidth()
       .clip(shape)
-      .background(FlareColors.Surface)
+      .background(CalovanColors.Surface)
       .padding(horizontal = 16.dp, vertical = 12.dp),
     verticalAlignment = Alignment.CenterVertically,
   ) {
@@ -484,7 +484,7 @@ internal fun FundingAddress(address: String, modifier: Modifier = Modifier) {
       Text(
         "Your wallet",
         style = MaterialTheme.typography.labelSmall,
-        color = FlareColors.TextTertiary,
+        color = CalovanColors.TextTertiary,
       )
       Text(
         shortAddress(address),
@@ -495,13 +495,13 @@ internal fun FundingAddress(address: String, modifier: Modifier = Modifier) {
     Text(
       "Copy",
       Modifier.clip(RoundedCornerShape(8.dp))
-        .border(1.dp, FlareColors.BorderDefault, RoundedCornerShape(8.dp))
+        .border(1.dp, CalovanColors.BorderDefault, RoundedCornerShape(8.dp))
         .clickable(role = Role.Button, onClickLabel = "Copy wallet address") {
           clipboard.setText(AnnotatedString(address))
         }
         .padding(horizontal = 10.dp, vertical = 5.dp),
       style = MaterialTheme.typography.labelMedium,
-      color = FlareColors.Positive,
+      color = CalovanColors.Positive,
     )
   }
 }

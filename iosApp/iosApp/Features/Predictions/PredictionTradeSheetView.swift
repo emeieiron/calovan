@@ -10,7 +10,7 @@ struct PredictionTradeSheetView: View {
   var body: some View {
     if let market = state.selectedMarket {
       let title = state.receipt != nil ? "Order submitted" : (market.outcomeLabel ?? market.title)
-      FlareSheetContainer(title: title) {
+      CalovanSheetContainer(title: title) {
         if let receipt = state.receipt {
           receiptContent(receipt)
         } else {
@@ -34,7 +34,7 @@ struct PredictionTradeSheetView: View {
           label: "Estimated fee",
           value: MarketsRepositoryKt.formatBalance(value: receipt.estimatedFeeUsd))
       }
-      FlareButton(
+      CalovanButton(
         text: "Done",
         action: { onIntent(PredictionDetailIntentDismissReceipt.shared) }
       )
@@ -45,7 +45,7 @@ struct PredictionTradeSheetView: View {
   private func orderFormContent(_ market: PredictionMarketOption) -> some View {
     VStack(alignment: .leading, spacing: 14) {
       if state.isBuy {
-        FlareSegmentedControl(
+        CalovanSegmentedControl(
           options: [PredictionOutcomeSide.yes, PredictionOutcomeSide.no],
           selected: state.selectedSide,
           label: { side in
@@ -58,7 +58,7 @@ struct PredictionTradeSheetView: View {
         )
       }
 
-      FlareTextField(
+      CalovanTextField(
         text: Binding(
           get: { state.stakeInput },
           set: { onIntent(PredictionDetailIntentChangeStake(value: $0)) }
@@ -77,15 +77,15 @@ struct PredictionTradeSheetView: View {
               onIntent(PredictionDetailIntentPresetStake(amountUsd: preset))
             } label: {
               Text("$\(Int(preset))")
-                .font(FlareTypography.labelLarge)
+                .font(CalovanTypography.labelLarge)
                 .monospacedDigit()
-                .foregroundStyle(FlareColors.textPrimary)
+                .foregroundStyle(CalovanColors.textPrimary)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 10)
-                .background(FlareColors.elevated)
+                .background(CalovanColors.elevated)
                 .clipShape(Capsule())
             }
-            .buttonStyle(.flarePress)
+            .buttonStyle(.calovanPress)
             .disabled(state.submitting)
           }
         }
@@ -106,8 +106,8 @@ struct PredictionTradeSheetView: View {
         )
       }
       .padding(14)
-      .background(FlareColors.elevated)
-      .clipShape(RoundedRectangle(cornerRadius: FlareRadius.md, style: .continuous))
+      .background(CalovanColors.elevated)
+      .clipShape(RoundedRectangle(cornerRadius: CalovanRadius.md, style: .continuous))
 
       if state.belowMinimumStake {
         ActionNoticeView(message: "Minimum buy order is $5.00.", tone: .alert)
@@ -125,11 +125,11 @@ struct PredictionTradeSheetView: View {
         state.submitting
         ? "Submitting…"
         : "\(state.isBuy ? "Buy" : "Sell") \(state.selectedSide.label)"
-      let buttonStyle: FlareButtonStyleKind = {
+      let buttonStyle: CalovanButtonStyleKind = {
         if !state.isBuy { return .primary }
         return state.selectedSide == .yes ? .buy : .sell
       }()
-      FlareButton(
+      CalovanButton(
         text: actionLabel,
         action: {
           if let need = state.setupNeed {

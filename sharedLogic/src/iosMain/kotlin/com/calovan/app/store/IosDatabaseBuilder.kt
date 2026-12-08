@@ -10,7 +10,7 @@ import platform.Foundation.NSUserDomainMask
 @OptIn(ExperimentalForeignApi::class)
 fun iosDatabaseBuilder(
   namespace: VenueStorageNamespace,
-): RoomDatabase.Builder<FlareDatabase> {
+): RoomDatabase.Builder<CalovanDatabase> {
   val directory =
     checkNotNull(
       NSFileManager.defaultManager
@@ -25,5 +25,5 @@ fun iosDatabaseBuilder(
     ) {
       "Application Support directory is unavailable"
     }
-  return Room.databaseBuilder<FlareDatabase>("$directory/${namespace.databaseName}")
+  return Room.databaseBuilder<CalovanDatabase>("$directory/${namespace.databaseName}")
 }

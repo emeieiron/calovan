@@ -1,6 +1,6 @@
 package com.calovan.app.venue.decibel
 
-import com.calovan.app.core.FlareRuntimeConfig
+import com.calovan.app.core.CalovanRuntimeConfig
 import com.calovan.app.data.AccountRepository
 import com.calovan.app.data.ChartRepository
 import com.calovan.app.data.CredentialParser
@@ -130,8 +130,8 @@ class DecibelVenue(private val config: DecibelRuntimeConfig = DecibelRuntimeConf
 
 /**
  * Decibel's repositories: markets, charts, market details, accounts, trading, the wallet, the
- * Worker session and gas sponsorship. They read the common bindings from `flareModule`: the
- * [HttpClient], [FlareRuntimeConfig], storage and the wallet vault.
+ * Worker session and gas sponsorship. They read the common bindings from `calovanModule`: the
+ * [HttpClient], [CalovanRuntimeConfig], storage and the wallet vault.
  */
 private fun decibelModule(config: DecibelRuntimeConfig) = module {
   includes(decibelReferralsModule())
@@ -146,7 +146,7 @@ private fun decibelModule(config: DecibelRuntimeConfig) = module {
     bind<AptosSessionRepository>()
   }
   single {
-    val runtime = get<FlareRuntimeConfig>()
+    val runtime = get<CalovanRuntimeConfig>()
     val sessionRepository = get<SessionRepository>()
     Aptos(
       AptosConfig(
@@ -167,7 +167,7 @@ private fun decibelModule(config: DecibelRuntimeConfig) = module {
     )
   } onClose { it?.close() }
   single {
-    val runtime = get<FlareRuntimeConfig>()
+    val runtime = get<CalovanRuntimeConfig>()
     val sessionRepository = get<SessionRepository>()
     DecibelClient(
         httpClient = get(),
@@ -198,7 +198,7 @@ private fun decibelModule(config: DecibelRuntimeConfig) = module {
       get(),
       config.workerBaseUrl,
       { sessions.accessToken() },
-      get<FlareRuntimeConfig>().appOrigin,
+      get<CalovanRuntimeConfig>().appOrigin,
     )
   }
   single<com.calovan.app.data.SwapRepository> {

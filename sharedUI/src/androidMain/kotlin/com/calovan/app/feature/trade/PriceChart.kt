@@ -60,9 +60,9 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.calovan.app.design.FlareColors
-import com.calovan.app.design.FlareIcons
-import com.calovan.app.design.FlareSheet
+import com.calovan.app.design.CalovanColors
+import com.calovan.app.design.CalovanIcons
+import com.calovan.app.design.CalovanSheet
 import com.calovan.app.design.fullBleed
 import com.calovan.app.domain.MacdPoint
 import com.calovan.app.domain.TradingIndicators
@@ -127,7 +127,7 @@ class ChartWindow {
  * never recolours it.
  */
 @Composable
-fun FlarePriceChart(
+fun CalovanPriceChart(
   candles: List<Candle>,
   style: ChartStyle,
   rising: Boolean,
@@ -175,7 +175,7 @@ fun FlarePriceChart(
     }
   val glowAccent =
     animateColorAsState(
-      targetValue = if (rising) FlareColors.Positive else FlareColors.Negative,
+      targetValue = if (rising) CalovanColors.Positive else CalovanColors.Negative,
       animationSpec = tween(durationMillis = 450),
       label = "chartAmbientGlow",
     )
@@ -226,16 +226,16 @@ fun FlarePriceChart(
     rememberDefaultCartesianMarker(
       label =
         rememberTextComponent(
-          style = MaterialTheme.typography.bodySmall.copy(color = FlareColors.TextPrimary),
+          style = MaterialTheme.typography.bodySmall.copy(color = CalovanColors.TextPrimary),
         ),
-      guideline = rememberLineComponent(fill = Fill(FlareColors.BorderStrong), thickness = 1.dp),
+      guideline = rememberLineComponent(fill = Fill(CalovanColors.BorderStrong), thickness = 1.dp),
     )
   val candlestickInterpolator = remember { CartesianLayerDrawingModelInterpolator.candlestick() }
   val layer =
     when (style) {
       ChartStyle.LINE ->
-        flareLineLayer(
-          listOf(if (rising) FlareColors.Positive else FlareColors.Negative),
+        calovanLineLayer(
+          listOf(if (rising) CalovanColors.Positive else CalovanColors.Negative),
           rangeProvider,
           pointSpacing = CANDLE_SPACING,
           showAreaFill = true,
@@ -246,15 +246,15 @@ fun FlarePriceChart(
             CandlestickCartesianLayer.CandleProvider.absolute(
               bullish =
                 CandlestickCartesianLayer.Candle(
-                  rememberLineComponent(Fill(FlareColors.Positive), CANDLE_WIDTH),
+                  rememberLineComponent(Fill(CalovanColors.Positive), CANDLE_WIDTH),
                 ),
               neutral =
                 CandlestickCartesianLayer.Candle(
-                  rememberLineComponent(Fill(FlareColors.TextSecondary), CANDLE_WIDTH),
+                  rememberLineComponent(Fill(CalovanColors.TextSecondary), CANDLE_WIDTH),
                 ),
               bearish =
                 CandlestickCartesianLayer.Candle(
-                  rememberLineComponent(Fill(FlareColors.Negative), CANDLE_WIDTH),
+                  rememberLineComponent(Fill(CalovanColors.Negative), CANDLE_WIDTH),
                 ),
             ),
           candleSpacing = CANDLE_SPACING - CANDLE_WIDTH,
@@ -550,7 +550,7 @@ fun ChartStyleToggle(style: ChartStyle, onToggle: () -> Unit, modifier: Modifier
     modifier
       .size(32.dp)
       .clip(CircleShape)
-      .background(FlareColors.Surface)
+      .background(CalovanColors.Surface)
       .clearAndSetSemantics {
         contentDescription = label
         role = Role.Button
@@ -564,10 +564,10 @@ fun ChartStyleToggle(style: ChartStyle, onToggle: () -> Unit, modifier: Modifier
   ) {
     Crossfade(next, label = "chartStyleToggle") { target ->
       Icon(
-        if (target == ChartStyle.LINE) FlareIcons.ChartLine else FlareIcons.ChartCandles,
+        if (target == ChartStyle.LINE) CalovanIcons.ChartLine else CalovanIcons.ChartCandles,
         contentDescription = null,
         modifier = Modifier.size(18.dp),
-        tint = FlareColors.TextPrimary,
+        tint = CalovanColors.TextPrimary,
       )
     }
   }
@@ -584,7 +584,7 @@ fun ChartTimeframeButton(
     modifier
       .height(32.dp)
       .clip(CircleShape)
-      .background(FlareColors.Surface)
+      .background(CalovanColors.Surface)
       .clearAndSetSemantics {
         contentDescription = "Timeframe, ${timeframe.title}"
         role = Role.Button
@@ -599,10 +599,10 @@ fun ChartTimeframeButton(
   ) {
     Text(timeframe.label, style = MaterialTheme.typography.labelMedium)
     Icon(
-      FlareIcons.ChevronDown,
+      CalovanIcons.ChevronDown,
       contentDescription = null,
       modifier = Modifier.padding(start = 2.dp).size(18.dp),
-      tint = FlareColors.TextSecondary,
+      tint = CalovanColors.TextSecondary,
     )
   }
 }
@@ -617,7 +617,7 @@ fun ChartTimeframeSheet(
   onSelect: (ChartTimeframe) -> Unit,
   onDismiss: () -> Unit,
 ) {
-  FlareSheet("Timeframe", onDismiss) {
+  CalovanSheet("Timeframe", onDismiss) {
     Column(verticalArrangement = Arrangement.spacedBy(TimeframeGap)) {
       ChartTimeframe.entries.chunked(TIMEFRAME_COLUMNS).forEach { row ->
         Row(horizontalArrangement = Arrangement.spacedBy(TimeframeGap)) {
@@ -644,11 +644,11 @@ private fun TimeframePill(
   onClick: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
-  val background by animateColorAsState(if (selected) FlareColors.Elevated else Color.Transparent)
+  val background by animateColorAsState(if (selected) CalovanColors.Elevated else Color.Transparent)
   val border by
-    animateColorAsState(if (selected) FlareColors.Elevated else FlareColors.BorderDefault)
+    animateColorAsState(if (selected) CalovanColors.Elevated else CalovanColors.BorderDefault)
   val foreground by
-    animateColorAsState(if (selected) FlareColors.TextPrimary else FlareColors.TextSecondary)
+    animateColorAsState(if (selected) CalovanColors.TextPrimary else CalovanColors.TextSecondary)
   Box(
     modifier
       .height(48.dp)
@@ -671,7 +671,7 @@ private val TimeframeGap = 8.dp
  * stretch of history the price chart does, computed over all of it so the values stay right.
  */
 @Composable
-fun FlareIndicators(
+fun CalovanIndicators(
   candles: List<Candle>,
   window: ChartWindow,
   showRsi: Boolean,
@@ -704,7 +704,7 @@ fun FlareIndicators(
     ) {
       val points = visible.mapNotNull { index -> rsi.getOrNull(index)?.let { index to it } }
       if (points.isEmpty()) ChartPlaceholder("More candles required", Modifier.fillMaxSize())
-      else LineIndicatorChart(points, FlareColors.IndicatorCyan, Modifier.fillMaxSize())
+      else LineIndicatorChart(points, CalovanColors.IndicatorCyan, Modifier.fillMaxSize())
     }
     IndicatorPanel(
       visible = showMacd,
@@ -733,10 +733,10 @@ private fun IndicatorPanel(
   ) {
     Column(Modifier.fillMaxWidth().padding(top = 12.dp)) {
       Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(title, color = FlareColors.TextTertiary, style = MaterialTheme.typography.labelSmall)
+        Text(title, color = CalovanColors.TextTertiary, style = MaterialTheme.typography.labelSmall)
         Text(
           reading ?: "—",
-          color = FlareColors.TextSecondary,
+          color = CalovanColors.TextSecondary,
           style = MaterialTheme.typography.labelSmall,
         )
       }
@@ -771,7 +771,7 @@ private fun LineIndicatorChart(
   CartesianChartHost(
     chart =
       rememberCartesianChart(
-        flareLineLayer(listOf(color)),
+        calovanLineLayer(listOf(color)),
         endAxis = compactEndAxis(),
         bottomAxis = hiddenBottomAxis(),
       ),
@@ -802,14 +802,14 @@ private fun MacdIndicatorChart(
     rememberColumnCartesianLayer(
       columnProvider =
         ColumnCartesianLayer.ColumnProvider.series(
-          rememberLineComponent(fill = Fill(FlareColors.IndicatorOrange), thickness = 3.dp),
+          rememberLineComponent(fill = Fill(CalovanColors.IndicatorOrange), thickness = 3.dp),
         ),
     )
   CartesianChartHost(
     chart =
       rememberCartesianChart(
         columns,
-        flareLineLayer(listOf(FlareColors.IndicatorCyan, FlareColors.TextSecondary)),
+        calovanLineLayer(listOf(CalovanColors.IndicatorCyan, CalovanColors.TextSecondary)),
         endAxis = compactEndAxis(),
         bottomAxis = hiddenBottomAxis(),
       ),
@@ -821,7 +821,7 @@ private fun MacdIndicatorChart(
 }
 
 @Composable
-private fun flareLineLayer(
+private fun calovanLineLayer(
   colors: List<Color>,
   rangeProvider: CartesianLayerRangeProvider = CartesianLayerRangeProvider.Intrinsic,
   pointSpacing: Dp = 32.dp,
@@ -876,7 +876,7 @@ private fun hiddenBottomAxis() =
 @Composable
 private fun ChartPlaceholder(text: String, modifier: Modifier) {
   Box(modifier = modifier, contentAlignment = Alignment.Center) {
-    Text(text, color = FlareColors.TextTertiary, style = MaterialTheme.typography.labelSmall)
+    Text(text, color = CalovanColors.TextTertiary, style = MaterialTheme.typography.labelSmall)
   }
 }
 

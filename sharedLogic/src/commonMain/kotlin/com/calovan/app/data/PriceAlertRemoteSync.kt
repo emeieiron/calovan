@@ -1,6 +1,6 @@
 package com.calovan.app.data
 
-import com.calovan.app.core.FlareRuntimeConfig
+import com.calovan.app.core.CalovanRuntimeConfig
 import com.calovan.app.store.AppPreferences
 import com.calovan.app.store.PriceAlertEntity
 import com.calovan.app.venue.VenueDescriptor
@@ -25,10 +25,10 @@ import kotlinx.serialization.json.Json
 
 @Serializable
 data class AlertPolicyLimits(
-  val maxActiveAlerts: Int = FlareRuntimeConfig.DEFAULT_MAX_ACTIVE_ALERTS,
+  val maxActiveAlerts: Int = CalovanRuntimeConfig.DEFAULT_MAX_ACTIVE_ALERTS,
   val maxCreatesPerHour: Int = 20,
   val maxPushesPerHour: Int = 12,
-  val duplicateToleranceBps: Int = FlareRuntimeConfig.DEFAULT_DUPLICATE_ALERT_TOLERANCE_BPS,
+  val duplicateToleranceBps: Int = CalovanRuntimeConfig.DEFAULT_DUPLICATE_ALERT_TOLERANCE_BPS,
 )
 
 sealed interface RemoteAlertSyncResult {
@@ -97,7 +97,7 @@ private data class AlertConfigResponse(
 
 class WorkerPriceAlertRemoteSync(
   private val http: HttpClient,
-  private val runtime: FlareRuntimeConfig,
+  private val runtime: CalovanRuntimeConfig,
   private val venue: VenueDescriptor,
   private val preferences: AppPreferences,
   private val tokenProvider: PushTokenProvider,

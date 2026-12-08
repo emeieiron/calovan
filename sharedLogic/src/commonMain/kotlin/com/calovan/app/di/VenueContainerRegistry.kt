@@ -1,6 +1,6 @@
 package com.calovan.app.di
 
-import com.calovan.app.core.FlareRuntimeConfig
+import com.calovan.app.core.CalovanRuntimeConfig
 import com.calovan.app.data.DefaultAssetCatalogRepository
 import com.calovan.app.feature.settings.DirectJevKeyChecker
 import com.calovan.app.feature.settings.JevKeyChecker
@@ -21,7 +21,7 @@ import org.koin.core.KoinApplication
 import org.koin.dsl.koinApplication
 
 /** Process-wide clients and foreground vault shared across all venue containers. */
-class FlareAppRoot(
+class CalovanAppRoot(
   val walletVault: ForegroundWalletVault,
   val appStatePreferences: AppStatePreferences? = null,
 ) {
@@ -93,11 +93,11 @@ class VenueContainer(
  * an Android activity reuses the open Room database and DataStore instance.
  */
 class VenueContainerRegistry(
-  val root: FlareAppRoot,
+  val root: CalovanAppRoot,
   private val storageProvider: VenueStorageProvider,
   private val namespaceForVenue: (Venue) -> VenueStorageNamespace,
-  private val roomBaseUrl: String = FlareRuntimeConfig.DEFAULT_ROOM_BASE_URL,
-  private val edgeWorkerUrl: String = FlareRuntimeConfig.DEFAULT_EDGE_WORKER_URL,
+  private val roomBaseUrl: String = CalovanRuntimeConfig.DEFAULT_ROOM_BASE_URL,
+  private val edgeWorkerUrl: String = CalovanRuntimeConfig.DEFAULT_EDGE_WORKER_URL,
   private val reusablePhraseProvider: ReusablePhraseProvider? = null,
 ) {
   private val containers = mutableMapOf<VenueStorageNamespace, VenueContainer>()
@@ -113,14 +113,14 @@ class VenueContainerRegistry(
     return containers.getOrPut(namespace) {
       val storage = storageProvider.storageFor(venue, namespace)
       val runtime =
-        FlareRuntimeConfig(
+        CalovanRuntimeConfig(
           network = venue.descriptor.network,
           roomBaseUrl = roomBaseUrl,
           edgeWorkerUrl = edgeWorkerUrl,
         )
       val application = koinApplication {
         modules(
-          flareVenueModule(
+          calovanVenueModule(
             root = root,
             venue = venue,
             runtime = runtime,

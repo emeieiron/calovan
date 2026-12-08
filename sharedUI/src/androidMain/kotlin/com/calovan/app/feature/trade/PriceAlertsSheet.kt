@@ -34,11 +34,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.calovan.app.data.formatPrice
 import com.calovan.app.data.formatRelativeTime
-import com.calovan.app.design.FlareButton
-import com.calovan.app.design.FlareColors
-import com.calovan.app.design.FlareIcons
-import com.calovan.app.design.FlareSheet
-import com.calovan.app.design.FlareTextField
+import com.calovan.app.design.CalovanButton
+import com.calovan.app.design.CalovanColors
+import com.calovan.app.design.CalovanIcons
+import com.calovan.app.design.CalovanSheet
+import com.calovan.app.design.CalovanTextField
 import com.calovan.app.design.rememberNotificationPermissionRequester
 import com.calovan.app.store.PriceAlertEntity
 
@@ -90,7 +90,7 @@ internal fun PriceAlertsSheet(
       else -> "Triggers when $symbol crosses below ${formatPrice(parsedTarget)}"
     }
 
-  FlareSheet(title = "$symbol alerts", onDismiss = onDismiss) {
+  CalovanSheet(title = "$symbol alerts", onDismiss = onDismiss) {
     Column(
       Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
       verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -103,18 +103,18 @@ internal fun PriceAlertsSheet(
         Text(
           text = "$activeCount / $maxActiveAlerts active alerts",
           style = MaterialTheme.typography.labelMedium,
-          color = if (atLimit) FlareColors.Warning else FlareColors.TextSecondary,
+          color = if (atLimit) CalovanColors.Warning else CalovanColors.TextSecondary,
           fontWeight = FontWeight.Medium,
         )
         if (atLimit) {
           Text(
             text = "Limit reached",
             style = MaterialTheme.typography.labelSmall,
-            color = FlareColors.Warning,
+            color = CalovanColors.Warning,
           )
         }
       }
-      FlareTextField(
+      CalovanTextField(
         value = priceInput,
         onValueChange = { next ->
           onClearError()
@@ -131,7 +131,7 @@ internal fun PriceAlertsSheet(
         Text(
           text = directionHint,
           style = MaterialTheme.typography.labelSmall,
-          color = FlareColors.TextSecondary,
+          color = CalovanColors.TextSecondary,
         )
       }
       val displayError =
@@ -145,7 +145,7 @@ internal fun PriceAlertsSheet(
         Text(
           text = displayError,
           style = MaterialTheme.typography.labelSmall,
-          color = if (alertError != null) FlareColors.Negative else FlareColors.Warning,
+          color = if (alertError != null) CalovanColors.Negative else CalovanColors.Warning,
         )
       }
       if (inLiveRoom) {
@@ -159,21 +159,21 @@ internal fun PriceAlertsSheet(
             Text(
               "Broadcast a banner to the room when triggered",
               style = MaterialTheme.typography.labelSmall,
-              color = FlareColors.TextSecondary,
+              color = CalovanColors.TextSecondary,
             )
           }
           Switch(
             checked = notifyRoom,
             onCheckedChange = { notifyRoom = it },
-            colors = SwitchDefaults.colors(checkedTrackColor = FlareColors.Positive),
+            colors = SwitchDefaults.colors(checkedTrackColor = CalovanColors.Positive),
           )
         }
       }
-      FlareButton(
+      CalovanButton(
         text = if (alertBusy) "Saving alert..." else "Set alert",
         enabled = parsedTarget != null && !atLimit && !alertBusy,
         onClick = {
-          val target = parsedTarget ?: return@FlareButton
+          val target = parsedTarget ?: return@CalovanButton
           requestNotificationPermission()
           onCreateAlert(target, notifyRoom && inLiveRoom)
         },
@@ -182,15 +182,15 @@ internal fun PriceAlertsSheet(
 
       if (alerts.isNotEmpty()) {
         Spacer(Modifier.height(4.dp))
-        HorizontalDivider(color = FlareColors.BorderSubtle)
+        HorizontalDivider(color = CalovanColors.BorderSubtle)
         Text(
           text = "Saved for $symbol",
           style = MaterialTheme.typography.labelMedium,
-          color = FlareColors.TextSecondary,
+          color = CalovanColors.TextSecondary,
         )
         alerts.forEach { alert ->
           AlertRowItem(alert = alert, showSymbol = false, onDelete = { onDeleteAlert(alert.id) })
-          HorizontalDivider(color = FlareColors.BorderSubtle)
+          HorizontalDivider(color = CalovanColors.BorderSubtle)
         }
       }
 
@@ -199,11 +199,11 @@ internal fun PriceAlertsSheet(
         Text(
           text = "Active on other markets",
           style = MaterialTheme.typography.labelMedium,
-          color = FlareColors.TextSecondary,
+          color = CalovanColors.TextSecondary,
         )
         otherActiveAlerts.forEach { alert ->
           AlertRowItem(alert = alert, showSymbol = true, onDelete = { onDeleteAlert(alert.id) })
-          HorizontalDivider(color = FlareColors.BorderSubtle)
+          HorizontalDivider(color = CalovanColors.BorderSubtle)
         }
       }
     }
@@ -233,11 +233,11 @@ private fun AlertRowItem(
   ) {
     Box(
       Modifier.clip(CircleShape)
-        .background(FlareColors.Elevated)
+        .background(CalovanColors.Elevated)
         .border(
           1.dp,
-          if (alert.enabled) FlareColors.IndicatorOrange.copy(alpha = 0.55f)
-          else FlareColors.BorderSubtle,
+          if (alert.enabled) CalovanColors.IndicatorOrange.copy(alpha = 0.55f)
+          else CalovanColors.BorderSubtle,
           CircleShape,
         )
         .padding(horizontal = 8.dp, vertical = 3.dp),
@@ -245,7 +245,7 @@ private fun AlertRowItem(
       Text(
         text = if (isAbove) "Above" else "Below",
         style = MaterialTheme.typography.labelSmall,
-        color = if (alert.enabled) FlareColors.IndicatorOrange else FlareColors.TextTertiary,
+        color = if (alert.enabled) CalovanColors.IndicatorOrange else CalovanColors.TextTertiary,
         fontWeight = FontWeight.Medium,
       )
     }
@@ -253,12 +253,12 @@ private fun AlertRowItem(
       Text(
         text = "$titlePrefix${formatPrice(alert.targetPrice)}",
         style = MaterialTheme.typography.bodyMedium,
-        color = if (alert.enabled) FlareColors.TextPrimary else FlareColors.TextSecondary,
+        color = if (alert.enabled) CalovanColors.TextPrimary else CalovanColors.TextSecondary,
       )
       Text(
         text = statusLabel,
         style = MaterialTheme.typography.labelSmall,
-        color = FlareColors.TextTertiary,
+        color = CalovanColors.TextTertiary,
       )
     }
     IconButton(
@@ -266,10 +266,10 @@ private fun AlertRowItem(
       modifier = Modifier.size(36.dp),
     ) {
       Icon(
-        FlareIcons.Close,
+        CalovanIcons.Close,
         contentDescription = "Delete alert",
         modifier = Modifier.size(16.dp),
-        tint = FlareColors.TextSecondary,
+        tint = CalovanColors.TextSecondary,
       )
     }
   }

@@ -2,7 +2,7 @@ import SharedLogic
 import SwiftUI
 
 struct PredictionDetailView: View {
-  let runtime: IosFlareRuntime
+  let runtime: IosCalovanRuntime
   let eventId: String
   let marketId: String?
   let onBack: () -> Void
@@ -16,7 +16,7 @@ struct PredictionDetailView: View {
   @State private var pendingAfterSheet: (() -> Void)? = nil
 
   init(
-    runtime: IosFlareRuntime,
+    runtime: IosCalovanRuntime,
     eventId: String,
     marketId: String?,
     onBack: @escaping () -> Void,
@@ -65,9 +65,9 @@ struct PredictionDetailView: View {
 
       if state.loading && state.event == nil {
         VStack(alignment: .leading, spacing: 14) {
-          FlareSkeletonBox(width: 240, height: 28)
-          FlareSkeletonBox(height: 96, cornerRadius: 16)
-          FlareSkeletonBox(height: 64, cornerRadius: 16)
+          CalovanSkeletonBox(width: 240, height: 28)
+          CalovanSkeletonBox(height: 96, cornerRadius: 16)
+          CalovanSkeletonBox(height: 64, cornerRadius: 16)
           Spacer()
         }
         .padding(.horizontal, 24)
@@ -119,7 +119,7 @@ struct PredictionDetailView: View {
         }
       }
     }
-    .background(FlareColors.canvas)
+    .background(CalovanColors.canvas)
     .sheet(
       isPresented: Binding(
         get: { state.sheetOpen },
@@ -157,38 +157,38 @@ struct PredictionDetailView: View {
         InstrumentBadge(text: "PREDICTION")
         if event.isLive {
           HStack(spacing: 4) {
-            Circle().fill(FlareColors.positive).frame(width: 6, height: 6)
+            Circle().fill(CalovanColors.positive).frame(width: 6, height: 6)
             Text("LIVE")
-              .font(FlareTypography.labelSmall)
-              .foregroundStyle(FlareColors.positive)
+              .font(CalovanTypography.labelSmall)
+              .foregroundStyle(CalovanColors.positive)
           }
           .padding(.horizontal, 8)
           .padding(.vertical, 3)
-          .background(FlareColors.elevated)
+          .background(CalovanColors.elevated)
           .clipShape(Capsule())
         }
       }
 
       Text(event.title)
-        .font(FlareTypography.headlineSmall)
-        .foregroundStyle(FlareColors.textPrimary)
+        .font(CalovanTypography.headlineSmall)
+        .foregroundStyle(CalovanColors.textPrimary)
 
       if let subtitle = event.subtitle,
         !subtitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
       {
         Text(subtitle)
-          .font(FlareTypography.bodyMedium)
-          .foregroundStyle(FlareColors.textSecondary)
+          .font(CalovanTypography.bodyMedium)
+          .foregroundStyle(CalovanColors.textSecondary)
       }
 
       HStack(spacing: 16) {
         Text("Volume \(PredictionModelsKt.formatCompactUsd(amount: event.volumeUsd))")
-          .font(FlareTypography.labelMedium)
-          .foregroundStyle(FlareColors.textSecondary)
+          .font(CalovanTypography.labelMedium)
+          .foregroundStyle(CalovanColors.textSecondary)
         if event.tvlUsd > 0 {
           Text("Liquidity \(PredictionModelsKt.formatCompactUsd(amount: event.tvlUsd))")
-            .font(FlareTypography.labelMedium)
-            .foregroundStyle(FlareColors.textSecondary)
+            .font(CalovanTypography.labelMedium)
+            .foregroundStyle(CalovanColors.textSecondary)
         }
       }
     }
@@ -199,19 +199,19 @@ struct PredictionDetailView: View {
     return VStack(alignment: .leading, spacing: 12) {
       HStack {
         Text(market.outcomeLabel ?? market.title)
-          .font(FlareTypography.titleMedium)
-          .foregroundStyle(FlareColors.textPrimary)
+          .font(CalovanTypography.titleMedium)
+          .foregroundStyle(CalovanColors.textPrimary)
         Spacer()
         Text("\(market.yesPercent)% chance")
-          .font(FlareTypography.labelLarge)
-          .foregroundStyle(FlareColors.positive)
+          .font(CalovanTypography.labelLarge)
+          .foregroundStyle(CalovanColors.positive)
       }
 
       GeometryReader { geo in
         ZStack(alignment: .leading) {
-          Capsule().fill(FlareColors.negative.opacity(0.28))
+          Capsule().fill(CalovanColors.negative.opacity(0.28))
           Capsule()
-            .fill(FlareColors.positive)
+            .fill(CalovanColors.positive)
             .frame(width: geo.size.width * yesFraction)
         }
       }
@@ -244,21 +244,21 @@ struct PredictionDetailView: View {
       }
     }
     .padding(16)
-    .background(FlareColors.surface)
+    .background(CalovanColors.surface)
     .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
   }
 
   private func activePositionCard(_ position: PredictionPosition) -> some View {
     VStack(alignment: .leading, spacing: 8) {
       Text("Your position")
-        .font(FlareTypography.titleSmall)
-        .foregroundStyle(FlareColors.textPrimary)
+        .font(CalovanTypography.titleSmall)
+        .foregroundStyle(CalovanColors.textPrimary)
       DetailRow(label: "Side", value: position.side.label)
       DetailRow(
         label: "Shares",
         value: MarketsRepositoryKt.formatQuantity(value: position.contracts, decimals: 8))
       DetailRow(label: "Value", value: MarketsRepositoryKt.formatBalance(value: position.valueUsd))
-      FlareButton(
+      CalovanButton(
         text: "Sell position",
         action: {
           holder.viewModel.onIntent(
@@ -270,7 +270,7 @@ struct PredictionDetailView: View {
       .padding(.top, 4)
     }
     .padding(16)
-    .background(FlareColors.surface)
+    .background(CalovanColors.surface)
     .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
   }
 
@@ -292,8 +292,8 @@ struct PredictionDetailView: View {
 
     VStack(alignment: .leading, spacing: 10) {
       Text("Outcomes")
-        .font(FlareTypography.titleMedium)
-        .foregroundStyle(FlareColors.textPrimary)
+        .font(CalovanTypography.titleMedium)
+        .foregroundStyle(CalovanColors.textPrimary)
 
       ForEach(visibleMarkets, id: \.marketId) { option in
         let isSelected = option.marketId == state.selectedMarket?.marketId
@@ -304,27 +304,27 @@ struct PredictionDetailView: View {
           HStack {
             VStack(alignment: .leading, spacing: 2) {
               Text(option.outcomeLabel ?? option.title)
-                .font(FlareTypography.titleSmall)
-                .foregroundStyle(FlareColors.textPrimary)
+                .font(CalovanTypography.titleSmall)
+                .foregroundStyle(CalovanColors.textPrimary)
               Text("Vol \(PredictionModelsKt.formatCompactUsd(amount: option.volumeUsd))")
-                .font(FlareTypography.labelSmall)
-                .foregroundStyle(FlareColors.textSecondary)
+                .font(CalovanTypography.labelSmall)
+                .foregroundStyle(CalovanColors.textSecondary)
             }
             Spacer()
             Text("\(option.yesPercent)%")
-              .font(FlareTypography.titleMedium)
-              .foregroundStyle(FlareColors.positive)
+              .font(CalovanTypography.titleMedium)
+              .foregroundStyle(CalovanColors.positive)
           }
           .padding(.horizontal, 16)
           .padding(.vertical, 14)
-          .background(isSelected ? FlareColors.elevated : FlareColors.surface)
-          .clipShape(RoundedRectangle(cornerRadius: FlareRadius.md, style: .continuous))
+          .background(isSelected ? CalovanColors.elevated : CalovanColors.surface)
+          .clipShape(RoundedRectangle(cornerRadius: CalovanRadius.md, style: .continuous))
           .overlay(
-            RoundedRectangle(cornerRadius: FlareRadius.md, style: .continuous)
-              .stroke(isSelected ? FlareColors.positive : FlareColors.borderSubtle, lineWidth: 1)
+            RoundedRectangle(cornerRadius: CalovanRadius.md, style: .continuous)
+              .stroke(isSelected ? CalovanColors.positive : CalovanColors.borderSubtle, lineWidth: 1)
           )
         }
-        .buttonStyle(.flarePress)
+        .buttonStyle(.calovanPress)
       }
 
       if event.markets.count > collapsedLimit {
@@ -335,19 +335,19 @@ struct PredictionDetailView: View {
             Text(
               showAllOutcomes ? "Show fewer outcomes" : "Show all \(event.markets.count) outcomes"
             )
-            .font(FlareTypography.labelLarge)
-            .foregroundStyle(FlareColors.textPrimary)
+            .font(CalovanTypography.labelLarge)
+            .foregroundStyle(CalovanColors.textPrimary)
             Spacer()
             Text(showAllOutcomes ? "Less" : "+\(event.markets.count - visibleMarkets.count)")
-              .font(FlareTypography.labelMedium)
-              .foregroundStyle(FlareColors.positive)
+              .font(CalovanTypography.labelMedium)
+              .foregroundStyle(CalovanColors.positive)
           }
           .padding(.horizontal, 16)
           .padding(.vertical, 14)
-          .background(FlareColors.surface)
-          .clipShape(RoundedRectangle(cornerRadius: FlareRadius.md, style: .continuous))
+          .background(CalovanColors.surface)
+          .clipShape(RoundedRectangle(cornerRadius: CalovanRadius.md, style: .continuous))
         }
-        .buttonStyle(.flarePress)
+        .buttonStyle(.calovanPress)
       }
     }
   }
@@ -356,9 +356,9 @@ struct PredictionDetailView: View {
     let rows = min(4, max(book.yesLevels.count, book.noLevels.count))
     return VStack(alignment: .leading, spacing: 8) {
       Text("Orderbook depth")
-        .font(FlareTypography.titleSmall)
-        .foregroundStyle(FlareColors.textPrimary)
-      Divider().overlay(FlareColors.borderSubtle)
+        .font(CalovanTypography.titleSmall)
+        .foregroundStyle(CalovanColors.textPrimary)
+      Divider().overlay(CalovanColors.borderSubtle)
       ForEach(0..<rows, id: \.self) { index in
         let yes = index < book.yesLevels.count ? book.yesLevels[index] : nil
         let no = index < book.noLevels.count ? book.noLevels[index] : nil
@@ -368,23 +368,23 @@ struct PredictionDetailView: View {
               "YES \(PredictionModelsKt.formatPredictionCents(priceUsd: $0.priceUsd)) × \($0.contracts)"
             } ?? "—"
           )
-          .font(FlareTypography.labelMedium)
+          .font(CalovanTypography.labelMedium)
           .monospacedDigit()
-          .foregroundStyle(FlareColors.positive)
+          .foregroundStyle(CalovanColors.positive)
           Spacer()
           Text(
             no.map {
               "NO \(PredictionModelsKt.formatPredictionCents(priceUsd: $0.priceUsd)) × \($0.contracts)"
             } ?? "—"
           )
-          .font(FlareTypography.labelMedium)
+          .font(CalovanTypography.labelMedium)
           .monospacedDigit()
-          .foregroundStyle(FlareColors.negative)
+          .foregroundStyle(CalovanColors.negative)
         }
       }
     }
     .padding(16)
-    .background(FlareColors.surface)
+    .background(CalovanColors.surface)
     .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
   }
 
@@ -395,31 +395,31 @@ struct PredictionDetailView: View {
       VStack(alignment: .leading, spacing: 6) {
         HStack {
           Text("Resolution rules")
-            .font(FlareTypography.titleSmall)
-            .foregroundStyle(FlareColors.textPrimary)
+            .font(CalovanTypography.titleSmall)
+            .foregroundStyle(CalovanColors.textPrimary)
           Spacer()
           Text(rulesExpanded ? "Hide" : "Show")
-            .font(FlareTypography.labelMedium)
-            .foregroundStyle(FlareColors.textSecondary)
+            .font(CalovanTypography.labelMedium)
+            .foregroundStyle(CalovanColors.textSecondary)
         }
         if rulesExpanded {
           Text(primary)
-            .font(FlareTypography.bodySmall)
-            .foregroundStyle(FlareColors.textSecondary)
+            .font(CalovanTypography.bodySmall)
+            .foregroundStyle(CalovanColors.textSecondary)
           if let secondary, !secondary.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
             secondary != primary
           {
             Text(secondary)
-              .font(FlareTypography.bodySmall)
-              .foregroundStyle(FlareColors.textTertiary)
+              .font(CalovanTypography.bodySmall)
+              .foregroundStyle(CalovanColors.textTertiary)
           }
         }
       }
       .padding(16)
-      .background(FlareColors.surface)
+      .background(CalovanColors.surface)
       .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
-    .buttonStyle(.flarePress)
+    .buttonStyle(.calovanPress)
   }
 }
 
@@ -432,23 +432,23 @@ private struct OutcomePriceButtonView: View {
   let action: () -> Void
 
   var body: some View {
-    let accent = positive ? FlareColors.positive : FlareColors.negative
+    let accent = positive ? CalovanColors.positive : CalovanColors.negative
     Button(action: action) {
       Text("\(label) · \(priceCents)")
-        .font(FlareTypography.labelLarge)
+        .font(CalovanTypography.labelLarge)
         .monospacedDigit()
-        .foregroundStyle(enabled ? accent : FlareColors.textTertiary)
+        .foregroundStyle(enabled ? accent : CalovanColors.textTertiary)
         .frame(maxWidth: .infinity)
         .padding(.vertical, 14)
         .padding(.horizontal, 12)
-        .background(selected ? accent.opacity(0.18) : FlareColors.elevated)
+        .background(selected ? accent.opacity(0.18) : CalovanColors.elevated)
         .clipShape(Capsule())
         .overlay(
           Capsule()
             .stroke(selected ? accent : accent.opacity(0.45), lineWidth: 1)
         )
     }
-    .buttonStyle(.flarePress)
+    .buttonStyle(.calovanPress)
     .disabled(!enabled)
   }
 }

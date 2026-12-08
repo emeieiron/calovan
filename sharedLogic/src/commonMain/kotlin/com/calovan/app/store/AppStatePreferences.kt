@@ -11,7 +11,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 
-data class FlareAppState(
+data class CalovanAppState(
   /** Preferred venue when an asset trades on multiple exchanges (configured in Settings). */
   val defaultVenueId: String = DEFAULT_VENUE_ID,
   /** Venues included in the unified Markets feed and Trade venue switcher. Never empty. */
@@ -39,12 +39,12 @@ data class FlareAppState(
  * JEV settings backed by the global vault slot.
  */
 class AppStatePreferences(private val dataStore: DataStore<Preferences>) {
-  private val lastEmitted = MutableStateFlow<FlareAppState?>(null)
+  private val lastEmitted = MutableStateFlow<CalovanAppState?>(null)
 
-  val latestValues: FlareAppState?
+  val latestValues: CalovanAppState?
     get() = lastEmitted.value
 
-  val values: Flow<FlareAppState> =
+  val values: Flow<CalovanAppState> =
     dataStore.data
       .map { preferences ->
         val defaultVenue =
@@ -78,7 +78,7 @@ class AppStatePreferences(private val dataStore: DataStore<Preferences>) {
         val slippage =
           preferences[GlobalSlippageBpsKey]?.takeIf { it in 5..500 } ?: DEFAULT_GLOBAL_SLIPPAGE_BPS
 
-        FlareAppState(
+        CalovanAppState(
           defaultVenueId = defaultVenue,
           enabledVenueIds = enabledVenues,
           favoriteCanonicalIds = favorites,

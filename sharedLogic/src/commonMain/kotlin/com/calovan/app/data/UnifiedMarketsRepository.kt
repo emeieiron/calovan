@@ -57,7 +57,7 @@ class UnifiedMarketsRepository(
   )
 
   private val appStateFlow =
-    appStatePreferences?.values ?: MutableStateFlow(com.calovan.app.store.FlareAppState())
+    appStatePreferences?.values ?: MutableStateFlow(com.calovan.app.store.CalovanAppState())
 
   /** Each market's last projection, reused while it and the venues and favorites are unchanged. */
   private var projections: Map<String, Projection> = emptyMap()

@@ -16,8 +16,8 @@ struct LeverageControlView: View {
     VStack(alignment: .leading, spacing: 6) {
       HStack(spacing: 12) {
         Text("Leverage")
-          .font(FlareTypography.bodyMedium)
-          .foregroundStyle(FlareColors.textSecondary)
+          .font(CalovanTypography.bodyMedium)
+          .foregroundStyle(CalovanColors.textSecondary)
 
         if adjustable {
           HStack(spacing: 0) {
@@ -26,22 +26,22 @@ struct LeverageControlView: View {
               label: "Decrease leverage",
               enabled: enabled && state.leverage > 1
             ) {
-              FlareHaptics.selection()
+              CalovanHaptics.selection()
               onChange(max(1, state.leverage - 1))
             }
 
             Button {
-              withAnimation(FlareMotion.move) {
+              withAnimation(CalovanMotion.move) {
                 scaleOpen.toggle()
               }
             } label: {
               Text("\(state.leverage)×")
-                .font(FlareTypography.titleMedium)
+                .font(CalovanTypography.titleMedium)
                 .monospacedDigit()
-                .foregroundStyle(enabled ? FlareColors.positive : FlareColors.textDisabled)
+                .foregroundStyle(enabled ? CalovanColors.positive : CalovanColors.textDisabled)
                 .frame(minWidth: 40, minHeight: 32)
             }
-            .buttonStyle(.flarePress)
+            .buttonStyle(.calovanPress)
             .disabled(!enabled)
             .accessibilityLabel("\(state.leverage)x leverage, toggle slider")
 
@@ -50,33 +50,33 @@ struct LeverageControlView: View {
               label: "Increase leverage",
               enabled: enabled && state.leverage < maximum
             ) {
-              FlareHaptics.selection()
+              CalovanHaptics.selection()
               onChange(min(maximum, state.leverage + 1))
             }
           }
           .padding(.horizontal, 4)
-          .background(FlareColors.surface)
+          .background(CalovanColors.surface)
           .clipShape(Capsule())
         } else {
           Text("\(state.leverage)×")
-            .font(FlareTypography.titleMedium)
+            .font(CalovanTypography.titleMedium)
             .monospacedDigit()
-            .foregroundStyle(FlareColors.positive)
+            .foregroundStyle(CalovanColors.positive)
         }
 
         Spacer()
 
         VStack(alignment: .trailing, spacing: 1) {
           Text("Est. margin")
-            .font(FlareTypography.labelSmall)
-            .foregroundStyle(FlareColors.textSecondary)
+            .font(CalovanTypography.labelSmall)
+            .foregroundStyle(CalovanColors.textSecondary)
           Text(
             margin.map { MarketsRepositoryKt.formatBalance(value: $0) }
               ?? (state.sizeInput.isEmpty ? MarketsRepositoryKt.formatBalance(value: 0) : "—")
           )
-          .font(FlareTypography.titleMedium)
+          .font(CalovanTypography.titleMedium)
           .monospacedDigit()
-          .foregroundStyle(margin != nil ? FlareColors.textPrimary : FlareColors.textTertiary)
+          .foregroundStyle(margin != nil ? CalovanColors.textPrimary : CalovanColors.textTertiary)
         }
       }
 
@@ -91,8 +91,8 @@ struct LeverageControlView: View {
 
       if state.positionLeverage != nil {
         Text("Close your \(state.quote?.market.symbol ?? "") position to change leverage.")
-          .font(FlareTypography.bodySmall)
-          .foregroundStyle(FlareColors.textSecondary)
+          .font(CalovanTypography.bodySmall)
+          .foregroundStyle(CalovanColors.textSecondary)
       }
     }
   }
@@ -106,11 +106,11 @@ struct LeverageControlView: View {
     Button(action: action) {
       Image(systemName: systemName)
         .font(.system(size: 13, weight: .semibold))
-        .foregroundStyle(enabled ? FlareColors.textSecondary : FlareColors.textDisabled)
+        .foregroundStyle(enabled ? CalovanColors.textSecondary : CalovanColors.textDisabled)
         .frame(width: 34, height: 34)
         .contentShape(Rectangle())
     }
-    .buttonStyle(.flarePress)
+    .buttonStyle(.calovanPress)
     .disabled(!enabled)
     .accessibilityLabel(label)
   }
@@ -131,7 +131,7 @@ private struct LeverageScaleView: View {
           set: { next in
             let rounded = Int32(next.rounded())
             if rounded != value {
-              FlareHaptics.selection()
+              CalovanHaptics.selection()
               onChange(rounded)
             }
           }
@@ -139,7 +139,7 @@ private struct LeverageScaleView: View {
         in: 1...Double(max(1, maximum)),
         step: 1
       )
-      .tint(enabled ? FlareColors.positive : FlareColors.textDisabled)
+      .tint(enabled ? CalovanColors.positive : CalovanColors.textDisabled)
       .disabled(!enabled)
 
       HStack {
@@ -147,16 +147,16 @@ private struct LeverageScaleView: View {
           if idx > 0 { Spacer() }
           Button {
             if stop != value {
-              FlareHaptics.selection()
+              CalovanHaptics.selection()
               onChange(stop)
             }
           } label: {
             Text("\(stop)×")
-              .font(FlareTypography.labelSmall)
+              .font(CalovanTypography.labelSmall)
               .monospacedDigit()
-              .foregroundStyle(stop == value ? FlareColors.positive : FlareColors.textTertiary)
+              .foregroundStyle(stop == value ? CalovanColors.positive : CalovanColors.textTertiary)
           }
-          .buttonStyle(.flarePress)
+          .buttonStyle(.calovanPress)
           .disabled(!enabled)
         }
       }
@@ -178,8 +178,8 @@ struct RiskSizingRowView: View {
     ScrollView(.horizontal, showsIndicators: false) {
       HStack(spacing: 6) {
         Text("Size by risk")
-          .font(FlareTypography.labelSmall)
-          .foregroundStyle(FlareColors.textSecondary)
+          .font(CalovanTypography.labelSmall)
+          .foregroundStyle(CalovanColors.textSecondary)
 
         if hasAccountBalance {
           ForEach(Self.percentPresets, id: \.self) { pct in
@@ -202,16 +202,16 @@ struct RiskSizingRowView: View {
   private func presetPill(label: String, action: @escaping () -> Void) -> some View {
     Button(action: action) {
       Text(label)
-        .font(FlareTypography.labelSmall)
+        .font(CalovanTypography.labelSmall)
         .monospacedDigit()
-        .foregroundStyle(enabled ? FlareColors.textPrimary : FlareColors.textDisabled)
+        .foregroundStyle(enabled ? CalovanColors.textPrimary : CalovanColors.textDisabled)
         .padding(.horizontal, 10)
         .padding(.vertical, 5)
-        .background(FlareColors.elevated)
+        .background(CalovanColors.elevated)
         .clipShape(Capsule())
-        .overlay(Capsule().stroke(FlareColors.borderSubtle, lineWidth: 1))
+        .overlay(Capsule().stroke(CalovanColors.borderSubtle, lineWidth: 1))
     }
-    .buttonStyle(.flarePress)
+    .buttonStyle(.calovanPress)
     .disabled(!enabled)
   }
 }
@@ -238,21 +238,21 @@ struct OrderExitsSectionView: View {
         HStack(spacing: 12) {
           if let profit {
             Text("Est. profit \(MarketsRepositoryKt.formatSignedBalance(value: profit))")
-              .font(FlareTypography.labelSmall)
+              .font(CalovanTypography.labelSmall)
               .monospacedDigit()
-              .foregroundStyle(FlareColors.positive)
+              .foregroundStyle(CalovanColors.positive)
           }
           if let loss {
             Text("Est. risk \(MarketsRepositoryKt.formatSignedBalance(value: -abs(loss)))")
-              .font(FlareTypography.labelSmall)
+              .font(CalovanTypography.labelSmall)
               .monospacedDigit()
-              .foregroundStyle(FlareColors.negative)
+              .foregroundStyle(CalovanColors.negative)
           }
           if let estLiquidation {
             Text("Liq \(MarketsRepositoryKt.formatPrice(value: estLiquidation))")
-              .font(FlareTypography.labelSmall)
+              .font(CalovanTypography.labelSmall)
               .monospacedDigit()
-              .foregroundStyle(FlareColors.indicatorOrange)
+              .foregroundStyle(CalovanColors.indicatorOrange)
           }
         }
       }

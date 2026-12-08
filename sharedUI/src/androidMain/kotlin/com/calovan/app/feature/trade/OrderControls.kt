@@ -37,9 +37,9 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.calovan.app.data.formatBalance
-import com.calovan.app.design.FlareAmountField
-import com.calovan.app.design.FlareColors
-import com.calovan.app.design.FlareIcons
+import com.calovan.app.design.CalovanAmountField
+import com.calovan.app.design.CalovanColors
+import com.calovan.app.design.CalovanIcons
 import kotlin.math.roundToInt
 
 /** A quiet, focusable amount surface shared by size, entry, and exit inputs. */
@@ -54,7 +54,7 @@ internal fun OrderAmountField(
   optional: Boolean = false,
   valueHint: String? = null,
 ) {
-  FlareAmountField(
+  CalovanAmountField(
     value = value,
     onValueChange = onValueChange,
     label = label,
@@ -89,7 +89,7 @@ internal fun LeverageControl(state: TradeUiState, margin: Double?, onChange: (In
     ) {
       Text(
         "Leverage",
-        color = FlareColors.TextSecondary,
+        color = CalovanColors.TextSecondary,
         style = MaterialTheme.typography.bodyMedium,
       )
       if (adjustable) {
@@ -105,14 +105,14 @@ internal fun LeverageControl(state: TradeUiState, margin: Double?, onChange: (In
         Text(
           "${state.leverage}×",
           style = MaterialTheme.typography.titleMedium,
-          color = FlareColors.Positive,
+          color = CalovanColors.Positive,
         )
       }
       Spacer(Modifier.weight(1f))
       Column(horizontalAlignment = Alignment.End) {
         Text(
           "Est. margin",
-          color = FlareColors.TextSecondary,
+          color = CalovanColors.TextSecondary,
           style = MaterialTheme.typography.labelSmall,
         )
         Text(
@@ -122,7 +122,7 @@ internal fun LeverageControl(state: TradeUiState, margin: Double?, onChange: (In
             else -> "—"
           },
           style = MaterialTheme.typography.titleMedium,
-          color = if (margin != null) FlareColors.TextPrimary else FlareColors.TextTertiary,
+          color = if (margin != null) CalovanColors.TextPrimary else CalovanColors.TextTertiary,
         )
       }
     }
@@ -139,7 +139,7 @@ internal fun LeverageControl(state: TradeUiState, margin: Double?, onChange: (In
       Text(
         "Close your ${state.quote?.market?.symbol.orEmpty()} position to change leverage.",
         style = MaterialTheme.typography.bodySmall,
-        color = FlareColors.TextSecondary,
+        color = CalovanColors.TextSecondary,
         modifier = Modifier.padding(top = 6.dp),
       )
   }
@@ -159,7 +159,7 @@ private fun LeverageStepper(
     Modifier.height(48.dp).drawBehind {
       val pill = 32.dp.toPx()
       drawRoundRect(
-        FlareColors.Surface,
+        CalovanColors.Surface,
         topLeft = Offset(0f, (size.height - pill) / 2),
         size = Size(size.width, pill),
         cornerRadius = CornerRadius(pill / 2),
@@ -167,7 +167,7 @@ private fun LeverageStepper(
     },
     verticalAlignment = Alignment.CenterVertically,
   ) {
-    StepperButton(FlareIcons.Remove, "Decrease leverage", enabled && value > 1) {
+    StepperButton(CalovanIcons.Remove, "Decrease leverage", enabled && value > 1) {
       onStep(value - 1)
     }
     Text(
@@ -183,10 +183,10 @@ private fun LeverageStepper(
         .wrapContentHeight(Alignment.CenterVertically)
         .semantics { stateDescription = if (scaleOpen) "Scale shown" else "Scale hidden" },
       style = MaterialTheme.typography.titleMedium,
-      color = if (enabled) FlareColors.Positive else FlareColors.TextDisabled,
+      color = if (enabled) CalovanColors.Positive else CalovanColors.TextDisabled,
       textAlign = TextAlign.Center,
     )
-    StepperButton(FlareIcons.Add, "Increase leverage", enabled && value < maximum) {
+    StepperButton(CalovanIcons.Add, "Increase leverage", enabled && value < maximum) {
       onStep(value + 1)
     }
   }
@@ -209,7 +209,7 @@ private fun StepperButton(
       icon,
       contentDescription = null,
       modifier = Modifier.size(16.dp),
-      tint = if (enabled) FlareColors.TextSecondary else FlareColors.TextDisabled,
+      tint = if (enabled) CalovanColors.TextSecondary else CalovanColors.TextDisabled,
     )
   }
 }
@@ -241,7 +241,7 @@ private const val MIN_STOP_GAP = 0.15
 private fun LeverageScale(value: Int, maximum: Int, enabled: Boolean, onChange: (Int) -> Unit) {
   val update by rememberUpdatedState(onChange)
   val stops = remember(maximum) { leverageStops(maximum) }
-  val active = if (enabled) FlareColors.Positive else FlareColors.TextDisabled
+  val active = if (enabled) CalovanColors.Positive else CalovanColors.TextDisabled
   Column(Modifier.fillMaxWidth().padding(top = 4.dp)) {
     Canvas(
       Modifier.fillMaxWidth()
@@ -283,7 +283,7 @@ private fun LeverageScale(value: Int, maximum: Int, enabled: Boolean, onChange: 
       val end = size.width - inset
       val y = size.height / 2
       fun xOf(v: Int) = inset + (end - inset) * (v - 1) / (maximum - 1)
-      drawLine(FlareColors.BorderSubtle, Offset(inset, y), Offset(end, y), 2.dp.toPx())
+      drawLine(CalovanColors.BorderSubtle, Offset(inset, y), Offset(end, y), 2.dp.toPx())
       drawLine(active, Offset(inset, y), Offset(xOf(value), y), 2.dp.toPx())
       stops
         .filter { it != value }
@@ -291,7 +291,7 @@ private fun LeverageScale(value: Int, maximum: Int, enabled: Boolean, onChange: 
           drawDiamond(
             Offset(xOf(stop), y),
             3.5.dp.toPx(),
-            if (stop <= value) active else FlareColors.BorderDefault,
+            if (stop <= value) active else CalovanColors.BorderDefault,
             1.5.dp.toPx(),
           )
         }
@@ -313,7 +313,7 @@ private fun LeverageScale(value: Int, maximum: Int, enabled: Boolean, onChange: 
               }
               .padding(horizontal = 4.dp, vertical = 2.dp),
             style = MaterialTheme.typography.labelSmall,
-            color = if (stop == value) FlareColors.TextPrimary else FlareColors.TextTertiary,
+            color = if (stop == value) CalovanColors.TextPrimary else CalovanColors.TextTertiary,
           )
         }
       },
@@ -350,6 +350,6 @@ private fun DrawScope.drawDiamond(
       lineTo(center.x - radius, center.y)
       close()
     }
-  drawPath(path, FlareColors.Canvas)
+  drawPath(path, CalovanColors.Canvas)
   drawPath(path, stroke, style = Stroke(strokeWidth, join = StrokeJoin.Round))
 }

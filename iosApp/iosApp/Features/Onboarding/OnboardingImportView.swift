@@ -104,7 +104,7 @@ struct OnboardingImportStepView: View {
           && (format == .privateKey || state.apiImport)
         {
           VStack(alignment: .leading, spacing: 10) {
-            FlareSegmentedControl(
+            CalovanSegmentedControl(
               options: [false, true],
               selected: state.apiImport,
               label: { $0 ? "Trading key" : "Owner key" },
@@ -119,11 +119,11 @@ struct OnboardingImportStepView: View {
                 ? "A trading key can only trade for one account. Deposits and withdrawals stay with its owner."
                 : "The key that owns the account. It can trade, deposit and withdraw."
             )
-            .font(FlareTypography.bodySmall)
-            .foregroundStyle(FlareColors.textSecondary)
+            .font(CalovanTypography.bodySmall)
+            .foregroundStyle(CalovanColors.textSecondary)
 
             if state.apiImport {
-              FlareAddressField(
+              CalovanAddressField(
                 value: Binding(
                   get: { state.tradingAccountInput },
                   set: { onIntent(OnboardingIntentChangeTradingAccount(value: $0)) }
@@ -147,7 +147,7 @@ struct OnboardingImportStepView: View {
       }
     } actions: {
       OnboardingSetupActionsView(state: state, chain: venue.chain, onIntent: onIntent) {
-        FlareButton(
+        CalovanButton(
           text: "Import",
           action: { onIntent(OnboardingIntentImportCredential.shared) },
           enabled: ready,
@@ -165,14 +165,14 @@ struct OnboardingImportStepView: View {
       : (format != .unknown && !phraseAsTradingKey)
     let borderColor: Color =
       recognized
-      ? FlareColors.positive.opacity(0.6)
-      : (secretFocused ? FlareColors.borderStrong : FlareColors.borderSubtle)
+      ? CalovanColors.positive.opacity(0.6)
+      : (secretFocused ? CalovanColors.borderStrong : CalovanColors.borderSubtle)
 
     return VStack(alignment: .leading, spacing: 10) {
       HStack {
         Text(recoveryPhraseOnly ? "Recovery phrase" : "Recovery phrase or private key")
-          .font(FlareTypography.labelSmall)
-          .foregroundStyle(FlareColors.textTertiary)
+          .font(CalovanTypography.labelSmall)
+          .foregroundStyle(CalovanColors.textTertiary)
         Spacer()
         if state.input.isEmpty {
           Button {
@@ -187,16 +187,16 @@ struct OnboardingImportStepView: View {
             }
           } label: {
             Text("Paste")
-              .font(FlareTypography.labelMedium)
-              .foregroundStyle(FlareColors.positive)
+              .font(CalovanTypography.labelMedium)
+              .foregroundStyle(CalovanColors.positive)
               .padding(.horizontal, 10)
               .padding(.vertical, 5)
               .overlay(
                 RoundedRectangle(cornerRadius: 8, style: .continuous)
-                  .stroke(FlareColors.borderDefault, lineWidth: 1)
+                  .stroke(CalovanColors.borderDefault, lineWidth: 1)
               )
           }
-          .buttonStyle(.flarePress)
+          .buttonStyle(.calovanPress)
           .disabled(state.busy)
         } else {
           HStack(spacing: 6) {
@@ -205,11 +205,11 @@ struct OnboardingImportStepView: View {
             } label: {
               Image(systemName: secretVisible ? "eye.slash" : "eye")
                 .font(.system(size: 16))
-                .foregroundStyle(FlareColors.textSecondary)
+                .foregroundStyle(CalovanColors.textSecondary)
                 .frame(width: 32, height: 32)
                 .background(Circle().fill(Color.clear))
             }
-            .buttonStyle(.flarePress)
+            .buttonStyle(.calovanPress)
             .disabled(state.busy)
             .accessibilityLabel(secretVisible ? "Hide" : "Show")
 
@@ -218,10 +218,10 @@ struct OnboardingImportStepView: View {
             } label: {
               Image(systemName: "xmark")
                 .font(.system(size: 15))
-                .foregroundStyle(FlareColors.textSecondary)
+                .foregroundStyle(CalovanColors.textSecondary)
                 .frame(width: 32, height: 32)
             }
-            .buttonStyle(.flarePress)
+            .buttonStyle(.calovanPress)
             .disabled(state.busy)
             .accessibilityLabel("Clear")
           }
@@ -239,7 +239,7 @@ struct OnboardingImportStepView: View {
             ),
             prompt: Text(
               recoveryPhraseOnly ? "12 or 24 words" : "12 or 24 words, or a private key"
-            ).foregroundStyle(FlareColors.textDisabled),
+            ).foregroundStyle(CalovanColors.textDisabled),
             axis: .vertical
           )
           .lineLimit(4...8)
@@ -252,13 +252,13 @@ struct OnboardingImportStepView: View {
             ),
             prompt: Text(
               recoveryPhraseOnly ? "12 or 24 words" : "12 or 24 words, or a private key"
-            ).foregroundStyle(FlareColors.textDisabled)
+            ).foregroundStyle(CalovanColors.textDisabled)
           )
         }
       }
-      .font(FlareTypography.bodyLarge)
-      .foregroundStyle(state.busy ? FlareColors.textDisabled : FlareColors.textPrimary)
-      .tint(FlareColors.positive)
+      .font(CalovanTypography.bodyLarge)
+      .foregroundStyle(state.busy ? CalovanColors.textDisabled : CalovanColors.textPrimary)
+      .tint(CalovanColors.positive)
       .textInputAutocapitalization(.never)
       .autocorrectionDisabled()
       .focused($secretFocused)
@@ -267,10 +267,10 @@ struct OnboardingImportStepView: View {
     }
     .padding(.horizontal, 16)
     .padding(.vertical, 14)
-    .background(FlareColors.surface)
-    .clipShape(RoundedRectangle(cornerRadius: FlareRadius.lg, style: .continuous))
+    .background(CalovanColors.surface)
+    .clipShape(RoundedRectangle(cornerRadius: CalovanRadius.lg, style: .continuous))
     .overlay(
-      RoundedRectangle(cornerRadius: FlareRadius.lg, style: .continuous)
+      RoundedRectangle(cornerRadius: CalovanRadius.lg, style: .continuous)
         .stroke(borderColor, lineWidth: 1)
     )
   }
@@ -280,9 +280,9 @@ struct OnboardingImportStepView: View {
     if let hint {
       let color: Color =
         switch hint.tone {
-        case .recognized: FlareColors.positive
-        case .alert: FlareColors.negative
-        case .neutral: FlareColors.textTertiary
+        case .recognized: CalovanColors.positive
+        case .alert: CalovanColors.negative
+        case .neutral: CalovanColors.textTertiary
         }
       HStack(spacing: 6) {
         if hint.tone == .recognized {
@@ -291,7 +291,7 @@ struct OnboardingImportStepView: View {
             .foregroundStyle(color)
         }
         Text(hint.message)
-          .font(FlareTypography.bodySmall)
+          .font(CalovanTypography.bodySmall)
           .foregroundStyle(color)
       }
       .frame(minHeight: 20, alignment: .leading)

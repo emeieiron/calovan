@@ -41,12 +41,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.calovan.app.design.ActionNotice
 import com.calovan.app.design.ActionRow
-import com.calovan.app.design.FlareButton
-import com.calovan.app.design.FlareButtonStyle
-import com.calovan.app.design.FlareColors
-import com.calovan.app.design.FlareIcons
-import com.calovan.app.design.FlareMark
-import com.calovan.app.design.FlareSheet
+import com.calovan.app.design.CalovanButton
+import com.calovan.app.design.CalovanButtonStyle
+import com.calovan.app.design.CalovanColors
+import com.calovan.app.design.CalovanIcons
+import com.calovan.app.design.CalovanMark
+import com.calovan.app.design.CalovanSheet
 import com.calovan.app.design.IGNITION_REST
 import com.calovan.app.design.LocalVenue
 import com.calovan.app.design.NoticeTone
@@ -79,7 +79,7 @@ internal fun WalletIntroSurface(
   topBar: @Composable () -> Unit,
   actions: @Composable ColumnScope.() -> Unit,
 ) {
-  Column(modifier.fillMaxSize().background(FlareColors.Canvas)) {
+  Column(modifier.fillMaxSize().background(CalovanColors.Canvas)) {
     topBar()
 
     Column(
@@ -94,10 +94,10 @@ internal fun WalletIntroSurface(
         horizontalArrangement = Arrangement.spacedBy(6.dp),
       ) {
         Icon(
-          FlareIcons.Shield,
+          CalovanIcons.Shield,
           contentDescription = null,
           modifier = Modifier.size(14.dp),
-          tint = FlareColors.Positive,
+          tint = CalovanColors.Positive,
         )
         Text(
           eyebrow,
@@ -111,14 +111,14 @@ internal fun WalletIntroSurface(
         "One wallet.\nEvery venue.",
         Modifier.padding(top = 10.dp),
         style = MaterialTheme.typography.headlineLarge,
-        color = FlareColors.TextPrimary,
+        color = CalovanColors.TextPrimary,
       )
 
       Text(
         subtitle,
         Modifier.padding(top = 10.dp),
         style = MaterialTheme.typography.bodyMedium,
-        color = FlareColors.TextSecondary,
+        color = CalovanColors.TextSecondary,
       )
 
       if (venueRows.isNotEmpty()) {
@@ -127,8 +127,8 @@ internal fun WalletIntroSurface(
           Modifier.fillMaxWidth()
             .padding(top = 24.dp)
             .clip(cardShape)
-            .background(FlareColors.Surface)
-            .border(BorderStroke(1.dp, FlareColors.BorderSubtle), cardShape),
+            .background(CalovanColors.Surface)
+            .border(BorderStroke(1.dp, CalovanColors.BorderSubtle), cardShape),
         ) {
           venueRows.forEachIndexed { index, row ->
             Row(
@@ -147,18 +147,18 @@ internal fun WalletIntroSurface(
                     style =
                       if (row.subtitle != null) MaterialTheme.typography.labelLarge
                       else MaterialTheme.typography.titleSmall,
-                    color = FlareColors.TextPrimary,
+                    color = CalovanColors.TextPrimary,
                   )
                   row.highlightedBadge?.let { badge ->
                     Box(
                       Modifier.clip(CircleShape)
-                        .background(FlareColors.PositiveMuted)
+                        .background(CalovanColors.PositiveMuted)
                         .padding(horizontal = 7.dp, vertical = 2.dp),
                     ) {
                       Text(
                         badge,
                         style = MaterialTheme.typography.labelSmall,
-                        color = FlareColors.Positive,
+                        color = CalovanColors.Positive,
                       )
                     }
                   }
@@ -167,7 +167,7 @@ internal fun WalletIntroSurface(
                   Text(
                     sub,
                     style = MaterialTheme.typography.bodySmall,
-                    color = FlareColors.TextTertiary,
+                    color = CalovanColors.TextTertiary,
                   )
                 }
               }
@@ -175,8 +175,8 @@ internal fun WalletIntroSurface(
                 Box(
                   Modifier.clip(RoundedCornerShape(999.dp))
                     .background(
-                      if (row.trailingAccent) FlareColors.Positive.copy(alpha = 0.12f)
-                      else FlareColors.Elevated,
+                      if (row.trailingAccent) CalovanColors.Positive.copy(alpha = 0.12f)
+                      else CalovanColors.Elevated,
                     )
                     .padding(horizontal = 8.dp, vertical = 4.dp),
                 ) {
@@ -184,14 +184,14 @@ internal fun WalletIntroSurface(
                     row.trailing,
                     style = MaterialTheme.typography.labelSmall,
                     color =
-                      if (row.trailingAccent) FlareColors.Positive else FlareColors.TextSecondary,
+                      if (row.trailingAccent) CalovanColors.Positive else CalovanColors.TextSecondary,
                   )
                 }
               } else {
                 Text(
                   row.trailing,
                   style = MaterialTheme.typography.labelSmall,
-                  color = FlareColors.TextSecondary,
+                  color = CalovanColors.TextSecondary,
                   maxLines = 1,
                 )
               }
@@ -200,7 +200,7 @@ internal fun WalletIntroSurface(
               HorizontalDivider(
                 Modifier.padding(start = if (row.subtitle != null) 16.dp else 35.dp),
                 thickness = 1.dp,
-                color = FlareColors.BorderSubtle,
+                color = CalovanColors.BorderSubtle,
               )
             }
           }
@@ -213,15 +213,15 @@ internal fun WalletIntroSurface(
         verticalAlignment = Alignment.Top,
       ) {
         Icon(
-          FlareIcons.Shield,
+          CalovanIcons.Shield,
           contentDescription = null,
           modifier = Modifier.padding(top = 1.dp).size(14.dp),
-          tint = FlareColors.TextTertiary,
+          tint = CalovanColors.TextTertiary,
         )
         Text(
           "Generated locally on this device. Only you hold your keys — Calovan never sees your recovery phrase.",
           style = MaterialTheme.typography.labelSmall,
-          color = FlareColors.TextTertiary,
+          color = CalovanColors.TextTertiary,
         )
       }
 
@@ -268,11 +268,11 @@ internal fun WelcomeScreen(
   val venueRows =
     remember(isVenueTargeted, venue.id) {
       listOf(
-          Triple("decibel", "Decibel", "Aptos · Perps & Spot") to FlareColors.Info,
+          Triple("decibel", "Decibel", "Aptos · Perps & Spot") to CalovanColors.Info,
           Triple("hyperliquid", "Hyperliquid", "HyperCore · Perps & Spot") to
-            FlareColors.IndicatorCyan,
-          Triple("jupiter", "Jupiter", "Solana · Perps & Predictions") to FlareColors.Positive,
-          Triple("phoenix", "Phoenix", "Solana · Orderbook Perps") to FlareColors.IndicatorOrange,
+            CalovanColors.IndicatorCyan,
+          Triple("jupiter", "Jupiter", "Solana · Perps & Predictions") to CalovanColors.Positive,
+          Triple("phoenix", "Phoenix", "Solana · Orderbook Perps") to CalovanColors.IndicatorOrange,
         )
         .map { (info, accent) ->
           WalletIntroVenueRow(
@@ -291,7 +291,7 @@ internal fun WelcomeScreen(
     eyebrow =
       if (isVenueTargeted) "SELF-CUSTODY · ${venue.displayName.uppercase()}"
       else "SELF-CUSTODY WALLET",
-    eyebrowColor = FlareColors.TextTertiary,
+    eyebrowColor = CalovanColors.TextTertiary,
     subtitle =
       if (isVenueTargeted) {
         "One recovery phrase unlocks Decibel, Hyperliquid, Jupiter, and Phoenix — starting with ${venue.displayName}."
@@ -306,13 +306,13 @@ internal fun WelcomeScreen(
         Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 24.dp),
         verticalAlignment = Alignment.CenterVertically,
       ) {
-        FlareMark(Modifier.size(24.dp), glow = { IGNITION_REST })
+        CalovanMark(Modifier.size(24.dp), glow = { IGNITION_REST })
         Spacer(Modifier.weight(1f))
         if (onBack != null) {
           Box(
             Modifier.size(32.dp)
               .clip(CircleShape)
-              .background(FlareColors.Elevated)
+              .background(CalovanColors.Elevated)
               .clickable(
                 enabled = !busy,
                 role = Role.Button,
@@ -323,10 +323,10 @@ internal fun WelcomeScreen(
             contentAlignment = Alignment.Center,
           ) {
             Icon(
-              FlareIcons.Close,
+              CalovanIcons.Close,
               contentDescription = null,
               modifier = Modifier.size(16.dp),
-              tint = FlareColors.TextSecondary,
+              tint = CalovanColors.TextSecondary,
             )
           }
         }
@@ -340,7 +340,7 @@ internal fun WelcomeScreen(
         } else {
           "Use existing Calovan phrase"
         }
-      FlareButton(
+      CalovanButton(
         reuseLabel,
         {
           if (reusablePhraseSources.size == 1) onReusePhrase(reusablePhraseSources.first())
@@ -350,24 +350,24 @@ internal fun WelcomeScreen(
         enabled = !busy,
       )
     }
-    FlareButton(
+    CalovanButton(
       "Create wallet",
       onCreate,
       Modifier.fillMaxWidth(),
       enabled = !busy,
-      style = if (hasReusableSources) FlareButtonStyle.OUTLINE else FlareButtonStyle.PRIMARY,
+      style = if (hasReusableSources) CalovanButtonStyle.OUTLINE else CalovanButtonStyle.PRIMARY,
     )
-    FlareButton(
+    CalovanButton(
       "Import recovery phrase or key",
       onImport,
       Modifier.fillMaxWidth(),
       enabled = !busy,
-      style = FlareButtonStyle.OUTLINE,
+      style = CalovanButtonStyle.OUTLINE,
     )
   }
 
   if (showPhrasePicker && onReusePhrase != null) {
-    FlareSheet(
+    CalovanSheet(
       onDismiss = { showPhrasePicker = false },
       title = "Choose recovery phrase",
     ) {
@@ -375,7 +375,7 @@ internal fun WelcomeScreen(
         Text(
           "Derive your ${venue.chain.name} wallet from a recovery phrase already secured on this device.",
           style = MaterialTheme.typography.bodyMedium,
-          color = FlareColors.TextSecondary,
+          color = CalovanColors.TextSecondary,
           modifier = Modifier.padding(bottom = 12.dp),
         )
         reusablePhraseSources.forEach { source ->

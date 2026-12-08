@@ -29,36 +29,36 @@ struct ReceiveSheetView: View {
   }
 
   var body: some View {
-    FlareSheetContainer(title: title) {
-      VStack(spacing: FlareSpacing.lg) {
+    CalovanSheetContainer(title: title) {
+      VStack(spacing: CalovanSpacing.lg) {
         Text(summaryText)
-          .font(FlareTypography.bodySmall)
-          .foregroundStyle(FlareColors.textSecondary)
+          .font(CalovanTypography.bodySmall)
+          .foregroundStyle(CalovanColors.textSecondary)
           .multilineTextAlignment(.center)
 
-        FlareQrCodeView(content: address, size: 196)
-          .padding(FlareSpacing.md)
+        CalovanQrCodeView(content: address, size: 196)
+          .padding(CalovanSpacing.md)
           .background(Color.white)
-          .clipShape(RoundedRectangle(cornerRadius: FlareRadius.md, style: .continuous))
+          .clipShape(RoundedRectangle(cornerRadius: CalovanRadius.md, style: .continuous))
 
         emphasizedAddressText(address)
           .font(.system(size: 14, weight: .medium, design: .monospaced))
           .multilineTextAlignment(.center)
           .textSelection(.enabled)
-          .padding(.horizontal, FlareSpacing.md)
-          .padding(.vertical, FlareSpacing.sm)
+          .padding(.horizontal, CalovanSpacing.md)
+          .padding(.vertical, CalovanSpacing.sm)
           .frame(maxWidth: .infinity)
-          .background(FlareColors.elevated)
-          .clipShape(RoundedRectangle(cornerRadius: FlareRadius.sm, style: .continuous))
+          .background(CalovanColors.elevated)
+          .clipShape(RoundedRectangle(cornerRadius: CalovanRadius.sm, style: .continuous))
           .overlay(
-            RoundedRectangle(cornerRadius: FlareRadius.sm, style: .continuous)
-              .stroke(FlareColors.borderSubtle, lineWidth: 1)
+            RoundedRectangle(cornerRadius: CalovanRadius.sm, style: .continuous)
+              .stroke(CalovanColors.borderSubtle, lineWidth: 1)
           )
 
         ActionNoticeView(message: warningText, tone: .info)
 
-        VStack(spacing: FlareSpacing.sm) {
-          FlareButton(
+        VStack(spacing: CalovanSpacing.sm) {
+          CalovanButton(
             text: copied ? "Copied" : "Copy address",
             action: {
               UIPasteboard.general.string = address
@@ -70,7 +70,7 @@ struct ReceiveSheetView: View {
             }
           )
 
-          FlareButton(
+          CalovanButton(
             text: "Done",
             action: onDismiss,
             style: .outline
@@ -88,7 +88,7 @@ func emphasizedAddressText(_ address: String) -> Text {
   let emphasisCount = 6
 
   guard body.count > emphasisCount * 2 else {
-    return Text(trimmed).foregroundColor(FlareColors.textPrimary)
+    return Text(trimmed).foregroundColor(CalovanColors.textPrimary)
   }
 
   let breakAt = (body.count + 1) / 2
@@ -97,7 +97,7 @@ func emphasizedAddressText(_ address: String) -> Text {
 
   if !prefix.isEmpty {
     var prefixAttr = AttributedString(prefix)
-    prefixAttr.foregroundColor = FlareColors.textPrimary
+    prefixAttr.foregroundColor = CalovanColors.textPrimary
     attributed.append(prefixAttr)
   }
 
@@ -107,7 +107,7 @@ func emphasizedAddressText(_ address: String) -> Text {
     }
     var part = AttributedString(String(ch))
     let isBright = index < emphasisCount || index >= chars.count - emphasisCount
-    part.foregroundColor = isBright ? FlareColors.textPrimary : FlareColors.textTertiary
+    part.foregroundColor = isBright ? CalovanColors.textPrimary : CalovanColors.textTertiary
     attributed.append(part)
   }
 

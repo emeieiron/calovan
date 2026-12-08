@@ -7,60 +7,60 @@ struct TradingAccessSheetView: View {
   let onDismiss: () -> Void
 
   var body: some View {
-    FlareSheetContainer(title: "Trading access") {
+    CalovanSheetContainer(title: "Trading access") {
       ScrollView(showsIndicators: false) {
-        VStack(alignment: .leading, spacing: FlareSpacing.md) {
+        VStack(alignment: .leading, spacing: CalovanSpacing.md) {
           Text(
             "Keys authorized to place or cancel orders on behalf of your active trading account."
           )
-          .font(FlareTypography.bodySmall)
-          .foregroundStyle(FlareColors.textSecondary)
+          .font(CalovanTypography.bodySmall)
+          .foregroundStyle(CalovanColors.textSecondary)
 
           if !state.delegationsLoaded {
-            VStack(spacing: FlareSpacing.sm) {
+            VStack(spacing: CalovanSpacing.sm) {
               ForEach(0..<2, id: \.self) { _ in
-                RoundedRectangle(cornerRadius: FlareRadius.md, style: .continuous)
-                  .fill(FlareColors.elevated)
+                RoundedRectangle(cornerRadius: CalovanRadius.md, style: .continuous)
+                  .fill(CalovanColors.elevated)
                   .frame(height: 64)
               }
             }
           } else if state.delegations.isEmpty {
             Text("No delegated trading keys found for this account.")
-              .font(FlareTypography.bodySmall)
-              .foregroundStyle(FlareColors.textSecondary)
-              .padding(FlareSpacing.md)
+              .font(CalovanTypography.bodySmall)
+              .foregroundStyle(CalovanColors.textSecondary)
+              .padding(CalovanSpacing.md)
               .frame(maxWidth: .infinity, alignment: .leading)
-              .background(FlareColors.elevated)
-              .clipShape(RoundedRectangle(cornerRadius: FlareRadius.md, style: .continuous))
+              .background(CalovanColors.elevated)
+              .clipShape(RoundedRectangle(cornerRadius: CalovanRadius.md, style: .continuous))
           } else {
             ForEach(state.delegations, id: \.address) { key in
-              HStack(alignment: .center, spacing: FlareSpacing.sm) {
+              HStack(alignment: .center, spacing: CalovanSpacing.sm) {
                 VStack(alignment: .leading, spacing: 3) {
                   Text(AddressFormatKt.shortAddress(address: key.address))
-                    .font(FlareTypography.labelSmall)
-                    .foregroundStyle(FlareColors.textPrimary)
+                    .font(CalovanTypography.labelSmall)
+                    .foregroundStyle(CalovanColors.textPrimary)
                   Text(tradingKeySummary(key))
-                    .font(FlareTypography.bodySmall)
-                    .foregroundStyle(FlareColors.textSecondary)
+                    .font(CalovanTypography.bodySmall)
+                    .foregroundStyle(CalovanColors.textSecondary)
                 }
                 Spacer()
                 Button {
                   onIntent(SettingsIntentRevokeDelegate(address: key.address))
                 } label: {
                   Text("Revoke")
-                    .font(FlareTypography.labelLarge)
-                    .foregroundStyle(FlareColors.negative)
+                    .font(CalovanTypography.labelLarge)
+                    .foregroundStyle(CalovanColors.negative)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 6)
-                    .background(FlareColors.negativeMuted)
-                    .clipShape(RoundedRectangle(cornerRadius: FlareRadius.sm, style: .continuous))
+                    .background(CalovanColors.negativeMuted)
+                    .clipShape(RoundedRectangle(cornerRadius: CalovanRadius.sm, style: .continuous))
                 }
-                .buttonStyle(.flarePress)
+                .buttonStyle(.calovanPress)
                 .disabled(state.busy)
               }
-              .padding(FlareSpacing.md)
-              .background(FlareColors.elevated)
-              .clipShape(RoundedRectangle(cornerRadius: FlareRadius.md, style: .continuous))
+              .padding(CalovanSpacing.md)
+              .background(CalovanColors.elevated)
+              .clipShape(RoundedRectangle(cornerRadius: CalovanRadius.md, style: .continuous))
             }
           }
 
@@ -68,14 +68,14 @@ struct TradingAccessSheetView: View {
             ActionNoticeView(message: error, tone: .alert)
           }
 
-          FlareButton(
+          CalovanButton(
             text: "Refresh",
             action: { onIntent(SettingsIntentLoadDelegations.shared) },
             style: .outline,
             enabled: !state.busy
           )
 
-          FlareButton(text: "Done", action: onDismiss)
+          CalovanButton(text: "Done", action: onDismiss)
         }
       }
     }
@@ -123,9 +123,9 @@ struct SecurityRecoverySheetView: View {
       activeProfile?.selectedSubaccount ?? prefs.selectedSubaccount
       ?? state.profile.apiWalletAddress
 
-    FlareSheetContainer(title: "Security & recovery") {
+    CalovanSheetContainer(title: "Security & recovery") {
       ScrollView(showsIndicators: false) {
-        VStack(alignment: .leading, spacing: FlareSpacing.md) {
+        VStack(alignment: .leading, spacing: CalovanSpacing.md) {
           if let ownerAddress {
             DetailRow(
               label: "Wallet address", value: AddressFormatKt.shortAddress(address: ownerAddress))
@@ -137,7 +137,7 @@ struct SecurityRecoverySheetView: View {
           }
 
           if state.profile.ownerAddress != nil {
-            FlareButton(
+            CalovanButton(
               text: "Reveal wallet recovery secret",
               action: { onIntent(SettingsIntentExportOwner.shared) },
               style: .outline,
@@ -146,7 +146,7 @@ struct SecurityRecoverySheetView: View {
           }
 
           if setup.enableTrading && state.profile.apiWalletAddress != nil {
-            FlareButton(
+            CalovanButton(
               text: "Reveal trading key",
               action: { onIntent(SettingsIntentExportApi.shared) },
               style: .outline,
@@ -155,7 +155,7 @@ struct SecurityRecoverySheetView: View {
           }
 
           if state.profile.apiWalletAddress != nil {
-            FlareButton(
+            CalovanButton(
               text: "Remove trading key from device",
               action: { confirmRemoval = .api },
               style: .sell,
@@ -164,7 +164,7 @@ struct SecurityRecoverySheetView: View {
           }
 
           if state.profile.ownerAddress != nil {
-            FlareButton(
+            CalovanButton(
               text: "Remove wallet from device",
               action: { confirmRemoval = .owner },
               style: .sell,
@@ -176,13 +176,13 @@ struct SecurityRecoverySheetView: View {
             ActionNoticeView(message: error, tone: .alert)
           }
 
-          FlareButton(text: "Close", action: onDismiss, style: .outline)
+          CalovanButton(text: "Close", action: onDismiss, style: .outline)
         }
       }
     }
     .background {
       Color.clear.sheet(item: $confirmRemoval) { target in
-        FlareConfirmSheetView(
+        CalovanConfirmSheetView(
           title: target == .owner ? "Remove wallet?" : "Remove trading key?",
           message: target == .owner
             ? "Make sure you have backed up your recovery phrase or key before removing this wallet from the device."
@@ -199,7 +199,7 @@ struct SecurityRecoverySheetView: View {
           onDismiss: { confirmRemoval = nil }
         )
         .presentationDetents([.medium])
-        .presentationBackground(FlareColors.surface)
+        .presentationBackground(CalovanColors.surface)
       }
     }
     .background {
@@ -218,7 +218,7 @@ struct SecurityRecoverySheetView: View {
             onDismiss: { onIntent(SettingsIntentHideSecret.shared) }
           )
           .presentationDetents([.medium])
-          .presentationBackground(FlareColors.surface)
+          .presentationBackground(CalovanColors.surface)
         }
       }
     }
@@ -233,8 +233,8 @@ private struct RevealedSecretSheetView: View {
   @State private var copied = false
 
   var body: some View {
-    FlareSheetContainer(title: title) {
-      VStack(alignment: .leading, spacing: FlareSpacing.md) {
+    CalovanSheetContainer(title: title) {
+      VStack(alignment: .leading, spacing: CalovanSpacing.md) {
         ActionNoticeView(
           message:
             "Anyone with this secret controls your funds. Never share it or paste it on untrusted sites.",
@@ -243,18 +243,18 @@ private struct RevealedSecretSheetView: View {
 
         Text(secret)
           .font(.system(size: 12, weight: .regular, design: .monospaced))
-          .foregroundStyle(FlareColors.textPrimary)
+          .foregroundStyle(CalovanColors.textPrimary)
           .textSelection(.enabled)
-          .padding(FlareSpacing.md)
+          .padding(CalovanSpacing.md)
           .frame(maxWidth: .infinity, alignment: .leading)
-          .background(FlareColors.elevated)
-          .clipShape(RoundedRectangle(cornerRadius: FlareRadius.md, style: .continuous))
+          .background(CalovanColors.elevated)
+          .clipShape(RoundedRectangle(cornerRadius: CalovanRadius.md, style: .continuous))
           .overlay(
-            RoundedRectangle(cornerRadius: FlareRadius.md, style: .continuous)
-              .stroke(FlareColors.borderSubtle, lineWidth: 1)
+            RoundedRectangle(cornerRadius: CalovanRadius.md, style: .continuous)
+              .stroke(CalovanColors.borderSubtle, lineWidth: 1)
           )
 
-        FlareButton(
+        CalovanButton(
           text: copied ? "Copied (auto-clears in 60s)" : "Copy secret",
           action: {
             SensitiveClipboard.copy(secret, expiringAfterSeconds: 60)
@@ -262,7 +262,7 @@ private struct RevealedSecretSheetView: View {
           }
         )
 
-        FlareButton(text: "Hide", action: onDismiss, style: .outline)
+        CalovanButton(text: "Hide", action: onDismiss, style: .outline)
       }
       .protectSensitiveContent()
     }
@@ -280,14 +280,14 @@ struct BuilderSupportSheetView: View {
     let feeToken = venue.chain.feeToken
     let rates: [Int32] = [0, 1, 2, 5, 10].filter { $0 <= state.maxBuilderFeeBps }
 
-    FlareSheetContainer(title: "Builder support") {
+    CalovanSheetContainer(title: "Builder support") {
       ScrollView(showsIndicators: false) {
-        VStack(alignment: .leading, spacing: FlareSpacing.lg) {
+        VStack(alignment: .leading, spacing: CalovanSpacing.lg) {
           Text(
             "Optionally support Calovan development with a small builder fee on filled orders."
           )
-          .font(FlareTypography.bodySmall)
-          .foregroundStyle(FlareColors.textSecondary)
+          .font(CalovanTypography.bodySmall)
+          .foregroundStyle(CalovanColors.textSecondary)
 
           builderSection(
             title: separateSpot ? "Perp orders" : "Order builder rate",
@@ -326,13 +326,13 @@ struct BuilderSupportSheetView: View {
           }
 
           if let selfPay = state.builderSelfPay {
-            VStack(alignment: .leading, spacing: FlareSpacing.sm) {
+            VStack(alignment: .leading, spacing: CalovanSpacing.sm) {
               ActionNoticeView(
                 message:
                   "Sponsored approval is unavailable right now. Continue using ~\(venue.chain.roundedFee(units: selfPay.estimate)) \(feeToken) for the network fee?",
                 tone: .info
               )
-              FlareButton(
+              CalovanButton(
                 text: "Pay fee and apply",
                 action: { onIntent(SettingsIntentConfirmBuilderSelfPay.shared) },
                 enabled: !state.busy,
@@ -345,7 +345,7 @@ struct BuilderSupportSheetView: View {
             ActionNoticeView(message: error, tone: .alert)
           }
 
-          FlareButton(text: "Done", action: onDismiss, style: .outline)
+          CalovanButton(text: "Done", action: onDismiss, style: .outline)
         }
       }
     }
@@ -363,31 +363,31 @@ struct BuilderSupportSheetView: View {
     onSelectBps: @escaping (Int32) -> Void,
     onRevoke: @escaping () -> Void
   ) -> some View {
-    VStack(alignment: .leading, spacing: FlareSpacing.sm) {
+    VStack(alignment: .leading, spacing: CalovanSpacing.sm) {
       HStack {
         Text(title)
-          .font(FlareTypography.titleMedium)
-          .foregroundStyle(FlareColors.textPrimary)
+          .font(CalovanTypography.titleMedium)
+          .foregroundStyle(CalovanColors.textPrimary)
         Spacer()
         if pending {
-          ProgressView().controlSize(.mini).tint(FlareColors.positive)
+          ProgressView().controlSize(.mini).tint(CalovanColors.positive)
         } else {
           Text(
             approved && optedIn && currentBps > 0
               ? "\(Double(currentBps) / 100.0, specifier: "%.2f")%" : "Off"
           )
-          .font(FlareTypography.labelSmall)
+          .font(CalovanTypography.labelSmall)
           .monospacedDigit()
           .foregroundStyle(
-            approved && optedIn && currentBps > 0 ? FlareColors.positive : FlareColors.textSecondary
+            approved && optedIn && currentBps > 0 ? CalovanColors.positive : CalovanColors.textSecondary
           )
         }
       }
 
-      HStack(spacing: FlareSpacing.xs) {
+      HStack(spacing: CalovanSpacing.xs) {
         ForEach(rates, id: \.self) { bps in
           let isSelected = (bps == 0 && !optedIn) || (optedIn && currentBps == bps)
-          FlareChip(
+          CalovanChip(
             text: bps == 0 ? "Off" : "\(bps) bps",
             selected: isSelected,
             enabled: !busy,
@@ -402,9 +402,9 @@ struct BuilderSupportSheetView: View {
         }
       }
     }
-    .padding(FlareSpacing.md)
-    .background(FlareColors.elevated)
-    .clipShape(RoundedRectangle(cornerRadius: FlareRadius.md, style: .continuous))
+    .padding(CalovanSpacing.md)
+    .background(CalovanColors.elevated)
+    .clipShape(RoundedRectangle(cornerRadius: CalovanRadius.md, style: .continuous))
   }
 }
 
@@ -416,11 +416,11 @@ struct ReferralSettingsSheetView: View {
   var body: some View {
     let referral = state.referral
 
-    FlareSheetContainer(title: "Referrals") {
+    CalovanSheetContainer(title: "Referrals") {
       ScrollView(showsIndicators: false) {
-        VStack(alignment: .leading, spacing: FlareSpacing.md) {
+        VStack(alignment: .leading, spacing: CalovanSpacing.md) {
           if let summary = state.rewards?.referral {
-            VStack(spacing: FlareSpacing.xs) {
+            VStack(spacing: CalovanSpacing.xs) {
               if let code = summary.code {
                 DetailRow(label: "Your referral code", value: code)
               }
@@ -448,7 +448,7 @@ struct ReferralSettingsSheetView: View {
             )
 
             if referral.editable || referral.pending {
-              FlareButton(
+              CalovanButton(
                 text: referral.pending ? "Retry referral" : "Apply referral code",
                 action: { onIntent(SettingsIntentRedeemReferralCode.shared) },
                 enabled: referral.canApply && !referral.applying && !state.busy,
@@ -457,7 +457,7 @@ struct ReferralSettingsSheetView: View {
             }
           }
 
-          FlareButton(text: "Done", action: onDismiss, style: .outline)
+          CalovanButton(text: "Done", action: onDismiss, style: .outline)
         }
       }
     }

@@ -33,12 +33,12 @@ import com.calovan.app.data.formatQuantity
 import com.calovan.app.data.formatTokenBalance
 import com.calovan.app.design.ActionNotice
 import com.calovan.app.design.DetailRow
-import com.calovan.app.design.FlareAmountField
-import com.calovan.app.design.FlareButton
-import com.calovan.app.design.FlareColors
-import com.calovan.app.design.FlareIcons
-import com.calovan.app.design.FlareSegmentedControl
-import com.calovan.app.design.FlareSheet
+import com.calovan.app.design.CalovanAmountField
+import com.calovan.app.design.CalovanButton
+import com.calovan.app.design.CalovanColors
+import com.calovan.app.design.CalovanIcons
+import com.calovan.app.design.CalovanSegmentedControl
+import com.calovan.app.design.CalovanSheet
 import com.calovan.app.design.LocalVenue
 import com.calovan.app.design.NoticeTone
 import com.calovan.app.design.TransactionReceipt
@@ -51,7 +51,7 @@ fun FundingSheet(state: PortfolioUiState, onIntent: (PortfolioIntent) -> Unit) {
   val committed = state.fundingTransaction as? ActionState.Committed
   val withdrawal = LocalVenue.current.withdrawal
   val swap = state.fundingSwap
-  FlareSheet(
+  CalovanSheet(
     title =
       when {
         swap.step != null -> null
@@ -63,7 +63,7 @@ fun FundingSheet(state: PortfolioUiState, onIntent: (PortfolioIntent) -> Unit) {
   ) {
     if (swap.step != null) {
       FundingSwapContent(swap, onIntent)
-      return@FlareSheet
+      return@CalovanSheet
     }
     if (committed != null) {
       state.fundingNetworkFee?.let { fee ->
@@ -86,7 +86,7 @@ fun FundingSheet(state: PortfolioUiState, onIntent: (PortfolioIntent) -> Unit) {
         { onIntent(PortfolioIntent.CloseFunding) },
         enabled = !state.busy,
       )
-      return@FlareSheet
+      return@CalovanSheet
     }
 
     val isDeposit = mode == FundingMode.DEPOSIT
@@ -165,7 +165,7 @@ fun FundingSheet(state: PortfolioUiState, onIntent: (PortfolioIntent) -> Unit) {
 
     Column(Modifier.heightIn(max = 540.dp).verticalScroll(rememberScrollState())) {
       if (state.canMovePerpSpot && !isDeposit) {
-        FlareSegmentedControl(
+        CalovanSegmentedControl(
           listOf(FundingMode.WITHDRAW, FundingMode.TO_SPOT, FundingMode.TO_PERPS),
           mode,
           { onIntent(PortfolioIntent.SelectFundingMode(it)) },
@@ -185,7 +185,7 @@ fun FundingSheet(state: PortfolioUiState, onIntent: (PortfolioIntent) -> Unit) {
         modifier =
           Modifier.fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .background(FlareColors.Elevated)
+            .background(CalovanColors.Elevated)
             .padding(horizontal = 16.dp, vertical = 14.dp),
       ) {
         // From section
@@ -193,7 +193,7 @@ fun FundingSheet(state: PortfolioUiState, onIntent: (PortfolioIntent) -> Unit) {
           Text(
             text = "From",
             style = MaterialTheme.typography.labelSmall,
-            color = FlareColors.TextSecondary,
+            color = CalovanColors.TextSecondary,
           )
           Spacer(Modifier.height(4.dp))
           Row(
@@ -204,12 +204,12 @@ fun FundingSheet(state: PortfolioUiState, onIntent: (PortfolioIntent) -> Unit) {
             Text(
               text = fromLabel,
               style = MaterialTheme.typography.titleMedium,
-              color = FlareColors.TextPrimary,
+              color = CalovanColors.TextPrimary,
             )
             Text(
               text = shortAddress(fromAddress),
               style = MaterialTheme.typography.bodySmall,
-              color = FlareColors.TextTertiary,
+              color = CalovanColors.TextTertiary,
             )
           }
         }
@@ -219,15 +219,15 @@ fun FundingSheet(state: PortfolioUiState, onIntent: (PortfolioIntent) -> Unit) {
           modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
           contentAlignment = Alignment.Center,
         ) {
-          HorizontalDivider(color = FlareColors.BorderSubtle)
+          HorizontalDivider(color = CalovanColors.BorderSubtle)
           // Without in-app deposits there is only one direction to go.
           if (state.capabilities.inAppDeposit)
             Box(
               modifier =
                 Modifier.size(40.dp)
                   .clip(CircleShape)
-                  .background(FlareColors.Surface)
-                  .border(1.dp, FlareColors.BorderDefault, CircleShape)
+                  .background(CalovanColors.Surface)
+                  .border(1.dp, CalovanColors.BorderDefault, CircleShape)
                   .clickable(
                     enabled = !state.busy,
                     role = Role.Button,
@@ -239,9 +239,9 @@ fun FundingSheet(state: PortfolioUiState, onIntent: (PortfolioIntent) -> Unit) {
               contentAlignment = Alignment.Center,
             ) {
               Icon(
-                imageVector = FlareIcons.Swap,
+                imageVector = CalovanIcons.Swap,
                 contentDescription = "Switch transfer direction",
-                tint = FlareColors.Positive,
+                tint = CalovanColors.Positive,
                 modifier = Modifier.size(22.dp),
               )
             }
@@ -252,7 +252,7 @@ fun FundingSheet(state: PortfolioUiState, onIntent: (PortfolioIntent) -> Unit) {
           Text(
             text = "To",
             style = MaterialTheme.typography.labelSmall,
-            color = FlareColors.TextSecondary,
+            color = CalovanColors.TextSecondary,
           )
           Spacer(Modifier.height(4.dp))
           Row(
@@ -263,18 +263,18 @@ fun FundingSheet(state: PortfolioUiState, onIntent: (PortfolioIntent) -> Unit) {
             Text(
               text = toLabel,
               style = MaterialTheme.typography.titleMedium,
-              color = FlareColors.TextPrimary,
+              color = CalovanColors.TextPrimary,
             )
             Text(
               text = shortAddress(toAddress),
               style = MaterialTheme.typography.bodySmall,
-              color = FlareColors.TextTertiary,
+              color = CalovanColors.TextTertiary,
             )
           }
         }
       }
 
-      FlareAmountField(
+      CalovanAmountField(
         value = state.fundingAmount,
         onValueChange = { onIntent(PortfolioIntent.ChangeFundingAmount(it)) },
         label = "Amount",
@@ -302,7 +302,7 @@ fun FundingSheet(state: PortfolioUiState, onIntent: (PortfolioIntent) -> Unit) {
             "${formatTokenBalance(capacity!!.maximumInput.toDecimalString(capacity.input.decimals))} $inputSymbol available to swap",
           Modifier.padding(top = 12.dp),
           style = MaterialTheme.typography.bodySmall,
-          color = FlareColors.TextSecondary,
+          color = CalovanColors.TextSecondary,
         )
       } else if (needsUsdc && walletKnown && capacity != null && !swap.canSwap) {
         ActionNotice(
@@ -317,7 +317,7 @@ fun FundingSheet(state: PortfolioUiState, onIntent: (PortfolioIntent) -> Unit) {
             }
             .padding(vertical = 16.dp),
           style = MaterialTheme.typography.bodySmall,
-          color = FlareColors.Positive,
+          color = CalovanColors.Positive,
         )
       }
       if (transferPending) ActionNotice("Transfer pending", Modifier.padding(top = 12.dp))
@@ -337,7 +337,7 @@ fun FundingSheet(state: PortfolioUiState, onIntent: (PortfolioIntent) -> Unit) {
           } ?: "—",
         )
       }
-      FlareButton(
+      CalovanButton(
         text =
           when {
             state.busy -> "Transferring…"

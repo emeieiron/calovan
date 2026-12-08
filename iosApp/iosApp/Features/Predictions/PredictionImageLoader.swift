@@ -115,7 +115,7 @@ struct PredictionImage<Placeholder: View>: View {
       }
       let loaded = await PredictionImageLoader.shared.image(for: url, maxPixel: maxPixel)
       guard !Task.isCancelled else { return }
-      withAnimation(FlareMotion.enter(0.2)) { image = loaded }
+      withAnimation(CalovanMotion.enter(0.2)) { image = loaded }
     }
   }
 }

@@ -23,12 +23,12 @@ import com.calovan.app.data.formatBalance
 import com.calovan.app.data.formatQuantity
 import com.calovan.app.design.ActionNotice
 import com.calovan.app.design.DetailRow
-import com.calovan.app.design.FlareButton
-import com.calovan.app.design.FlareButtonStyle
-import com.calovan.app.design.FlareColors
-import com.calovan.app.design.FlareSegmentedControl
-import com.calovan.app.design.FlareSheet
-import com.calovan.app.design.FlareTextField
+import com.calovan.app.design.CalovanButton
+import com.calovan.app.design.CalovanButtonStyle
+import com.calovan.app.design.CalovanColors
+import com.calovan.app.design.CalovanSegmentedControl
+import com.calovan.app.design.CalovanSheet
+import com.calovan.app.design.CalovanTextField
 import com.calovan.app.design.NoticeTone
 import com.calovan.app.venue.model.PredictionOutcomeSide
 import com.calovan.app.venue.model.formatPredictionCents
@@ -42,7 +42,7 @@ internal fun PredictionTradeSheet(
   val market = state.selectedMarket ?: return
   val title =
     if (state.receipt != null) "Order submitted" else (market.outcomeLabel ?: market.title)
-  FlareSheet(
+  CalovanSheet(
     title = title,
     onDismiss = { onIntent(PredictionDetailIntent.CloseTradeSheet) },
     dismissible = !state.submitting,
@@ -59,16 +59,16 @@ internal fun PredictionTradeSheet(
         if (receipt.estimatedFeeUsd > 0.0) {
           DetailRow("Estimated fee", formatBalance(receipt.estimatedFeeUsd))
         }
-        FlareButton(
+        CalovanButton(
           text = "Done",
           onClick = { onIntent(PredictionDetailIntent.DismissReceipt) },
           modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
         )
-        return@FlareSheet
+        return@CalovanSheet
       }
 
       if (state.isBuy) {
-        FlareSegmentedControl(
+        CalovanSegmentedControl(
           options = listOf(PredictionOutcomeSide.YES, PredictionOutcomeSide.NO),
           selectedOption = state.selectedSide,
           onOptionSelected = { onIntent(PredictionDetailIntent.SelectSide(it)) },
@@ -79,7 +79,7 @@ internal fun PredictionTradeSheet(
         )
       }
 
-      FlareTextField(
+      CalovanTextField(
         value = state.stakeInput,
         onValueChange = { onIntent(PredictionDetailIntent.ChangeStake(it)) },
         label = if (state.isBuy) "Amount (USD)" else "Target proceeds (USD)",
@@ -97,12 +97,12 @@ internal fun PredictionTradeSheet(
             Text(
               text = label,
               style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
-              color = FlareColors.TextPrimary,
+              color = CalovanColors.TextPrimary,
               textAlign = TextAlign.Center,
               modifier =
                 Modifier.weight(1f)
                   .clip(RoundedCornerShape(50))
-                  .background(FlareColors.Elevated)
+                  .background(CalovanColors.Elevated)
                   .clickable(enabled = !state.submitting) {
                     onIntent(PredictionDetailIntent.PresetStake(preset))
                   }
@@ -115,7 +115,7 @@ internal fun PredictionTradeSheet(
       Column(
         Modifier.fillMaxWidth()
           .clip(RoundedCornerShape(14.dp))
-          .background(FlareColors.Elevated)
+          .background(CalovanColors.Elevated)
           .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
       ) {
@@ -144,11 +144,11 @@ internal fun PredictionTradeSheet(
         else "${if (state.isBuy) "Buy" else "Sell"} ${state.selectedSide.label}"
       val buttonStyle =
         when {
-          !state.isBuy -> FlareButtonStyle.PRIMARY
-          state.selectedSide == PredictionOutcomeSide.YES -> FlareButtonStyle.BUY
-          else -> FlareButtonStyle.SELL
+          !state.isBuy -> CalovanButtonStyle.PRIMARY
+          state.selectedSide == PredictionOutcomeSide.YES -> CalovanButtonStyle.BUY
+          else -> CalovanButtonStyle.SELL
         }
-      FlareButton(
+      CalovanButton(
         text = actionLabel,
         onClick = {
           if (state.needsSetup) {

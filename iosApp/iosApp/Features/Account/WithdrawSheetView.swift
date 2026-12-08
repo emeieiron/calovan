@@ -54,7 +54,7 @@ struct WithdrawSheetView: View {
   var body: some View {
     let settling = state.withdrawTransaction?.settling == true || state.withdrawing
 
-    FlareSheetContainer(title: sheetTitle) {
+    CalovanSheetContainer(title: sheetTitle) {
       switch stage {
       case .form:
         formView
@@ -106,9 +106,9 @@ struct WithdrawSheetView: View {
         && !exceedsBalance && !belowFee)
 
     ScrollView(showsIndicators: false) {
-      VStack(alignment: .leading, spacing: FlareSpacing.md) {
+      VStack(alignment: .leading, spacing: CalovanSpacing.md) {
         if let terms = withdrawalTerms, terms.internalTransfers {
-          FlareSegmentedControl(
+          CalovanSegmentedControl(
             options: [false, true],
             selected: state.withdrawOnVenue,
             label: { $0 ? "Same venue" : "External (\(terms.network))" },
@@ -118,7 +118,7 @@ struct WithdrawSheetView: View {
           )
         }
 
-        FlareAddressField(
+        CalovanAddressField(
           value: Binding(
             get: { state.withdrawDestination },
             set: { onIntent(SettingsIntentChangeWithdrawDestination(address: $0)) }
@@ -129,7 +129,7 @@ struct WithdrawSheetView: View {
           enabled: state.pendingWithdrawal == nil && !state.withdrawing
         )
 
-        FlareAmountField(
+        CalovanAmountField(
           value: Binding(
             get: { state.withdrawAmount },
             set: { onIntent(SettingsIntentChangeWithdrawAmount(amount: $0, immediate: false)) }
@@ -157,13 +157,13 @@ struct WithdrawSheetView: View {
         if let feeUsdc {
           HStack {
             Text("Bridge fee")
-              .font(FlareTypography.bodySmall)
-              .foregroundStyle(FlareColors.textSecondary)
+              .font(CalovanTypography.bodySmall)
+              .foregroundStyle(CalovanColors.textSecondary)
             Spacer()
             Text("\(MarketsRepositoryKt.formatQuantity(value: feeUsdc, decimals: 2)) USDC")
-              .font(FlareTypography.labelSmall)
+              .font(CalovanTypography.labelSmall)
               .monospacedDigit()
-              .foregroundStyle(FlareColors.textPrimary)
+              .foregroundStyle(CalovanColors.textPrimary)
           }
           .padding(.vertical, 2)
         }
@@ -175,7 +175,7 @@ struct WithdrawSheetView: View {
           )
         }
 
-        FlareButton(
+        CalovanButton(
           text: "Review",
           action: {
             reviewVisible = true
@@ -185,9 +185,9 @@ struct WithdrawSheetView: View {
           enabled: canReview && !state.withdrawing,
           working: state.withdrawing
         )
-        .padding(.top, FlareSpacing.sm)
+        .padding(.top, CalovanSpacing.sm)
 
-        FlareButton(
+        CalovanButton(
           text: "Cancel",
           action: close,
           style: .outline,
@@ -205,19 +205,19 @@ struct WithdrawSheetView: View {
         $0.covered ? "Covered by Calovan" : "≈ \(venue.chain.feeAmount(units: $0.estimate))"
       } ?? "Estimating…"
 
-    VStack(alignment: .leading, spacing: FlareSpacing.md) {
-      VStack(alignment: .leading, spacing: FlareSpacing.xs) {
+    VStack(alignment: .leading, spacing: CalovanSpacing.md) {
+      VStack(alignment: .leading, spacing: CalovanSpacing.xs) {
         Text("Destination")
-          .font(FlareTypography.labelMedium)
-          .foregroundStyle(FlareColors.textSecondary)
+          .font(CalovanTypography.labelMedium)
+          .foregroundStyle(CalovanColors.textSecondary)
         emphasizedAddressText(
           state.withdrawDestination.trimmingCharacters(in: .whitespacesAndNewlines)
         )
         .font(.system(size: 12, weight: .regular, design: .monospaced))
-        .padding(FlareSpacing.md)
+        .padding(CalovanSpacing.md)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(FlareColors.elevated)
-        .clipShape(RoundedRectangle(cornerRadius: FlareRadius.sm, style: .continuous))
+        .background(CalovanColors.elevated)
+        .clipShape(RoundedRectangle(cornerRadius: CalovanRadius.sm, style: .continuous))
       }
 
       DetailRow(label: "Amount", value: "\(formattedWithdrawAmount) USDC")
@@ -244,26 +244,26 @@ struct WithdrawSheetView: View {
       }
 
       if settling {
-        HStack(spacing: FlareSpacing.sm) {
+        HStack(spacing: CalovanSpacing.sm) {
           ProgressView()
-            .tint(FlareColors.positive)
+            .tint(CalovanColors.positive)
           Text("Waiting for confirmation…")
-            .font(FlareTypography.bodySmall)
-            .foregroundStyle(FlareColors.textSecondary)
+            .font(CalovanTypography.bodySmall)
+            .foregroundStyle(CalovanColors.textSecondary)
         }
-        .padding(.top, FlareSpacing.xs)
+        .padding(.top, CalovanSpacing.xs)
       }
 
-      FlareButton(
+      CalovanButton(
         text: state.withdrawOnVenue ? "Confirm send" : "Confirm withdrawal",
         action: { onIntent(SettingsIntentSubmitWithdraw.shared) },
         enabled: !settling && state.withdrawFeeError == nil
           && (!state.showsNetworkFees || state.withdrawNetworkFee != nil),
         working: settling
       )
-      .padding(.top, FlareSpacing.sm)
+      .padding(.top, CalovanSpacing.sm)
 
-      FlareButton(
+      CalovanButton(
         text: "Edit",
         action: {
           reviewVisible = false
@@ -277,13 +277,13 @@ struct WithdrawSheetView: View {
 
   @ViewBuilder
   private func failedView(message: String) -> some View {
-    VStack(spacing: FlareSpacing.md) {
-      FlareOutcomeIconView(outcome: .failure)
+    VStack(spacing: CalovanSpacing.md) {
+      CalovanOutcomeIconView(outcome: .failure)
         .frame(width: 72, height: 72)
 
       ActionNoticeView(message: message, tone: .alert)
 
-      FlareButton(
+      CalovanButton(
         text: "Try again",
         action: {
           reviewVisible = state.pendingWithdrawal != nil
@@ -291,7 +291,7 @@ struct WithdrawSheetView: View {
         }
       )
 
-      FlareButton(
+      CalovanButton(
         text: "Dismiss",
         action: close,
         style: .outline

@@ -68,9 +68,9 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
-import com.calovan.app.design.FlareColors
-import com.calovan.app.design.FlareIcons
-import com.calovan.app.design.rememberFlareShimmer
+import com.calovan.app.design.CalovanColors
+import com.calovan.app.design.CalovanIcons
+import com.calovan.app.design.rememberCalovanShimmer
 import com.calovan.app.design.rememberReducedMotion
 import com.valentinilk.shimmer.shimmer
 import kotlin.math.roundToInt
@@ -99,7 +99,7 @@ fun RoomLiveDot(connected: Boolean, modifier: Modifier = Modifier) {
     } else {
       0.35f
     }
-  val dotColor = if (connected) FlareColors.Positive else FlareColors.TextTertiary
+  val dotColor = if (connected) CalovanColors.Positive else CalovanColors.TextTertiary
   Box(
     modifier
       .size(7.dp)
@@ -136,7 +136,7 @@ fun RoomAvatarStack(
       RoomAvatar(
         participant = participant,
         size = 22.dp,
-        ringColor = FlareColors.Canvas,
+        ringColor = CalovanColors.Canvas,
         speaking = activeSpeakerId != null && participant.id == activeSpeakerId,
       )
     }
@@ -145,17 +145,17 @@ fun RoomAvatarStack(
         modifier =
           Modifier.height(22.dp)
             .clip(CircleShape)
-            .background(FlareColors.Canvas)
+            .background(CalovanColors.Canvas)
             .padding(1.dp)
             .clip(CircleShape)
-            .background(FlareColors.Elevated)
-            .border(1.dp, FlareColors.BorderSubtle, CircleShape)
+            .background(CalovanColors.Elevated)
+            .border(1.dp, CalovanColors.BorderSubtle, CircleShape)
             .padding(horizontal = 6.dp),
         contentAlignment = Alignment.Center,
       ) {
         Text(
           "+$overflow",
-          color = FlareColors.TextSecondary,
+          color = CalovanColors.TextSecondary,
           style = MaterialTheme.typography.labelSmall,
           fontSize = 10.sp,
           fontWeight = FontWeight.Medium,
@@ -170,13 +170,13 @@ fun RoomAvatarStack(
 internal fun RoomAvatar(
   participant: RoomParticipant,
   size: Dp,
-  ringColor: Color = FlareColors.Canvas,
+  ringColor: Color = CalovanColors.Canvas,
   speaking: Boolean = false,
   modifier: Modifier = Modifier,
 ) {
   val palette = remember(participant.avatarSeed) { avatarPalette(participant.avatarSeed) }
   val pattern = remember(participant.avatarSeed) { roomIdenticonBits(participant.avatarSeed) }
-  val effectiveRing = if (speaking) FlareColors.Positive else ringColor
+  val effectiveRing = if (speaking) CalovanColors.Positive else ringColor
   Box(
     modifier =
       modifier
@@ -184,7 +184,7 @@ internal fun RoomAvatar(
         .clip(CircleShape)
         .background(effectiveRing)
         .then(
-          if (speaking) Modifier.border(1.5.dp, FlareColors.Positive, CircleShape) else Modifier,
+          if (speaking) Modifier.border(1.5.dp, CalovanColors.Positive, CircleShape) else Modifier,
         )
         .padding(1.5.dp)
         .clip(CircleShape),
@@ -243,10 +243,10 @@ private val AvatarBorder = Color(0xFF2C2E2C)
 
 private val AvatarAccents =
   listOf(
-    FlareColors.Positive,
-    FlareColors.IndicatorCyan,
-    FlareColors.Negative,
-    FlareColors.Warning,
+    CalovanColors.Positive,
+    CalovanColors.IndicatorCyan,
+    CalovanColors.Negative,
+    CalovanColors.Warning,
     Color(0xFFB39DFF),
     Color(0xFF7BE8B4),
   )
@@ -270,15 +270,15 @@ fun FloatingActiveRoomPill(
   modifier: Modifier = Modifier,
 ) {
   val micBg by
-    animateColorAsState(if (room.micMuted) FlareColors.Elevated else FlareColors.Positive)
-  val micTint by animateColorAsState(if (room.micMuted) FlareColors.TextPrimary else Color.Black)
+    animateColorAsState(if (room.micMuted) CalovanColors.Elevated else CalovanColors.Positive)
+  val micTint by animateColorAsState(if (room.micMuted) CalovanColors.TextPrimary else Color.Black)
   Row(
     modifier =
       modifier
         .height(42.dp)
         .clip(CircleShape)
-        .background(FlareColors.Surface.copy(alpha = 0.96f))
-        .border(1.dp, FlareColors.BorderDefault, CircleShape)
+        .background(CalovanColors.Surface.copy(alpha = 0.96f))
+        .border(1.dp, CalovanColors.BorderDefault, CircleShape)
         .clickable(onClick = onClick)
         .padding(start = 12.dp, end = 6.dp),
     verticalAlignment = Alignment.CenterVertically,
@@ -289,7 +289,7 @@ fun FloatingActiveRoomPill(
     val count = room.participants.size.coerceAtLeast(1)
     Text(
       "$label · Live ($count)",
-      color = FlareColors.TextPrimary,
+      color = CalovanColors.TextPrimary,
       style = MaterialTheme.typography.labelMedium,
       fontWeight = FontWeight.Medium,
       maxLines = 1,
@@ -307,7 +307,7 @@ fun FloatingActiveRoomPill(
       contentAlignment = Alignment.Center,
     ) {
       Icon(
-        if (room.micMuted) FlareIcons.MicOff else FlareIcons.Mic,
+        if (room.micMuted) CalovanIcons.MicOff else CalovanIcons.Mic,
         contentDescription = null,
         modifier = Modifier.size(15.dp),
         tint = micTint,
@@ -337,8 +337,8 @@ fun RoomDrawingToolRail(
       modifier =
         Modifier.width(36.dp)
           .clip(RoundedCornerShape(18.dp))
-          .background(FlareColors.Surface.copy(alpha = 0.94f))
-          .border(1.dp, FlareColors.BorderDefault, RoundedCornerShape(18.dp))
+          .background(CalovanColors.Surface.copy(alpha = 0.94f))
+          .border(1.dp, CalovanColors.BorderDefault, RoundedCornerShape(18.dp))
           .verticalScroll(rememberScrollState())
           .padding(vertical = 5.dp),
       horizontalAlignment = Alignment.CenterHorizontally,
@@ -350,30 +350,30 @@ fun RoomDrawingToolRail(
           icon = spec.icon,
           label = spec.contentDescription,
           selected = selected,
-          tint = if (selected) FlareColors.IndicatorCyan else FlareColors.TextSecondary,
-          containerColor = if (selected) FlareColors.Elevated else Color.Transparent,
+          tint = if (selected) CalovanColors.IndicatorCyan else CalovanColors.TextSecondary,
+          containerColor = if (selected) CalovanColors.Elevated else Color.Transparent,
           onClick = { onSelectTool(spec.tool) },
         )
       }
       HorizontalDivider(
         modifier = Modifier.padding(horizontal = 7.dp, vertical = 1.dp),
-        color = FlareColors.BorderSubtle,
+        color = CalovanColors.BorderSubtle,
       )
       RailIconButton(
-        icon = FlareIcons.Undo,
+        icon = CalovanIcons.Undo,
         label = "Undo drawing",
         selected = false,
         enabled = canUndo,
-        tint = if (canUndo) FlareColors.TextPrimary else FlareColors.TextDisabled,
+        tint = if (canUndo) CalovanColors.TextPrimary else CalovanColors.TextDisabled,
         containerColor = Color.Transparent,
         onClick = onUndo,
       )
       RailIconButton(
-        icon = FlareIcons.Check,
+        icon = CalovanIcons.Check,
         label = "Done drawing",
         selected = false,
-        tint = FlareColors.Canvas,
-        containerColor = FlareColors.Positive,
+        tint = CalovanColors.Canvas,
+        containerColor = CalovanColors.Positive,
         onClick = onDone,
       )
     }
@@ -385,17 +385,17 @@ private enum class DrawingToolSpec(
   val icon: ImageVector,
   val contentDescription: String,
 ) {
-  POINTER(ChartDrawTool.POINTER, FlareIcons.LaserPointer, "Laser pointer tool"),
-  TREND(ChartDrawTool.TREND_LINE, FlareIcons.DrawTrendLine, "Trendline tool"),
+  POINTER(ChartDrawTool.POINTER, CalovanIcons.LaserPointer, "Laser pointer tool"),
+  TREND(ChartDrawTool.TREND_LINE, CalovanIcons.DrawTrendLine, "Trendline tool"),
   POSITION_SETUP(
     ChartDrawTool.POSITION_SETUP,
-    FlareIcons.DrawPositionSetup,
+    CalovanIcons.DrawPositionSetup,
     "Position setup tool",
   ),
-  RECTANGLE(ChartDrawTool.RECTANGLE, FlareIcons.DrawRectangle, "Rectangle tool"),
-  LEVEL(ChartDrawTool.LEVEL, FlareIcons.DrawLevel, "Level tool"),
-  FIBONACCI(ChartDrawTool.FIB_RETRACEMENT, FlareIcons.DrawFibonacci, "Fibonacci tool"),
-  PRICE_RANGE(ChartDrawTool.PRICE_RANGE, FlareIcons.DrawPriceRange, "Price range tool"),
+  RECTANGLE(ChartDrawTool.RECTANGLE, CalovanIcons.DrawRectangle, "Rectangle tool"),
+  LEVEL(ChartDrawTool.LEVEL, CalovanIcons.DrawLevel, "Level tool"),
+  FIBONACCI(ChartDrawTool.FIB_RETRACEMENT, CalovanIcons.DrawFibonacci, "Fibonacci tool"),
+  PRICE_RANGE(ChartDrawTool.PRICE_RANGE, CalovanIcons.DrawPriceRange, "Price range tool"),
 }
 
 @Composable
@@ -415,7 +415,7 @@ private fun RailIconButton(
         .background(containerColor)
         .then(
           if (selected)
-            Modifier.border(1.dp, FlareColors.IndicatorCyan.copy(alpha = 0.5f), CircleShape)
+            Modifier.border(1.dp, CalovanColors.IndicatorCyan.copy(alpha = 0.5f), CircleShape)
           else Modifier,
         )
         .clearAndSetSemantics {
@@ -503,19 +503,19 @@ fun RoomTradeCompoundButton(
   val notchDepthDp = with(density) { geometry.notchDepthPx.toDp() }
 
   val micContainer by
-    animateColorAsState(if (micMuted) FlareColors.Elevated else FlareColors.Positive)
-  val micContent by animateColorAsState(if (micMuted) FlareColors.TextPrimary else Color.Black)
+    animateColorAsState(if (micMuted) CalovanColors.Elevated else CalovanColors.Positive)
+  val micContent by animateColorAsState(if (micMuted) CalovanColors.TextPrimary else Color.Black)
   val tradeContainer =
     when {
-      working -> FlareColors.Positive
-      enabled -> FlareColors.Positive
-      else -> FlareColors.Surface
+      working -> CalovanColors.Positive
+      enabled -> CalovanColors.Positive
+      else -> CalovanColors.Surface
     }
   val tradeContent =
     when {
       working -> Color.Black
       enabled -> Color.Black
-      else -> FlareColors.TextDisabled
+      else -> CalovanColors.TextDisabled
     }
 
   Layout(
@@ -526,7 +526,7 @@ fun RoomTradeCompoundButton(
           Modifier.clip(CircleShape)
             .background(micContainer)
             .then(
-              if (micMuted) Modifier.border(1.dp, FlareColors.BorderDefault, CircleShape)
+              if (micMuted) Modifier.border(1.dp, CalovanColors.BorderDefault, CircleShape)
               else Modifier,
             )
             .clearAndSetSemantics {
@@ -537,7 +537,7 @@ fun RoomTradeCompoundButton(
         contentAlignment = Alignment.Center,
       ) {
         Icon(
-          if (micMuted) FlareIcons.MicOff else FlareIcons.Mic,
+          if (micMuted) CalovanIcons.MicOff else CalovanIcons.Mic,
           contentDescription = null,
           modifier = Modifier.size(20.dp),
           tint = micContent,
@@ -546,7 +546,7 @@ fun RoomTradeCompoundButton(
 
       Box(
         modifier =
-          Modifier.then(if (working) Modifier.shimmer(rememberFlareShimmer()) else Modifier)
+          Modifier.then(if (working) Modifier.shimmer(rememberCalovanShimmer()) else Modifier)
             .clip(cutoutShape)
             .background(tradeContainer)
             .clearAndSetSemantics {

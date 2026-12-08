@@ -27,17 +27,17 @@ struct TradePriceChartView: View {
 
   var body: some View {
     if candles.isEmpty {
-      VStack(spacing: FlareSpacing.sm) {
+      VStack(spacing: CalovanSpacing.sm) {
         Text("Price history unavailable")
-          .font(FlareTypography.bodySmall)
-          .foregroundStyle(FlareColors.textSecondary)
+          .font(CalovanTypography.bodySmall)
+          .foregroundStyle(CalovanColors.textSecondary)
       }
       .frame(maxWidth: .infinity, maxHeight: .infinity)
     } else {
       GeometryReader { geo in
         let size = geo.size
         let snapshot = computeViewportSnapshot(size: size)
-        let glowAccent = rising ? FlareColors.positive : FlareColors.negative
+        let glowAccent = rising ? CalovanColors.positive : CalovanColors.negative
         let liveYFraction = liveGlowYFraction(bounds: snapshot.bounds)
 
         ZStack(alignment: .topLeading) {
@@ -69,19 +69,19 @@ struct TradePriceChartView: View {
           if let crosshairLocation,
             let info = crosshairReadout(at: crosshairLocation, snapshot: snapshot)
           {
-            HStack(spacing: FlareSpacing.sm) {
+            HStack(spacing: CalovanSpacing.sm) {
               Text(MarketsRepositoryKt.formatPrice(value: info.price))
-                .font(FlareTypography.labelSmall)
+                .font(CalovanTypography.labelSmall)
                 .monospacedDigit()
-                .foregroundStyle(FlareColors.textPrimary)
+                .foregroundStyle(CalovanColors.textPrimary)
               Text(info.timeLabel)
-                .font(FlareTypography.labelSmall)
+                .font(CalovanTypography.labelSmall)
                 .monospacedDigit()
-                .foregroundStyle(FlareColors.textSecondary)
+                .foregroundStyle(CalovanColors.textSecondary)
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 4)
-            .flareGlass(in: Capsule())
+            .calovanGlass(in: Capsule())
             .padding(.top, 4)
             .padding(.leading, 16)
             .sensoryFeedback(.selection, trigger: info.timeLabel)
@@ -94,7 +94,7 @@ struct TradePriceChartView: View {
           LongPressGesture(minimumDuration: 0.45)
             .onEnded { _ in
               guard onLongPressAction != nil else { return }
-              FlareHaptics.impact(.medium)
+              CalovanHaptics.impact(.medium)
               onLongPressAction?()
             },
           including: (onLongPressAction != nil && !panDisabled) ? .all : .none
@@ -105,7 +105,7 @@ struct TradePriceChartView: View {
         )
         .onTapGesture(count: 2) { point in
           if onDoubleTapToggle?(point) ?? true {
-            FlareHaptics.selection()
+            CalovanHaptics.selection()
             onToggleStyle?()
           }
         }
@@ -416,9 +416,9 @@ struct TradePriceChartView: View {
       if cx < snapshot.plotLeft - 16 || cx > snapshot.plotRight + 16 { continue }
 
       let color: Color = {
-        if candle.close > candle.open { return FlareColors.positive }
-        if candle.close < candle.open { return FlareColors.negative }
-        return FlareColors.textSecondary
+        if candle.close > candle.open { return CalovanColors.positive }
+        if candle.close < candle.open { return CalovanColors.negative }
+        return CalovanColors.textSecondary
       }()
 
       let highY = snapshot.priceToY(candle.high)
@@ -449,7 +449,7 @@ struct TradePriceChartView: View {
     vLine.addLine(to: CGPoint(x: x, y: snapshot.plotBottom))
     context.stroke(
       vLine,
-      with: .color(FlareColors.borderStrong),
+      with: .color(CalovanColors.borderStrong),
       style: StrokeStyle(lineWidth: 1, dash: [4, 4])
     )
   }
@@ -550,7 +550,7 @@ struct TradePriceChartView: View {
           TradeChartWindow.maxVisibleCandles, max(TradeChartWindow.minVisibleCandles, next))
         // A light tap when the zoom reaches either end, as a native scroll view does.
         if clamped != next, window.visibleCandleCount != clamped {
-          FlareHaptics.impact(.light)
+          CalovanHaptics.impact(.light)
         }
         window.visibleCandleCount = clamped
       }
@@ -566,7 +566,7 @@ struct TradePriceChartView: View {
         switch value {
         case .second(true, let drag):
           if let loc = drag?.location {
-            if crosshairLocation == nil { FlareHaptics.selection() }
+            if crosshairLocation == nil { CalovanHaptics.selection() }
             crosshairLocation = loc
           }
         default:

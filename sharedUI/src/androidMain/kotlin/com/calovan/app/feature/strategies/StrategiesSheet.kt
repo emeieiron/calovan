@@ -25,14 +25,14 @@ import com.calovan.app.data.formatQuantity
 import com.calovan.app.design.ActionNotice
 import com.calovan.app.design.ActionRow
 import com.calovan.app.design.DetailRow
-import com.calovan.app.design.FlareButton
-import com.calovan.app.design.FlareChip
-import com.calovan.app.design.FlareColors
-import com.calovan.app.design.FlareSheet
-import com.calovan.app.design.FlareSkeletonBox
+import com.calovan.app.design.CalovanButton
+import com.calovan.app.design.CalovanChip
+import com.calovan.app.design.CalovanColors
+import com.calovan.app.design.CalovanSheet
+import com.calovan.app.design.CalovanSkeletonBox
 import com.calovan.app.design.SectionLabel
 import com.calovan.app.design.SwitchRow
-import com.calovan.app.design.rememberFlareShimmer
+import com.calovan.app.design.rememberCalovanShimmer
 import com.calovan.app.strategies.JevConfluence
 import com.calovan.app.strategies.StrategyDirection
 import com.calovan.app.strategies.StrategyKind
@@ -77,14 +77,14 @@ fun StrategiesSheet(
   onDismiss: () -> Unit,
   onOpenAuto: (() -> Unit)? = null,
 ) {
-  FlareSheet("Strategies · $symbol", onDismiss, heightFraction = 0.85f) {
+  CalovanSheet("Strategies · $symbol", onDismiss, heightFraction = 0.85f) {
     Column(
       Modifier.weight(1f).verticalScroll(rememberScrollState()),
       verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
       Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         StrategyKind.entries.forEach { kind ->
-          FlareChip(
+          CalovanChip(
             kind.shortLabel(),
             kind == state.selected,
             { onIntent(StrategiesIntent.Select(kind)) },
@@ -103,10 +103,10 @@ fun StrategiesSheet(
           Text(
             "Jev confluence",
             Modifier.weight(1f),
-            color = FlareColors.TextSecondary,
+            color = CalovanColors.TextSecondary,
             style = MaterialTheme.typography.bodyMedium,
           )
-          FlareSkeletonBox(Modifier.weight(1f).height(16.dp).shimmer(rememberFlareShimmer()))
+          CalovanSkeletonBox(Modifier.weight(1f).height(16.dp).shimmer(rememberCalovanShimmer()))
         }
       } else {
         DetailRow(
@@ -128,7 +128,7 @@ fun StrategiesSheet(
       }
       Text(
         "Closed-candle signals for the current chart timeframe. You decide whether to trade.",
-        color = FlareColors.TextSecondary,
+        color = CalovanColors.TextSecondary,
         style = MaterialTheme.typography.bodySmall,
       )
       SwitchRow(
@@ -142,7 +142,7 @@ fun StrategiesSheet(
       if (state.useJev) {
         Text(
           "Indicator requests go directly to Jev and may incur charges on your account.",
-          color = FlareColors.TextSecondary,
+          color = CalovanColors.TextSecondary,
           style = MaterialTheme.typography.bodySmall,
         )
       }
@@ -167,7 +167,7 @@ fun StrategiesSheet(
           DetailRow(signal.kind.label, signal.direction.label())
           Text(
             signal.reason,
-            color = FlareColors.TextSecondary,
+            color = CalovanColors.TextSecondary,
             style = MaterialTheme.typography.bodySmall,
           )
         }
@@ -205,7 +205,7 @@ fun StrategiesSheet(
             }
             Text(
               "Agreement requires matching direction and at least 60% confidence. Choice probabilities describe model output, not trade success rates.",
-              color = FlareColors.TextSecondary,
+              color = CalovanColors.TextSecondary,
               style = MaterialTheme.typography.bodySmall,
             )
           }
@@ -213,14 +213,14 @@ fun StrategiesSheet(
               Text(
                 state.confluenceError
                   ?: "Confluence unavailable. Strategy signals have no model approval.",
-                color = FlareColors.TextSecondary,
+                color = CalovanColors.TextSecondary,
                 style = MaterialTheme.typography.bodySmall,
               )
             else Unit
         } else {
           Text(
             "Jev is off. These signals use deterministic indicators without a model or API key.",
-            color = FlareColors.TextSecondary,
+            color = CalovanColors.TextSecondary,
             style = MaterialTheme.typography.bodySmall,
           )
         }
@@ -228,11 +228,11 @@ fun StrategiesSheet(
       Text(
         "Signals do not place orders. Use the market's Trade button to enter an amount and review an order.",
         Modifier.padding(vertical = 16.dp),
-        color = FlareColors.TextSecondary,
+        color = CalovanColors.TextSecondary,
         style = MaterialTheme.typography.bodySmall,
       )
     }
-    FlareButton(
+    CalovanButton(
       if (state.baseline == null) "Evaluate signals" else "Refresh signals",
       { onIntent(StrategiesIntent.Evaluate) },
       Modifier.fillMaxWidth().padding(top = 12.dp),

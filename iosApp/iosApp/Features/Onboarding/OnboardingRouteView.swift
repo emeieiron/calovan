@@ -2,7 +2,7 @@ import SharedLogic
 import SwiftUI
 
 struct OnboardingRouteView: View {
-  let runtime: IosFlareRuntime
+  let runtime: IosCalovanRuntime
   var initialMode: String? = nil
   var profileId: String? = nil
   var recoveryPhraseOnly: Bool = false
@@ -17,7 +17,7 @@ struct OnboardingRouteView: View {
   @Environment(\.scenePhase) private var scenePhase
 
   init(
-    runtime: IosFlareRuntime,
+    runtime: IosCalovanRuntime,
     initialMode: String? = nil,
     profileId: String? = nil,
     recoveryPhraseOnly: Bool = false,
@@ -127,7 +127,7 @@ struct OnboardingRouteView: View {
       holder.viewModel.onIntent(intent: OnboardingIntentClearSensitiveState.shared)
     }
     .interactiveDismissDisabled(state.busy || pastReturn)
-    .animation(FlareMotion.enter(0.22), value: state.showsWelcome(initialMode: initialMode))
+    .animation(CalovanMotion.enter(0.22), value: state.showsWelcome(initialMode: initialMode))
   }
 
   private var setupFlowView: some View {
@@ -138,10 +138,10 @@ struct OnboardingRouteView: View {
           Button(action: handleBack) {
             Image(systemName: "chevron.left")
               .font(.system(size: 18, weight: .medium))
-              .foregroundStyle(canGoBack ? FlareColors.textPrimary : FlareColors.textDisabled)
+              .foregroundStyle(canGoBack ? CalovanColors.textPrimary : CalovanColors.textDisabled)
               .frame(width: 44, height: 44)
           }
-          .buttonStyle(.flarePress)
+          .buttonStyle(.calovanPress)
           .disabled(!canGoBack)
           .padding(.leading, 4)
           .accessibilityLabel("Back")
@@ -153,18 +153,18 @@ struct OnboardingRouteView: View {
             } label: {
               Image(systemName: "xmark")
                 .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(FlareColors.textSecondary)
+                .foregroundStyle(CalovanColors.textSecondary)
                 .frame(width: 32, height: 32)
-                .background(FlareColors.elevated, in: Circle())
+                .background(CalovanColors.elevated, in: Circle())
             }
-            .buttonStyle(.flarePress)
+            .buttonStyle(.calovanPress)
             .padding(.trailing, 16)
             .accessibilityLabel("Close")
           }
         }
         // Making only the wallet has no later stages to count.
         if state.walletOnly {
-          FlareMarkView()
+          CalovanMarkView()
             .frame(width: 28, height: 28)
             .accessibilityHidden(true)
         } else {
@@ -179,7 +179,7 @@ struct OnboardingRouteView: View {
         case .welcome:
           VStack {
             Spacer()
-            ProgressView().tint(FlareColors.positive)
+            ProgressView().tint(CalovanColors.positive)
             Spacer()
           }
           .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -225,9 +225,9 @@ struct OnboardingRouteView: View {
         }
       }
       .frame(maxWidth: .infinity, maxHeight: .infinity)
-      .animation(FlareMotion.move, value: state.step)
+      .animation(CalovanMotion.move, value: state.step)
     }
-    .background(FlareColors.canvas)
+    .background(CalovanColors.canvas)
   }
 }
 
@@ -235,13 +235,13 @@ private struct SetupProgressMarkView: View {
   let stage: Int
 
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
-  @State private var ignition = FlareIgnitionController()
+  @State private var ignition = CalovanIgnitionController()
   @State private var shownStage: Int? = nil
 
   var body: some View {
-    FlareMarkView(
+    CalovanMarkView(
       barColor: { bar in
-        bar <= stage ? FlareColors.positive : FlareColors.borderStrong
+        bar <= stage ? CalovanColors.positive : CalovanColors.borderStrong
       },
       glow: { bar in
         ignition.levels[bar]
@@ -252,12 +252,12 @@ private struct SetupProgressMarkView: View {
       let previous = shownStage
       shownStage = stage
       if let previous, stage > previous {
-        FlareHaptics.selection()
+        CalovanHaptics.selection()
       }
       await withTaskGroup(of: Void.self) { group in
         for bar in 0...2 {
           group.addTask { @MainActor in
-            let level = bar < stage ? FlareMarkMetrics.ignitionRest : 0
+            let level = bar < stage ? CalovanMarkMetrics.ignitionRest : 0
             await ignition.light(
               bar: bar,
               level: level,

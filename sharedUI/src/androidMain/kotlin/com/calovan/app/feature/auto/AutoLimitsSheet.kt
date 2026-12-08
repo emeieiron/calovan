@@ -18,10 +18,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.calovan.app.design.ActionNotice
-import com.calovan.app.design.FlareButton
-import com.calovan.app.design.FlareColors
-import com.calovan.app.design.FlareSheet
-import com.calovan.app.design.FlareTextField
+import com.calovan.app.design.CalovanButton
+import com.calovan.app.design.CalovanColors
+import com.calovan.app.design.CalovanSheet
+import com.calovan.app.design.CalovanTextField
 import com.calovan.app.strategies.AutoRisk
 import com.calovan.app.strategies.AutoRunConfig
 import com.calovan.app.strategies.AutoRunMode
@@ -61,14 +61,14 @@ internal fun AutoLimitsSheet(
     if (candidate == null) "Enter valid amounts and whole-number limits."
     else AutoRisk.validate(candidate)
   val valid = candidate != null && validation == null
-  FlareSheet("Auto trading limits", onDismiss, heightFraction = 0.94f) {
+  CalovanSheet("Auto trading limits", onDismiss, heightFraction = 0.94f) {
     Column(
       Modifier.weight(1f).verticalScroll(rememberScrollState()),
       verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
       Text(
         "Limits apply to this run. The order-value budget reserves each submitted order’s value and excludes fees.",
-        color = FlareColors.TextSecondary,
+        color = CalovanColors.TextSecondary,
         style = MaterialTheme.typography.bodySmall,
       )
       LimitInput("Order size ($symbol)", orderSize, { orderSize = it })
@@ -88,13 +88,13 @@ internal fun AutoLimitsSheet(
       if (config.mode == AutoRunMode.SIMULATION)
         Text(
           "Simulation uses 1× leverage.",
-          color = FlareColors.TextSecondary,
+          color = CalovanColors.TextSecondary,
           style = MaterialTheme.typography.bodySmall,
         )
       LimitInput("Minimum Jev confidence (%)", confidence, { confidence = it })
       validation?.let { ActionNotice(it) }
     }
-    FlareButton(
+    CalovanButton(
       "Save limits",
       { candidate?.let(onSave) },
       Modifier.fillMaxWidth().padding(top = 16.dp),
@@ -111,7 +111,7 @@ private fun LimitInput(
   integer: Boolean = false,
   enabled: Boolean = true,
 ) {
-  FlareTextField(
+  CalovanTextField(
     value,
     onChange,
     Modifier.fillMaxWidth(),

@@ -13,13 +13,13 @@ struct OnboardingStepLayout<Content: View, Actions: View>: View {
       ScrollView(showsIndicators: false) {
         VStack(alignment: .leading, spacing: 0) {
           Text(title)
-            .font(FlareTypography.headlineLarge)
-            .foregroundStyle(FlareColors.textPrimary)
+            .font(CalovanTypography.headlineLarge)
+            .foregroundStyle(CalovanColors.textPrimary)
             .padding(.top, 12)
           if let subtitle {
             Text(subtitle)
-              .font(FlareTypography.bodyLarge)
-              .foregroundStyle(FlareColors.textSecondary)
+              .font(CalovanTypography.bodyLarge)
+              .foregroundStyle(CalovanColors.textSecondary)
               .padding(.top, 12)
           }
           Spacer().frame(height: 28)
@@ -49,7 +49,7 @@ struct OnboardingSetupActionsView<Primary: View>: View {
   var body: some View {
     if let notice = state.builderNotice {
       ActionNoticeView(message: notice)
-      FlareButton(
+      CalovanButton(
         text: "Continue",
         action: { onIntent(OnboardingIntentFinishSetup.shared) },
         working: state.busy
@@ -63,12 +63,12 @@ struct OnboardingSetupActionsView<Primary: View>: View {
           message:
             "Calovan couldn’t cover this step’s network fee. Your wallet can pay it: about \(feeText), from its \(balanceText)."
         )
-        FlareButton(
+        CalovanButton(
           text: "Pay \(feeText) and continue",
           action: { onIntent(OnboardingIntentConfirmSetupSelfPay.shared) },
           working: state.busy
         )
-        FlareButton(
+        CalovanButton(
           text: "Try again without paying",
           action: { onIntent(OnboardingIntentRetrySetup.shared) },
           style: .outline,
@@ -83,7 +83,7 @@ struct OnboardingSetupActionsView<Primary: View>: View {
           tone: .alert
         )
         FundingAddressView(address: needs.address)
-        FlareButton(
+        CalovanButton(
           text: "Try again",
           action: { onIntent(OnboardingIntentRetrySetup.shared) },
           working: state.busy
@@ -93,7 +93,7 @@ struct OnboardingSetupActionsView<Primary: View>: View {
           message:
             "Calovan couldn’t cover the network fee just now. A new wallet has no \(chain.feeToken), so nothing was charged, and everything that went through is saved. Try again in a moment."
         )
-        FlareButton(
+        CalovanButton(
           text: "Try again",
           action: { onIntent(OnboardingIntentRetrySetup.shared) },
           working: state.busy
@@ -103,7 +103,7 @@ struct OnboardingSetupActionsView<Primary: View>: View {
           message:
             "Calovan couldn’t cover this step’s network fee just now. Nothing was charged, and your progress is saved."
         )
-        FlareButton(
+        CalovanButton(
           text: "Try again",
           action: { onIntent(OnboardingIntentRetrySetup.shared) },
           working: state.busy
@@ -125,34 +125,34 @@ struct FundingAddressView: View {
     HStack {
       VStack(alignment: .leading, spacing: 2) {
         Text("Your wallet")
-          .font(FlareTypography.labelSmall)
-          .foregroundStyle(FlareColors.textTertiary)
+          .font(CalovanTypography.labelSmall)
+          .foregroundStyle(CalovanColors.textTertiary)
         Text(AddressFormatKt.shortAddress(address: address))
-          .font(FlareTypography.bodyMedium)
-          .foregroundStyle(FlareColors.textPrimary)
+          .font(CalovanTypography.bodyMedium)
+          .foregroundStyle(CalovanColors.textPrimary)
       }
       Spacer()
       Button {
         UIPasteboard.general.string = address
-        FlareHaptics.impact(.light)
+        CalovanHaptics.impact(.light)
       } label: {
         Text("Copy")
-          .font(FlareTypography.labelMedium)
-          .foregroundStyle(FlareColors.positive)
+          .font(CalovanTypography.labelMedium)
+          .foregroundStyle(CalovanColors.positive)
           .padding(.horizontal, 10)
           .padding(.vertical, 5)
           .overlay(
             RoundedRectangle(cornerRadius: 8, style: .continuous)
-              .stroke(FlareColors.borderDefault, lineWidth: 1)
+              .stroke(CalovanColors.borderDefault, lineWidth: 1)
           )
       }
-      .buttonStyle(.flarePress)
+      .buttonStyle(.calovanPress)
       .accessibilityLabel("Copy wallet address")
     }
     .padding(.horizontal, 16)
     .padding(.vertical, 12)
-    .background(FlareColors.surface)
-    .clipShape(RoundedRectangle(cornerRadius: FlareRadius.md, style: .continuous))
+    .background(CalovanColors.surface)
+    .clipShape(RoundedRectangle(cornerRadius: CalovanRadius.md, style: .continuous))
   }
 }
 
@@ -171,7 +171,7 @@ struct OnboardingSubaccountStepView: View {
         title: "Your trading account",
         subtitle: "Enter the trading account this key can trade for."
       ) {
-        FlareAddressField(
+        CalovanAddressField(
           value: Binding(
             get: { state.input },
             set: { onIntent(OnboardingIntentChangeInput(value: $0)) }
@@ -182,7 +182,7 @@ struct OnboardingSubaccountStepView: View {
         )
       } actions: {
         OnboardingSetupActionsView(state: state, chain: venue.chain, onIntent: onIntent) {
-          FlareButton(
+          CalovanButton(
             text: "Continue",
             action: { onIntent(OnboardingIntentContinueSubaccount.shared) },
             enabled: !state.input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
@@ -210,7 +210,7 @@ struct OnboardingSubaccountStepView: View {
         }
       } actions: {
         OnboardingSetupActionsView(state: state, chain: venue.chain, onIntent: onIntent) {
-          FlareButton(
+          CalovanButton(
             text: "Continue",
             action: { onIntent(OnboardingIntentContinueSubaccount.shared) },
             enabled: state.selectedSubaccount != nil,
@@ -252,13 +252,13 @@ struct OnboardingSubaccountStepView: View {
         }
       } actions: {
         OnboardingSetupActionsView(state: state, chain: venue.chain, onIntent: onIntent) {
-          FlareButton(
+          CalovanButton(
             text: primaryLabel,
             action: { onIntent(OnboardingIntentCreateSubaccount.shared) },
             enabled: !referralActive || state.referral.canContinue,
             working: state.busy
           )
-          FlareButton(
+          CalovanButton(
             text: "Check again",
             action: { onIntent(OnboardingIntentDiscoverSubaccounts.shared) },
             style: .outline,
@@ -273,7 +273,7 @@ struct OnboardingSubaccountStepView: View {
       ) {
         VStack(spacing: 10) {
           ForEach(0..<2, id: \.self) { _ in
-            FlareSkeletonBox(height: 72, cornerRadius: 16)
+            CalovanSkeletonBox(height: 72, cornerRadius: 16)
           }
         }
       } actions: {
@@ -312,33 +312,33 @@ private struct AccountOptionRow: View {
       HStack {
         VStack(alignment: .leading, spacing: 2) {
           Text(title)
-            .font(FlareTypography.titleMedium)
-            .foregroundStyle(FlareColors.textPrimary)
+            .font(CalovanTypography.titleMedium)
+            .foregroundStyle(CalovanColors.textPrimary)
           Text(AddressFormatKt.shortAddress(address: subaccount.address))
-            .font(FlareTypography.bodySmall)
-            .foregroundStyle(FlareColors.textSecondary)
+            .font(CalovanTypography.bodySmall)
+            .foregroundStyle(CalovanColors.textSecondary)
         }
         Spacer()
         ZStack {
           Circle()
-            .stroke(selected ? FlareColors.positive : FlareColors.borderStrong, lineWidth: 2)
+            .stroke(selected ? CalovanColors.positive : CalovanColors.borderStrong, lineWidth: 2)
             .frame(width: 22, height: 22)
           if selected {
             Circle()
-              .fill(FlareColors.positive)
+              .fill(CalovanColors.positive)
               .frame(width: 10, height: 10)
           }
         }
       }
       .padding(16)
-      .background(FlareColors.surface)
+      .background(CalovanColors.surface)
       .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
       .overlay(
         RoundedRectangle(cornerRadius: 16, style: .continuous)
-          .stroke(selected ? FlareColors.positive : FlareColors.borderSubtle, lineWidth: 1)
+          .stroke(selected ? CalovanColors.positive : CalovanColors.borderSubtle, lineWidth: 1)
       )
     }
-    .buttonStyle(.flarePress)
+    .buttonStyle(.calovanPress)
     .disabled(!enabled)
   }
 }
@@ -385,7 +385,7 @@ struct OnboardingOpenAccountStepView: View {
                 : (stalled
                   ? "Not opened yet" : "A \(venue.displayName) account for your new wallet"))
           )
-          Divider().overlay(FlareColors.borderSubtle)
+          Divider().overlay(CalovanColors.borderSubtle)
           SetupTaskRow(
             title: "Trading on this phone",
             status: !state.accountOpened
@@ -396,8 +396,8 @@ struct OnboardingOpenAccountStepView: View {
           )
         }
         .padding(.horizontal, 16)
-        .background(FlareColors.surface)
-        .clipShape(RoundedRectangle(cornerRadius: FlareRadius.lg, style: .continuous))
+        .background(CalovanColors.surface)
+        .clipShape(RoundedRectangle(cornerRadius: CalovanRadius.lg, style: .continuous))
 
         BoxRowSurface {
           SwitchRow(
@@ -430,7 +430,7 @@ struct OnboardingOpenAccountStepView: View {
       }
     } actions: {
       OnboardingSetupActionsView(state: state, chain: venue.chain, onIntent: onIntent) {
-        FlareButton(
+        CalovanButton(
           text: primaryButtonText,
           action: { onIntent(OnboardingIntentOpenAccount.shared) },
           enabled: !referralActive || state.referral.canContinue,
@@ -481,7 +481,7 @@ struct OnboardingEnableTradingStepView: View {
       }
     } actions: {
       OnboardingSetupActionsView(state: state, chain: venue.chain, onIntent: onIntent) {
-        FlareButton(
+        CalovanButton(
           text: state.error != nil ? "Try again" : "Enable trading",
           action: { onIntent(OnboardingIntentEnableTrading.shared) },
           working: state.busy
@@ -509,19 +509,19 @@ private struct SetupTaskRow: View {
         switch status {
         case .waiting:
           Circle()
-            .stroke(FlareColors.borderStrong, lineWidth: 1.5)
+            .stroke(CalovanColors.borderStrong, lineWidth: 1.5)
             .frame(width: 18, height: 18)
         case .working:
           ProgressView()
             .controlSize(.small)
-            .tint(FlareColors.positive)
+            .tint(CalovanColors.positive)
         case .done:
           Image(systemName: "checkmark.circle.fill")
             .font(.system(size: 20))
-            .foregroundStyle(FlareColors.positive)
+            .foregroundStyle(CalovanColors.positive)
         case .stalled:
           Circle()
-            .stroke(FlareColors.warning, lineWidth: 1.5)
+            .stroke(CalovanColors.warning, lineWidth: 1.5)
             .frame(width: 18, height: 18)
         }
       }
@@ -529,14 +529,14 @@ private struct SetupTaskRow: View {
 
       VStack(alignment: .leading, spacing: 2) {
         Text(title)
-          .font(FlareTypography.bodyLarge)
-          .foregroundStyle(FlareColors.textPrimary)
+          .font(CalovanTypography.bodyLarge)
+          .foregroundStyle(CalovanColors.textPrimary)
         Text(subtitle)
-          .font(FlareTypography.bodySmall)
+          .font(CalovanTypography.bodySmall)
           .foregroundStyle(
             status == .done
-              ? FlareColors.positive
-              : (status == .stalled ? FlareColors.warning : FlareColors.textSecondary)
+              ? CalovanColors.positive
+              : (status == .stalled ? CalovanColors.warning : CalovanColors.textSecondary)
           )
       }
       Spacer()
@@ -551,8 +551,8 @@ private struct BoxRowSurface<Content: View>: View {
   var body: some View {
     content()
       .padding(.horizontal, 16)
-      .background(FlareColors.surface)
-      .clipShape(RoundedRectangle(cornerRadius: FlareRadius.lg, style: .continuous))
+      .background(CalovanColors.surface)
+      .clipShape(RoundedRectangle(cornerRadius: CalovanRadius.lg, style: .continuous))
   }
 }
 
@@ -563,22 +563,22 @@ private struct NetworkFeeLineView: View {
   var body: some View {
     HStack {
       Text(label)
-        .font(FlareTypography.bodyMedium)
-        .foregroundStyle(FlareColors.textSecondary)
+        .font(CalovanTypography.bodyMedium)
+        .foregroundStyle(CalovanColors.textSecondary)
       Spacer()
       if covered {
         HStack(spacing: 6) {
           Image(systemName: "checkmark.circle.fill")
             .font(.system(size: 14))
-            .foregroundStyle(FlareColors.positive)
+            .foregroundStyle(CalovanColors.positive)
           Text("Covered by Calovan")
-            .font(FlareTypography.bodyMedium)
-            .foregroundStyle(FlareColors.textPrimary)
+            .font(CalovanTypography.bodyMedium)
+            .foregroundStyle(CalovanColors.textPrimary)
         }
       } else {
         Text("Not covered right now")
-          .font(FlareTypography.bodyMedium)
-          .foregroundStyle(FlareColors.warning)
+          .font(CalovanTypography.bodyMedium)
+          .foregroundStyle(CalovanColors.warning)
       }
     }
     .padding(.horizontal, 4)

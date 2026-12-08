@@ -105,7 +105,7 @@ public struct FlareRoomActivityAttributes: ActivityAttributes, Sendable {
 }
 
 /// Pure-Swift formatting & deterministic identicon helpers shared across app & widget targets.
-public enum FlareRoomActivityFormatter {
+public enum CalovanRoomActivityFormatter {
   /// Compact price fit for Dynamic Island compact trailing (e.g. `$84.2K`, `$1.54K`, `$61.94`).
   public static func compactPrice(_ value: Double) -> String {
     guard value.isFinite, value > 0 else { return "" }

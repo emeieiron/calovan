@@ -91,7 +91,7 @@ val AccountProfile.opensApp: Boolean
 val AccountProfile.setupPending: Boolean
   get() = setupDeferred && !onboardingComplete
 
-data class FlarePreferences(
+data class CalovanPreferences(
   val activeProfileId: String = "legacy",
   val profiles: List<AccountProfile> = emptyList(),
   val chartRange: String = "FIVE_MINUTES",
@@ -143,16 +143,16 @@ data class FlarePreferences(
  */
 class AppPreferences(private val dataStore: DataStore<Preferences>) {
   private val autoOwner = MutableStateFlow<String?>(null)
-  private val lastEmitted = MutableStateFlow<FlarePreferences?>(null)
+  private val lastEmitted = MutableStateFlow<CalovanPreferences?>(null)
 
-  val latestValues: FlarePreferences?
+  val latestValues: CalovanPreferences?
     get() = lastEmitted.value
 
-  val values: Flow<FlarePreferences> =
+  val values: Flow<CalovanPreferences> =
     combine(dataStore.data, autoOwner) { preferences, owner ->
         val profiles = preferences.profiles()
         val active = preferences.activeProfile(profiles)
-        FlarePreferences(
+        CalovanPreferences(
           activeProfileId = active?.id ?: LEGACY_PROFILE_ID,
           profiles = profiles,
           chartRange = preferences[ChartRangeKey] ?: "FIVE_MINUTES",

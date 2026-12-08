@@ -2,7 +2,7 @@ import SharedLogic
 import SwiftUI
 
 struct AutoTradingSheetView: View {
-  let runtime: IosFlareRuntime
+  let runtime: IosCalovanRuntime
   let market: Market
   let timeframe: ChartTimeframe
   let account: String?
@@ -19,15 +19,15 @@ struct AutoTradingSheetView: View {
   ]
 
   var body: some View {
-    FlareSheetContainer(title: "Auto-Trading · \(market.symbol)") {
+    CalovanSheetContainer(title: "Auto-Trading · \(market.symbol)") {
       if let state, let vm = holder?.viewModel {
         content(state: state, onIntent: vm.onIntent)
       } else {
-        VStack(spacing: FlareSpacing.sm) {
-          ProgressView().tint(FlareColors.positive)
+        VStack(spacing: CalovanSpacing.sm) {
+          ProgressView().tint(CalovanColors.positive)
           Text("Loading auto-trading…")
-            .font(FlareTypography.bodySmall)
-            .foregroundStyle(FlareColors.textSecondary)
+            .font(CalovanTypography.bodySmall)
+            .foregroundStyle(CalovanColors.textSecondary)
         }
         .frame(maxWidth: .infinity, minHeight: 220)
       }
@@ -57,8 +57,8 @@ struct AutoTradingSheetView: View {
     let quote = market.quoteAsset ?? "USDC"
 
     ScrollView(showsIndicators: false) {
-      VStack(alignment: .leading, spacing: FlareSpacing.md) {
-        FlareSegmentedControl(
+      VStack(alignment: .leading, spacing: CalovanSpacing.md) {
+        CalovanSegmentedControl(
           options: [StrategiesAutoRunMode.simulation, .real],
           selected: cfg.mode,
           label: { $0 == .simulation ? "Simulation" : "Real" },
@@ -83,9 +83,9 @@ struct AutoTradingSheetView: View {
         .disabled(state.active || state.starting)
 
         ScrollView(.horizontal, showsIndicators: false) {
-          HStack(spacing: FlareSpacing.xs) {
+          HStack(spacing: CalovanSpacing.xs) {
             ForEach(Self.supportedStrategies, id: \.self) { kind in
-              FlareChip(
+              CalovanChip(
                 text: strategyLabel(kind),
                 selected: cfg.strategy == kind,
                 enabled: !state.active && !state.starting,
@@ -123,15 +123,15 @@ struct AutoTradingSheetView: View {
           ActionNoticeView(message: notice, tone: .info)
         }
 
-        HStack(spacing: FlareSpacing.sm) {
+        HStack(spacing: CalovanSpacing.sm) {
           if state.active {
-            FlareButton(
+            CalovanButton(
               text: "Pause",
               action: { onIntent(AutoTradingIntentPause.shared) },
               style: .sell
             )
           } else {
-            FlareButton(
+            CalovanButton(
               text: cfg.mode == .real ? "Review & start real" : "Start simulation",
               action: { onIntent(AutoTradingIntentReviewStart.shared) },
               enabled: !state.starting
@@ -141,7 +141,7 @@ struct AutoTradingSheetView: View {
           }
 
           if state.needsReset && !state.active {
-            FlareButton(
+            CalovanButton(
               text: "Reset",
               action: { onIntent(AutoTradingIntentReset.shared) },
               style: .outline
@@ -164,10 +164,10 @@ struct AutoTradingSheetView: View {
         }
 
         if !state.activity.isEmpty {
-          VStack(alignment: .leading, spacing: FlareSpacing.xs) {
+          VStack(alignment: .leading, spacing: CalovanSpacing.xs) {
             Text("Recent activity")
-              .font(FlareTypography.labelLarge)
-              .foregroundStyle(FlareColors.textSecondary)
+              .font(CalovanTypography.labelLarge)
+              .foregroundStyle(CalovanColors.textSecondary)
 
             ForEach(Array(state.activity.prefix(12).enumerated()), id: \.offset) { _, event in
               activityRow(event)
@@ -178,11 +178,11 @@ struct AutoTradingSheetView: View {
         Text(
           "Automated strategies execute locally based on closed candle signals. Real mode places signed on-chain orders within your configured limits."
         )
-        .font(FlareTypography.labelSmall)
-        .foregroundStyle(FlareColors.textTertiary)
-        .padding(.top, FlareSpacing.xs)
+        .font(CalovanTypography.labelSmall)
+        .foregroundStyle(CalovanColors.textTertiary)
+        .padding(.top, CalovanSpacing.xs)
 
-        FlareButton(text: "Close", action: onDismiss, style: .outline)
+        CalovanButton(text: "Close", action: onDismiss, style: .outline)
       }
     }
     .background {
@@ -197,7 +197,7 @@ struct AutoTradingSheetView: View {
           onDismiss: { showLimitsSheet = false }
         )
         .presentationDetents([.large])
-        .presentationBackground(FlareColors.surface)
+        .presentationBackground(CalovanColors.surface)
       }
     }
     .background {
@@ -211,7 +211,7 @@ struct AutoTradingSheetView: View {
       ) {
         AutoRealReviewSheetView(state: state, symbol: symbol, onIntent: onIntent)
           .presentationDetents([.medium, .large])
-          .presentationBackground(FlareColors.surface)
+          .presentationBackground(CalovanColors.surface)
       }
     }
   }
@@ -220,88 +220,88 @@ struct AutoTradingSheetView: View {
     let totalPnl = AutoTradingPresentationKt.totalAutoPnl(
       realized: state.realizedPnl, unrealized: state.unrealizedPnl)?.doubleValue
     let pnlColor: Color = {
-      guard let totalPnl else { return FlareColors.textPrimary }
-      if totalPnl > 0 { return FlareColors.positive }
-      if totalPnl < 0 { return FlareColors.negative }
-      return FlareColors.textPrimary
+      guard let totalPnl else { return CalovanColors.textPrimary }
+      if totalPnl > 0 { return CalovanColors.positive }
+      if totalPnl < 0 { return CalovanColors.negative }
+      return CalovanColors.textPrimary
     }()
 
-    return VStack(alignment: .leading, spacing: FlareSpacing.sm) {
+    return VStack(alignment: .leading, spacing: CalovanSpacing.sm) {
       HStack {
         Text(state.status)
-          .font(FlareTypography.labelLarge)
-          .foregroundStyle(state.active ? FlareColors.positive : FlareColors.textSecondary)
+          .font(CalovanTypography.labelLarge)
+          .foregroundStyle(state.active ? CalovanColors.positive : CalovanColors.textSecondary)
         Spacer()
         Text(timeframe.label)
-          .font(FlareTypography.labelSmall)
+          .font(CalovanTypography.labelSmall)
           .monospacedDigit()
-          .foregroundStyle(FlareColors.textTertiary)
+          .foregroundStyle(CalovanColors.textTertiary)
       }
 
       if let totalPnl {
         Text(AutoTradingPresentationKt.signedAutoMoney(value: totalPnl, quote: quote))
-          .font(FlareTypography.headlineMedium)
+          .font(CalovanTypography.headlineMedium)
           .monospacedDigit()
           .foregroundStyle(pnlColor)
       } else {
         Text(state.markPrice.map { MarketsRepositoryKt.formatPrice(value: Double($0) ?? 0) } ?? "—")
-          .font(FlareTypography.headlineMedium)
+          .font(CalovanTypography.headlineMedium)
           .monospacedDigit()
-          .foregroundStyle(FlareColors.textPrimary)
+          .foregroundStyle(CalovanColors.textPrimary)
       }
 
       if let decision = state.decision {
-        HStack(spacing: FlareSpacing.xs) {
+        HStack(spacing: CalovanSpacing.xs) {
           Text(decisionHeadline(decision))
-            .font(FlareTypography.labelMedium)
+            .font(CalovanTypography.labelMedium)
             .foregroundStyle(decisionColor(decision.outcome))
           Spacer()
           Text(
             AutoTradingPresentationKt.formatLocalClock(
               unixMs: decision.closedAtMs, includeSeconds: false)
           )
-          .font(FlareTypography.labelSmall)
+          .font(CalovanTypography.labelSmall)
           .monospacedDigit()
-          .foregroundStyle(FlareColors.textTertiary)
+          .foregroundStyle(CalovanColors.textTertiary)
         }
       }
     }
-    .padding(FlareSpacing.md)
-    .background(FlareColors.elevated)
-    .clipShape(RoundedRectangle(cornerRadius: FlareRadius.md, style: .continuous))
+    .padding(CalovanSpacing.md)
+    .background(CalovanColors.elevated)
+    .clipShape(RoundedRectangle(cornerRadius: CalovanRadius.md, style: .continuous))
     .overlay(
-      RoundedRectangle(cornerRadius: FlareRadius.md, style: .continuous)
-        .stroke(FlareColors.borderSubtle, lineWidth: 1)
+      RoundedRectangle(cornerRadius: CalovanRadius.md, style: .continuous)
+        .stroke(CalovanColors.borderSubtle, lineWidth: 1)
     )
   }
 
   private func confluenceCard(confluence: StrategiesConfluenceEvaluation) -> some View {
     let directions: [StrategiesStrategyDirection] = [.buy, .sell, .wait]
 
-    return VStack(alignment: .leading, spacing: FlareSpacing.sm) {
+    return VStack(alignment: .leading, spacing: CalovanSpacing.sm) {
       HStack {
         Text("Jev confluence")
-          .font(FlareTypography.titleMedium)
-          .foregroundStyle(FlareColors.textPrimary)
+          .font(CalovanTypography.titleMedium)
+          .foregroundStyle(CalovanColors.textPrimary)
         Spacer()
         Text("\(Int((confluence.confidence * 100).rounded()))% conf")
-          .font(FlareTypography.labelSmall)
+          .font(CalovanTypography.labelSmall)
           .monospacedDigit()
           .foregroundStyle(directionColor(confluence.direction))
       }
 
       ForEach(directions, id: \.self) { dir in
         let prob = confluence.probabilities[dir]?.doubleValue ?? 0
-        HStack(spacing: FlareSpacing.sm) {
+        HStack(spacing: CalovanSpacing.sm) {
           Text(directionLabel(dir))
-            .font(FlareTypography.labelSmall)
-            .foregroundStyle(FlareColors.textSecondary)
+            .font(CalovanTypography.labelSmall)
+            .foregroundStyle(CalovanColors.textSecondary)
             .frame(width: 40, alignment: .leading)
 
           GeometryReader { geo in
             ZStack(alignment: .leading) {
               RoundedRectangle(cornerRadius: 3)
-                .fill(FlareColors.surface)
+                .fill(CalovanColors.surface)
               RoundedRectangle(cornerRadius: 3)
                 .fill(directionColor(dir))
                 .frame(width: max(0, min(1, prob)) * geo.size.width)
@@ -310,20 +310,20 @@ struct AutoTradingSheetView: View {
           .frame(height: 6)
 
           Text("\(Int((prob * 100).rounded()))%")
-            .font(FlareTypography.labelSmall)
+            .font(CalovanTypography.labelSmall)
             .monospacedDigit()
-            .foregroundStyle(FlareColors.textPrimary)
+            .foregroundStyle(CalovanColors.textPrimary)
             .frame(width: 38, alignment: .trailing)
         }
       }
     }
-    .padding(FlareSpacing.md)
-    .background(FlareColors.elevated)
-    .clipShape(RoundedRectangle(cornerRadius: FlareRadius.md, style: .continuous))
+    .padding(CalovanSpacing.md)
+    .background(CalovanColors.elevated)
+    .clipShape(RoundedRectangle(cornerRadius: CalovanRadius.md, style: .continuous))
   }
 
   private func metricsGrid(state: AutoTradingUiState, symbol: String, quote: String) -> some View {
-    LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: FlareSpacing.sm) {
+    LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: CalovanSpacing.sm) {
       metricTile(label: "Orders", value: "\(state.orders) / \(state.config.maxOrders)")
       metricTile(
         label: "Notional",
@@ -341,17 +341,17 @@ struct AutoTradingSheetView: View {
   private func metricTile(label: String, value: String) -> some View {
     VStack(alignment: .leading, spacing: 2) {
       Text(label)
-        .font(FlareTypography.labelSmall)
-        .foregroundStyle(FlareColors.textSecondary)
+        .font(CalovanTypography.labelSmall)
+        .foregroundStyle(CalovanColors.textSecondary)
       Text(value)
-        .font(FlareTypography.labelSmall)
+        .font(CalovanTypography.labelSmall)
         .monospacedDigit()
-        .foregroundStyle(FlareColors.textPrimary)
+        .foregroundStyle(CalovanColors.textPrimary)
     }
-    .padding(FlareSpacing.sm)
+    .padding(CalovanSpacing.sm)
     .frame(maxWidth: .infinity, alignment: .leading)
-    .background(FlareColors.elevated)
-    .clipShape(RoundedRectangle(cornerRadius: FlareRadius.sm, style: .continuous))
+    .background(CalovanColors.elevated)
+    .clipShape(RoundedRectangle(cornerRadius: CalovanRadius.sm, style: .continuous))
   }
 
   private func limitsSummaryCard(
@@ -364,30 +364,30 @@ struct AutoTradingSheetView: View {
       HStack {
         VStack(alignment: .leading, spacing: 2) {
           Text("Run limits")
-            .font(FlareTypography.titleMedium)
-            .foregroundStyle(FlareColors.textPrimary)
+            .font(CalovanTypography.titleMedium)
+            .foregroundStyle(CalovanColors.textPrimary)
           Text(
             "\(config.orderSize) \(symbol) / order · max \(config.maxTotalNotional) USDC · \(config.durationMinutes)m"
           )
-          .font(FlareTypography.bodySmall)
-          .foregroundStyle(FlareColors.textSecondary)
+          .font(CalovanTypography.bodySmall)
+          .foregroundStyle(CalovanColors.textSecondary)
         }
         Spacer()
         Text(active ? "View" : "Edit")
-          .font(FlareTypography.labelLarge)
-          .foregroundStyle(FlareColors.positive)
+          .font(CalovanTypography.labelLarge)
+          .foregroundStyle(CalovanColors.positive)
       }
-      .padding(FlareSpacing.md)
-      .background(FlareColors.elevated)
-      .clipShape(RoundedRectangle(cornerRadius: FlareRadius.md, style: .continuous))
+      .padding(CalovanSpacing.md)
+      .background(CalovanColors.elevated)
+      .clipShape(RoundedRectangle(cornerRadius: CalovanRadius.md, style: .continuous))
     }
-    .buttonStyle(.flarePress)
+    .buttonStyle(.calovanPress)
   }
 
   private func activityRow(_ event: AutoActivity) -> some View {
-    HStack(alignment: .top, spacing: FlareSpacing.sm) {
+    HStack(alignment: .top, spacing: CalovanSpacing.sm) {
       Text(activityTag(event.outcome))
-        .font(FlareTypography.labelSmall)
+        .font(CalovanTypography.labelSmall)
         .foregroundStyle(decisionColor(event.outcome))
         .padding(.horizontal, 6)
         .padding(.vertical, 2)
@@ -396,12 +396,12 @@ struct AutoTradingSheetView: View {
 
       VStack(alignment: .leading, spacing: 2) {
         Text(event.message)
-          .font(FlareTypography.bodySmall)
-          .foregroundStyle(FlareColors.textPrimary)
+          .font(CalovanTypography.bodySmall)
+          .foregroundStyle(CalovanColors.textPrimary)
         Text(AutoTradingPresentationKt.formatLocalClock(unixMs: event.atMs, includeSeconds: true))
-          .font(FlareTypography.labelSmall)
+          .font(CalovanTypography.labelSmall)
           .monospacedDigit()
-          .foregroundStyle(FlareColors.textTertiary)
+          .foregroundStyle(CalovanColors.textTertiary)
       }
       Spacer()
     }
@@ -432,7 +432,7 @@ private struct AutoChartCanvasView: View {
           path.addLine(to: CGPoint(x: x, y: y))
         }
       }
-      context.stroke(path, with: .color(FlareColors.positive), lineWidth: 1.8)
+      context.stroke(path, with: .color(CalovanColors.positive), lineWidth: 1.8)
 
       let markerByTime = Dictionary(grouping: markers, by: \.closedAtMs)
       for (index, candle) in candles.enumerated() {
@@ -441,14 +441,14 @@ private struct AutoChartCanvasView: View {
         let normY = (candle.close - minPrice) / span
         let y = size.height - CGFloat(normY) * (size.height - 16) - 8
         let dotRect = CGRect(x: x - 4, y: y - 4, width: 8, height: 8)
-        let color = hit.direction == .sell ? FlareColors.negative : FlareColors.positive
+        let color = hit.direction == .sell ? CalovanColors.negative : CalovanColors.positive
         context.fill(Path(ellipseIn: dotRect), with: .color(color))
       }
     }
     .frame(height: 112)
-    .padding(FlareSpacing.sm)
-    .background(FlareColors.elevated)
-    .clipShape(RoundedRectangle(cornerRadius: FlareRadius.md, style: .continuous))
+    .padding(CalovanSpacing.sm)
+    .background(CalovanColors.elevated)
+    .clipShape(RoundedRectangle(cornerRadius: CalovanRadius.md, style: .continuous))
   }
 }
 
@@ -459,8 +459,8 @@ private struct AutoRealReviewSheetView: View {
 
   var body: some View {
     let cfg = state.config
-    FlareSheetContainer(title: "Start real auto-trading?") {
-      VStack(alignment: .leading, spacing: FlareSpacing.md) {
+    CalovanSheetContainer(title: "Start real auto-trading?") {
+      VStack(alignment: .leading, spacing: CalovanSpacing.md) {
         ActionNoticeView(
           message:
             "Real mode submits signed orders using your active trading account within the caps below.",
@@ -474,14 +474,14 @@ private struct AutoRealReviewSheetView: View {
         DetailRow(label: "Max orders", value: "\(cfg.maxOrders)")
         DetailRow(label: "Leverage", value: "\(cfg.leverage)x")
 
-        FlareButton(
+        CalovanButton(
           text: "Start real run",
           action: { onIntent(AutoTradingIntentConfirmStart.shared) },
           enabled: !state.starting,
           working: state.starting
         )
 
-        FlareButton(
+        CalovanButton(
           text: "Cancel",
           action: { onIntent(AutoTradingIntentDismissReview.shared) },
           style: .outline,
@@ -511,18 +511,18 @@ private func directionLabel(_ direction: StrategiesStrategyDirection) -> String 
 
 private func directionColor(_ direction: StrategiesStrategyDirection) -> Color {
   switch direction {
-  case .buy: return FlareColors.positive
-  case .sell: return FlareColors.negative
-  default: return FlareColors.textSecondary
+  case .buy: return CalovanColors.positive
+  case .sell: return CalovanColors.negative
+  default: return CalovanColors.textSecondary
   }
 }
 
 private func decisionColor(_ outcome: AutoOutcome) -> Color {
   switch outcome {
-  case .acted: return FlareColors.positive
-  case .vetoed: return FlareColors.negative
-  case .waiting, .late, .skipped: return FlareColors.textSecondary
-  default: return FlareColors.textSecondary
+  case .acted: return CalovanColors.positive
+  case .vetoed: return CalovanColors.negative
+  case .waiting, .late, .skipped: return CalovanColors.textSecondary
+  default: return CalovanColors.textSecondary
   }
 }
 

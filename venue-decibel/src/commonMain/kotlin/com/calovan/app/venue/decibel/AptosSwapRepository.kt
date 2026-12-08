@@ -10,7 +10,7 @@ import com.calovan.app.aptos.transaction.AptosTransactionExecutor
 import com.calovan.app.aptos.transaction.AptosTransactionState
 import com.calovan.app.aptos.transaction.ExternalFeePayerSubmitter
 import com.calovan.app.aptos.transaction.PreparedAptosTransaction
-import com.calovan.app.core.FlareRuntimeConfig
+import com.calovan.app.core.CalovanRuntimeConfig
 import com.calovan.app.data.*
 import com.calovan.app.security.VaultPrompt
 import com.calovan.app.store.*
@@ -53,7 +53,7 @@ class AptosSwapRepository(
   private val store: SwapOperationStore,
   private val journal: TransactionJournalDao,
   private val gate: AptosSubmissionGate,
-  private val runtime: FlareRuntimeConfig,
+  private val runtime: CalovanRuntimeConfig,
   private val now: () -> Long = { Clock.System.now().toEpochMilliseconds() },
   private val feeMetadata: FundingFeeMetadata = FundingFeeMetadata(aptos),
 ) : SwapRepository {

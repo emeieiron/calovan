@@ -44,7 +44,7 @@ import androidx.compose.ui.unit.sp
 import com.calovan.app.data.formatPercent
 import com.calovan.app.data.formatPrice
 import com.calovan.app.design.DeltaLabel
-import com.calovan.app.design.FlareColors
+import com.calovan.app.design.CalovanColors
 import com.calovan.app.design.PriceChartSkeleton
 import kotlin.math.roundToInt
 import kotlin.time.Clock
@@ -220,11 +220,11 @@ internal fun MarketContext(
               verticalAlignment = Alignment.CenterVertically,
               horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-              Box(Modifier.size(5.dp).clip(CircleShape).background(FlareColors.IndicatorOrange))
+              Box(Modifier.size(5.dp).clip(CircleShape).background(CalovanColors.IndicatorOrange))
               Text(
                 staleLabel,
                 style = MaterialTheme.typography.labelSmall,
-                color = FlareColors.TextTertiary,
+                color = CalovanColors.TextTertiary,
                 maxLines = 1,
               )
             }
@@ -346,7 +346,7 @@ internal fun MarketContext(
               }
             }
           Box(chartContainerModifier) {
-            FlarePriceChart(
+            CalovanPriceChart(
               state.candles,
               state.chartStyle,
               rising = quote.changePercent24h >= 0,
@@ -419,13 +419,13 @@ internal fun MarketContext(
               room.notice?.let { noticeText ->
                 Box(
                   Modifier.clip(CircleShape)
-                    .background(FlareColors.Surface.copy(alpha = 0.94f))
-                    .border(1.dp, FlareColors.BorderDefault, CircleShape)
+                    .background(CalovanColors.Surface.copy(alpha = 0.94f))
+                    .border(1.dp, CalovanColors.BorderDefault, CircleShape)
                     .padding(horizontal = 12.dp, vertical = 5.dp),
                 ) {
                   Text(
                     noticeText,
-                    color = FlareColors.TextPrimary,
+                    color = CalovanColors.TextPrimary,
                     style = MaterialTheme.typography.labelSmall,
                     maxLines = 1,
                   )

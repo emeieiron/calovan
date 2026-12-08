@@ -41,7 +41,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.setSingletonImageLoaderFactory
-import com.calovan.app.core.FlareRuntimeConfig
+import com.calovan.app.core.CalovanRuntimeConfig
 import com.calovan.app.core.runSuspendCatching
 import com.calovan.app.data.AccountRepository
 import com.calovan.app.data.AccountSetupGate
@@ -56,23 +56,23 @@ import com.calovan.app.data.TradingRepository
 import com.calovan.app.data.UnifiedMarketsRepository
 import com.calovan.app.data.WalletProfile
 import com.calovan.app.data.WalletRepository
-import com.calovan.app.design.FlareButton
-import com.calovan.app.design.FlareColors
-import com.calovan.app.design.FlareSplashScreen
-import com.calovan.app.design.FlareTheme
+import com.calovan.app.design.CalovanButton
+import com.calovan.app.design.CalovanColors
+import com.calovan.app.design.CalovanSplashScreen
+import com.calovan.app.design.CalovanTheme
 import com.calovan.app.design.LocalTransactionExplorer
 import com.calovan.app.design.LocalVenue
 import com.calovan.app.design.TransactionExplorer
 import com.calovan.app.design.createVerifiedImageLoader
-import com.calovan.app.design.rememberFlareIgnition
+import com.calovan.app.design.rememberCalovanIgnition
 import com.calovan.app.design.rememberReducedMotion
-import com.calovan.app.di.FlareAppHost
+import com.calovan.app.di.CalovanAppHost
 import com.calovan.app.di.MultiVenueProfileStatus
 import com.calovan.app.di.VenueContainer
 import com.calovan.app.di.VenueSetupStatus
 import com.calovan.app.di.VenueSummary
 import com.calovan.app.feature.auto.AutoTradingRuntime
-import com.calovan.app.feature.onboarding.FlareMotionIntroOverlay
+import com.calovan.app.feature.onboarding.CalovanMotionIntroOverlay
 import com.calovan.app.feature.onboarding.LocalCredentialParser
 import com.calovan.app.feature.settings.LocalWalletViewModels
 import com.calovan.app.feature.trade.ActiveRoomController
@@ -85,7 +85,7 @@ import com.calovan.app.security.JevCredentials
 import com.calovan.app.security.VaultPrompt
 import com.calovan.app.security.VenueWalletVault
 import com.calovan.app.store.AppPreferences
-import com.calovan.app.store.FlareDatabase
+import com.calovan.app.store.CalovanDatabase
 import com.calovan.app.store.adoptNetwork
 import com.calovan.app.store.setupPending
 import com.calovan.app.venue.Venue
@@ -141,7 +141,7 @@ internal val LocalExternallyHostedForeground = staticCompositionLocalOf { false 
 /** Process-hosted multi-venue entry point used by platform shells. */
 @Composable
 fun App(
-  host: FlareAppHost,
+  host: CalovanAppHost,
   venues: List<Venue>,
   activeVenueId: String,
   onSelectVenue: (String) -> Unit = {},
@@ -200,7 +200,7 @@ fun App(
       }
     }
 
-  FlareTheme {
+  CalovanTheme {
     Box(Modifier.fillMaxSize()) {
       KoinIsolatedContext(context = container.koinApplication) {
         if (configureImageLoader) {
@@ -216,7 +216,7 @@ fun App(
           LocalCredentialParser provides koinInject<CredentialParser>(),
           LocalExternallyHostedForeground provides (isForeground != null),
         ) {
-          FlareAppFlow(
+          CalovanAppFlow(
             host = host,
             container = container,
             activeVenue = activeVenue,
@@ -232,7 +232,7 @@ fun App(
         }
       }
       if (showingIntro) {
-        FlareMotionIntroOverlay(
+        CalovanMotionIntroOverlay(
           onRevealComplete = {
             introDismissed = true
             onIntroFinished()
@@ -244,8 +244,8 @@ fun App(
 }
 
 @Composable
-private fun FlareAppFlow(
-  host: FlareAppHost,
+private fun CalovanAppFlow(
+  host: CalovanAppHost,
   container: VenueContainer,
   activeVenue: Venue,
   venues: List<Venue>,
@@ -262,8 +262,8 @@ private fun FlareAppFlow(
   val vault: VenueWalletVault = koinInject()
   val jevCredentials: JevCredentials = koinInject()
   val autoTrading: AutoTradingRuntime = koinInject()
-  val runtime: FlareRuntimeConfig = koinInject()
-  val database: FlareDatabase = koinInject()
+  val runtime: CalovanRuntimeConfig = koinInject()
+  val database: CalovanDatabase = koinInject()
   val flowKoinScope = currentKoinScope()
   val priceAlertMonitor = remember(flowKoinScope) { flowKoinScope.getOrNull<PriceAlertMonitor>() }
   // Nothing may authenticate until state from another network is gone, or the venue rejects the
@@ -514,7 +514,7 @@ private fun FlareAppFlow(
             savedScreens.SaveableStateProvider(
               "shell:$venueId:$lastCompletedProfileId:$shellAccount",
             ) {
-              FlareShell(
+              CalovanShell(
                 host = host,
                 venueId = venueId,
                 venues = venues,
@@ -582,7 +582,7 @@ private fun LaunchCurtain(
   skipInitialCurtain: Boolean = false,
 ) {
   val reduceMotion = rememberReducedMotion()
-  val ignition = rememberFlareIgnition()
+  val ignition = rememberCalovanIgnition()
   var covering by rememberSaveable { mutableStateOf(!skipInitialCurtain) }
   val opacity = remember { Animatable(if (covering) 1f else 0f) }
   LaunchedEffect(stage, skipInitialCurtain) {
@@ -616,7 +616,7 @@ private fun LaunchCurtain(
   }
   if (!covering) return
   Box(Modifier.fillMaxSize().graphicsLayer { alpha = opacity.value }) {
-    FlareSplashScreen(glow = ignition::level)
+    CalovanSplashScreen(glow = ignition::level)
     AnimatedVisibility(
       visible = stage == LaunchStage.LOCKED && locked,
       modifier = Modifier.align(Alignment.BottomCenter),
@@ -633,9 +633,9 @@ private fun LaunchCurtain(
           "Confirm it’s you to open your account.",
           Modifier.padding(top = 8.dp),
           style = MaterialTheme.typography.bodyMedium,
-          color = FlareColors.TextSecondary,
+          color = CalovanColors.TextSecondary,
         )
-        FlareButton("Unlock", onUnlock, Modifier.fillMaxWidth().padding(top = 28.dp))
+        CalovanButton("Unlock", onUnlock, Modifier.fillMaxWidth().padding(top = 28.dp))
       }
     }
   }

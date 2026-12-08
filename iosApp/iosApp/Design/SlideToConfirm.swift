@@ -37,14 +37,14 @@ struct SlideToConfirm: View {
           .frame(width: thumb + inset * 2 + offset)
 
         Text(label)
-          .font(FlareTypography.labelLarge)
-          .foregroundStyle(enabled ? tint : FlareColors.textDisabled)
+          .font(CalovanTypography.labelLarge)
+          .foregroundStyle(enabled ? tint : CalovanColors.textDisabled)
           .opacity(1 - progress * 1.4)
           .frame(maxWidth: .infinity)
           .padding(.leading, thumb)
 
         Circle()
-          .fill(enabled ? tint : FlareColors.elevated)
+          .fill(enabled ? tint : CalovanColors.elevated)
           .frame(width: thumb, height: thumb)
           .overlay {
             if working {
@@ -52,7 +52,7 @@ struct SlideToConfirm: View {
             } else {
               Image(systemName: "arrow.right")
                 .font(.system(size: 18, weight: .semibold))
-                .foregroundStyle(enabled ? onTint : FlareColors.textDisabled)
+                .foregroundStyle(enabled ? onTint : CalovanColors.textDisabled)
             }
           }
           .scaleEffect(dragging && !reduceMotion ? 1.06 : 1)
@@ -64,17 +64,17 @@ struct SlideToConfirm: View {
         // The action finished without leaving this screen, as when it fails: hand the slider back.
         if !isWorking && confirmed {
           confirmed = false
-          withAnimation(FlareMotion.settle) { offset = 0 }
+          withAnimation(CalovanMotion.settle) { offset = 0 }
         }
       }
       .onChange(of: enabled) { _, isEnabled in
         if !isEnabled && !working {
-          withAnimation(FlareMotion.settle) { offset = 0 }
+          withAnimation(CalovanMotion.settle) { offset = 0 }
         }
       }
     }
     .frame(height: height)
-    .animation(FlareMotion.settle, value: dragging)
+    .animation(CalovanMotion.settle, value: dragging)
     .accessibilityElement()
     .accessibilityLabel(label)
     .accessibilityAddTraits(.isButton)
@@ -89,7 +89,7 @@ struct SlideToConfirm: View {
       .onChanged { value in
         if !dragging {
           dragging = true
-          FlareHaptics.impact(.light)
+          CalovanHaptics.impact(.light)
         }
         let raw = max(0, value.translation.width)
         // Resistance past the end, so the thumb gives instead of stopping dead.
@@ -100,11 +100,11 @@ struct SlideToConfirm: View {
         let flung = value.predictedEndTranslation.width >= travel
         if offset >= travel * 0.92 || (flung && offset >= travel * 0.6) {
           confirmed = true
-          FlareHaptics.notification(.success)
-          withAnimation(FlareMotion.settle) { offset = travel }
+          CalovanHaptics.notification(.success)
+          withAnimation(CalovanMotion.settle) { offset = travel }
           onConfirm()
         } else {
-          withAnimation(FlareMotion.settle) { offset = 0 }
+          withAnimation(CalovanMotion.settle) { offset = 0 }
         }
       }
   }

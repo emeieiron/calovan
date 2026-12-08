@@ -11,7 +11,7 @@ import com.calovan.app.store.AssetCatalogDao
 import com.calovan.app.store.AssetCatalogSyncEntity
 import com.calovan.app.store.AssetMetadataEntity
 import com.calovan.app.store.CandleEntity
-import com.calovan.app.store.FlareDatabase
+import com.calovan.app.store.CalovanDatabase
 import com.calovan.app.store.MarketCacheDao
 import com.calovan.app.store.MarketEntity
 import com.calovan.app.store.PendingTransactionEntity
@@ -234,13 +234,13 @@ open class MemoryPredictionFeedDao : PredictionFeedDao {
   }
 }
 
-open class MemoryFlareDatabase(
+open class MemoryCalovanDatabase(
   val marketCache: MarketCacheDao = MemoryMarketCacheDao(),
   val transactionJournal: TransactionJournalDao = MemoryTransactionJournalDao(),
   val assetCatalog: AssetCatalogDao = MemoryAssetCatalogDao(),
   val priceAlerts: PriceAlertDao = MemoryPriceAlertDao(),
   val predictionFeeds: PredictionFeedDao = MemoryPredictionFeedDao(),
-) : FlareDatabase() {
+) : CalovanDatabase() {
   override fun marketCacheDao(): MarketCacheDao = marketCache
 
   override fun transactionJournalDao(): TransactionJournalDao = transactionJournal

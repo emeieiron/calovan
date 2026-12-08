@@ -11,7 +11,7 @@ struct RoomLiveDotView: View {
     ZStack {
       if connected && !reduceMotion {
         Circle()
-          .fill(FlareColors.positive.opacity(pulsing ? 0.0 : 0.42))
+          .fill(CalovanColors.positive.opacity(pulsing ? 0.0 : 0.42))
           .frame(width: 7, height: 7)
           .scaleEffect(pulsing ? 1.85 : 1.0)
           .animation(
@@ -21,7 +21,7 @@ struct RoomLiveDotView: View {
       }
 
       Circle()
-        .fill(connected ? FlareColors.positive : FlareColors.textTertiary.opacity(0.45))
+        .fill(connected ? CalovanColors.positive : CalovanColors.textTertiary.opacity(0.45))
         .frame(width: 7, height: 7)
     }
     .frame(width: 12, height: 12)
@@ -38,13 +38,13 @@ struct RoomLiveDotView: View {
 struct RoomAvatarView: View {
   let participant: RoomParticipant
   var size: CGFloat = 28
-  var ringColor: Color = FlareColors.canvas
+  var ringColor: Color = CalovanColors.canvas
   var speaking: Bool = false
 
   var body: some View {
     let palette = RoomIdenticon.palette(seed: participant.avatarSeed)
     let pattern = TradeRoomPresentationKt.roomIdenticonBits(seed: participant.avatarSeed)
-    let effectiveRing = speaking ? FlareColors.positive : ringColor
+    let effectiveRing = speaking ? CalovanColors.positive : ringColor
 
     ZStack {
       Canvas { context, canvasSize in
@@ -101,7 +101,7 @@ struct RoomAvatarView: View {
     .clipShape(Circle())
     .overlay {
       if speaking {
-        Circle().stroke(FlareColors.positive, lineWidth: 1.5)
+        Circle().stroke(CalovanColors.positive, lineWidth: 1.5)
       }
     }
     .frame(width: size, height: size)
@@ -127,21 +127,21 @@ struct RoomAvatarStackView: View {
           RoomAvatarView(
             participant: participant,
             size: 22,
-            ringColor: FlareColors.canvas,
+            ringColor: CalovanColors.canvas,
             speaking: activeSpeakerId != nil && participant.id == activeSpeakerId
           )
         }
         if overflow > 0 {
           Text("+\(overflow)")
             .font(.system(size: 10, weight: .medium))
-            .foregroundStyle(FlareColors.textSecondary)
+            .foregroundStyle(CalovanColors.textSecondary)
             .padding(.horizontal, 6)
             .frame(height: 22)
-            .background(FlareColors.elevated)
+            .background(CalovanColors.elevated)
             .clipShape(Capsule())
-            .overlay(Capsule().stroke(FlareColors.borderSubtle, lineWidth: 1))
+            .overlay(Capsule().stroke(CalovanColors.borderSubtle, lineWidth: 1))
             .padding(1)
-            .background(FlareColors.canvas)
+            .background(CalovanColors.canvas)
             .clipShape(Capsule())
         }
       }
@@ -157,23 +157,23 @@ struct CompactMicButtonView: View {
 
   var body: some View {
     Button {
-      FlareHaptics.impact(.light)
+      CalovanHaptics.impact(.light)
       action()
     } label: {
       Image(systemName: muted ? "mic.slash.fill" : "mic.fill")
         .font(.system(size: 15, weight: .semibold))
-        .foregroundStyle(muted ? FlareColors.textPrimary : .black)
+        .foregroundStyle(muted ? CalovanColors.textPrimary : .black)
         .frame(width: 36, height: 36)
-        .background(muted ? FlareColors.elevated : FlareColors.positive)
+        .background(muted ? CalovanColors.elevated : CalovanColors.positive)
         .clipShape(Circle())
         .overlay {
           if muted {
-            Circle().stroke(FlareColors.borderDefault, lineWidth: 1)
+            Circle().stroke(CalovanColors.borderDefault, lineWidth: 1)
           }
         }
         .animation(.easeOut(duration: 0.16), value: muted)
     }
-    .buttonStyle(.flarePress)
+    .buttonStyle(.calovanPress)
     .frame(minWidth: 44, minHeight: 44)
     .accessibilityLabel(muted ? "Unmute microphone" : "Mute microphone")
   }
@@ -249,33 +249,33 @@ struct RoomTradeCompoundButtonView: View {
     let cutoutShape = CutoutPillShape(geometry: geometry)
     let originX = CGFloat(geometry.rightOriginX)
     let notchDepth = CGFloat(geometry.notchDepthPx)
-    let tradeFill: Color = (working || enabled) ? FlareColors.positive : FlareColors.surface
-    let tradeText: Color = (working || enabled) ? .black : FlareColors.textDisabled
+    let tradeFill: Color = (working || enabled) ? CalovanColors.positive : CalovanColors.surface
+    let tradeText: Color = (working || enabled) ? .black : CalovanColors.textDisabled
 
     ZStack(alignment: .leading) {
       Button {
-        FlareHaptics.impact(.light)
+        CalovanHaptics.impact(.light)
         onToggleMic()
       } label: {
         Image(systemName: micMuted ? "mic.slash.fill" : "mic.fill")
           .font(.system(size: 19, weight: .semibold))
-          .foregroundStyle(micMuted ? FlareColors.textPrimary : .black)
+          .foregroundStyle(micMuted ? CalovanColors.textPrimary : .black)
           .frame(width: buttonHeight, height: buttonHeight)
-          .background(micMuted ? FlareColors.elevated : FlareColors.positive)
+          .background(micMuted ? CalovanColors.elevated : CalovanColors.positive)
           .clipShape(Circle())
           .overlay {
             if micMuted {
-              Circle().stroke(FlareColors.borderDefault, lineWidth: 1)
+              Circle().stroke(CalovanColors.borderDefault, lineWidth: 1)
             }
           }
           .animation(.easeOut(duration: 0.16), value: micMuted)
       }
-      .buttonStyle(.flarePress)
+      .buttonStyle(.calovanPress)
       .accessibilityLabel(micMuted ? "Unmute microphone" : "Mute microphone")
 
       Button(action: onTradeClick) {
         Text(text)
-          .font(FlareTypography.labelLarge)
+          .font(CalovanTypography.labelLarge)
           .foregroundStyle(tradeText)
           .lineLimit(1)
           .padding(.leading, notchDepth + 8)
@@ -284,9 +284,9 @@ struct RoomTradeCompoundButtonView: View {
           .background(tradeFill)
           .clipShape(cutoutShape)
           .contentShape(cutoutShape)
-          .flareShimmer(active: working)
+          .calovanShimmer(active: working)
       }
-      .buttonStyle(.flarePress)
+      .buttonStyle(.calovanPress)
       .disabled(!enabled || working)
       .padding(.leading, originX)
     }
@@ -306,10 +306,10 @@ private enum RoomIdenticon {
   private static let disc = Color(hex: 0x151715)
   private static let border = Color(hex: 0x2C2E2C)
   private static let accents: [Color] = [
-    FlareColors.positive,
-    FlareColors.indicatorCyan,
-    FlareColors.negative,
-    FlareColors.warning,
+    CalovanColors.positive,
+    CalovanColors.indicatorCyan,
+    CalovanColors.negative,
+    CalovanColors.warning,
     Color(hex: 0xB39DFF),
     Color(hex: 0x7BE8B4),
   ]

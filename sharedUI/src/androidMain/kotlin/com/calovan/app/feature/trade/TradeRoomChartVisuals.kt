@@ -53,15 +53,15 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.calovan.app.data.formatPrice
-import com.calovan.app.design.FlareColors
-import com.calovan.app.design.FlareIcons
+import com.calovan.app.design.CalovanColors
+import com.calovan.app.design.CalovanIcons
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
- * Non-interactive visual layer over [FlarePriceChart] rendering synced open positions and synced
+ * Non-interactive visual layer over [CalovanPriceChart] rendering synced open positions and synced
  * chart drawings anchored in domain `(timeMs, price)` coordinates via [ChartWindow.plotMetrics],
  * plus quiet off-screen jump indicators, Follow pill, Undo toast, and "Use setup" pill.
  */
@@ -123,7 +123,7 @@ fun TradeRoomChartVisuals(
         val rawY = metrics.priceToY(pos.entryPrice)
         if (rawY >= metrics.top - 2f && rawY <= metrics.bottom + 2f) {
           val lineColor =
-            (if (pos.isLong) FlareColors.Positive else FlareColors.Negative).copy(alpha = 0.55f)
+            (if (pos.isLong) CalovanColors.Positive else CalovanColors.Negative).copy(alpha = 0.55f)
           drawLine(
             color = lineColor,
             start = Offset(metrics.left, rawY),
@@ -144,7 +144,7 @@ fun TradeRoomChartVisuals(
           cx in (metrics.left - markerRadius)..(metrics.right + markerRadius) &&
             cy in (metrics.top - markerRadius)..(metrics.bottom + markerRadius)
         ) {
-          val tint = if (callout.isLong) FlareColors.Positive else FlareColors.Negative
+          val tint = if (callout.isLong) CalovanColors.Positive else CalovanColors.Negative
           drawCircle(
             color = tint.copy(alpha = 0.24f),
             radius = markerRadius * 1.9f,
@@ -172,17 +172,17 @@ fun TradeRoomChartVisuals(
         ) {
           val center = Offset(px, py)
           drawCircle(
-            color = FlareColors.IndicatorCyan.copy(alpha = 0.22f),
+            color = CalovanColors.IndicatorCyan.copy(alpha = 0.22f),
             radius = 14.dp.toPx(),
             center = center,
           )
           drawCircle(
-            color = FlareColors.IndicatorCyan.copy(alpha = 0.65f),
+            color = CalovanColors.IndicatorCyan.copy(alpha = 0.65f),
             radius = 7.dp.toPx(),
             center = center,
             style = Stroke(width = thinStrokePx),
           )
-          drawCircle(color = FlareColors.IndicatorCyan, radius = 3.5.dp.toPx(), center = center)
+          drawCircle(color = CalovanColors.IndicatorCyan, radius = 3.5.dp.toPx(), center = center)
         }
       }
     }
@@ -203,13 +203,13 @@ fun TradeRoomChartVisuals(
                 )
               }
               .clip(CircleShape)
-              .background(FlareColors.Surface.copy(alpha = 0.92f))
-              .border(1.dp, FlareColors.IndicatorCyan.copy(alpha = 0.5f), CircleShape)
+              .background(CalovanColors.Surface.copy(alpha = 0.92f))
+              .border(1.dp, CalovanColors.IndicatorCyan.copy(alpha = 0.5f), CircleShape)
               .padding(horizontal = 6.dp, vertical = 2.dp),
         ) {
           Text(
             label,
-            color = FlareColors.IndicatorCyan,
+            color = CalovanColors.IndicatorCyan,
             style = MaterialTheme.typography.labelSmall,
             maxLines = 1,
           )
@@ -264,7 +264,7 @@ fun TradeRoomChartVisuals(
         Text(
           "Target ${formatPrice(setup.targetPrice)} (${formatRoomSignedPercent(setup.targetPercent)})",
           modifier = Modifier.offset { IntOffset(labelX.roundToInt(), targetLabelY.roundToInt()) },
-          color = FlareColors.Positive,
+          color = CalovanColors.Positive,
           style = MaterialTheme.typography.labelSmall,
           fontWeight = FontWeight.Medium,
           maxLines = 1,
@@ -288,7 +288,7 @@ fun TradeRoomChartVisuals(
                 )
               IntOffset(xRightLabel.roundToInt(), entryY.roundToInt())
             },
-          color = if (setup.isLong) FlareColors.Positive else FlareColors.Negative,
+          color = if (setup.isLong) CalovanColors.Positive else CalovanColors.Negative,
           style = MaterialTheme.typography.labelSmall,
           fontWeight = FontWeight.Medium,
           maxLines = 1,
@@ -298,7 +298,7 @@ fun TradeRoomChartVisuals(
         Text(
           "Stop ${formatPrice(setup.stopPrice)} (${formatRoomSignedPercent(setup.stopPercent)})",
           modifier = Modifier.offset { IntOffset(labelX.roundToInt(), stopLabelY.roundToInt()) },
-          color = FlareColors.Negative,
+          color = CalovanColors.Negative,
           style = MaterialTheme.typography.labelSmall,
           fontWeight = FontWeight.Medium,
           maxLines = 1,
@@ -318,7 +318,7 @@ fun TradeRoomChartVisuals(
       }
       val delta = range.endPrice - range.startPrice
       val pct = if (range.startPrice > 0.0) (delta / range.startPrice) * 100.0 else 0.0
-      val tint = if (delta >= 0.0) FlareColors.Positive else FlareColors.Negative
+      val tint = if (delta >= 0.0) CalovanColors.Positive else CalovanColors.Negative
       val centerX =
         ((sx + ex) / 2f).coerceIn(
           with(density) { 56.dp.toPx() },
@@ -340,7 +340,7 @@ fun TradeRoomChartVisuals(
               )
             }
             .clip(RoundedCornerShape(8.dp))
-            .background(FlareColors.Surface.copy(alpha = 0.94f))
+            .background(CalovanColors.Surface.copy(alpha = 0.94f))
             .border(1.dp, tint.copy(alpha = 0.55f), RoundedCornerShape(8.dp))
             .padding(horizontal = 7.dp, vertical = 2.dp),
       ) {
@@ -395,13 +395,13 @@ fun TradeRoomChartVisuals(
             Modifier.align(Alignment.TopEnd)
               .offset { IntOffset(x = (-sideInsetPx).roundToInt(), y = pillY.roundToInt()) }
               .clip(RoundedCornerShape(8.dp))
-              .background(FlareColors.Surface.copy(alpha = 0.94f))
-              .border(1.dp, FlareColors.IndicatorCyan.copy(alpha = 0.55f), RoundedCornerShape(8.dp))
+              .background(CalovanColors.Surface.copy(alpha = 0.94f))
+              .border(1.dp, CalovanColors.IndicatorCyan.copy(alpha = 0.55f), RoundedCornerShape(8.dp))
               .padding(horizontal = 7.dp, vertical = 2.dp),
         ) {
           Text(
             formatPrice(level.price),
-            color = FlareColors.IndicatorCyan,
+            color = CalovanColors.IndicatorCyan,
             style = MaterialTheme.typography.labelSmall,
           )
         }
@@ -418,7 +418,7 @@ fun TradeRoomChartVisuals(
         RoomAvatar(
           participant = peer,
           size = 16.dp,
-          ringColor = FlareColors.IndicatorCyan,
+          ringColor = CalovanColors.IndicatorCyan,
           modifier =
             Modifier.offset {
               IntOffset(
@@ -438,7 +438,7 @@ fun TradeRoomChartVisuals(
     verticalOffscreen.abovePrice?.let { price ->
       ChartPillButton(
         text = "↑ ${formatPrice(price)}",
-        accent = FlareColors.IndicatorCyan,
+        accent = CalovanColors.IndicatorCyan,
         onClick = {},
         modifier =
           Modifier.align(Alignment.TopEnd)
@@ -451,7 +451,7 @@ fun TradeRoomChartVisuals(
     verticalOffscreen.belowPrice?.let { price ->
       ChartPillButton(
         text = "↓ ${formatPrice(price)}",
-        accent = FlareColors.IndicatorCyan,
+        accent = CalovanColors.IndicatorCyan,
         onClick = {},
         modifier =
           Modifier.align(Alignment.BottomEnd)
@@ -490,11 +490,11 @@ fun TradeRoomChartVisuals(
             .padding(top = 6.dp, end = 12.dp)
             .clip(CircleShape)
             .background(
-              if (following) FlareColors.Surface.copy(alpha = 0.88f) else FlareColors.Positive,
+              if (following) CalovanColors.Surface.copy(alpha = 0.88f) else CalovanColors.Positive,
             )
             .border(
               1.dp,
-              if (following) FlareColors.BorderDefault else FlareColors.Positive,
+              if (following) CalovanColors.BorderDefault else CalovanColors.Positive,
               CircleShape,
             )
             .then(if (!following) Modifier.clickable(onClick = onFollowPresenter) else Modifier)
@@ -505,11 +505,11 @@ fun TradeRoomChartVisuals(
         RoomAvatar(
           participant = presenter,
           size = 15.dp,
-          ringColor = if (following) FlareColors.Surface else FlareColors.Positive,
+          ringColor = if (following) CalovanColors.Surface else CalovanColors.Positive,
         )
         Text(
           if (following) "Following" else "Follow",
-          color = if (following) FlareColors.TextSecondary else Color.Black,
+          color = if (following) CalovanColors.TextSecondary else Color.Black,
           style = MaterialTheme.typography.labelSmall,
           fontWeight = FontWeight.SemiBold,
         )
@@ -540,24 +540,24 @@ fun TradeRoomChartVisuals(
       ) {
         ChartPillButton(
           text = "Alert",
-          accent = FlareColors.IndicatorOrange,
+          accent = CalovanColors.IndicatorOrange,
           onClick = { onCreateAlertAtPrice(selectedSetup.entryPrice) },
         )
         ChartPillButton(
           text = "Share",
-          accent = FlareColors.TextPrimary,
+          accent = CalovanColors.TextPrimary,
           onClick = { onSharePositionSetup(selectedSetup) },
         )
         ChartPillButton(
           text = "Use setup",
-          accent = if (selectedSetup.isLong) FlareColors.Positive else FlareColors.Negative,
+          accent = if (selectedSetup.isLong) CalovanColors.Positive else CalovanColors.Negative,
           onClick = { onUsePositionSetup(selectedSetup) },
         )
       }
     } else if (selectedLevel != null) {
       ChartPillButton(
         text = "Alert ${formatPrice(selectedLevel.price)}",
-        accent = FlareColors.IndicatorOrange,
+        accent = CalovanColors.IndicatorOrange,
         onClick = { onCreateAlertAtPrice(selectedLevel.price) },
         modifier =
           Modifier.align(Alignment.BottomEnd)
@@ -582,13 +582,13 @@ fun TradeRoomChartVisuals(
           if (alertHit.direction.equals("below", ignoreCase = true)) "below" else "above"
         Box(
           Modifier.clip(CircleShape)
-            .background(FlareColors.Surface.copy(alpha = 0.94f))
-            .border(1.dp, FlareColors.IndicatorOrange.copy(alpha = 0.55f), CircleShape)
+            .background(CalovanColors.Surface.copy(alpha = 0.94f))
+            .border(1.dp, CalovanColors.IndicatorOrange.copy(alpha = 0.55f), CircleShape)
             .padding(horizontal = 10.dp, vertical = 4.dp),
         ) {
           Text(
             "$actor · ${alertHit.symbol} crossed $dirWord ${formatPrice(alertHit.targetPrice)}",
-            color = FlareColors.IndicatorOrange,
+            color = CalovanColors.IndicatorOrange,
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.SemiBold,
             maxLines = 1,
@@ -606,7 +606,7 @@ fun TradeRoomChartVisuals(
       exit = fadeOut(tween(180)),
     ) {
       room.activeCalloutBanner?.let { callout ->
-        val accent = if (callout.isLong) FlareColors.Positive else FlareColors.Negative
+        val accent = if (callout.isLong) CalovanColors.Positive else CalovanColors.Negative
         val actor = roomMemberLabel(room, callout.participantId, callout.displayName)
         val verb =
           when (callout.action) {
@@ -616,7 +616,7 @@ fun TradeRoomChartVisuals(
         val lev = callout.leverage?.let { " ${it}×" }.orEmpty()
         Box(
           Modifier.clip(CircleShape)
-            .background(FlareColors.Surface.copy(alpha = 0.94f))
+            .background(CalovanColors.Surface.copy(alpha = 0.94f))
             .border(1.dp, accent.copy(alpha = 0.55f), CircleShape)
             .padding(horizontal = 10.dp, vertical = 4.dp),
         ) {
@@ -648,13 +648,13 @@ fun TradeRoomChartVisuals(
           val actor = roomMemberLabel(room, reaction.participantId, reaction.displayName)
           Box(
             Modifier.clip(CircleShape)
-              .background(FlareColors.Surface.copy(alpha = 0.9f))
-              .border(1.dp, FlareColors.IndicatorCyan.copy(alpha = 0.45f), CircleShape)
+              .background(CalovanColors.Surface.copy(alpha = 0.9f))
+              .border(1.dp, CalovanColors.IndicatorCyan.copy(alpha = 0.45f), CircleShape)
               .padding(horizontal = 8.dp, vertical = 2.dp),
           ) {
             Text(
               "$actor · ${reaction.kind.label}",
-              color = FlareColors.TextPrimary,
+              color = CalovanColors.TextPrimary,
               style = MaterialTheme.typography.labelSmall,
               maxLines = 1,
             )
@@ -668,11 +668,11 @@ fun TradeRoomChartVisuals(
             modifier =
               Modifier.size(28.dp)
                 .clip(CircleShape)
-                .background(FlareColors.Surface.copy(alpha = 0.92f))
+                .background(CalovanColors.Surface.copy(alpha = 0.92f))
                 .border(
                   1.dp,
-                  if (reactionsExpanded) FlareColors.IndicatorCyan.copy(alpha = 0.5f)
-                  else FlareColors.BorderDefault,
+                  if (reactionsExpanded) CalovanColors.IndicatorCyan.copy(alpha = 0.5f)
+                  else CalovanColors.BorderDefault,
                   CircleShape,
                 )
                 .clearAndSetSemantics {
@@ -684,11 +684,11 @@ fun TradeRoomChartVisuals(
             contentAlignment = Alignment.Center,
           ) {
             Icon(
-              imageVector = if (reactionsExpanded) FlareIcons.Close else FlareIcons.Reaction,
+              imageVector = if (reactionsExpanded) CalovanIcons.Close else CalovanIcons.Reaction,
               contentDescription = null,
               modifier = Modifier.size(14.dp),
               tint =
-                if (reactionsExpanded) FlareColors.IndicatorCyan else FlareColors.TextSecondary,
+                if (reactionsExpanded) CalovanColors.IndicatorCyan else CalovanColors.TextSecondary,
             )
           }
           AnimatedVisibility(
@@ -700,7 +700,7 @@ fun TradeRoomChartVisuals(
               RoomReactionKind.entries.forEach { kind ->
                 ChartPillButton(
                   text = kind.label,
-                  accent = FlareColors.TextSecondary,
+                  accent = CalovanColors.TextSecondary,
                   onClick = {
                     onReact(kind, selectedDrawingId)
                     reactionsExpanded = false
@@ -729,14 +729,14 @@ private fun ChartPillButton(
   text: String,
   onClick: () -> Unit,
   modifier: Modifier = Modifier,
-  accent: Color = FlareColors.TextPrimary,
+  accent: Color = CalovanColors.TextPrimary,
 ) {
   Box(
     modifier =
       modifier
         .clip(CircleShape)
-        .background(FlareColors.Surface.copy(alpha = 0.94f))
-        .border(1.dp, FlareColors.BorderDefault, CircleShape)
+        .background(CalovanColors.Surface.copy(alpha = 0.94f))
+        .border(1.dp, CalovanColors.BorderDefault, CircleShape)
         .clickable(onClick = onClick)
         .padding(horizontal = 10.dp, vertical = 5.dp),
   ) {
@@ -757,7 +757,7 @@ private fun SyncedPositionChip(
   markPrice: Double = 0.0,
   modifier: Modifier = Modifier,
 ) {
-  val accent = if (position.isLong) FlareColors.Positive else FlareColors.Negative
+  val accent = if (position.isLong) CalovanColors.Positive else CalovanColors.Negative
   val sideText = if (position.isLong) "L" else "S"
   val sizeSuffix = position.sizeLabel?.takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty()
   val roeSuffix =
@@ -769,7 +769,7 @@ private fun SyncedPositionChip(
       modifier
         .height(22.dp)
         .clip(CircleShape)
-        .background(FlareColors.Surface.copy(alpha = 0.92f))
+        .background(CalovanColors.Surface.copy(alpha = 0.92f))
         .border(1.dp, accent.copy(alpha = 0.55f), CircleShape)
         .padding(start = 3.dp, end = 8.dp),
     horizontalArrangement = Arrangement.spacedBy(5.dp),
@@ -778,7 +778,7 @@ private fun SyncedPositionChip(
     RoomAvatar(
       participant = RoomParticipant(position.participantId, position.avatarSeed),
       size = 14.dp,
-      ringColor = FlareColors.Surface,
+      ringColor = CalovanColors.Surface,
     )
     Text(
       "$sideText ${position.leverage}× · ${formatPrice(position.entryPrice)}$sizeSuffix$roeSuffix",
