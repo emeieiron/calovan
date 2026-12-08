@@ -76,7 +76,9 @@ actor VerifiedAssetImageLoader {
 
   private func decodeImage(data: Data, targetSizePt: CGFloat) -> UIImage? {
     if let svg = SVG(data: data) {
-      let size = CGSize(width: targetSizePt, height: targetSizePt)
+      // Scaled evenly to fit the icon, so a logo that isn't square keeps its proportions.
+      let fit = targetSizePt / max(svg.size.width, svg.size.height, 1)
+      let size = CGSize(width: svg.size.width * fit, height: svg.size.height * fit)
       return svg.rasterize(size: size, scale: UIScreen.main.scale)
     }
     return UIImage(data: data)
@@ -124,6 +126,7 @@ struct CalovanAssetIconView: View {
         Image(uiImage: image)
           .resizable()
           .scaledToFit()
+          .frame(width: size, height: size)
           .clipShape(Circle())
       } else {
         monogramFallback

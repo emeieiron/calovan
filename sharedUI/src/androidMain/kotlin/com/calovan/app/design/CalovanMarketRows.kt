@@ -240,7 +240,7 @@ internal fun AssetIcon(asset: AssetIdentity, size: Dp, modifier: Modifier = Modi
             .size(px)
             .build()
         }
-      val painter = rememberAsyncImagePainter(request, contentScale = ContentScale.Crop)
+      val painter = rememberAsyncImagePainter(request, contentScale = ContentScale.Fit)
       val observed by painter.state.collectAsState()
       // Decided at draw time from the painter itself, so a logo that resolved from memory before
       // the first frame never shows its monogram; reading [observed] redraws once a load settles.
@@ -253,7 +253,8 @@ internal fun AssetIcon(asset: AssetIdentity, size: Dp, modifier: Modifier = Modi
           },
         style = MaterialTheme.typography.titleLarge,
       )
-      Image(painter, "${asset.name} icon", Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+      // Fit, not crop: a logo that isn't square shows whole instead of losing its ends.
+      Image(painter, "${asset.name} icon", Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
     }
   }
 }
