@@ -43,12 +43,7 @@ struct PortfolioNoWalletView: View {
   }
 
   var body: some View {
-    WalletIntroSurfaceView(
-      eyebrow: "SELF-CUSTODY WALLET",
-      eyebrowColor: CalovanColors.positive,
-      subtitle: "Create or import a single recovery phrase to trade across Calovan.",
-      venueRows: rows
-    ) {
+    WalletIntroSurfaceView(venueRows: rows) {
       HStack(spacing: 10) {
         CalovanMarkView(barColor: { _ in CalovanColors.positive })
           .frame(width: 22, height: 22)

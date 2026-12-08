@@ -15,9 +15,9 @@ struct WalletIntroVenueRow: Identifiable {
 /// Shared self-custody wallet intro surface used by both the modal onboarding welcome step and the
 /// inline Portfolio zero-wallet empty state.
 struct WalletIntroSurfaceView<TopBar: View, Actions: View>: View {
-  let eyebrow: String
-  let eyebrowColor: Color
-  let subtitle: String
+  var eyebrow: String? = nil
+  var eyebrowColor: Color = CalovanColors.textTertiary
+  var subtitle: String? = nil
   let venueRows: [WalletIntroVenueRow]
   var error: String? = nil
   @ViewBuilder let topBar: () -> TopBar
@@ -29,27 +29,31 @@ struct WalletIntroSurfaceView<TopBar: View, Actions: View>: View {
 
       ScrollView(showsIndicators: false) {
         VStack(alignment: .leading, spacing: 0) {
-          HStack(spacing: 6) {
-            Image(systemName: "shield.lefthalf.filled")
-              .font(.system(size: 12, weight: .semibold))
-              .foregroundStyle(CalovanColors.positive)
-            Text(eyebrow)
-              .font(CalovanTypography.labelSmall)
-              .tracking(0.8)
-              .foregroundStyle(eyebrowColor)
+          if let eyebrow {
+            HStack(spacing: 6) {
+              Image(systemName: "shield.lefthalf.filled")
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(CalovanColors.positive)
+              Text(eyebrow)
+                .font(CalovanTypography.labelSmall)
+                .tracking(0.8)
+                .foregroundStyle(eyebrowColor)
+            }
+            .padding(.top, 16)
           }
-          .padding(.top, 16)
 
           Text("One wallet.\nEvery venue.")
             .font(CalovanTypography.headlineLarge)
             .foregroundStyle(CalovanColors.textPrimary)
-            .padding(.top, 10)
+            .padding(.top, eyebrow == nil ? 40 : 10)
 
-          Text(subtitle)
-            .font(CalovanTypography.bodyMedium)
-            .foregroundStyle(CalovanColors.textSecondary)
-            .fixedSize(horizontal: false, vertical: true)
-            .padding(.top, 10)
+          if let subtitle {
+            Text(subtitle)
+              .font(CalovanTypography.bodyMedium)
+              .foregroundStyle(CalovanColors.textSecondary)
+              .fixedSize(horizontal: false, vertical: true)
+              .padding(.top, 10)
+          }
 
           if !venueRows.isEmpty {
             VStack(spacing: 0) {
@@ -126,7 +130,7 @@ struct WalletIntroSurfaceView<TopBar: View, Actions: View>: View {
               RoundedRectangle(cornerRadius: CalovanRadius.md, style: .continuous)
                 .stroke(CalovanColors.borderSubtle, lineWidth: 1)
             )
-            .padding(.top, 24)
+            .padding(.top, subtitle == nil ? 56 : 24)
           }
 
           HStack(alignment: .top, spacing: 8) {
