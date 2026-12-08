@@ -127,7 +127,7 @@ struct MarketListSkeletonView: View {
     VStack(spacing: 0) {
       ForEach(0..<count, id: \.self) { _ in
         HStack(spacing: 12) {
-          CalovanSkeletonBox(width: 40, height: 40, cornerRadius: 20)
+          CalovanSkeletonBox(width: 40, height: 40, cornerRadius: CalovanRadius.lg)
           VStack(alignment: .leading, spacing: 6) {
             CalovanSkeletonBox(width: 72, height: 15)
             CalovanSkeletonBox(width: 112, height: 12)

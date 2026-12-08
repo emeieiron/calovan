@@ -21,6 +21,7 @@ import com.calovan.app.design.ActionNotice
 import com.calovan.app.design.CalovanButton
 import com.calovan.app.design.CalovanColors
 import com.calovan.app.design.CalovanSheet
+import com.calovan.app.design.CalovanSheetFullHeight
 import com.calovan.app.design.CalovanTextField
 import com.calovan.app.strategies.AutoRisk
 import com.calovan.app.strategies.AutoRunConfig
@@ -61,7 +62,7 @@ internal fun AutoLimitsSheet(
     if (candidate == null) "Enter valid amounts and whole-number limits."
     else AutoRisk.validate(candidate)
   val valid = candidate != null && validation == null
-  CalovanSheet("Auto trading limits", onDismiss, heightFraction = 0.94f) {
+  CalovanSheet("Auto trading limits", onDismiss, heightFraction = CalovanSheetFullHeight) {
     Column(
       Modifier.weight(1f).verticalScroll(rememberScrollState()),
       verticalArrangement = Arrangement.spacedBy(16.dp),

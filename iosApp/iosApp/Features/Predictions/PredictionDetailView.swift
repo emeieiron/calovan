@@ -66,8 +66,8 @@ struct PredictionDetailView: View {
       if state.loading && state.event == nil {
         VStack(alignment: .leading, spacing: 14) {
           CalovanSkeletonBox(width: 240, height: 28)
-          CalovanSkeletonBox(height: 96, cornerRadius: 16)
-          CalovanSkeletonBox(height: 64, cornerRadius: 16)
+          CalovanSkeletonBox(height: 96, cornerRadius: CalovanRadius.md)
+          CalovanSkeletonBox(height: 64, cornerRadius: CalovanRadius.md)
           Spacer()
         }
         .padding(.horizontal, 24)
@@ -143,6 +143,7 @@ struct PredictionDetailView: View {
         onFinishSetup: { need in pendingAfterSheet = { onFinishSetup(need) } }
       )
       .presentationDetents([.medium, .large])
+      .calovanSheetChrome()
     }
     .task {
       await collectStateFlow(holder.viewModel.uiState) { newState in
@@ -245,7 +246,7 @@ struct PredictionDetailView: View {
     }
     .padding(16)
     .background(CalovanColors.surface)
-    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+    .clipShape(RoundedRectangle(cornerRadius: CalovanRadius.md, style: .continuous))
   }
 
   private func activePositionCard(_ position: PredictionPosition) -> some View {
@@ -271,7 +272,7 @@ struct PredictionDetailView: View {
     }
     .padding(16)
     .background(CalovanColors.surface)
-    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+    .clipShape(RoundedRectangle(cornerRadius: CalovanRadius.md, style: .continuous))
   }
 
   @ViewBuilder
@@ -385,7 +386,7 @@ struct PredictionDetailView: View {
     }
     .padding(16)
     .background(CalovanColors.surface)
-    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+    .clipShape(RoundedRectangle(cornerRadius: CalovanRadius.md, style: .continuous))
   }
 
   private func rulesCard(primary: String, secondary: String?) -> some View {
@@ -417,7 +418,7 @@ struct PredictionDetailView: View {
       }
       .padding(16)
       .background(CalovanColors.surface)
-      .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+      .clipShape(RoundedRectangle(cornerRadius: CalovanRadius.md, style: .continuous))
     }
     .buttonStyle(.calovanPress)
   }

@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.calovan.app.design.CalovanColors
 import com.calovan.app.design.CalovanIcons
+import com.calovan.app.design.CalovanRadius
 import kotlin.math.abs
 
 /**
@@ -175,7 +176,7 @@ internal fun MarketsModeHeader(
                 expanded = menuExpanded,
                 onDismissRequest = { menuExpanded = false },
                 containerColor = CalovanColors.Surface,
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(CalovanRadius.Md),
                 border = BorderStroke(1.dp, CalovanColors.BorderSubtle),
               ) {
                 val allSelected = item.selectedCategory == null

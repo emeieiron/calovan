@@ -71,7 +71,7 @@ fun rememberCalovanShimmer(): Shimmer =
 @Composable
 fun CalovanSkeletonBox(
   modifier: Modifier = Modifier,
-  shape: Shape = RoundedCornerShape(4.dp),
+  shape: Shape = RoundedCornerShape(CalovanRadius.Xxs),
   color: Color = CalovanColors.BorderStrong,
 ) {
   Box(modifier.background(color, shape))
@@ -96,24 +96,24 @@ fun MarketListRowSkeleton(
     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
       CalovanSkeletonBox(
         modifier = Modifier.height(16.dp).width(72.dp),
-        shape = RoundedCornerShape(4.dp),
+        shape = RoundedCornerShape(CalovanRadius.Xxs),
         color = itemColor,
       )
       CalovanSkeletonBox(
         modifier = Modifier.height(12.dp).width(120.dp),
-        shape = RoundedCornerShape(4.dp),
+        shape = RoundedCornerShape(CalovanRadius.Xxs),
         color = itemColor,
       )
     }
     Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
       CalovanSkeletonBox(
         modifier = Modifier.height(16.dp).width(68.dp),
-        shape = RoundedCornerShape(4.dp),
+        shape = RoundedCornerShape(CalovanRadius.Xxs),
         color = itemColor,
       )
       CalovanSkeletonBox(
         modifier = Modifier.height(12.dp).width(52.dp),
-        shape = RoundedCornerShape(4.dp),
+        shape = RoundedCornerShape(CalovanRadius.Xxs),
         color = itemColor,
       )
     }
@@ -332,7 +332,7 @@ fun PriceChartSkeleton(
         .fillMaxWidth()
         .height(280.dp)
         .then(shimmerModifier)
-        .background(CalovanColors.Surface, RoundedCornerShape(12.dp))
+        .background(CalovanColors.Surface, RoundedCornerShape(CalovanRadius.Sm))
         .padding(16.dp),
   ) {
     when (chartStyle) {
@@ -358,14 +358,14 @@ fun TradeScreenSkeleton(
     ) {
       CalovanSkeletonBox(Modifier.size(48.dp), CircleShape)
       Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        CalovanSkeletonBox(Modifier.height(20.dp).width(100.dp), RoundedCornerShape(4.dp))
-        CalovanSkeletonBox(Modifier.height(14.dp).width(60.dp), RoundedCornerShape(4.dp))
+        CalovanSkeletonBox(Modifier.height(20.dp).width(100.dp), RoundedCornerShape(CalovanRadius.Xxs))
+        CalovanSkeletonBox(Modifier.height(14.dp).width(60.dp), RoundedCornerShape(CalovanRadius.Xxs))
       }
     }
     Spacer(Modifier.height(16.dp))
-    CalovanSkeletonBox(Modifier.height(36.dp).width(160.dp), RoundedCornerShape(6.dp))
+    CalovanSkeletonBox(Modifier.height(36.dp).width(160.dp), RoundedCornerShape(CalovanRadius.Xs))
     Spacer(Modifier.height(8.dp))
-    CalovanSkeletonBox(Modifier.height(14.dp).width(120.dp), RoundedCornerShape(4.dp))
+    CalovanSkeletonBox(Modifier.height(14.dp).width(120.dp), RoundedCornerShape(CalovanRadius.Xxs))
     Spacer(Modifier.height(24.dp))
     PriceChartSkeleton(chartStyle = chartStyle, hasShimmer = false)
     Spacer(Modifier.height(16.dp))
@@ -374,7 +374,7 @@ fun TradeScreenSkeleton(
       horizontalArrangement = Arrangement.SpaceBetween,
     ) {
       repeat(5) {
-        CalovanSkeletonBox(Modifier.height(28.dp).width(44.dp), RoundedCornerShape(8.dp))
+        CalovanSkeletonBox(Modifier.height(28.dp).width(44.dp), RoundedCornerShape(CalovanRadius.Xs))
       }
     }
     Spacer(Modifier.height(24.dp))
@@ -383,8 +383,8 @@ fun TradeScreenSkeleton(
         modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
       ) {
-        CalovanSkeletonBox(Modifier.height(14.dp).width(90.dp), RoundedCornerShape(4.dp))
-        CalovanSkeletonBox(Modifier.height(14.dp).width(70.dp), RoundedCornerShape(4.dp))
+        CalovanSkeletonBox(Modifier.height(14.dp).width(90.dp), RoundedCornerShape(CalovanRadius.Xxs))
+        CalovanSkeletonBox(Modifier.height(14.dp).width(70.dp), RoundedCornerShape(CalovanRadius.Xxs))
       }
     }
   }

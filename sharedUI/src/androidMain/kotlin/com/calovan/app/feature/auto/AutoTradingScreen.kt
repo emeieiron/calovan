@@ -44,11 +44,13 @@ import com.calovan.app.data.formatQuantity
 import com.calovan.app.data.formatSignedBalance
 import com.calovan.app.design.ActionNotice
 import com.calovan.app.design.ActionRow
-import com.calovan.app.design.DetailRow
 import com.calovan.app.design.CalovanButton
 import com.calovan.app.design.CalovanColors
+import com.calovan.app.design.CalovanRadius
 import com.calovan.app.design.CalovanSegmentedControl
 import com.calovan.app.design.CalovanSheet
+import com.calovan.app.design.CalovanSheetFullHeight
+import com.calovan.app.design.DetailRow
 import com.calovan.app.design.LocalVenue
 import com.calovan.app.design.SectionLabel
 import com.calovan.app.design.fullBleed
@@ -103,7 +105,7 @@ fun AutoTradingScreen(
   val simulation = state.config.mode == AutoRunMode.SIMULATION
   val timeframe = ChartTimeframe.entries.firstOrNull { it.durationMs == state.timeframeMs }
   if (!limitsOpen && !state.reviewOpen)
-    CalovanSheet("Auto trading · $symbol", onDismiss, heightFraction = 0.96f) {
+    CalovanSheet("Auto trading · $symbol", onDismiss, heightFraction = CalovanSheetFullHeight) {
       Column(
         Modifier.weight(1f).verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -273,7 +275,7 @@ private fun RunSummary(state: AutoTradingUiState, timeframe: ChartTimeframe?) {
   val ends = state.startedAtMs?.let { it + state.config.durationMinutes * 60_000L }
   Column(
     Modifier.fillMaxWidth()
-      .background(CalovanColors.Surface, RoundedCornerShape(18.dp))
+      .background(CalovanColors.Surface, RoundedCornerShape(CalovanRadius.Lg))
       .padding(16.dp),
     verticalArrangement = Arrangement.spacedBy(4.dp),
   ) {
@@ -446,7 +448,7 @@ private fun AutoRealReview(state: AutoTradingUiState, onIntent: (AutoTradingInte
   CalovanSheet(
     "Enable real auto trading",
     { onIntent(AutoTradingIntent.DismissReview) },
-    heightFraction = 0.96f,
+    heightFraction = CalovanSheetFullHeight,
   ) {
     Column(
       Modifier.weight(1f).verticalScroll(rememberScrollState()),

@@ -31,9 +31,16 @@ struct ActionNoticeView: View {
   }
 }
 
-struct BackBar: View {
+struct BackBar<Action: View>: View {
   let title: String
   let onBack: () -> Void
+  @ViewBuilder var action: () -> Action
+
+  init(title: String, onBack: @escaping () -> Void, @ViewBuilder action: @escaping () -> Action) {
+    self.title = title
+    self.onBack = onBack
+    self.action = action
+  }
 
   var body: some View {
     HStack(spacing: CalovanSpacing.sm) {
@@ -52,9 +59,16 @@ struct BackBar: View {
         .lineLimit(1)
 
       Spacer()
+      action()
     }
     .padding(.horizontal, CalovanSpacing.md)
     .padding(.vertical, CalovanSpacing.sm)
+  }
+}
+
+extension BackBar where Action == EmptyView {
+  init(title: String, onBack: @escaping () -> Void) {
+    self.init(title: title, onBack: onBack) { EmptyView() }
   }
 }
 

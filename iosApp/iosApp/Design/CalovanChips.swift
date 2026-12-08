@@ -213,14 +213,14 @@ struct InstrumentBadge: View {
 
   var body: some View {
     Text(text)
-      .font(.system(size: 9, weight: .semibold))
+      .font(CalovanTypography.interFont(size: 9, weight: .semibold))
       .foregroundStyle(CalovanColors.textSecondary)
       .padding(.horizontal, 5)
       .padding(.vertical, 2)
       .background(CalovanColors.elevated)
-      .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
+      .clipShape(RoundedRectangle(cornerRadius: CalovanRadius.xxs, style: .continuous))
       .overlay(
-        RoundedRectangle(cornerRadius: 4, style: .continuous)
+        RoundedRectangle(cornerRadius: CalovanRadius.xxs, style: .continuous)
           .stroke(CalovanColors.borderSubtle, lineWidth: 1)
       )
   }

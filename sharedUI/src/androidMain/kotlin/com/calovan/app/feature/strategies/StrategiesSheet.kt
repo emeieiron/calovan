@@ -24,12 +24,13 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.calovan.app.data.formatQuantity
 import com.calovan.app.design.ActionNotice
 import com.calovan.app.design.ActionRow
-import com.calovan.app.design.DetailRow
 import com.calovan.app.design.CalovanButton
 import com.calovan.app.design.CalovanChip
 import com.calovan.app.design.CalovanColors
 import com.calovan.app.design.CalovanSheet
+import com.calovan.app.design.CalovanSheetFullHeight
 import com.calovan.app.design.CalovanSkeletonBox
+import com.calovan.app.design.DetailRow
 import com.calovan.app.design.SectionLabel
 import com.calovan.app.design.SwitchRow
 import com.calovan.app.design.rememberCalovanShimmer
@@ -77,7 +78,7 @@ fun StrategiesSheet(
   onDismiss: () -> Unit,
   onOpenAuto: (() -> Unit)? = null,
 ) {
-  CalovanSheet("Strategies · $symbol", onDismiss, heightFraction = 0.85f) {
+  CalovanSheet("Strategies · $symbol", onDismiss, heightFraction = CalovanSheetFullHeight) {
     Column(
       Modifier.weight(1f).verticalScroll(rememberScrollState()),
       verticalArrangement = Arrangement.spacedBy(8.dp),

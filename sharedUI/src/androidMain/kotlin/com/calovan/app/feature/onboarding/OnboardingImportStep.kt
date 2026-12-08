@@ -60,6 +60,7 @@ import com.calovan.app.design.CalovanAddressField
 import com.calovan.app.design.CalovanButton
 import com.calovan.app.design.CalovanColors
 import com.calovan.app.design.CalovanIcons
+import com.calovan.app.design.CalovanRadius
 import com.calovan.app.design.CalovanSegmentedControl
 import com.calovan.app.design.LocalVenue
 import com.calovan.app.design.ProtectFromScreenCapture
@@ -252,7 +253,7 @@ private fun SecretField(
       },
       label = "Secret field border",
     )
-  val shape = RoundedCornerShape(18.dp)
+  val shape = RoundedCornerShape(CalovanRadius.Lg)
   val style = MaterialTheme.typography.bodyLarge
   BasicTextField(
     value = value,
@@ -294,8 +295,8 @@ private fun SecretField(
           )
           if (value.isEmpty()) {
             Box(
-              Modifier.clip(RoundedCornerShape(8.dp))
-                .border(1.dp, CalovanColors.BorderDefault, RoundedCornerShape(8.dp))
+              Modifier.clip(RoundedCornerShape(CalovanRadius.Xs))
+                .border(1.dp, CalovanColors.BorderDefault, RoundedCornerShape(CalovanRadius.Xs))
                 .clickable(enabled = enabled, role = Role.Button, onClickLabel = "Paste") {
                   val pasted = clipboardText.getText()?.text?.trim().orEmpty()
                   if (pasted.isNotEmpty()) {

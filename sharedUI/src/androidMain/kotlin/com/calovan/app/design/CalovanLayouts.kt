@@ -24,6 +24,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.calovan.app.venue.VenueDescriptor
 import com.valentinilk.shimmer.shimmer
 
@@ -233,14 +234,14 @@ fun BackBar(
       )
     }
     if (titleDecoration == null) {
-      Text(title, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
+      Text(title, Modifier.weight(1f), style = BackBarTitleStyle())
     } else {
       Row(
         Modifier.weight(1f),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
       ) {
-        Text(title, style = MaterialTheme.typography.labelLarge)
+        Text(title, style = BackBarTitleStyle())
         titleDecoration()
       }
     }
@@ -256,6 +257,9 @@ val CalovanSheetShape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
  * the sheet a fixed share of the screen height instead of fitting its content; the content can then
  * use weights to distribute the room.
  */
+/** The height a sheet takes when its content needs most of the screen. */
+const val CalovanSheetFullHeight = 0.94f
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CalovanSheet(
@@ -304,8 +308,8 @@ fun CalovanSheet(
         if (title != null) {
           Text(
             title,
-            style = MaterialTheme.typography.headlineMedium,
-            modifier = Modifier.padding(bottom = 20.dp),
+            style = MaterialTheme.typography.headlineSmall,
+            modifier = Modifier.padding(bottom = 16.dp),
           )
         }
         content()
@@ -345,16 +349,17 @@ fun CalovanConfirmSheet(
       working = working,
     )
     if (dismissLabel != null)
-      TextButton(
+      CalovanTextButton(
+        dismissLabel,
         onDismiss,
         Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(top = 4.dp),
         enabled = !working,
-      ) {
-        Text(
-          dismissLabel,
-          color = if (working) CalovanColors.TextDisabled else CalovanColors.TextSecondary,
-          style = MaterialTheme.typography.labelLarge,
-        )
-      }
+        tone = CalovanTextButtonTone.QUIET,
+      )
   }
 }
+
+/** Between the compact label it once was and the larger title iOS uses. */
+@Composable
+private fun BackBarTitleStyle() =
+  MaterialTheme.typography.titleLarge.copy(fontSize = 18.sp, lineHeight = 24.sp)

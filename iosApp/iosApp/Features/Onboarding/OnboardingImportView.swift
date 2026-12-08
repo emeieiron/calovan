@@ -192,7 +192,7 @@ struct OnboardingImportStepView: View {
               .padding(.horizontal, 10)
               .padding(.vertical, 5)
               .overlay(
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                RoundedRectangle(cornerRadius: CalovanRadius.xs, style: .continuous)
                   .stroke(CalovanColors.borderDefault, lineWidth: 1)
               )
           }

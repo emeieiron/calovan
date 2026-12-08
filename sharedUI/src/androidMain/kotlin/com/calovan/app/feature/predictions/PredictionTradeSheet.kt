@@ -22,13 +22,14 @@ import androidx.compose.ui.unit.dp
 import com.calovan.app.data.formatBalance
 import com.calovan.app.data.formatQuantity
 import com.calovan.app.design.ActionNotice
-import com.calovan.app.design.DetailRow
 import com.calovan.app.design.CalovanButton
 import com.calovan.app.design.CalovanButtonStyle
 import com.calovan.app.design.CalovanColors
+import com.calovan.app.design.CalovanRadius
 import com.calovan.app.design.CalovanSegmentedControl
 import com.calovan.app.design.CalovanSheet
 import com.calovan.app.design.CalovanTextField
+import com.calovan.app.design.DetailRow
 import com.calovan.app.design.NoticeTone
 import com.calovan.app.venue.model.PredictionOutcomeSide
 import com.calovan.app.venue.model.formatPredictionCents
@@ -114,7 +115,7 @@ internal fun PredictionTradeSheet(
 
       Column(
         Modifier.fillMaxWidth()
-          .clip(RoundedCornerShape(14.dp))
+          .clip(RoundedCornerShape(CalovanRadius.Md))
           .background(CalovanColors.Elevated)
           .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),

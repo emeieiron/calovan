@@ -317,7 +317,7 @@ struct SettingsView: View {
             onDismiss: { activeSheet = nil }
           )
           .presentationDetents([.large])
-          .presentationBackground(CalovanColors.surface)
+          .calovanSheetChrome()
         case .securityRecovery:
           SecurityRecoverySheetView(
             state: state,
@@ -326,7 +326,7 @@ struct SettingsView: View {
             onDismiss: { activeSheet = nil }
           )
           .presentationDetents([.large])
-          .presentationBackground(CalovanColors.surface)
+          .calovanSheetChrome()
         case .builderSupport:
           BuilderSupportSheetView(
             state: state,
@@ -335,7 +335,7 @@ struct SettingsView: View {
             onDismiss: { activeSheet = nil }
           )
           .presentationDetents([.large])
-          .presentationBackground(CalovanColors.surface)
+          .calovanSheetChrome()
         case .referrals:
           ReferralSettingsSheetView(
             state: state,
@@ -343,7 +343,7 @@ struct SettingsView: View {
             onDismiss: { activeSheet = nil }
           )
           .presentationDetents([.medium, .large])
-          .presentationBackground(CalovanColors.surface)
+          .calovanSheetChrome()
         }
       }
     }
@@ -361,7 +361,7 @@ struct SettingsView: View {
         if let jevState, let jevVm = jevViewModel {
           JevKeySheetView(state: jevState, onIntent: jevVm.onIntent)
             .presentationDetents([.medium, .large])
-            .presentationBackground(CalovanColors.surface)
+            .calovanSheetChrome()
         }
       }
     }

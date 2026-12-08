@@ -368,7 +368,7 @@ struct FundingSheetView: View {
     .padding(.horizontal, 16)
     .padding(.vertical, 14)
     .background(CalovanColors.elevated)
-    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+    .clipShape(RoundedRectangle(cornerRadius: CalovanRadius.md, style: .continuous))
   }
 
   private func committedTransaction(_ tx: ActionState?) -> ActionStateCommitted? {

@@ -36,7 +36,7 @@ import com.calovan.app.design.CalovanButton
 import com.calovan.app.design.CalovanButtonStyle
 import com.calovan.app.design.CalovanColors
 import com.calovan.app.design.CalovanIcons
-import com.calovan.app.design.CalovanTopBar
+import com.calovan.app.design.CalovanRadius
 import com.calovan.app.design.shortAddress
 import com.calovan.app.di.VenueSetupStatus
 import com.calovan.app.di.VenueSummary
@@ -50,23 +50,21 @@ fun MultiVenueAccountScreen(
   onTopUpTradingAccount: (venueId: String) -> Unit,
   onSetupVenue: (venueId: String) -> Unit,
   modifier: Modifier = Modifier,
-  onBack: (() -> Unit)? = null,
+  onBack: () -> Unit,
 ) {
   Column(modifier = modifier.fillMaxSize().background(CalovanColors.Canvas)) {
-    if (onBack != null) {
-      BackBar(
-        title = "Accounts",
-        onBack = onBack,
-        action = {
-          IconButton(
-            onClick = onOpenSettings,
-            modifier = Modifier.size(48.dp).semantics { contentDescription = "Settings" },
-          ) {
-            Icon(CalovanIcons.Settings, null, tint = CalovanColors.TextPrimary)
-          }
-        },
-      )
-    }
+    BackBar(
+      title = "Accounts",
+      onBack = onBack,
+      action = {
+        IconButton(
+          onClick = onOpenSettings,
+          modifier = Modifier.size(48.dp).semantics { contentDescription = "Settings" },
+        ) {
+          Icon(CalovanIcons.Settings, null, tint = CalovanColors.TextPrimary)
+        }
+      },
+    )
     Column(
       modifier =
         Modifier.weight(1f)
@@ -75,20 +73,6 @@ fun MultiVenueAccountScreen(
           .padding(horizontal = 24.dp),
       verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-      if (onBack == null) {
-        CalovanTopBar(
-          title = "Accounts",
-          action = {
-            IconButton(
-              onClick = onOpenSettings,
-              modifier = Modifier.size(48.dp).semantics { contentDescription = "Settings" },
-            ) {
-              Icon(CalovanIcons.Settings, null, tint = CalovanColors.TextPrimary)
-            }
-          },
-        )
-      }
-
       Text(
         text = "Self-custody wallets & trading accounts across venues.",
         style = MaterialTheme.typography.bodySmall,
@@ -145,7 +129,7 @@ private fun VenueCustodyCard(
         if (descriptor.setup.openTradingAccount) "Smart account setup pending" else "Setup pending"
       VenueSetupStatus.NOT_CONFIGURED -> "Not set up"
     }
-  val shape = RoundedCornerShape(16.dp)
+  val shape = RoundedCornerShape(CalovanRadius.Md)
   Column(
     modifier =
       Modifier.fillMaxWidth()

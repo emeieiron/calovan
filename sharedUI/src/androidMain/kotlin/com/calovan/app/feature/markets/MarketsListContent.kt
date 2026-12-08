@@ -42,10 +42,12 @@ import com.calovan.app.data.MarketQuote
 import com.calovan.app.data.assetKey
 import com.calovan.app.data.formatPercent
 import com.calovan.app.data.formatPrice
-import com.calovan.app.design.EmptyState
+import com.calovan.app.design.CalovanTextButton
 import com.calovan.app.design.CalovanColors
 import com.calovan.app.design.CalovanIcons
+import com.calovan.app.design.CalovanRadius
 import com.calovan.app.design.CalovanSearchField
+import com.calovan.app.design.EmptyState
 import com.calovan.app.design.MarketListRow
 import com.calovan.app.design.MarketListSkeleton
 import com.calovan.app.design.resolveMarketIdentity
@@ -64,7 +66,7 @@ internal fun RecentRoomRejoinCard(
     modifier =
       Modifier.fillMaxWidth()
         .padding(horizontal = 24.dp, vertical = 6.dp)
-        .clip(RoundedCornerShape(14.dp))
+        .clip(RoundedCornerShape(CalovanRadius.Md))
         .background(CalovanColors.Surface)
         .clickable(onClick = onRejoin)
         .padding(start = 14.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
@@ -118,7 +120,7 @@ internal fun MarketSearchBar(query: String, onQuery: (String) -> Unit, onCancel:
       modifier = Modifier.weight(1f),
       focusRequester = focusRequester,
     )
-    TextButton(onCancel) { Text("Cancel", color = CalovanColors.Positive) }
+    CalovanTextButton("Cancel", onCancel)
   }
 }
 
@@ -335,7 +337,7 @@ private fun PredictionEventRow(
           style = MaterialTheme.typography.labelLarge,
           color = CalovanColors.Positive,
           modifier =
-            Modifier.clip(RoundedCornerShape(8.dp))
+            Modifier.clip(RoundedCornerShape(CalovanRadius.Xs))
               .background(CalovanColors.Elevated)
               .padding(horizontal = 8.dp, vertical = 4.dp),
         )

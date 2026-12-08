@@ -220,7 +220,7 @@ struct UnifiedPortfolioView: View {
           .contentTransition(.numericText())
           .foregroundStyle(CalovanColors.textPrimary)
       } else if state.loading {
-        RoundedRectangle(cornerRadius: 8)
+        RoundedRectangle(cornerRadius: CalovanRadius.xs)
           .fill(CalovanColors.surface)
           .frame(width: 180, height: 38)
       } else {

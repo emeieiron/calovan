@@ -133,7 +133,7 @@ struct RoomAvatarStackView: View {
         }
         if overflow > 0 {
           Text("+\(overflow)")
-            .font(.system(size: 10, weight: .medium))
+            .font(CalovanTypography.interFont(size: 10, weight: .medium))
             .foregroundStyle(CalovanColors.textSecondary)
             .padding(.horizontal, 6)
             .frame(height: 22)

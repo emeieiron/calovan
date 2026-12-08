@@ -173,13 +173,20 @@ struct PortfolioBackupPendingView: View {
       .padding(.bottom, 16)
     }
     .background(CalovanColors.canvas.ignoresSafeArea())
-    .alert("Discard unverified wallet?", isPresented: $confirmStartOver) {
-      Button("Cancel", role: .cancel) {}
-      Button("Start over", role: .destructive) { onStartOver() }
-    } message: {
-      Text(
-        "This recovery phrase has never been verified or funded. Starting over lets you create a new wallet or import an existing one."
+    .sheet(isPresented: $confirmStartOver) {
+      CalovanConfirmSheetView(
+        title: "Discard unverified wallet?",
+        message:
+          "This recovery phrase has never been verified or funded. Starting over lets you create a new wallet or import an existing one.",
+        confirmLabel: "Start over",
+        onConfirm: {
+          confirmStartOver = false
+          onStartOver()
+        },
+        onDismiss: { confirmStartOver = false }
       )
+      .presentationDetents([.medium])
+      .calovanSheetChrome()
     }
   }
 

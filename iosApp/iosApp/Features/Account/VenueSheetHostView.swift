@@ -20,21 +20,20 @@ struct VenueSheetHostView: View {
           ? "your \(descriptor.chain.name) main wallet"
           : "your \(descriptor.displayName) wallet",
         address: address,
-        venue: descriptor,
-        onDismiss: onDismiss
+        venue: descriptor
       )
       .presentationDetents([.large])
-      .presentationBackground(CalovanColors.surface)
+      .calovanSheetChrome()
 
     case .funding:
       VenueFundingSheetHost(runtime: runtime, onDismiss: onDismiss)
         .presentationDetents([.large])
-        .presentationBackground(CalovanColors.surface)
+        .calovanSheetChrome()
 
     case .withdraw:
       VenueWithdrawSheetHost(runtime: runtime, summary: summary, onDismiss: onDismiss)
         .presentationDetents([.large])
-        .presentationBackground(CalovanColors.surface)
+        .calovanSheetChrome()
     }
   }
 }
@@ -68,7 +67,6 @@ private struct VenueFundingSheetHost: View {
         ProgressView()
           .tint(CalovanColors.positive)
           .frame(maxWidth: .infinity, maxHeight: .infinity)
-          .background(CalovanColors.surface)
       }
     }
     .task {
@@ -123,7 +121,6 @@ private struct VenueWithdrawSheetHost: View {
         ProgressView()
           .tint(CalovanColors.positive)
           .frame(maxWidth: .infinity, maxHeight: .infinity)
-          .background(CalovanColors.surface)
       }
     }
     .task {

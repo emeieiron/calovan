@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import com.calovan.app.data.formatCompact
 import com.calovan.app.data.formatPrice
 import com.calovan.app.data.formatQuantity
+import com.calovan.app.design.CalovanTextButton
 import com.calovan.app.design.DetailRow
 import com.calovan.app.design.CalovanColors
 import com.calovan.app.design.CalovanIcons
@@ -82,9 +83,11 @@ internal fun MarketInformation(state: TradeUiState, showBook: Boolean, onToggleB
     )
     DetailRow("Maximum leverage", "${quote.market.maxLeverage}×")
   }
-  TextButton(onToggleBook, Modifier.fillMaxWidth().padding(top = 12.dp)) {
-    Text(if (showBook) "Hide order book" else "Order book & recent trades")
-  }
+  CalovanTextButton(
+    if (showBook) "Hide order book" else "Order book & recent trades",
+    onToggleBook,
+    Modifier.fillMaxWidth().padding(top = 12.dp),
+  )
   if (showBook) {
     Text(
       if (state.marketDetails.stale || state.marketDetails.orderBook == null) {

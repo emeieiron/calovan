@@ -17,27 +17,9 @@ struct MultiVenueAccountView: View {
   var body: some View {
     ScrollView(showsIndicators: false) {
       VStack(alignment: .leading, spacing: 20) {
-        HStack(alignment: .center) {
-          VStack(alignment: .leading, spacing: 4) {
-            Text("Accounts")
-              .font(CalovanTypography.headlineMedium)
-              .foregroundStyle(CalovanColors.textPrimary)
-            Text("Self-custody wallets & trading accounts across venues.")
-              .font(CalovanTypography.bodySmall)
-              .foregroundStyle(CalovanColors.textSecondary)
-          }
-          Spacer()
-          Button(action: onOpenSettings) {
-            Image(systemName: "gearshape.fill")
-              .font(.system(size: 18, weight: .medium))
-              .foregroundStyle(CalovanColors.textPrimary)
-              .frame(width: 40, height: 40)
-              .background(CalovanColors.surface, in: Circle())
-          }
-          .buttonStyle(.calovanPress)
-          .accessibilityLabel("Settings")
-        }
-        .padding(.top, 8)
+        Text("Self-custody wallets & trading accounts across venues.")
+          .font(CalovanTypography.bodySmall)
+          .foregroundStyle(CalovanColors.textSecondary)
 
         VStack(spacing: 12) {
           ForEach(summaries, id: \.venueId) { summary in

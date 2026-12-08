@@ -6,16 +6,12 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -38,18 +34,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.calovan.app.core.CalovanRuntimeConfig
+import com.calovan.app.design.CalovanTextButton
 import com.calovan.app.design.ActionNotice
 import com.calovan.app.design.CalovanButton
 import com.calovan.app.design.CalovanButtonStyle
 import com.calovan.app.design.CalovanColors
 import com.calovan.app.design.CalovanIcons
+import com.calovan.app.design.CalovanRadius
 import com.calovan.app.design.CalovanSheet
+import com.calovan.app.design.CalovanSwitchRow
 import com.calovan.app.design.CalovanTextField
 import com.calovan.app.design.LocalVenue
 import com.calovan.app.design.NoticeTone
@@ -208,9 +206,9 @@ fun TradeRoomSheet(
           modifier =
             Modifier.fillMaxWidth()
               .padding(top = 16.dp)
-              .clip(RoundedCornerShape(16.dp))
+              .clip(RoundedCornerShape(CalovanRadius.Md))
               .background(CalovanColors.Surface)
-              .border(1.dp, CalovanColors.BorderSubtle, RoundedCornerShape(16.dp))
+              .border(1.dp, CalovanColors.BorderSubtle, RoundedCornerShape(CalovanRadius.Md))
               .padding(horizontal = 16.dp, vertical = 14.dp),
           verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -233,21 +231,16 @@ fun TradeRoomSheet(
               )
             }
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-              TextButton(
+              CalovanTextButton(
+                if (copied) "Copied" else "Copy",
                 onClick = {
                   clipboard.setText(AnnotatedString(inviteUrl))
                   copied = true
                 },
-              ) {
-                Icon(
-                  if (copied) CalovanIcons.Check else CalovanIcons.Copy,
-                  contentDescription = null,
-                  modifier = Modifier.size(16.dp),
-                )
-                Spacer(Modifier.width(6.dp))
-                Text(if (copied) "Copied" else "Copy")
-              }
-              TextButton(
+                icon = if (copied) CalovanIcons.Check else CalovanIcons.Copy,
+              )
+              CalovanTextButton(
+                "Share",
                 onClick = {
                   sharer.share(
                     subject = "Join $marketSymbol room on Calovan",
@@ -255,15 +248,8 @@ fun TradeRoomSheet(
                       "Trade $marketSymbol with me on Calovan (room ${room.roomId}): $inviteUrl",
                   )
                 },
-              ) {
-                Icon(
-                  CalovanIcons.Share,
-                  contentDescription = null,
-                  modifier = Modifier.size(16.dp),
-                )
-                Spacer(Modifier.width(6.dp))
-                Text("Share")
-              }
+                icon = CalovanIcons.Share,
+              )
             }
           }
           Text(
@@ -285,9 +271,9 @@ fun TradeRoomSheet(
             Modifier.fillMaxWidth()
               .padding(top = 12.dp)
               .defaultMinSize(minHeight = 42.dp)
-              .clip(RoundedCornerShape(12.dp))
+              .clip(RoundedCornerShape(CalovanRadius.Sm))
               .background(CalovanColors.Surface)
-              .border(1.dp, CalovanColors.BorderSubtle, RoundedCornerShape(12.dp))
+              .border(1.dp, CalovanColors.BorderSubtle, RoundedCornerShape(CalovanRadius.Sm))
               .padding(horizontal = 14.dp, vertical = 6.dp),
           verticalAlignment = Alignment.CenterVertically,
           horizontalArrangement = Arrangement.SpaceBetween,
@@ -300,22 +286,14 @@ fun TradeRoomSheet(
           )
           Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             if (!room.isPresenter && !room.followingPresenter) {
-              TextButton(
-                onClick = onFollowPresenter,
-                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                modifier = Modifier.heightIn(min = 32.dp),
-              ) {
-                Text("Follow")
-              }
+              CalovanTextButton("Follow", onFollowPresenter, compact = true)
             }
             if (!room.isPresenter && (room.isHost || !room.hostOnlyDraw)) {
-              TextButton(
-                onClick = { onSetPresenter(room.participantId) },
-                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                modifier = Modifier.heightIn(min = 32.dp),
-              ) {
-                Text("Present")
-              }
+              CalovanTextButton(
+                "Present",
+                { onSetPresenter(room.participantId) },
+                compact = true,
+              )
             }
           }
         }
@@ -342,18 +320,18 @@ fun TradeRoomSheet(
               modifier = Modifier.weight(1f),
             )
             if (aliasDraft.trim() != room.selfDisplayName.orEmpty()) {
-              TextButton(onClick = { onUpdateDisplayName(aliasDraft) }) { Text("Save") }
+              CalovanTextButton("Save", { onUpdateDisplayName(aliasDraft) })
             }
           }
           if (!isSpot) {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-              RoomSwitchRow(
+              CalovanSwitchRow(
                 title = "Share my position",
                 checked = room.sharePosition,
                 onCheckedChange = onSetSharePosition,
               )
               if (room.sharePosition) {
-                RoomSwitchRow(
+                CalovanSwitchRow(
                   title = "Hide position size",
                   checked = room.hidePositionSize,
                   onCheckedChange = onSetHidePositionSize,
@@ -375,12 +353,12 @@ fun TradeRoomSheet(
               style = MaterialTheme.typography.labelSmall,
             )
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-              RoomSwitchRow(
+              CalovanSwitchRow(
                 title = "Host-only drawing",
                 checked = room.hostOnlyDraw,
                 onCheckedChange = onSetHostOnlyDraw,
               )
-              RoomSwitchRow(
+              CalovanSwitchRow(
                 title = "Lock room",
                 checked = room.locked,
                 onCheckedChange = onSetRoomLocked,
@@ -500,9 +478,11 @@ fun TradeRoomSheet(
                 )
                 if (room.isHost && !isSelf) {
                   if (!isPresenting) {
-                    TextButton(onClick = { onSetPresenter(participant.id) }) {
-                      Text("Present", style = MaterialTheme.typography.labelSmall)
-                    }
+                    CalovanTextButton(
+                      "Present",
+                      { onSetPresenter(participant.id) },
+                      compact = true,
+                    )
                   }
                   if (isUnmuted) {
                     IconButton(
@@ -565,43 +545,6 @@ fun TradeRoomSheet(
 }
 
 @Composable
-private fun RoomSwitchRow(
-  title: String,
-  checked: Boolean,
-  onCheckedChange: (Boolean) -> Unit,
-) {
-  Row(
-    modifier =
-      Modifier.fillMaxWidth()
-        .clip(RoundedCornerShape(12.dp))
-        .clickable(role = Role.Switch) { onCheckedChange(!checked) }
-        .padding(vertical = 4.dp),
-    verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.SpaceBetween,
-  ) {
-    Text(
-      title,
-      color = CalovanColors.TextPrimary,
-      style = MaterialTheme.typography.bodyMedium,
-      modifier = Modifier.weight(1f),
-    )
-    Switch(
-      checked = checked,
-      onCheckedChange = null,
-      colors =
-        SwitchDefaults.colors(
-          checkedThumbColor = CalovanColors.Canvas,
-          checkedTrackColor = CalovanColors.Positive,
-          checkedBorderColor = CalovanColors.Positive,
-          uncheckedThumbColor = CalovanColors.TextSecondary,
-          uncheckedTrackColor = CalovanColors.Elevated,
-          uncheckedBorderColor = CalovanColors.Elevated,
-        ),
-    )
-  }
-}
-
-@Composable
 fun JoinRoomSheet(
   joining: Boolean,
   error: String?,
@@ -628,8 +571,8 @@ fun JoinRoomSheet(
     RoomVoices(mood, Modifier.padding(bottom = 16.dp).fillMaxWidth().height(112.dp))
     Text(
       "Join live room",
-      style = MaterialTheme.typography.headlineMedium,
-      modifier = Modifier.padding(bottom = 20.dp),
+      style = MaterialTheme.typography.headlineSmall,
+      modifier = Modifier.padding(bottom = 12.dp),
     )
     Text(
       "Enter a room code or paste an invite link.",

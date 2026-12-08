@@ -40,6 +40,7 @@ import com.calovan.app.data.formatBalance
 import com.calovan.app.design.CalovanAmountField
 import com.calovan.app.design.CalovanColors
 import com.calovan.app.design.CalovanIcons
+import com.calovan.app.design.CalovanRadius
 import kotlin.math.roundToInt
 
 /** A quiet, focusable amount surface shared by size, entry, and exit inputs. */
@@ -303,7 +304,7 @@ private fun LeverageScale(value: Int, maximum: Int, enabled: Boolean, onChange: 
         stops.forEach { stop ->
           Text(
             "$stop×",
-            Modifier.clip(RoundedCornerShape(4.dp))
+            Modifier.clip(RoundedCornerShape(CalovanRadius.Xxs))
               .clickable(
                 enabled = enabled,
                 role = Role.Button,

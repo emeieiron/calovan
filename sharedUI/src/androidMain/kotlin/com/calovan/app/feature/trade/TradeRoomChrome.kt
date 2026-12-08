@@ -70,6 +70,7 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.calovan.app.design.CalovanColors
 import com.calovan.app.design.CalovanIcons
+import com.calovan.app.design.CalovanRadius
 import com.calovan.app.design.rememberCalovanShimmer
 import com.calovan.app.design.rememberReducedMotion
 import com.valentinilk.shimmer.shimmer
@@ -336,9 +337,9 @@ fun RoomDrawingToolRail(
     Column(
       modifier =
         Modifier.width(36.dp)
-          .clip(RoundedCornerShape(18.dp))
+          .clip(RoundedCornerShape(CalovanRadius.Lg))
           .background(CalovanColors.Surface.copy(alpha = 0.94f))
-          .border(1.dp, CalovanColors.BorderDefault, RoundedCornerShape(18.dp))
+          .border(1.dp, CalovanColors.BorderDefault, RoundedCornerShape(CalovanRadius.Lg))
           .verticalScroll(rememberScrollState())
           .padding(vertical = 5.dp),
       horizontalAlignment = Alignment.CenterHorizontally,

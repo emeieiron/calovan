@@ -95,7 +95,7 @@ fun CalovanAddressField(
         else -> CalovanColors.TextTertiary
       },
     )
-  val shape = RoundedCornerShape(18.dp)
+  val shape = RoundedCornerShape(CalovanRadius.Lg)
   val valueStyle = MaterialTheme.typography.bodyLarge
   Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
     BasicTextField(
@@ -137,8 +137,8 @@ fun CalovanAddressField(
             if (value.isEmpty()) {
               Box(
                 Modifier.padding(start = 10.dp)
-                  .clip(RoundedCornerShape(8.dp))
-                  .border(1.dp, CalovanColors.BorderDefault, RoundedCornerShape(8.dp))
+                  .clip(RoundedCornerShape(CalovanRadius.Xs))
+                  .border(1.dp, CalovanColors.BorderDefault, RoundedCornerShape(CalovanRadius.Xs))
                   .clickable(
                     enabled = enabled,
                     role = Role.Button,

@@ -35,12 +35,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.calovan.app.data.formatBalance
 import com.calovan.app.data.formatQuantity
 import com.calovan.app.design.BackBar
-import com.calovan.app.design.DetailRow
-import com.calovan.app.design.EmptyState
 import com.calovan.app.design.CalovanButton
 import com.calovan.app.design.CalovanButtonStyle
 import com.calovan.app.design.CalovanColors
+import com.calovan.app.design.CalovanRadius
 import com.calovan.app.design.CalovanSkeletonBox
+import com.calovan.app.design.DetailRow
+import com.calovan.app.design.EmptyState
 import com.calovan.app.design.InstrumentBadge
 import com.calovan.app.design.UnavailableNotice
 import com.calovan.app.venue.model.PredictionMarketOption
@@ -186,7 +187,7 @@ fun PredictionDetailScreen(
             item(key = "binary-cta-panel") {
               Column(
                 Modifier.fillMaxWidth()
-                  .clip(RoundedCornerShape(16.dp))
+                  .clip(RoundedCornerShape(CalovanRadius.Md))
                   .background(CalovanColors.Surface)
                   .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -266,7 +267,7 @@ fun PredictionDetailScreen(
               item(key = "active-position") {
                 Column(
                   Modifier.fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
+                    .clip(RoundedCornerShape(CalovanRadius.Md))
                     .background(CalovanColors.Surface)
                     .padding(16.dp),
                   verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -325,7 +326,7 @@ fun PredictionDetailScreen(
               item(key = "outcomes-toggle") {
                 Row(
                   Modifier.fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
+                    .clip(RoundedCornerShape(CalovanRadius.Md))
                     .background(CalovanColors.Surface)
                     .clickable { showAllOutcomes = !showAllOutcomes }
                     .padding(horizontal = 16.dp, vertical = 14.dp),
@@ -358,7 +359,7 @@ fun PredictionDetailScreen(
               item(key = "rules") {
                 Column(
                   Modifier.fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
+                    .clip(RoundedCornerShape(CalovanRadius.Md))
                     .background(CalovanColors.Surface)
                     .clickable { rulesExpanded = !rulesExpanded }
                     .padding(16.dp),
@@ -422,12 +423,12 @@ private fun PredictionOutcomeOptionCard(
 ) {
   Row(
     Modifier.fillMaxWidth()
-      .clip(RoundedCornerShape(14.dp))
+      .clip(RoundedCornerShape(CalovanRadius.Md))
       .background(if (selected) CalovanColors.Elevated else CalovanColors.Surface)
       .border(
         width = 1.dp,
         color = if (selected) CalovanColors.Positive else CalovanColors.BorderSubtle,
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(CalovanRadius.Md),
       )
       .clickable(onClick = onSelect)
       .padding(horizontal = 16.dp, vertical = 14.dp),
@@ -493,7 +494,7 @@ private fun PredictionOrderbookSnapshot(book: PredictionOrderbook) {
   if (book.yesLevels.isEmpty() && book.noLevels.isEmpty()) return
   Column(
     Modifier.fillMaxWidth()
-      .clip(RoundedCornerShape(16.dp))
+      .clip(RoundedCornerShape(CalovanRadius.Md))
       .background(CalovanColors.Surface)
       .padding(16.dp),
     verticalArrangement = Arrangement.spacedBy(8.dp),

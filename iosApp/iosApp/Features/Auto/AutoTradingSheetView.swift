@@ -182,7 +182,6 @@ struct AutoTradingSheetView: View {
         .foregroundStyle(CalovanColors.textTertiary)
         .padding(.top, CalovanSpacing.xs)
 
-        CalovanButton(text: "Close", action: onDismiss, style: .outline)
       }
     }
     .background {
@@ -197,7 +196,7 @@ struct AutoTradingSheetView: View {
           onDismiss: { showLimitsSheet = false }
         )
         .presentationDetents([.large])
-        .presentationBackground(CalovanColors.surface)
+        .calovanSheetChrome()
       }
     }
     .background {
@@ -211,7 +210,7 @@ struct AutoTradingSheetView: View {
       ) {
         AutoRealReviewSheetView(state: state, symbol: symbol, onIntent: onIntent)
           .presentationDetents([.medium, .large])
-          .presentationBackground(CalovanColors.surface)
+          .calovanSheetChrome()
       }
     }
   }
@@ -392,7 +391,7 @@ struct AutoTradingSheetView: View {
         .padding(.horizontal, 6)
         .padding(.vertical, 2)
         .background(decisionColor(event.outcome).opacity(0.14))
-        .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: CalovanRadius.xxs, style: .continuous))
 
       VStack(alignment: .leading, spacing: 2) {
         Text(event.message)

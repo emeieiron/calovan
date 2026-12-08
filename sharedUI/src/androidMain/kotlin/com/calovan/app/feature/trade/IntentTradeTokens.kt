@@ -50,6 +50,7 @@ import com.calovan.app.data.MarketQuote
 import com.calovan.app.design.AssetIcon
 import com.calovan.app.design.CalovanColors
 import com.calovan.app.design.CalovanIcons
+import com.calovan.app.design.CalovanRadius
 import com.calovan.app.design.resolveMarketIdentity
 import kotlin.math.truncate
 
@@ -63,7 +64,7 @@ internal fun SideToken(
   val label = if (isSpot) (if (isBuy) "Buy" else "Sell") else (if (isBuy) "long" else "short")
   Box(
     modifier =
-      Modifier.clip(RoundedCornerShape(12.dp))
+      Modifier.clip(RoundedCornerShape(CalovanRadius.Sm))
         .background(CalovanColors.Elevated)
         .semantics {
           contentDescription =
@@ -91,7 +92,7 @@ internal fun MarketToken(
   val identity = remember(quote.market, asset) { resolveMarketIdentity(quote.market, asset) }
   Row(
     modifier =
-      Modifier.clip(RoundedCornerShape(12.dp))
+      Modifier.clip(RoundedCornerShape(CalovanRadius.Sm))
         .background(CalovanColors.Elevated)
         .semantics { contentDescription = "Open full ${quote.market.symbol} trade screen" }
         .clickable(role = Role.Button, onClick = onClick)
@@ -112,7 +113,7 @@ internal fun VenueToken(
 ) {
   Row(
     modifier =
-      Modifier.clip(RoundedCornerShape(12.dp))
+      Modifier.clip(RoundedCornerShape(CalovanRadius.Sm))
         .background(CalovanColors.Elevated)
         .semantics { contentDescription = "Exchange $venueName. Tap to switch exchange" }
         .clickable(role = Role.Button, onClick = onClick)
@@ -142,7 +143,7 @@ internal fun AmountToken(
 ) {
   Row(
     modifier =
-      Modifier.clip(RoundedCornerShape(12.dp))
+      Modifier.clip(RoundedCornerShape(CalovanRadius.Sm))
         .background(if (focused) CalovanColors.BorderDefault else CalovanColors.Elevated)
         .clickable(enabled = enabled) { focusRequester.requestFocus() }
         .padding(horizontal = 10.dp, vertical = 2.dp),
@@ -194,7 +195,7 @@ internal fun LeverageToken(
     var scrubStartIndex by remember { mutableStateOf<Int?>(null) }
     Row(
       modifier =
-        Modifier.clip(RoundedCornerShape(12.dp))
+        Modifier.clip(RoundedCornerShape(CalovanRadius.Sm))
           .background(CalovanColors.Elevated)
           .semantics {
             contentDescription =
@@ -249,7 +250,7 @@ internal fun LeverageToken(
         expanded = menuExpanded,
         onDismissRequest = { menuExpanded = false },
         containerColor = CalovanColors.Surface,
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(CalovanRadius.Md),
         border = BorderStroke(1.dp, CalovanColors.BorderSubtle),
       ) {
         stops.asReversed().forEach { stop ->

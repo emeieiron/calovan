@@ -23,9 +23,14 @@ struct CalovanSheetContainer<Content: View>: View {
     .padding(.horizontal, CalovanSpacing.xxl)
     .padding(.top, CalovanSpacing.xl)
     .padding(.bottom, CalovanSpacing.xxl)
-    .background(CalovanColors.surface)
-    .presentationDragIndicator(.visible)
-    .presentationBackground(CalovanColors.surface)
+    .calovanSheetChrome()
+  }
+}
+
+extension View {
+  /// What every system sheet shares: a visible grabber over the system's Liquid Glass.
+  func calovanSheetChrome() -> some View {
+    presentationDragIndicator(.visible)
   }
 }
 
@@ -74,7 +79,7 @@ struct CalovanConfirmSheetView<ExtraContent: View>: View {
   let title: String
   let message: String
   let confirmLabel: String
-  var confirmStyle: CalovanButtonStyleKind = .sell
+  var confirmStyle: CalovanButtonStyleKind = .destructive
   var working: Bool = false
   var error: String? = nil
   let onConfirm: () -> Void
@@ -85,7 +90,7 @@ struct CalovanConfirmSheetView<ExtraContent: View>: View {
     title: String,
     message: String,
     confirmLabel: String,
-    confirmStyle: CalovanButtonStyleKind = .sell,
+    confirmStyle: CalovanButtonStyleKind = .destructive,
     working: Bool = false,
     error: String? = nil,
     onConfirm: @escaping () -> Void,
@@ -125,6 +130,16 @@ struct CalovanConfirmSheetView<ExtraContent: View>: View {
           working: working
         )
         .padding(.top, CalovanSpacing.xs)
+
+        Button(action: onDismiss) {
+          Text("Cancel")
+            .font(CalovanTypography.labelLarge)
+            .foregroundStyle(working ? CalovanColors.textDisabled : CalovanColors.textSecondary)
+            .frame(maxWidth: .infinity, minHeight: 52)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.calovanPress)
+        .disabled(working)
       }
     }
     .interactiveDismissDisabled(working)

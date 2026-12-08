@@ -106,9 +106,9 @@ fun CalovanTextField(
       onValueChange = onValueChange,
       modifier =
         Modifier.fillMaxWidth()
-          .clip(RoundedCornerShape(14.dp))
+          .clip(RoundedCornerShape(CalovanRadius.Md))
           .background(containerColor)
-          .border(1.dp, borderColor, RoundedCornerShape(14.dp))
+          .border(1.dp, borderColor, RoundedCornerShape(CalovanRadius.Md))
           .padding(horizontal = 14.dp, vertical = if (singleLine) 14.dp else 12.dp),
       enabled = enabled,
       readOnly = readOnly,
@@ -238,7 +238,7 @@ fun CalovanAmountField(
                 color = CalovanColors.Positive,
                 modifier =
                   if (onMaxClick != null) {
-                    Modifier.clip(RoundedCornerShape(4.dp))
+                    Modifier.clip(RoundedCornerShape(CalovanRadius.Xxs))
                       .clickable(enabled = enabled, onClick = onMaxClick)
                   } else {
                     Modifier
@@ -269,9 +269,9 @@ fun CalovanAmountField(
                 modifier =
                   Modifier.align(Alignment.CenterVertically)
                     .padding(start = 10.dp)
-                    .clip(RoundedCornerShape(8.dp))
+                    .clip(RoundedCornerShape(CalovanRadius.Xs))
                     .background(CalovanColors.Surface)
-                    .border(1.dp, CalovanColors.BorderDefault, RoundedCornerShape(8.dp))
+                    .border(1.dp, CalovanColors.BorderDefault, RoundedCornerShape(CalovanRadius.Xs))
                     .clickable(enabled = enabled, onClick = onMaxClick)
                     .padding(horizontal = 10.dp, vertical = 5.dp),
                 contentAlignment = Alignment.Center,

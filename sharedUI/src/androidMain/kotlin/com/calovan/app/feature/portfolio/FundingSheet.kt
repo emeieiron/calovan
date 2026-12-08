@@ -32,13 +32,14 @@ import com.calovan.app.core.toDecimalString
 import com.calovan.app.data.formatQuantity
 import com.calovan.app.data.formatTokenBalance
 import com.calovan.app.design.ActionNotice
-import com.calovan.app.design.DetailRow
 import com.calovan.app.design.CalovanAmountField
 import com.calovan.app.design.CalovanButton
 import com.calovan.app.design.CalovanColors
 import com.calovan.app.design.CalovanIcons
+import com.calovan.app.design.CalovanRadius
 import com.calovan.app.design.CalovanSegmentedControl
 import com.calovan.app.design.CalovanSheet
+import com.calovan.app.design.DetailRow
 import com.calovan.app.design.LocalVenue
 import com.calovan.app.design.NoticeTone
 import com.calovan.app.design.TransactionReceipt
@@ -184,7 +185,7 @@ fun FundingSheet(state: PortfolioUiState, onIntent: (PortfolioIntent) -> Unit) {
       Column(
         modifier =
           Modifier.fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(CalovanRadius.Md))
             .background(CalovanColors.Elevated)
             .padding(horizontal = 16.dp, vertical = 14.dp),
       ) {

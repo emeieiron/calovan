@@ -80,6 +80,7 @@ struct PositionDetailsView: View {
           }
         )
         .presentationDetents([.medium])
+        .calovanSheetChrome()
       }
     }
     .task {
@@ -220,7 +221,6 @@ struct ClosePositionSheetView: View {
       message:
         "Calovan \(position.isLong ? "sells" : "buys back") \(MarketsRepositoryKt.formatQuantity(value: size, decimals: 8)) \(symbol) at the market price\(markText).",
       confirmLabel: "Close position",
-      confirmStyle: .sell,
       working: state.busy && closing,
       error: errorMessage,
       onConfirm: { onIntent(PortfolioIntentClosePosition(market: position.marketId)) },

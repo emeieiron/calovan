@@ -69,13 +69,6 @@ struct JevKeySheetView: View {
               enabled: !state.busy
             )
           }
-
-          CalovanButton(
-            text: "Close",
-            action: { onIntent(JevSettingsIntentDismiss.shared) },
-            style: .outline,
-            enabled: !state.busy
-          )
         }
         .padding(.top, CalovanSpacing.xs)
       }

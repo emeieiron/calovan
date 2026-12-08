@@ -26,6 +26,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.calovan.app.data.MarketQuote
+import com.calovan.app.design.CalovanTextButton
 import com.calovan.app.design.AssetIcon
 import com.calovan.app.design.AssetIdentity
 import com.calovan.app.design.CalovanColors
@@ -131,12 +132,13 @@ internal fun TradeScreenHeader(
             onClick = { onIntent(TradeIntent.ToggleRoomMic) },
           )
         }
-        TextButton({
-          clearFocus()
-          reviewing = false
-        }) {
-          Text("Edit")
-        }
+        CalovanTextButton(
+          "Edit",
+          {
+            clearFocus()
+            reviewing = false
+          },
+        )
       }
     } else if (stage != TradeStage.REVIEW) {
       Row(

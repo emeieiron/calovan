@@ -36,7 +36,7 @@ struct PredictionBetSheet: View {
           .frame(maxWidth: .infinity, maxHeight: .infinity)
       }
     }
-    .padding(.horizontal, 24)
+    .padding(.horizontal, CalovanSpacing.xxl)
     .padding(.top, 28)
     .padding(.bottom, 12)
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -142,10 +142,10 @@ struct PredictionBetSheet: View {
   private func header(market: PredictionMarketOption) -> some View {
     HStack(spacing: 12) {
       PredictionImage(url: market.imageUrl ?? target.event.imageUrl, maxPixel: 132) {
-        RoundedRectangle(cornerRadius: 10, style: .continuous).fill(CalovanColors.elevated)
+        RoundedRectangle(cornerRadius: CalovanRadius.sm, style: .continuous).fill(CalovanColors.elevated)
       }
       .frame(width: 44, height: 44)
-      .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+      .clipShape(RoundedRectangle(cornerRadius: CalovanRadius.sm, style: .continuous))
       VStack(alignment: .leading, spacing: 2) {
         Text(target.event.title)
           .font(CalovanTypography.titleSmall)
@@ -197,7 +197,7 @@ struct PredictionBetSheet: View {
     .padding(.horizontal, 10)
     .padding(.vertical, 2)
     .background(
-      RoundedRectangle(cornerRadius: 12, style: .continuous)
+      RoundedRectangle(cornerRadius: CalovanRadius.sm, style: .continuous)
         .fill(stakeFocused ? CalovanColors.borderDefault : CalovanColors.elevated)
     )
     .contentShape(Rectangle())
@@ -218,7 +218,7 @@ struct PredictionBetSheet: View {
         .padding(.horizontal, 10)
         .padding(.vertical, 2)
         .background(
-          RoundedRectangle(cornerRadius: 12, style: .continuous).fill(CalovanColors.elevated))
+          RoundedRectangle(cornerRadius: CalovanRadius.sm, style: .continuous).fill(CalovanColors.elevated))
     }
     .buttonStyle(.calovanPress)
     .accessibilityHint("Switches between Yes and No")

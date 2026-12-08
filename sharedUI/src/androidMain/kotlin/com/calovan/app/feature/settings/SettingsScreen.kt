@@ -34,10 +34,11 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.calovan.app.data.formatCalendarDate
+import com.calovan.app.design.CalovanTextButtonTone
+import com.calovan.app.design.CalovanTextButton
 import com.calovan.app.design.ActionNotice
 import com.calovan.app.design.ActionRow
 import com.calovan.app.design.BackBar
-import com.calovan.app.design.DetailRow
 import com.calovan.app.design.CalovanButton
 import com.calovan.app.design.CalovanButtonStyle
 import com.calovan.app.design.CalovanChip
@@ -46,6 +47,7 @@ import com.calovan.app.design.CalovanConfirmSheet
 import com.calovan.app.design.CalovanIcons
 import com.calovan.app.design.CalovanSheet
 import com.calovan.app.design.CalovanSkeletonBox
+import com.calovan.app.design.DetailRow
 import com.calovan.app.design.LocalVenue
 import com.calovan.app.design.NoticeTone
 import com.calovan.app.design.SectionLabel
@@ -426,18 +428,18 @@ fun SettingsScreen(
         )
       }
       CalovanButton(
-        if (copied) "Copied" else "Copy",
+        if (copied) "Copied" else "Copy secret",
         onClick = {
           sensitiveClipboard.copy(state.revealedSecretLabel ?: "Secret", secret)
           copied = true
         },
         Modifier.fillMaxWidth(),
-        style = CalovanButtonStyle.OUTLINE,
       )
       CalovanButton(
-        "Done",
+        "Hide",
         { onIntent(SettingsIntent.HideSecret) },
         Modifier.fillMaxWidth().padding(top = 12.dp),
+        style = CalovanButtonStyle.OUTLINE,
       )
     }
   }
@@ -635,13 +637,13 @@ private fun BuilderProductSection(
     }
     if (approved) {
       // No trailing inset, so the label lines up with the chips' right edge.
-      TextButton(onRevoke, enabled = enabled, contentPadding = PaddingValues(start = 12.dp)) {
-        Text(
-          "Revoke",
-          color = if (enabled) CalovanColors.TextSecondary else CalovanColors.TextDisabled,
-          style = MaterialTheme.typography.labelLarge,
-        )
-      }
+      CalovanTextButton(
+        "Revoke",
+        onRevoke,
+        enabled = enabled,
+        tone = CalovanTextButtonTone.QUIET,
+        contentPadding = PaddingValues(start = 12.dp),
+      )
     }
   }
   Spacer(Modifier.height(12.dp))

@@ -75,7 +75,7 @@ struct RoomDrawingToolRailView: View {
     .frame(width: 36)
     .frame(maxHeight: 290)
     .fixedSize(horizontal: false, vertical: true)
-    .calovanGlass(in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+    .calovanGlass(in: RoundedRectangle(cornerRadius: CalovanRadius.lg, style: .continuous))
   }
 }
 

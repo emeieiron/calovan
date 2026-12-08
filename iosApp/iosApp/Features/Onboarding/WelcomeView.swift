@@ -120,10 +120,10 @@ struct WalletIntroSurfaceView<TopBar: View, Actions: View>: View {
             }
             .background(
               CalovanColors.surface,
-              in: RoundedRectangle(cornerRadius: 16, style: .continuous)
+              in: RoundedRectangle(cornerRadius: CalovanRadius.md, style: .continuous)
             )
             .overlay(
-              RoundedRectangle(cornerRadius: 16, style: .continuous)
+              RoundedRectangle(cornerRadius: CalovanRadius.md, style: .continuous)
                 .stroke(CalovanColors.borderSubtle, lineWidth: 1)
             )
             .padding(.top, 24)
@@ -318,7 +318,7 @@ struct WelcomeView: View {
           }
         }
         .presentationDetents([.medium])
-        .presentationBackground(CalovanColors.surface)
+        .calovanSheetChrome()
       }
     }
     .onAppear {

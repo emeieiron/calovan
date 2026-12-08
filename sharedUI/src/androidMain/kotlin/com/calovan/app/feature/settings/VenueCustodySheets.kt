@@ -35,17 +35,21 @@ import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.calovan.app.data.formatQuantity
 import com.calovan.app.data.formatTokenBalance
+import com.calovan.app.design.CalovanTextButtonTone
+import com.calovan.app.design.CalovanTextButton
 import com.calovan.app.design.ActionNotice
 import com.calovan.app.design.ActionRow
-import com.calovan.app.design.DetailRow
 import com.calovan.app.design.CalovanAddressField
 import com.calovan.app.design.CalovanAmountField
 import com.calovan.app.design.CalovanButton
 import com.calovan.app.design.CalovanColors
 import com.calovan.app.design.CalovanIcons
 import com.calovan.app.design.CalovanQrCode
+import com.calovan.app.design.CalovanRadius
 import com.calovan.app.design.CalovanSegmentedControl
 import com.calovan.app.design.CalovanSheet
+import com.calovan.app.design.CalovanSheetFullHeight
+import com.calovan.app.design.DetailRow
 import com.calovan.app.design.LocalTransactionExplorer
 import com.calovan.app.design.LocalVenue
 import com.calovan.app.design.NoticeTone
@@ -104,7 +108,7 @@ fun VenueReceiveSheet(
     clipboard.setText(AnnotatedString(address))
     copied = true
   }
-  CalovanSheet("Receive · ${venue.displayName}", onDismiss, heightFraction = 0.9f) {
+  CalovanSheet("Receive · ${venue.displayName}", onDismiss, heightFraction = CalovanSheetFullHeight) {
     Text(
       receive?.summary
         ?: "Send ${chain.depositAssets.joinToString(" or ")} on the ${chain.name} network to $accountLabel.",
@@ -176,7 +180,7 @@ private fun ReceiveAddress(address: String, onCopy: () -> Unit, modifier: Modifi
   Text(
     emphasizedAddress(address),
     modifier
-      .clip(RoundedCornerShape(12.dp))
+      .clip(RoundedCornerShape(CalovanRadius.Sm))
       .clickable(role = Role.Button, onClickLabel = "Copy address", onClick = onCopy)
       .padding(horizontal = 12.dp, vertical = 8.dp),
     style = MaterialTheme.typography.bodyMedium,
@@ -500,17 +504,13 @@ private fun WithdrawFailed(
 
 @Composable
 private fun QuietAction(label: String, onClick: () -> Unit, enabled: Boolean = true) {
-  TextButton(
+  CalovanTextButton(
+    label,
     onClick,
     Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(top = 4.dp),
     enabled = enabled,
-  ) {
-    Text(
-      label,
-      color = if (enabled) CalovanColors.TextSecondary else CalovanColors.TextDisabled,
-      style = MaterialTheme.typography.labelLarge,
-    )
-  }
+    tone = CalovanTextButtonTone.QUIET,
+  )
 }
 
 @Composable

@@ -23,7 +23,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -55,8 +54,10 @@ import com.calovan.app.design.ActionNotice
 import com.calovan.app.design.CalovanButton
 import com.calovan.app.design.CalovanButtonStyle
 import com.calovan.app.design.CalovanColors
+import com.calovan.app.design.CalovanConfirmSheet
 import com.calovan.app.design.CalovanIcons
 import com.calovan.app.design.CalovanMark
+import com.calovan.app.design.CalovanRadius
 import com.calovan.app.design.CalovanSegmentedControl
 import com.calovan.app.design.LocalTransactionExplorer
 import com.calovan.app.design.LocalVenue
@@ -240,32 +241,16 @@ internal fun PortfolioBackupPendingContent(
   var confirmStartOver by remember { mutableStateOf(false) }
 
   if (confirmStartOver) {
-    AlertDialog(
-      onDismissRequest = { confirmStartOver = false },
-      containerColor = CalovanColors.Surface,
-      titleContentColor = CalovanColors.TextPrimary,
-      textContentColor = CalovanColors.TextSecondary,
-      title = { Text("Discard unverified wallet?") },
-      text = {
-        Text(
-          "This recovery phrase has never been verified or funded. Starting over lets you create a new wallet or import an existing one.",
-        )
+    CalovanConfirmSheet(
+      title = "Discard unverified wallet?",
+      message =
+        "This recovery phrase has never been verified or funded. Starting over lets you create a new wallet or import an existing one.",
+      confirmLabel = "Start over",
+      onConfirm = {
+        confirmStartOver = false
+        onStartOver()
       },
-      confirmButton = {
-        TextButton(
-          onClick = {
-            confirmStartOver = false
-            onStartOver()
-          },
-        ) {
-          Text("Start over", color = CalovanColors.Negative)
-        }
-      },
-      dismissButton = {
-        TextButton(onClick = { confirmStartOver = false }) {
-          Text("Cancel", color = CalovanColors.TextSecondary)
-        }
-      },
+      onDismiss = { confirmStartOver = false },
     )
   }
 
@@ -325,7 +310,7 @@ internal fun PortfolioBackupPendingContent(
         color = CalovanColors.TextSecondary,
       )
 
-      val cardShape = RoundedCornerShape(16.dp)
+      val cardShape = RoundedCornerShape(CalovanRadius.Md)
       Column(
         Modifier.fillMaxWidth()
           .padding(top = 24.dp, bottom = 20.dp)
@@ -611,7 +596,7 @@ internal fun PortfolioVenueReadinessContent(
         color = CalovanColors.TextSecondary,
       )
 
-      val cardShape = RoundedCornerShape(16.dp)
+      val cardShape = RoundedCornerShape(CalovanRadius.Md)
       Column(
         Modifier.fillMaxWidth()
           .padding(top = 22.dp)

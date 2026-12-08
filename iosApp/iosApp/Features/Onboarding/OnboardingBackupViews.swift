@@ -147,7 +147,7 @@ struct OnboardingBackupStepView: View {
         .frame(width: 30, alignment: .leading)
 
       ZStack(alignment: .leading) {
-        RoundedRectangle(cornerRadius: 5, style: .continuous)
+        RoundedRectangle(cornerRadius: CalovanRadius.xxs, style: .continuous)
           .fill(CalovanColors.elevated)
           .frame(width: placeholderWidths[index % placeholderWidths.count], height: 10)
           .opacity(1 - revealed)

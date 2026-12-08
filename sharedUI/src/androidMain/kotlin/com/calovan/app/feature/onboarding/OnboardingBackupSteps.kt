@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -43,6 +42,8 @@ import androidx.compose.ui.unit.dp
 import com.calovan.app.design.CalovanButton
 import com.calovan.app.design.CalovanColors
 import com.calovan.app.design.CalovanIcons
+import com.calovan.app.design.CalovanRadius
+import com.calovan.app.design.CalovanSpinner
 import com.calovan.app.design.ProtectFromScreenCapture
 import com.calovan.app.design.rememberReducedMotion
 import kotlinx.coroutines.delay
@@ -122,7 +123,7 @@ private fun PhraseCard(
       else -> reveal.animateTo(1f, tween(1_100, easing = LinearEasing))
     }
   }
-  val shape = RoundedCornerShape(18.dp)
+  val shape = RoundedCornerShape(CalovanRadius.Lg)
   Box(
     Modifier.fillMaxWidth()
       .clip(shape)
@@ -159,7 +160,7 @@ private fun PhraseCard(
             contentAlignment = Alignment.Center,
           ) {
             if (working) {
-              CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+              CalovanSpinner(size = 20.dp, color = CalovanColors.Positive)
             } else {
               Icon(
                 CalovanIcons.Show,
@@ -210,7 +211,7 @@ private fun PhraseWord(index: Int, word: String?, reveal: () -> Float) {
         Modifier.width(PlaceholderWidths[index % PlaceholderWidths.size].dp)
           .height(10.dp)
           .graphicsLayer { alpha = 1f - reveal() }
-          .background(CalovanColors.Elevated, RoundedCornerShape(5.dp)),
+          .background(CalovanColors.Elevated, RoundedCornerShape(CalovanRadius.Xxs)),
       )
       if (word != null) {
         Text(
@@ -371,7 +372,7 @@ private fun WordChoice(
       },
       label = "Word text",
     )
-  val shape = RoundedCornerShape(14.dp)
+  val shape = RoundedCornerShape(CalovanRadius.Md)
   Box(
     modifier
       .height(52.dp)

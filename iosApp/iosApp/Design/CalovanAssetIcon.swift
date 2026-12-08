@@ -149,7 +149,7 @@ struct CalovanAssetIconView: View {
         .fill(CalovanColors.elevated)
         .overlay(Circle().stroke(CalovanColors.borderSubtle, lineWidth: 1))
       Text(AssetIdentityKt.assetMonogram(symbol: symbol))
-        .font(.system(size: max(9, size * 0.36), weight: .semibold))
+        .font(CalovanTypography.interFont(size: max(9, size * 0.36), weight: .semibold))
         .foregroundStyle(CalovanColors.textSecondary)
         .lineLimit(1)
     }

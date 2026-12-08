@@ -92,7 +92,7 @@ struct IntentTradeSheet: View {
           .frame(maxWidth: .infinity, maxHeight: .infinity)
       }
     }
-    .padding(.horizontal, 24)
+    .padding(.horizontal, CalovanSpacing.xxl)
     .padding(.top, 32)
     .padding(.bottom, 12)
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -139,7 +139,7 @@ struct IntentTradeSheet: View {
         onDismiss: { showVenuePicker = false }
       )
       .presentationDetents([.medium])
-      .presentationBackground(CalovanColors.canvas)
+      .calovanSheetChrome()
     }
   }
 
@@ -576,7 +576,7 @@ private struct IntentToken: ViewModifier {
       .padding(.horizontal, 10)
       .padding(.vertical, 2)
       .background(
-        RoundedRectangle(cornerRadius: 12, style: .continuous)
+        RoundedRectangle(cornerRadius: CalovanRadius.sm, style: .continuous)
           .fill(highlighted ? CalovanColors.borderDefault : CalovanColors.elevated)
       )
       .animation(.easeOut(duration: 0.12), value: highlighted)

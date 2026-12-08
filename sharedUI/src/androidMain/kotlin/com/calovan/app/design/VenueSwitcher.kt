@@ -138,7 +138,7 @@ private fun TradeVenueOptionCard(
   onClick: () -> Unit,
 ) {
   val listing = option.listing
-  val shape = RoundedCornerShape(16.dp)
+  val shape = RoundedCornerShape(CalovanRadius.Md)
   val borderColor =
     if (option.isSelected) CalovanColors.Positive.copy(alpha = 0.55f) else CalovanColors.BorderSubtle
   val containerColor = if (option.isSelected) CalovanColors.Elevated else CalovanColors.Surface

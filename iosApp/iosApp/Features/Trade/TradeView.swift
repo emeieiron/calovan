@@ -371,7 +371,7 @@ struct TradeView: View {
         onDismiss: { showVenuePicker = false }
       )
       .presentationDetents([.medium, .large])
-      .presentationBackground(CalovanColors.canvas)
+      .calovanSheetChrome()
     }
   }
 

@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -84,31 +83,6 @@ fun DeltaLabel(
 }
 
 @Composable
-fun CalovanTopBar(
-  title: String,
-  modifier: Modifier = Modifier,
-  subtitle: String? = null,
-  action: (@Composable () -> Unit)? = null,
-) {
-  Row(
-    modifier = modifier.fillMaxWidth().padding(top = 12.dp, bottom = 24.dp).heightIn(min = 52.dp),
-    verticalAlignment = Alignment.CenterVertically,
-  ) {
-    Column(modifier = Modifier.weight(1f)) {
-      Text(title, style = MaterialTheme.typography.headlineLarge)
-      subtitle?.let {
-        Text(
-          it,
-          style = MaterialTheme.typography.labelSmall,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-      }
-    }
-    action?.invoke()
-  }
-}
-
-@Composable
 fun InstrumentBadge(
   text: String,
   modifier: Modifier = Modifier,
@@ -116,9 +90,9 @@ fun InstrumentBadge(
   Box(
     modifier =
       modifier
-        .clip(RoundedCornerShape(4.dp))
+        .clip(RoundedCornerShape(CalovanRadius.Xxs))
         .background(CalovanColors.Elevated)
-        .border(BorderStroke(1.dp, CalovanColors.BorderSubtle), RoundedCornerShape(4.dp))
+        .border(BorderStroke(1.dp, CalovanColors.BorderSubtle), RoundedCornerShape(CalovanRadius.Xxs))
         .padding(horizontal = 6.dp, vertical = 2.dp),
     contentAlignment = Alignment.Center,
   ) {
@@ -187,9 +161,9 @@ fun MarketListRow(
             Spacer(Modifier.width(6.dp))
             Box(
               modifier =
-                Modifier.clip(RoundedCornerShape(4.dp))
+                Modifier.clip(RoundedCornerShape(CalovanRadius.Xxs))
                   .background(CalovanColors.Elevated)
-                  .border(BorderStroke(1.dp, CalovanColors.BorderSubtle), RoundedCornerShape(4.dp))
+                  .border(BorderStroke(1.dp, CalovanColors.BorderSubtle), RoundedCornerShape(CalovanRadius.Xxs))
                   .padding(horizontal = 5.dp, vertical = 1.dp),
               contentAlignment = Alignment.Center,
             ) {

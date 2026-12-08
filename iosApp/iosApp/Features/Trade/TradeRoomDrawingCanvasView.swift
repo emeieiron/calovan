@@ -499,9 +499,9 @@ struct TradeRoomDrawingCanvasView: View {
           .padding(.horizontal, 7)
           .padding(.vertical, 2)
           .background(CalovanColors.surface.opacity(0.94))
-          .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+          .clipShape(RoundedRectangle(cornerRadius: CalovanRadius.xs, style: .continuous))
           .overlay(
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
+            RoundedRectangle(cornerRadius: CalovanRadius.xs, style: .continuous)
               .stroke(tint.opacity(0.55), lineWidth: 1)
           )
           .offset(x: centerX - 52, y: labelY)
@@ -565,9 +565,9 @@ struct TradeRoomDrawingCanvasView: View {
             .padding(.horizontal, 7)
             .padding(.vertical, 2)
             .background(CalovanColors.surface.opacity(0.94))
-            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: CalovanRadius.xs, style: .continuous))
             .overlay(
-              RoundedRectangle(cornerRadius: 8, style: .continuous)
+              RoundedRectangle(cornerRadius: CalovanRadius.xs, style: .continuous)
                 .stroke(CalovanColors.indicatorCyan.opacity(0.55), lineWidth: 1)
             )
             .padding(.trailing, sideInset)

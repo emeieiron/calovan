@@ -7,7 +7,6 @@ struct ReceiveSheetView: View {
   let accountLabel: String
   let address: String
   let venue: VenueDescriptor
-  let onDismiss: () -> Void
 
   @State private var copied = false
 
@@ -68,12 +67,6 @@ struct ReceiveSheetView: View {
                 copied = false
               }
             }
-          )
-
-          CalovanButton(
-            text: "Done",
-            action: onDismiss,
-            style: .outline
           )
         }
       }

@@ -26,6 +26,16 @@ import flare.shared.generated.resources.inter_regular
 import flare.shared.generated.resources.inter_semibold
 import org.jetbrains.compose.resources.Font
 
+/** Corner radii, the same scale on iOS. */
+object CalovanRadius {
+  val Xxs = 4.dp
+  val Xs = 8.dp
+  val Sm = 12.dp
+  val Md = 16.dp
+  val Lg = 20.dp
+  val Xl = 24.dp
+}
+
 object CalovanColors {
   val Canvas = Color(0xFF000000)
   val Surface = Color(0xFF111111)
@@ -145,11 +155,11 @@ private fun calovanTypography(): Typography {
 
 private val CalovanShapes =
   Shapes(
-    extraSmall = RoundedCornerShape(6.dp),
-    small = RoundedCornerShape(10.dp),
-    medium = RoundedCornerShape(14.dp),
-    large = RoundedCornerShape(18.dp),
-    extraLarge = RoundedCornerShape(24.dp),
+    extraSmall = RoundedCornerShape(CalovanRadius.Xs),
+    small = RoundedCornerShape(CalovanRadius.Sm),
+    medium = RoundedCornerShape(CalovanRadius.Md),
+    large = RoundedCornerShape(CalovanRadius.Lg),
+    extraLarge = RoundedCornerShape(CalovanRadius.Xl),
   )
 
 // Disable tap ripples without removing keyboard focus, hover, or drag indications.

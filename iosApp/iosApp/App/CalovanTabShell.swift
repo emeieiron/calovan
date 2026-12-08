@@ -117,7 +117,7 @@ private struct CalovanRouteDestination: View {
       )
     case .activity:
       VStack(spacing: 0) {
-        BackBar(title: "", onBack: pop)
+        BackBar(title: "Activity", onBack: pop)
         UnifiedOrdersView(
           sessionHost: store.sessionHost,
           onOpenTrade: { canonicalId, venueId, marketId in
@@ -131,7 +131,16 @@ private struct CalovanRouteDestination: View {
       .background(CalovanColors.canvas)
     case .account:
       VStack(spacing: 0) {
-        BackBar(title: "", onBack: pop)
+        BackBar(title: "Accounts", onBack: pop) {
+          Button(action: { store.openSettings() }) {
+            Image(systemName: "gearshape.fill")
+              .font(.system(size: 18, weight: .medium))
+              .foregroundStyle(CalovanColors.textPrimary)
+              .frame(width: 40, height: 40)
+          }
+          .buttonStyle(.calovanPress)
+          .accessibilityLabel("Settings")
+        }
         MultiVenueAccountView(
           sessionHost: store.sessionHost,
           summaries: store.resolvedVenueSummaries,

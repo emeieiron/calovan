@@ -46,6 +46,7 @@ import com.calovan.app.design.CalovanButtonStyle
 import com.calovan.app.design.CalovanColors
 import com.calovan.app.design.CalovanIcons
 import com.calovan.app.design.CalovanMark
+import com.calovan.app.design.CalovanRadius
 import com.calovan.app.design.CalovanSheet
 import com.calovan.app.design.IGNITION_REST
 import com.calovan.app.design.LocalVenue
@@ -122,7 +123,7 @@ internal fun WalletIntroSurface(
       )
 
       if (venueRows.isNotEmpty()) {
-        val cardShape = RoundedCornerShape(16.dp)
+        val cardShape = RoundedCornerShape(CalovanRadius.Md)
         Column(
           Modifier.fillMaxWidth()
             .padding(top = 24.dp)

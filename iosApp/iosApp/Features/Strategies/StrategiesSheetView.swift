@@ -149,7 +149,6 @@ struct StrategiesSheetView: View {
           }
         )
 
-        CalovanButton(text: "Close", action: onDismiss, style: .outline)
       }
     }
   }

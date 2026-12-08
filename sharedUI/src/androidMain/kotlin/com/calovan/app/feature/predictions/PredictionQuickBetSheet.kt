@@ -22,7 +22,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -64,7 +63,9 @@ import com.calovan.app.data.formatQuantity
 import com.calovan.app.design.CalovanButton
 import com.calovan.app.design.CalovanButtonStyle
 import com.calovan.app.design.CalovanColors
+import com.calovan.app.design.CalovanRadius
 import com.calovan.app.design.CalovanSheet
+import com.calovan.app.design.CalovanSpinner
 import com.calovan.app.design.Outcome
 import com.calovan.app.design.OutcomeIcon
 import com.calovan.app.venue.model.PredictionMarketOption
@@ -160,10 +161,7 @@ private fun PredictionQuickBetSheetContent(
         ?: target.event.primaryMarket
     if (market == null) {
       Box(Modifier.fillMaxWidth().height(200.dp), contentAlignment = Alignment.Center) {
-        CircularProgressIndicator(
-          color = CalovanColors.TextSecondary,
-          modifier = Modifier.size(28.dp),
-        )
+        CalovanSpinner(size = 28.dp)
       }
       return@CalovanSheet
     }
@@ -229,7 +227,7 @@ private fun QuickBetComposerContent(
         val painter = rememberAsyncImagePainter(model = request, contentScale = ContentScale.Crop)
         Box(
           modifier =
-            Modifier.size(44.dp).clip(RoundedCornerShape(10.dp)).background(CalovanColors.Elevated),
+            Modifier.size(44.dp).clip(RoundedCornerShape(CalovanRadius.Sm)).background(CalovanColors.Elevated),
         ) {
           Image(
             painter = painter,
@@ -269,7 +267,7 @@ private fun QuickBetComposerContent(
 
       Row(
         modifier =
-          Modifier.clip(RoundedCornerShape(12.dp))
+          Modifier.clip(RoundedCornerShape(CalovanRadius.Sm))
             .background(CalovanColors.Elevated)
             .padding(horizontal = 10.dp, vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -301,7 +299,7 @@ private fun QuickBetComposerContent(
 
       Box(
         modifier =
-          Modifier.clip(RoundedCornerShape(12.dp))
+          Modifier.clip(RoundedCornerShape(CalovanRadius.Sm))
             .background(CalovanColors.Elevated)
             .semantics { contentDescription = "Selected $sideWord. Tap to switch side" }
             .clickable(enabled = !state.submitting, role = Role.Button) {

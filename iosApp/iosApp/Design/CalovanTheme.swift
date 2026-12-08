@@ -33,11 +33,13 @@ enum CalovanSpacing {
   static let touch: CGFloat = 48
 }
 
+/// Corner radii, the same scale on Android.
 enum CalovanRadius {
-  static let xs: CGFloat = 6
-  static let sm: CGFloat = 10
-  static let md: CGFloat = 14
-  static let lg: CGFloat = 18
+  static let xxs: CGFloat = 4
+  static let xs: CGFloat = 8
+  static let sm: CGFloat = 12
+  static let md: CGFloat = 16
+  static let lg: CGFloat = 20
   static let xl: CGFloat = 24
 }
 

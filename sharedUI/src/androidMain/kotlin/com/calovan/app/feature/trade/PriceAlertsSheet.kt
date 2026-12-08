@@ -34,6 +34,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.calovan.app.data.formatPrice
 import com.calovan.app.data.formatRelativeTime
+import com.calovan.app.design.CalovanSwitchRow
 import com.calovan.app.design.CalovanButton
 import com.calovan.app.design.CalovanColors
 import com.calovan.app.design.CalovanIcons
@@ -149,25 +150,12 @@ internal fun PriceAlertsSheet(
         )
       }
       if (inLiveRoom) {
-        Row(
-          Modifier.fillMaxWidth(),
-          verticalAlignment = Alignment.CenterVertically,
-          horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-          Column(Modifier.weight(1f)) {
-            Text("Notify live room", style = MaterialTheme.typography.bodyMedium)
-            Text(
-              "Broadcast a banner to the room when triggered",
-              style = MaterialTheme.typography.labelSmall,
-              color = CalovanColors.TextSecondary,
-            )
-          }
-          Switch(
-            checked = notifyRoom,
-            onCheckedChange = { notifyRoom = it },
-            colors = SwitchDefaults.colors(checkedTrackColor = CalovanColors.Positive),
-          )
-        }
+        CalovanSwitchRow(
+          title = "Notify live room",
+          subtitle = "Broadcast a banner to the room when triggered",
+          checked = notifyRoom,
+          onCheckedChange = { notifyRoom = it },
+        )
       }
       CalovanButton(
         text = if (alertBusy) "Saving alert..." else "Set alert",

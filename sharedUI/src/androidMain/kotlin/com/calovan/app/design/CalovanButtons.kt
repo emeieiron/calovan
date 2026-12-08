@@ -9,7 +9,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -24,9 +27,13 @@ import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -38,6 +45,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
@@ -140,7 +148,7 @@ fun ActionNotice(
     modifier =
       modifier
         .fillMaxWidth()
-        .background(CalovanColors.Elevated, RoundedCornerShape(14.dp))
+        .background(CalovanColors.Elevated, RoundedCornerShape(CalovanRadius.Md))
         .padding(horizontal = 14.dp, vertical = 12.dp),
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -310,3 +318,106 @@ fun <T> CalovanSegmentedControl(
 }
 
 private val SegmentInset = 3.dp
+
+/** Lime for an action that moves on, grey for a quiet way out. */
+enum class CalovanTextButtonTone {
+  ACCENT,
+  QUIET,
+}
+
+/**
+ * A label-only action. [compact] fits it into a dense row; [contentPadding] lets a caller line the
+ * label up with an edge.
+ */
+@Composable
+fun CalovanTextButton(
+  text: String,
+  onClick: () -> Unit,
+  modifier: Modifier = Modifier,
+  enabled: Boolean = true,
+  tone: CalovanTextButtonTone = CalovanTextButtonTone.ACCENT,
+  icon: ImageVector? = null,
+  compact: Boolean = false,
+  contentPadding: PaddingValues? = null,
+) {
+  val color =
+    when {
+      !enabled -> CalovanColors.TextDisabled
+      tone == CalovanTextButtonTone.QUIET -> CalovanColors.TextSecondary
+      else -> CalovanColors.Positive
+    }
+  TextButton(
+    onClick,
+    if (compact) modifier.heightIn(min = 32.dp) else modifier,
+    enabled = enabled,
+    contentPadding =
+      contentPadding
+        ?: if (compact) PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+        else ButtonDefaults.TextButtonContentPadding,
+  ) {
+    if (icon != null) {
+      Icon(icon, contentDescription = null, Modifier.size(16.dp), tint = color)
+      Spacer(Modifier.width(6.dp))
+    }
+    Text(
+      text,
+      color = color,
+      style =
+        if (compact) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLarge,
+    )
+  }
+}
+
+/** A setting that turns on and off: the whole row toggles it. */
+@Composable
+fun CalovanSwitchRow(
+  title: String,
+  checked: Boolean,
+  onCheckedChange: (Boolean) -> Unit,
+  modifier: Modifier = Modifier,
+  subtitle: String? = null,
+  enabled: Boolean = true,
+) {
+  Row(
+    modifier
+      .fillMaxWidth()
+      .toggleable(checked, enabled = enabled, role = Role.Switch, onValueChange = onCheckedChange)
+      .padding(vertical = 12.dp),
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
+    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+      Text(
+        title,
+        color = if (enabled) CalovanColors.TextPrimary else CalovanColors.TextDisabled,
+        style = MaterialTheme.typography.titleSmall,
+      )
+      if (subtitle != null) {
+        Text(subtitle, color = CalovanColors.TextSecondary, style = MaterialTheme.typography.bodySmall)
+      }
+    }
+    Switch(
+      checked = checked,
+      onCheckedChange = null,
+      enabled = enabled,
+      colors =
+        SwitchDefaults.colors(
+          checkedThumbColor = CalovanColors.Canvas,
+          checkedTrackColor = CalovanColors.Positive,
+          checkedBorderColor = CalovanColors.Positive,
+          uncheckedThumbColor = CalovanColors.TextSecondary,
+          uncheckedTrackColor = CalovanColors.Elevated,
+          uncheckedBorderColor = CalovanColors.Elevated,
+        ),
+    )
+  }
+}
+
+/** The one loading spinner: a thin ring in the secondary text colour unless a tint is given. */
+@Composable
+fun CalovanSpinner(
+  modifier: Modifier = Modifier,
+  size: Dp = 20.dp,
+  color: Color = CalovanColors.TextSecondary,
+) {
+  CircularProgressIndicator(modifier = modifier.size(size), color = color, strokeWidth = 2.dp)
+}

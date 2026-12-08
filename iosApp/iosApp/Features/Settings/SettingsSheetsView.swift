@@ -75,7 +75,6 @@ struct TradingAccessSheetView: View {
             enabled: !state.busy
           )
 
-          CalovanButton(text: "Done", action: onDismiss)
         }
       }
     }
@@ -176,7 +175,6 @@ struct SecurityRecoverySheetView: View {
             ActionNoticeView(message: error, tone: .alert)
           }
 
-          CalovanButton(text: "Close", action: onDismiss, style: .outline)
         }
       }
     }
@@ -188,7 +186,6 @@ struct SecurityRecoverySheetView: View {
             ? "Make sure you have backed up your recovery phrase or key before removing this wallet from the device."
             : "Auto-trading and instant execution will stop until trading access is enabled again.",
           confirmLabel: target == .owner ? "Remove wallet" : "Remove key",
-          confirmStyle: .sell,
           working: state.busy,
           error: state.error,
           onConfirm: {
@@ -199,7 +196,7 @@ struct SecurityRecoverySheetView: View {
           onDismiss: { confirmRemoval = nil }
         )
         .presentationDetents([.medium])
-        .presentationBackground(CalovanColors.surface)
+        .calovanSheetChrome()
       }
     }
     .background {
@@ -218,7 +215,7 @@ struct SecurityRecoverySheetView: View {
             onDismiss: { onIntent(SettingsIntentHideSecret.shared) }
           )
           .presentationDetents([.medium])
-          .presentationBackground(CalovanColors.surface)
+          .calovanSheetChrome()
         }
       }
     }
@@ -345,7 +342,6 @@ struct BuilderSupportSheetView: View {
             ActionNoticeView(message: error, tone: .alert)
           }
 
-          CalovanButton(text: "Done", action: onDismiss, style: .outline)
         }
       }
     }
@@ -457,7 +453,6 @@ struct ReferralSettingsSheetView: View {
             }
           }
 
-          CalovanButton(text: "Done", action: onDismiss, style: .outline)
         }
       }
     }

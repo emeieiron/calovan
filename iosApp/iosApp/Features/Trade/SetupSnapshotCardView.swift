@@ -56,7 +56,7 @@ struct SetupSnapshotCardView: View {
           .padding(.horizontal, 26)
           .padding(.vertical, 16)
           .background(accentColor.opacity(0.16))
-          .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+          .clipShape(RoundedRectangle(cornerRadius: CalovanRadius.lg, style: .continuous))
           .padding(.top, 22)
 
         VStack(spacing: 28) {
@@ -75,7 +75,7 @@ struct SetupSnapshotCardView: View {
         .padding(.horizontal, 40)
         .frame(height: 116)
         .background(Color(hex: 0x22C55E).opacity(0.10))
-        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: CalovanRadius.xl, style: .continuous))
         .padding(.top, 26)
 
         Spacer()

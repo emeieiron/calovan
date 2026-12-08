@@ -23,7 +23,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -61,6 +60,8 @@ import com.calovan.app.design.CalovanColors
 import com.calovan.app.design.CalovanIcons
 import com.calovan.app.design.CalovanMark
 import com.calovan.app.design.CalovanPageTransition
+import com.calovan.app.design.CalovanRadius
+import com.calovan.app.design.CalovanSpinner
 import com.calovan.app.design.IGNITION_REST
 import com.calovan.app.design.LocalVenue
 import com.calovan.app.design.NoticeTone
@@ -249,7 +250,7 @@ private fun SetupFlow(
         // A setup opened from the account screen shows this only while it finds where to begin.
         OnboardingStep.WELCOME ->
           Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+            CalovanSpinner(size = 24.dp, color = CalovanColors.Positive)
           }
         OnboardingStep.IMPORT ->
           ImportStep(
@@ -471,7 +472,7 @@ internal fun ColumnScope.SetupActions(
 @Composable
 internal fun FundingAddress(address: String, modifier: Modifier = Modifier) {
   val clipboard = LocalClipboardManager.current
-  val shape = RoundedCornerShape(14.dp)
+  val shape = RoundedCornerShape(CalovanRadius.Md)
   Row(
     modifier
       .fillMaxWidth()
@@ -494,8 +495,8 @@ internal fun FundingAddress(address: String, modifier: Modifier = Modifier) {
     }
     Text(
       "Copy",
-      Modifier.clip(RoundedCornerShape(8.dp))
-        .border(1.dp, CalovanColors.BorderDefault, RoundedCornerShape(8.dp))
+      Modifier.clip(RoundedCornerShape(CalovanRadius.Xs))
+        .border(1.dp, CalovanColors.BorderDefault, RoundedCornerShape(CalovanRadius.Xs))
         .clickable(role = Role.Button, onClickLabel = "Copy wallet address") {
           clipboard.setText(AnnotatedString(address))
         }

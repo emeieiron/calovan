@@ -32,9 +32,10 @@ import com.calovan.app.data.formatQuantity
 import com.calovan.app.data.formatSignedBalance
 import com.calovan.app.design.ActionNotice
 import com.calovan.app.design.BackBar
-import com.calovan.app.design.EmptyState
 import com.calovan.app.design.CalovanChip
 import com.calovan.app.design.CalovanColors
+import com.calovan.app.design.CalovanRadius
+import com.calovan.app.design.EmptyState
 import com.calovan.app.design.InstrumentBadge
 import com.calovan.app.design.NoticeTone
 
@@ -43,7 +44,7 @@ fun UnifiedOrdersScreen(
   viewModel: UnifiedOrdersViewModel,
   onOpenTrade: (canonicalId: String?, venueId: String, marketId: String) -> Unit,
   modifier: Modifier = Modifier,
-  onBack: (() -> Unit)? = null,
+  onBack: () -> Unit,
 ) {
   val state by viewModel.uiState.collectAsStateWithLifecycle()
   val sections =
@@ -56,21 +57,15 @@ fun UnifiedOrdersScreen(
     )
 
   Column(modifier = modifier.fillMaxSize().background(CalovanColors.Canvas)) {
-    if (onBack != null) {
-      BackBar(title = "Activity", onBack = onBack)
-    }
+    BackBar(title = "Activity", onBack = onBack)
     Column(
       modifier =
         Modifier.weight(1f)
           .fillMaxWidth()
           .verticalScroll(rememberScrollState())
-          .padding(horizontal = 24.dp, vertical = if (onBack != null) 8.dp else 16.dp),
+          .padding(horizontal = 24.dp, vertical = 8.dp),
       verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-      if (onBack == null) {
-        Text("Activity", style = MaterialTheme.typography.headlineLarge)
-      }
-
       if (state.availableVenues.size > 1) {
         Row(
           modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -120,9 +115,9 @@ fun UnifiedOrdersScreen(
               Row(
                 modifier =
                   Modifier.fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
+                    .clip(RoundedCornerShape(CalovanRadius.Md))
                     .background(CalovanColors.Surface)
-                    .border(BorderStroke(1.dp, CalovanColors.BorderSubtle), RoundedCornerShape(16.dp))
+                    .border(BorderStroke(1.dp, CalovanColors.BorderSubtle), RoundedCornerShape(CalovanRadius.Md))
                     .clickable { onOpenTrade(item.canonicalId, item.venueId, item.order.marketId) }
                     .padding(14.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -178,7 +173,7 @@ fun UnifiedOrdersScreen(
               Row(
                 modifier =
                   Modifier.fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
+                    .clip(RoundedCornerShape(CalovanRadius.Md))
                     .background(CalovanColors.Surface)
                     .padding(14.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -212,7 +207,7 @@ fun UnifiedOrdersScreen(
               Row(
                 modifier =
                   Modifier.fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
+                    .clip(RoundedCornerShape(CalovanRadius.Md))
                     .background(CalovanColors.Surface)
                     .padding(14.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -244,7 +239,7 @@ fun UnifiedOrdersScreen(
               Row(
                 modifier =
                   Modifier.fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
+                    .clip(RoundedCornerShape(CalovanRadius.Md))
                     .background(CalovanColors.Surface)
                     .padding(14.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -278,7 +273,7 @@ fun UnifiedOrdersScreen(
               Row(
                 modifier =
                   Modifier.fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
+                    .clip(RoundedCornerShape(CalovanRadius.Md))
                     .background(CalovanColors.Surface)
                     .padding(14.dp),
                 verticalAlignment = Alignment.CenterVertically,

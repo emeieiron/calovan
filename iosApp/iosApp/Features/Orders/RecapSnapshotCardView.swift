@@ -114,7 +114,7 @@ struct RecapSnapshotCardView: View {
           .padding(.horizontal, 28)
           .padding(.vertical, 16)
           .background(accent.opacity(0.16))
-          .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+          .clipShape(RoundedRectangle(cornerRadius: CalovanRadius.lg, style: .continuous))
           .padding(.top, 26)
 
         Text(payload.headline)

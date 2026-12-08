@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -31,7 +30,9 @@ import com.calovan.app.design.CalovanButton
 import com.calovan.app.design.CalovanButtonStyle
 import com.calovan.app.design.CalovanColors
 import com.calovan.app.design.CalovanIcons
+import com.calovan.app.design.CalovanRadius
 import com.calovan.app.design.CalovanSkeletonBox
+import com.calovan.app.design.CalovanSpinner
 import com.calovan.app.design.LocalVenue
 import com.calovan.app.design.SwitchRow
 import com.calovan.app.design.rememberCalovanShimmer
@@ -156,7 +157,7 @@ internal fun SubaccountStep(state: OnboardingUiState, onIntent: (OnboardingInten
           repeat(2) {
             CalovanSkeletonBox(
               Modifier.fillMaxWidth().height(72.dp),
-              RoundedCornerShape(16.dp),
+              RoundedCornerShape(CalovanRadius.Md),
               CalovanColors.Surface,
             )
           }
@@ -179,7 +180,7 @@ private fun AccountOption(
   enabled: Boolean,
   onSelect: () -> Unit,
 ) {
-  val shape = RoundedCornerShape(16.dp)
+  val shape = RoundedCornerShape(CalovanRadius.Md)
   val border by
     animateColorAsState(
       if (selected) CalovanColors.Positive else CalovanColors.BorderSubtle,
@@ -257,7 +258,7 @@ internal fun OpenAccountStep(state: OnboardingUiState, onIntent: (OnboardingInte
   ) {
     Column(
       Modifier.fillMaxWidth()
-        .clip(RoundedCornerShape(18.dp))
+        .clip(RoundedCornerShape(CalovanRadius.Lg))
         .background(CalovanColors.Surface)
         .padding(horizontal = 16.dp),
     ) {
@@ -292,7 +293,7 @@ internal fun OpenAccountStep(state: OnboardingUiState, onIntent: (OnboardingInte
     Box(
       Modifier.fillMaxWidth()
         .padding(top = 12.dp)
-        .clip(RoundedCornerShape(18.dp))
+        .clip(RoundedCornerShape(CalovanRadius.Lg))
         .background(CalovanColors.Surface)
         .padding(horizontal = 16.dp),
     ) {
@@ -344,11 +345,7 @@ private fun SetupTask(
         TaskStatus.WAITING ->
           Box(Modifier.size(18.dp).border(1.5.dp, CalovanColors.BorderStrong, CircleShape))
         TaskStatus.WORKING ->
-          CircularProgressIndicator(
-            Modifier.size(18.dp),
-            color = CalovanColors.Positive,
-            strokeWidth = 2.dp,
-          )
+          CalovanSpinner(size = 18.dp, color = CalovanColors.Positive)
         TaskStatus.DONE ->
           Icon(
             CalovanIcons.CheckCircle,
@@ -407,7 +404,7 @@ internal fun EnableTradingStep(state: OnboardingUiState, onIntent: (OnboardingIn
     if (builderFee != null && builderFee.offeredInSetup) {
       Box(
         Modifier.fillMaxWidth()
-          .clip(RoundedCornerShape(18.dp))
+          .clip(RoundedCornerShape(CalovanRadius.Lg))
           .background(CalovanColors.Surface)
           .padding(horizontal = 16.dp),
       ) {

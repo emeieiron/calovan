@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -60,6 +59,7 @@ import com.calovan.app.design.CalovanButton
 import com.calovan.app.design.CalovanButtonStyle
 import com.calovan.app.design.CalovanColors
 import com.calovan.app.design.CalovanSheet
+import com.calovan.app.design.CalovanSpinner
 import com.calovan.app.design.LocalFinishSetup
 import com.calovan.app.design.LocalTransactionExplorer
 import com.calovan.app.design.LocalVenue
@@ -397,7 +397,7 @@ private fun IntentTradeSheetBody(
 
   if (quote == null) {
     Box(Modifier.fillMaxWidth().height(220.dp), contentAlignment = Alignment.Center) {
-      CircularProgressIndicator(color = CalovanColors.TextSecondary, modifier = Modifier.size(28.dp))
+      CalovanSpinner(size = 28.dp)
     }
     return
   }
@@ -755,11 +755,7 @@ private fun IntentTradeResultContent(
   ) {
     if (pending && !failed) {
       Box(Modifier.size(56.dp), contentAlignment = Alignment.Center) {
-        CircularProgressIndicator(
-          color = CalovanColors.TextSecondary,
-          strokeWidth = 2.5.dp,
-          modifier = Modifier.size(32.dp),
-        )
+        CalovanSpinner(size = 32.dp)
       }
     } else {
       OutcomeIcon(if (failed) Outcome.FAILURE else Outcome.SUCCESS)

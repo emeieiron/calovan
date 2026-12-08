@@ -14,11 +14,6 @@ struct UnifiedOrdersView: View {
   var body: some View {
     ScrollView(showsIndicators: false) {
       VStack(alignment: .leading, spacing: 14) {
-        Text("Activity")
-          .font(CalovanTypography.headlineMedium)
-          .foregroundStyle(CalovanColors.textPrimary)
-          .padding(.top, CalovanSpacing.sm)
-
         if state.availableVenues.count > 1 {
           ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {

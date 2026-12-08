@@ -55,13 +55,11 @@ struct TradeRoomSheetView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, CalovanSpacing.xxl)
-        .padding(.top, 28)
-        .padding(.bottom, 28)
-        .background(CalovanColors.surface)
+        .padding(.top, CalovanSpacing.xl)
+        .padding(.bottom, CalovanSpacing.xxl)
       }
     }
-    .presentationDragIndicator(.visible)
-    .presentationBackground(CalovanColors.surface)
+    .calovanSheetChrome()
     .interactiveDismissDisabled(roomBusy)
     .onAppear {
       aliasDraft = room?.selfDisplayName ?? ""
@@ -261,7 +259,6 @@ struct TradeRoomSheetView: View {
       }
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-    .background(CalovanColors.surface)
     .task(id: copied) {
       guard copied else { return }
       try? await Task.sleep(for: .seconds(2))
@@ -316,9 +313,9 @@ struct TradeRoomSheetView: View {
     .padding(.horizontal, 16)
     .padding(.vertical, 14)
     .background(CalovanColors.elevated)
-    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+    .clipShape(RoundedRectangle(cornerRadius: CalovanRadius.md, style: .continuous))
     .overlay(
-      RoundedRectangle(cornerRadius: 16, style: .continuous)
+      RoundedRectangle(cornerRadius: CalovanRadius.md, style: .continuous)
         .stroke(CalovanColors.borderSubtle, lineWidth: 1)
     )
   }
@@ -359,9 +356,9 @@ struct TradeRoomSheetView: View {
     .padding(.horizontal, 14)
     .padding(.vertical, 10)
     .background(CalovanColors.elevated)
-    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+    .clipShape(RoundedRectangle(cornerRadius: CalovanRadius.sm, style: .continuous))
     .overlay(
-      RoundedRectangle(cornerRadius: 12, style: .continuous)
+      RoundedRectangle(cornerRadius: CalovanRadius.sm, style: .continuous)
         .stroke(CalovanColors.borderSubtle, lineWidth: 1)
     )
   }
@@ -395,7 +392,7 @@ struct TradeRoomSheetView: View {
 
       if !isSpot && !isGuestMode {
         VStack(spacing: 2) {
-          roomSwitchRow(
+          SwitchRow(
             title: "Share my position",
             isOn: Binding(
               get: { room.sharePosition },
@@ -403,7 +400,7 @@ struct TradeRoomSheetView: View {
             )
           )
           if room.sharePosition {
-            roomSwitchRow(
+            SwitchRow(
               title: "Hide position size",
               isOn: Binding(
                 get: { room.hidePositionSize },
@@ -424,14 +421,14 @@ struct TradeRoomSheetView: View {
         .foregroundStyle(CalovanColors.textTertiary)
 
       VStack(spacing: 2) {
-        roomSwitchRow(
+        SwitchRow(
           title: "Host-only drawing",
           isOn: Binding(
             get: { room.hostOnlyDraw },
             set: { onSetHostOnlyDraw($0) }
           )
         )
-        roomSwitchRow(
+        SwitchRow(
           title: "Lock room",
           isOn: Binding(
             get: { room.locked },
@@ -449,16 +446,6 @@ struct TradeRoomSheetView: View {
         .padding(.top, 8)
       }
     }
-  }
-
-  private func roomSwitchRow(title: String, isOn: Binding<Bool>) -> some View {
-    Toggle(isOn: isOn) {
-      Text(title)
-        .font(CalovanTypography.bodyMedium)
-        .foregroundStyle(CalovanColors.textPrimary)
-    }
-    .tint(CalovanColors.positive)
-    .padding(.vertical, 4)
   }
 
   private func audioDevicesSection(room: TradeRoomState) -> some View {

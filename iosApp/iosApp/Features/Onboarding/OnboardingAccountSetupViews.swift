@@ -142,7 +142,7 @@ struct FundingAddressView: View {
           .padding(.horizontal, 10)
           .padding(.vertical, 5)
           .overlay(
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
+            RoundedRectangle(cornerRadius: CalovanRadius.xs, style: .continuous)
               .stroke(CalovanColors.borderDefault, lineWidth: 1)
           )
       }
@@ -273,7 +273,7 @@ struct OnboardingSubaccountStepView: View {
       ) {
         VStack(spacing: 10) {
           ForEach(0..<2, id: \.self) { _ in
-            CalovanSkeletonBox(height: 72, cornerRadius: 16)
+            CalovanSkeletonBox(height: 72, cornerRadius: CalovanRadius.md)
           }
         }
       } actions: {
@@ -332,9 +332,9 @@ private struct AccountOptionRow: View {
       }
       .padding(16)
       .background(CalovanColors.surface)
-      .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+      .clipShape(RoundedRectangle(cornerRadius: CalovanRadius.md, style: .continuous))
       .overlay(
-        RoundedRectangle(cornerRadius: 16, style: .continuous)
+        RoundedRectangle(cornerRadius: CalovanRadius.md, style: .continuous)
           .stroke(selected ? CalovanColors.positive : CalovanColors.borderSubtle, lineWidth: 1)
       )
     }

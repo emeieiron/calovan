@@ -47,6 +47,7 @@ import com.calovan.app.design.CalovanButton
 import com.calovan.app.design.CalovanButtonStyle
 import com.calovan.app.design.CalovanColors
 import com.calovan.app.design.CalovanIcons
+import com.calovan.app.design.CalovanRadius
 import com.calovan.app.design.InstrumentBadge
 import com.calovan.app.design.SectionLabel
 import com.calovan.app.design.shortAddress
@@ -297,7 +298,7 @@ private fun LivePortfolioContent(
     }
 
     if (state.hasMissingSiblingVenues) {
-      val shape = RoundedCornerShape(16.dp)
+      val shape = RoundedCornerShape(CalovanRadius.Md)
       Column(
         modifier =
           Modifier.fillMaxWidth()
@@ -379,9 +380,9 @@ private fun LivePortfolioContent(
           Row(
             modifier =
               Modifier.fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
+                .clip(RoundedCornerShape(CalovanRadius.Md))
                 .background(CalovanColors.Surface)
-                .border(BorderStroke(1.dp, CalovanColors.BorderSubtle), RoundedCornerShape(16.dp))
+                .border(BorderStroke(1.dp, CalovanColors.BorderSubtle), RoundedCornerShape(CalovanRadius.Md))
                 .padding(14.dp),
             verticalAlignment = Alignment.CenterVertically,
           ) {
@@ -432,7 +433,7 @@ private fun VenuePortfolioCardView(
       else -> CalovanColors.TextTertiary
     }
   val needsInlineActivation = card.continuesSetup
-  val shape = RoundedCornerShape(16.dp)
+  val shape = RoundedCornerShape(CalovanRadius.Md)
   Column(
     modifier =
       Modifier.fillMaxWidth()
@@ -571,7 +572,7 @@ private fun MultiVenuePositionCard(
   item: MultiVenuePositionItem,
   onClick: () -> Unit,
 ) {
-  val shape = RoundedCornerShape(16.dp)
+  val shape = RoundedCornerShape(CalovanRadius.Md)
   val sideColor = if (item.position.isLong) CalovanColors.Positive else CalovanColors.Negative
   val pnlColor = if (item.unrealizedPnlUsd >= 0.0) CalovanColors.Positive else CalovanColors.Negative
   Row(

@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import com.calovan.app.data.formatPrice
 import com.calovan.app.design.CalovanColors
 import com.calovan.app.design.CalovanIcons
+import com.calovan.app.design.CalovanRadius
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
@@ -339,9 +340,9 @@ fun TradeRoomChartVisuals(
                 labelY.roundToInt(),
               )
             }
-            .clip(RoundedCornerShape(8.dp))
+            .clip(RoundedCornerShape(CalovanRadius.Xs))
             .background(CalovanColors.Surface.copy(alpha = 0.94f))
-            .border(1.dp, tint.copy(alpha = 0.55f), RoundedCornerShape(8.dp))
+            .border(1.dp, tint.copy(alpha = 0.55f), RoundedCornerShape(CalovanRadius.Xs))
             .padding(horizontal = 7.dp, vertical = 2.dp),
       ) {
         Text(
@@ -394,9 +395,9 @@ fun TradeRoomChartVisuals(
           modifier =
             Modifier.align(Alignment.TopEnd)
               .offset { IntOffset(x = (-sideInsetPx).roundToInt(), y = pillY.roundToInt()) }
-              .clip(RoundedCornerShape(8.dp))
+              .clip(RoundedCornerShape(CalovanRadius.Xs))
               .background(CalovanColors.Surface.copy(alpha = 0.94f))
-              .border(1.dp, CalovanColors.IndicatorCyan.copy(alpha = 0.55f), RoundedCornerShape(8.dp))
+              .border(1.dp, CalovanColors.IndicatorCyan.copy(alpha = 0.55f), RoundedCornerShape(CalovanRadius.Xs))
               .padding(horizontal = 7.dp, vertical = 2.dp),
         ) {
           Text(

@@ -47,11 +47,12 @@ import com.calovan.app.data.formatBalance
 import com.calovan.app.data.formatPrice
 import com.calovan.app.data.formatSignedBalance
 import com.calovan.app.design.ActionNotice
-import com.calovan.app.design.ExitPriceFields
 import com.calovan.app.design.CalovanChip
 import com.calovan.app.design.CalovanColors
 import com.calovan.app.design.CalovanIcons
+import com.calovan.app.design.CalovanRadius
 import com.calovan.app.design.CalovanSkeletonBox
+import com.calovan.app.design.ExitPriceFields
 import com.calovan.app.design.NoticeTone
 import com.calovan.app.design.rememberCalovanShimmer
 import com.calovan.app.venue.model.MarketKind
@@ -188,9 +189,9 @@ internal fun OrderEditor(
             modifier =
               Modifier.fillMaxWidth()
                 .padding(top = 8.dp)
-                .clip(RoundedCornerShape(10.dp))
+                .clip(RoundedCornerShape(CalovanRadius.Sm))
                 .background(CalovanColors.Surface)
-                .border(1.dp, CalovanColors.BorderDefault, RoundedCornerShape(10.dp))
+                .border(1.dp, CalovanColors.BorderDefault, RoundedCornerShape(CalovanRadius.Sm))
                 .padding(horizontal = 10.dp, vertical = 7.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),

@@ -31,7 +31,7 @@ struct TradeSheetsModifier: ViewModifier {
             onDismiss: { showTimeframes = false }
           )
           .presentationDetents([.medium])
-          .presentationBackground(CalovanColors.surface)
+          .calovanSheetChrome()
         }
       }
       .background {
@@ -66,7 +66,7 @@ struct TradeSheetsModifier: ViewModifier {
             onDismiss: { showAlertsSheet = false }
           )
           .presentationDetents([.medium, .large])
-          .presentationBackground(CalovanColors.surface)
+          .calovanSheetChrome()
         }
       }
       .background {
@@ -80,7 +80,7 @@ struct TradeSheetsModifier: ViewModifier {
             onDismiss: { showStrategies = false }
           )
           .presentationDetents([.large])
-          .presentationBackground(CalovanColors.surface)
+          .calovanSheetChrome()
         }
       }
       .background {
@@ -93,7 +93,7 @@ struct TradeSheetsModifier: ViewModifier {
             onDismiss: { showAutoTrading = false }
           )
           .presentationDetents([.large])
-          .presentationBackground(CalovanColors.surface)
+          .calovanSheetChrome()
         }
       }
       .background {
@@ -145,7 +145,7 @@ struct TradeSheetsModifier: ViewModifier {
             onDismiss: { showRoomSheet = false }
           )
           .presentationDetents(state.room != nil ? [.large] : [.medium, .large])
-          .presentationBackground(CalovanColors.surface)
+          .calovanSheetChrome()
         }
       }
       .onChange(of: state.room?.roomId) { oldValue, newValue in
