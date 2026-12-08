@@ -105,6 +105,8 @@ class ActiveRoomController(
   private var syncGeneration = 0L
   private var roomJoinedAtMs: Long? = null
   private var peakParticipantCount: Int = 1
+  // The server lets a host who left back in only with their original token.
+  private val leftRoomTokens = MutableStateFlow<Map<String, String>>(emptyMap())
 
   init {
     scope.launch {
@@ -218,6 +220,7 @@ class ActiveRoomController(
     roomJob?.cancel()
     mutableBusy.value = true
     mutableError.value = null
+    val leftToken = leftRoomTokens.value[invite.roomId.uppercase()]
     roomJob = scope.launch {
       val participantId = resolveParticipantId()
       val prefs = preferences.values.first()
@@ -225,7 +228,7 @@ class ActiveRoomController(
       val existingToken =
         prefs.recentRoomToken?.takeIf {
           prefs.recentRoomId.equals(invite.roomId, ignoreCase = true)
-        }
+        } ?: leftToken
       runSuspendCatching {
         client.joinRoom(
           invite.roomId,
@@ -352,6 +355,7 @@ class ActiveRoomController(
       )
     mutableBusy.value = false
     mutableError.value = null
+    leftRoomTokens.update { it - joined.roomId.uppercase() }
     scope.launch {
       preferences.setRecentRoom(
         roomId = joined.roomId,
@@ -1072,6 +1076,15 @@ class ActiveRoomController(
     if (active != null) recordRoomRecap(active)
     scope.launch { preferences.clearRecentRoom() }
     teardownLocally(notice = null)
+    if (active?.participantToken != null) {
+      val key = active.roomId.uppercase()
+      leftRoomTokens.update { tokens ->
+        (tokens - key + (key to active.participantToken)).entries
+          .toList()
+          .takeLast(MAX_LEFT_ROOM_TOKENS)
+          .associate { it.key to it.value }
+      }
+    }
     if (active?.participantToken != null && client != null) {
       scope.launch {
         runSuspendCatching { client.leaveRoom(active.roomId, active.participantToken) }
@@ -1370,6 +1383,7 @@ class ActiveRoomController(
     const val RECENT_DELETE_TOAST_MS = 4_000L
     const val NOTICE_DURATION_MS = 3_500L
     const val MAX_UNDO_ENTRIES = 30
+    const val MAX_LEFT_ROOM_TOKENS = 8
     const val MAX_TRADE_CALLOUTS = 6
     const val MAX_REACTIONS = 6
   }

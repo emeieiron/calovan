@@ -30,21 +30,31 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 
 class ActiveRoomControllerTest {
-  private fun createFixture(): Triple<ActiveRoomController, MutableStateFlow<AccountSnapshot>, AppPreferences> {
+  private fun createFixture(
+    joinAuthorizations: MutableStateFlow<List<String?>>? = null,
+  ): Triple<ActiveRoomController, MutableStateFlow<AccountSnapshot>, AppPreferences> {
     val engine = MockEngine { request ->
       when (request.url.encodedPath) {
         "/rooms/v1" ->
           respond(
-            content =
-              """{"roomId":"TST001","marketId":"SOL-PERP","marketSymbol":"SOL","participantId":"self:1111","participantToken":"tok-1","role":"owner","endsAt":9999999999999,"snapshot":{"roomId":"TST001","marketId":"SOL-PERP","marketSymbol":"SOL","ownerId":"self:1111","presenterId":"self:1111","settings":{"hostOnlyDraw":false,"locked":false},"viewport":{"timeframe":"ONE_MINUTE","updatedAtMs":1},"participants":[{"id":"self:1111","avatarSeed":1,"role":"owner"}],"drawings":[],"positions":[]}}""",
+            content = OWNER_JOIN_RESPONSE,
             status = HttpStatusCode.Created,
             headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
           )
+        "/rooms/v1/TST001/join" -> {
+          joinAuthorizations?.update { it + request.headers[HttpHeaders.Authorization] }
+          respond(
+            content = OWNER_JOIN_RESPONSE,
+            status = HttpStatusCode.OK,
+            headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+          )
+        }
         "/rooms/v1/TST001/voice" ->
           respond(
             content = """{"token":"rtk-tok","expiresOn":"2099-01-01T00:00:00Z"}""",
@@ -363,5 +373,55 @@ class ActiveRoomControllerTest {
         controller.close()
       }
     }
+  }
+
+  @Test
+  fun hostWhoLeftRejoinsWithTheirOriginalToken() {
+    runBlocking {
+      val joinAuthorizations = MutableStateFlow<List<String?>>(emptyList())
+      val (controller, _, preferences) = createFixture(joinAuthorizations)
+      try {
+        controller.startRoom("SOL-PERP", "SOL", ChartTimeframe.ONE_MINUTE)
+        withTimeout(3_000) { controller.room.first { it != null } }
+        withTimeout(3_000) { preferences.values.first { it.recentRoomId != null } }
+
+        controller.leaveRoom()
+        withTimeout(3_000) { preferences.values.first { it.recentRoomId == null } }
+
+        controller.joinRoom("TST001")
+        val rejoined = withTimeout(3_000) { controller.room.first { it != null } }!!
+        assertEquals(listOf<String?>("Bearer tok-1"), joinAuthorizations.value)
+        assertTrue(rejoined.isHost)
+      } finally {
+        controller.close()
+      }
+    }
+  }
+
+  @Test
+  fun endedRoomIsNotRejoinedWithItsOldToken() {
+    runBlocking {
+      val joinAuthorizations = MutableStateFlow<List<String?>>(emptyList())
+      val (controller, _, preferences) = createFixture(joinAuthorizations)
+      try {
+        controller.startRoom("SOL-PERP", "SOL", ChartTimeframe.ONE_MINUTE)
+        withTimeout(3_000) { controller.room.first { it != null } }
+        withTimeout(3_000) { preferences.values.first { it.recentRoomId != null } }
+
+        controller.handleRoomSocketEvent("TST001", RoomSocketEvent.RoomEnded)
+        withTimeout(3_000) { preferences.values.first { it.recentRoomId == null } }
+
+        controller.joinRoom("TST001")
+        withTimeout(3_000) { controller.room.first { it != null } }
+        assertEquals(listOf<String?>(null), joinAuthorizations.value)
+      } finally {
+        controller.close()
+      }
+    }
+  }
+
+  private companion object {
+    const val OWNER_JOIN_RESPONSE =
+      """{"roomId":"TST001","marketId":"SOL-PERP","marketSymbol":"SOL","participantId":"self:1111","participantToken":"tok-1","role":"owner","endsAt":9999999999999,"snapshot":{"roomId":"TST001","marketId":"SOL-PERP","marketSymbol":"SOL","ownerId":"self:1111","presenterId":"self:1111","settings":{"hostOnlyDraw":false,"locked":false},"viewport":{"timeframe":"ONE_MINUTE","updatedAtMs":1},"participants":[{"id":"self:1111","avatarSeed":1,"role":"owner"}],"drawings":[],"positions":[]}}"""
   }
 }
