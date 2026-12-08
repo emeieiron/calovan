@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -610,12 +611,26 @@ fun JoinRoomSheet(
 ) {
   var inviteInput by remember { mutableStateOf("") }
   val parsed = remember(inviteInput) { parseRoomInvite(inviteInput) }
+  val mood =
+    when {
+      error != null -> RoomVoicesMood.FAILED
+      joining -> RoomVoicesMood.JOINING
+      parsed != null -> RoomVoicesMood.READY
+      inviteInput.isEmpty() -> RoomVoicesMood.IDLE
+      else -> RoomVoicesMood.TYPING
+    }
 
   CalovanSheet(
-    title = "Join live room",
+    title = null,
     onDismiss = onDismiss,
     dismissible = !joining,
   ) {
+    RoomVoices(mood, Modifier.padding(bottom = 16.dp).fillMaxWidth().height(112.dp))
+    Text(
+      "Join live room",
+      style = MaterialTheme.typography.headlineMedium,
+      modifier = Modifier.padding(bottom = 20.dp),
+    )
     Text(
       "Enter a room code or paste an invite link.",
       color = CalovanColors.TextSecondary,
