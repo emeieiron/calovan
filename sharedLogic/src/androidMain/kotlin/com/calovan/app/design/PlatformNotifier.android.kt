@@ -39,7 +39,7 @@ fun interface AndroidAssetBitmapProvider {
 
 object AndroidPlatformNotifier : PlatformNotifier {
   @Volatile var assetBitmapProvider: AndroidAssetBitmapProvider? = null
-  const val PRICE_ALERTS_CHANNEL_ID = "flare_price_alerts"
+  const val PRICE_ALERTS_CHANNEL_ID = "calovan_price_alerts"
   private const val DELIVERED_PREFS_NAME = "flare_push_delivered"
   private const val DELIVERED_IDS_KEY = "delivered_ids"
   private const val ASSET_ICONS_PREFS_NAME = "flare_push_asset_icons"
@@ -405,7 +405,7 @@ object AndroidPlatformNotifier : PlatformNotifier {
     val postNotification: (Bitmap) -> Unit = { largeIcon ->
       val notification =
         NotificationCompat.Builder(context, PRICE_ALERTS_CHANNEL_ID)
-          .setSmallIcon(R.drawable.ic_stat_flare)
+          .setSmallIcon(R.drawable.ic_stat_calovan)
           .setColor(FLARE_ACCENT_COLOR)
           .setLargeIcon(largeIcon)
           .setSubText("Price alert")

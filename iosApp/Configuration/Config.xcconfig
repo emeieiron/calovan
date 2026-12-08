@@ -7,8 +7,8 @@ PRODUCT_BUNDLE_IDENTIFIER=com.calovan.app$(TEAM_ID)
 
 // Shared version and build number with Android.
 #include "../../version.properties"
-MARKETING_VERSION=$(FLARE_VERSION)
-CURRENT_PROJECT_VERSION=$(FLARE_BUILD)
+MARKETING_VERSION=$(CALOVAN_VERSION)
+CURRENT_PROJECT_VERSION=$(CALOVAN_BUILD)
 
 // Venue runtime defaults (all venues live in one unified app).
 FLARE_EDGE_WORKER_URL=https:/$()/markets.calovan.xyz

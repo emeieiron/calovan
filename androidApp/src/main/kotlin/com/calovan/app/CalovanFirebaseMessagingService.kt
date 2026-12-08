@@ -11,7 +11,7 @@ class CalovanFirebaseMessagingService : FirebaseMessagingService() {
   override fun onNewToken(token: String) {
     super.onNewToken(token)
     PushTokenRegistry.onTokenRefreshed(token)
-    Log.i("FlareFCM", "FCM token refreshed (len=${token.length})")
+    Log.i("CalovanFCM", "FCM token refreshed (len=${token.length})")
   }
 
   override fun onMessageReceived(message: RemoteMessage) {

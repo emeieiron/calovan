@@ -144,7 +144,7 @@ object RoomLiveUpdateNotificationFactory {
       }
 
     return NotificationCompat.Builder(context, CHANNEL_ID)
-      .setSmallIcon(R.drawable.ic_stat_flare)
+      .setSmallIcon(R.drawable.ic_stat_calovan)
       .setColor(
         if (colorizedForApi36Dot0) FLARE_COLORIZED_SURFACE_COLOR else FLARE_LIVE_ACCENT_COLOR,
       )

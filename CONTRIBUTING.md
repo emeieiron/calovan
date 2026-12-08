@@ -27,7 +27,7 @@ Follow the prerequisites and setup steps in [README.md](README.md).
 
 ### Integration configuration
 
-`./gradlew :androidApp:installDebug` builds one app with all four venues. Endpoints and builder addresses default to the deployed services and can be overridden with Gradle properties: `flareWorkerUrl` (the Decibel worker), `flareEdgeWorkerUrl`, `flareRoomsUrl`, `flareBuilderAddress`, `flareHyperliquidBuilderAddress`, `flareJupiterWorkerUrl`, `flareJupiterRpcUrl`, `flareJupiterReferralAccount`, `flarePhoenixApiUrl`, `flarePhoenixRpcUrl` and `flarePhoenixBuilderAddress`. On iOS, the same settings are the `FLARE_*` values in `iosApp/Configuration/Config.xcconfig`. Hyperliquid offers Flare's builder fee only when `flareHyperliquidBuilderAddress` (`FLARE_HYPERLIQUID_BUILDER_ADDRESS`) is set.
+`./gradlew :androidApp:installDebug` builds one app with all four venues. Endpoints and builder addresses default to the deployed services and can be overridden with Gradle properties: `calovanWorkerUrl` (the Decibel worker), `calovanEdgeWorkerUrl`, `calovanRoomsUrl`, `calovanBuilderAddress`, `calovanHyperliquidBuilderAddress`, `calovanJupiterWorkerUrl`, `calovanJupiterRpcUrl`, `calovanJupiterReferralAccount`, `calovanPhoenixApiUrl`, `calovanPhoenixRpcUrl` and `calovanPhoenixBuilderAddress`. On iOS, the same settings are the `FLARE_*` values in `iosApp/Configuration/Config.xcconfig`. Hyperliquid offers Flare's builder fee only when `calovanHyperliquidBuilderAddress` (`CALOVAN_HYPERLIQUID_BUILDER_ADDRESS`) is set.
 
 See the [swap module documentation](aptos-swap/README.md) for swap integration details.
 
@@ -57,7 +57,7 @@ Do not commit absolute paths or use checkout paths as Gradle dependencies.
 - Run the local gate below before opening a pull request. Key derivation and signing call FastKrypto natively, whose Android artifact has device ABIs only, so those tests run in the SDKs' `jvmTest` or the iOS tests, never Android host tests. Changes spanning the proxy contract must also pass the separate mainnet-only `decibel-worker` repository's checks.
 - Explain any security-boundary change in the pull request and update [THREAT_MODEL.md](THREAT_MODEL.md) when an assumption changes.
 - Keep unrelated formatting and generated changes out of the patch.
-- [version.properties](version.properties) versions the app on both platforms: `FLARE_VERSION` sets Android `versionName` and iOS `MARKETING_VERSION`, and `FLARE_BUILD` sets Android `versionCode` and iOS `CURRENT_PROJECT_VERSION`.
+- [version.properties](version.properties) versions the app on both platforms: `CALOVAN_VERSION` sets Android `versionName` and iOS `MARKETING_VERSION`, and `CALOVAN_BUILD` sets Android `versionCode` and iOS `CURRENT_PROJECT_VERSION`.
 
 Local gate, the same checks CI runs:
 
@@ -90,9 +90,9 @@ xcodebuild -project iosApp/iosApp.xcodeproj -scheme Flare -configuration Debug \
 
 Release with [Release Android](.github/workflows/release-android.yml). One APK, `com.calovan.app`, carries every venue.
 
-1. Merge the verified change to `main`, tag that commit `vX.Y.Z` to match `FLARE_VERSION`, and push the tag. `FLARE_BUILD` must be a decimal integer from 1 to 2100000000 without leading zeros.
-2. Approve the run in the `android-release` environment. Its variables set the release's network configuration: `FLARE_DECIBEL_WORKER_URL` (the mainnet HTTPS Worker) and `FLARE_BUILDER_ADDRESS` are required, `FLARE_HYPERLIQUID_BUILDER_ADDRESS` and `FLARE_JUPITER_WORKER_URL` optional. The workflow checks them before building.
-3. The workflow tests the shared code and every venue, signs and verifies the APK, and publishes `flare-X.Y.Z-buildN.apk` with the stable `flare-android.apk` alias and SHA-256 checksums.
+1. Merge the verified change to `main`, tag that commit `vX.Y.Z` to match `CALOVAN_VERSION`, and push the tag. `CALOVAN_BUILD` must be a decimal integer from 1 to 2100000000 without leading zeros.
+2. Approve the run in the `android-release` environment. Its variables set the release's network configuration: `CALOVAN_DECIBEL_WORKER_URL` (the mainnet HTTPS Worker) and `CALOVAN_BUILDER_ADDRESS` are required, `CALOVAN_HYPERLIQUID_BUILDER_ADDRESS` and `CALOVAN_JUPITER_WORKER_URL` optional. The workflow checks them before building.
+3. The workflow tests the shared code and every venue, signs and verifies the APK, and publishes `calovan-X.Y.Z-buildN.apk` with the stable `calovan-android.apk` alias and SHA-256 checksums.
 
 Keep the package ID and signing key unchanged so installed apps update in place, and record the build number and source commit in the release notes. The earlier per-exchange apps (`xyz.mcxross.flare.decibel`, `xyz.mcxross.flare.hyperliquid`) have their own package IDs, so the unified app installs alongside them rather than replacing them.
 

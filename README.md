@@ -90,7 +90,7 @@ from the Flare repository:
 
 ```sh
 ./gradlew :androidApp:installDebug \
-  -PflareWorkerUrl=http://10.0.2.2:8787
+  -PcalovanWorkerUrl=http://10.0.2.2:8787
 ```
 
 `10.0.2.2` reaches the development host from the Android emulator.

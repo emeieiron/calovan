@@ -1,72 +1,72 @@
 import java.util.Properties
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
-val flareEdgeWorkerUrl =
-  providers.gradleProperty("flareEdgeWorkerUrl").orElse("https://markets.calovan.xyz")
+val calovanEdgeWorkerUrl =
+  providers.gradleProperty("calovanEdgeWorkerUrl").orElse("https://markets.calovan.xyz")
 
-// Decibel venue settings: the Flare Worker it talks to and the builder that receives Flare's fee.
-val flareWorkerUrl =
+// Decibel venue settings: the Calovan Worker it talks to and the builder that receives Calovan's fee.
+val calovanWorkerUrl =
   providers
-    .gradleProperty("flareWorkerUrl")
+    .gradleProperty("calovanWorkerUrl")
     // Decibel is mainnet-only, so an unqualified build is a real one. For a local Worker pass
-    // -PflareWorkerUrl=http://10.0.2.2:8787; the Android Emulator routes 10.0.2.2 to the
+    // -PcalovanWorkerUrl=http://10.0.2.2:8787; the Android Emulator routes 10.0.2.2 to the
     // development host, where 127.0.0.1 would address the emulator itself.
     .orElse("https://api.calovan.xyz")
 
-val flareBuilderAddress =
+val calovanBuilderAddress =
   providers
-    .gradleProperty("flareBuilderAddress")
+    .gradleProperty("calovanBuilderAddress")
     .orElse("0xe05e75a9f25b254fcc354d5a68d7d15f7b97ac6ee56922fac3c1c27009d0c25b")
 
-// Flare's builder on Hyperliquid, which receives the optional builder fee; none unless set.
-val flareHyperliquidBuilderAddress =
-  providers.gradleProperty("flareHyperliquidBuilderAddress").orElse("")
+// Calovan's builder on Hyperliquid, which receives the optional builder fee; none unless set.
+val calovanHyperliquidBuilderAddress =
+  providers.gradleProperty("calovanHyperliquidBuilderAddress").orElse("")
 
 // Jupiter Worker proxy URL (holds Jupiter x-api-key + Helius RPC server-side) and optional direct
 // RPC/referral overrides for local development.
-val flareJupiterWorkerUrl =
-  providers.gradleProperty("flareJupiterWorkerUrl").orElse("https://jupiter.calovan.xyz")
-val flareRoomsUrl = providers.gradleProperty("flareRoomsUrl").orElse("https://live.calovan.xyz")
-val flareJupiterRpcUrl = providers.gradleProperty("flareJupiterRpcUrl").orElse("")
-val flareJupiterReferralAccount = providers.gradleProperty("flareJupiterReferralAccount").orElse("")
+val calovanJupiterWorkerUrl =
+  providers.gradleProperty("calovanJupiterWorkerUrl").orElse("https://jupiter.calovan.xyz")
+val calovanRoomsUrl = providers.gradleProperty("calovanRoomsUrl").orElse("https://live.calovan.xyz")
+val calovanJupiterRpcUrl = providers.gradleProperty("calovanJupiterRpcUrl").orElse("")
+val calovanJupiterReferralAccount = providers.gradleProperty("calovanJupiterReferralAccount").orElse("")
 
-// Phoenix Perpetuals (Ellipsis Labs on Solana): defaults to Phoenix mainnet API + Flare's Solana
+// Phoenix Perpetuals (Ellipsis Labs on Solana): defaults to Phoenix mainnet API + Calovan's Solana
 // RPC proxy; optional direct RPC override and Flight builder authority (empty by default).
-val flarePhoenixApiUrl =
-  providers.gradleProperty("flarePhoenixApiUrl").orElse("https://perp-api.phoenix.trade")
-val flarePhoenixRpcUrl = providers.gradleProperty("flarePhoenixRpcUrl").orElse("")
-val flarePhoenixBuilderAddress = providers.gradleProperty("flarePhoenixBuilderAddress").orElse("")
+val calovanPhoenixApiUrl =
+  providers.gradleProperty("calovanPhoenixApiUrl").orElse("https://perp-api.phoenix.trade")
+val calovanPhoenixRpcUrl = providers.gradleProperty("calovanPhoenixRpcUrl").orElse("")
+val calovanPhoenixBuilderAddress = providers.gradleProperty("calovanPhoenixBuilderAddress").orElse("")
 
 // A distributable release build is signed with the key CI passes in; without it, release builds
 // stay unsigned for local use. See .github/workflows/release-android.yml.
-val releaseKeystore = providers.gradleProperty("flareKeystoreFile")
+val releaseKeystore = providers.gradleProperty("calovanKeystoreFile")
 val releaseSigned = releaseKeystore.isPresent
 
-// Unified Flare public version and build number live in version.properties, which iOS reads too.
-val flareVersionProperties =
+// Calovan public version and build number live in version.properties, which iOS reads too.
+val calovanVersionProperties =
   providers
     .fileContents(rootProject.layout.projectDirectory.file("version.properties"))
     .asText
     .map { Properties().apply { load(it.reader()) } }
     .get()
 
-data class FlareVersion(val name: String, val code: Int)
+data class CalovanVersion(val name: String, val code: Int)
 
-fun flareVersion(versionKey: String, buildKey: String): FlareVersion {
-  val name = flareVersionProperties.getProperty(versionKey).orEmpty().trim()
+fun calovanVersion(versionKey: String, buildKey: String): CalovanVersion {
+  val name = calovanVersionProperties.getProperty(versionKey).orEmpty().trim()
   require(Regex("""(\d+)\.(\d{1,2})\.(\d{1,2})""").matches(name)) {
     "$versionKey in version.properties must look like 1.2.3 with minor and patch below 100, got '$name'"
   }
-  val build = flareVersionProperties.getProperty(buildKey).orEmpty().trim()
+  val build = calovanVersionProperties.getProperty(buildKey).orEmpty().trim()
   val code =
     build.toIntOrNull()?.takeIf { Regex("[1-9][0-9]{0,9}").matches(build) && it in 1..2100000000 }
       ?: error(
         "$buildKey in version.properties must be an integer from 1 to 2100000000, got '$build'",
       )
-  return FlareVersion(name, code)
+  return CalovanVersion(name, code)
 }
 
-val appVersion = flareVersion("FLARE_VERSION", "FLARE_BUILD")
+val appVersion = calovanVersion("CALOVAN_VERSION", "CALOVAN_BUILD")
 
 // Apply google-services only when a google-services.json matching com.calovan.app is present,
 // so unified builds never break before the unified applicationId is registered in Firebase.
@@ -145,33 +145,33 @@ android {
     versionName = appVersion.name
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
-    resValue("string", "flare_edge_worker_url", flareEdgeWorkerUrl.get())
-    resValue("string", "flare_rooms_url", flareRoomsUrl.get())
-    resValue("string", "flare_worker_url", flareWorkerUrl.get())
-    resValue("string", "flare_builder_address", flareBuilderAddress.get())
-    resValue("string", "flare_hyperliquid_builder_address", flareHyperliquidBuilderAddress.get())
-    resValue("string", "flare_jupiter_worker_url", flareJupiterWorkerUrl.get())
-    resValue("string", "flare_jupiter_rpc_url", flareJupiterRpcUrl.get())
-    resValue("string", "flare_jupiter_referral_account", flareJupiterReferralAccount.get())
-    resValue("string", "flare_phoenix_api_url", flarePhoenixApiUrl.get())
-    resValue("string", "flare_phoenix_rpc_url", flarePhoenixRpcUrl.get())
-    resValue("string", "flare_phoenix_builder_address", flarePhoenixBuilderAddress.get())
+    resValue("string", "calovan_edge_worker_url", calovanEdgeWorkerUrl.get())
+    resValue("string", "calovan_rooms_url", calovanRoomsUrl.get())
+    resValue("string", "calovan_worker_url", calovanWorkerUrl.get())
+    resValue("string", "calovan_builder_address", calovanBuilderAddress.get())
+    resValue("string", "calovan_hyperliquid_builder_address", calovanHyperliquidBuilderAddress.get())
+    resValue("string", "calovan_jupiter_worker_url", calovanJupiterWorkerUrl.get())
+    resValue("string", "calovan_jupiter_rpc_url", calovanJupiterRpcUrl.get())
+    resValue("string", "calovan_jupiter_referral_account", calovanJupiterReferralAccount.get())
+    resValue("string", "calovan_phoenix_api_url", calovanPhoenixApiUrl.get())
+    resValue("string", "calovan_phoenix_rpc_url", calovanPhoenixRpcUrl.get())
+    resValue("string", "calovan_phoenix_builder_address", calovanPhoenixBuilderAddress.get())
 
     if (releaseSigned) {
-      check(flareEdgeWorkerUrl.get().startsWith("https://")) {
-        "A signed release needs an HTTPS flareEdgeWorkerUrl, not ${flareEdgeWorkerUrl.get()}"
+      check(calovanEdgeWorkerUrl.get().startsWith("https://")) {
+        "A signed release needs an HTTPS calovanEdgeWorkerUrl, not ${calovanEdgeWorkerUrl.get()}"
       }
-      check(flareRoomsUrl.get().startsWith("https://")) {
-        "A signed release needs an HTTPS flareRoomsUrl, not ${flareRoomsUrl.get()}"
+      check(calovanRoomsUrl.get().startsWith("https://")) {
+        "A signed release needs an HTTPS calovanRoomsUrl, not ${calovanRoomsUrl.get()}"
       }
-      check(flareWorkerUrl.get().startsWith("https://")) {
-        "A signed release needs an HTTPS flareWorkerUrl, not ${flareWorkerUrl.get()}"
+      check(calovanWorkerUrl.get().startsWith("https://")) {
+        "A signed release needs an HTTPS calovanWorkerUrl, not ${calovanWorkerUrl.get()}"
       }
-      check(flareJupiterWorkerUrl.get().startsWith("https://")) {
-        "A signed release needs an HTTPS flareJupiterWorkerUrl, not ${flareJupiterWorkerUrl.get()}"
+      check(calovanJupiterWorkerUrl.get().startsWith("https://")) {
+        "A signed release needs an HTTPS calovanJupiterWorkerUrl, not ${calovanJupiterWorkerUrl.get()}"
       }
-      check(flarePhoenixApiUrl.get().startsWith("https://")) {
-        "A signed release needs an HTTPS flarePhoenixApiUrl, not ${flarePhoenixApiUrl.get()}"
+      check(calovanPhoenixApiUrl.get().startsWith("https://")) {
+        "A signed release needs an HTTPS calovanPhoenixApiUrl, not ${calovanPhoenixApiUrl.get()}"
       }
     }
   }
@@ -184,9 +184,9 @@ android {
     if (releaseSigned) {
       create("release") {
         storeFile = file(releaseKeystore.get())
-        storePassword = providers.gradleProperty("flareKeystorePassword").get()
-        keyAlias = providers.gradleProperty("flareKeyAlias").get()
-        keyPassword = providers.gradleProperty("flareKeyPassword").get()
+        storePassword = providers.gradleProperty("calovanKeystorePassword").get()
+        keyAlias = providers.gradleProperty("calovanKeyAlias").get()
+        keyPassword = providers.gradleProperty("calovanKeyPassword").get()
       }
     }
   }

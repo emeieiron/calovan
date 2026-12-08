@@ -35,7 +35,7 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 
 /**
- * Process-wide host for the unified Flare Android app so configuration changes and venue switches
+ * Process-wide host for the unified Calovan Android app so configuration changes and venue switches
  * reuse Room, DataStore, HTTP clients, Koin containers, and the unlocked vault while true
  * backgrounding locks synchronously.
  */
@@ -78,8 +78,8 @@ class CalovanApplication :
             )
           },
         namespaceForVenue = { VenueStorageNamespace.Namespaced(it.descriptor.id) },
-        roomBaseUrl = getString(R.string.flare_rooms_url),
-        edgeWorkerUrl = getString(R.string.flare_edge_worker_url),
+        roomBaseUrl = getString(R.string.calovan_rooms_url),
+        edgeWorkerUrl = getString(R.string.calovan_edge_worker_url),
         venues = venues,
         appStatePreferences = appStatePreferences,
         preferencesProvider = { _, namespace ->

@@ -9,7 +9,7 @@ import com.calovan.app.venue.jupiter.JupiterVenue
 import com.calovan.app.venue.phoenix.PhoenixVenue
 
 /**
- * All exchanges shipped inside the unified Flare Android app. Each venue stays isolated behind its
+ * All exchanges shipped inside the unified Calovan Android app. Each venue stays isolated behind its
  * own [com.calovan.app.store.VenueStorageNamespace] and Koin container.
  */
 object VenueRegistry {
@@ -17,22 +17,22 @@ object VenueRegistry {
     listOf(
       DecibelVenue(
         DecibelRuntimeConfig(
-          workerBaseUrl = context.getString(R.string.flare_worker_url),
-          defaultBuilderAddress = context.getString(R.string.flare_builder_address),
+          workerBaseUrl = context.getString(R.string.calovan_worker_url),
+          defaultBuilderAddress = context.getString(R.string.calovan_builder_address),
         ),
       ),
       HyperliquidVenue(
-        builderAddress = context.getString(R.string.flare_hyperliquid_builder_address),
+        builderAddress = context.getString(R.string.calovan_hyperliquid_builder_address),
       ),
       JupiterVenue(
-        workerBaseUrl = context.getString(R.string.flare_jupiter_worker_url),
-        rpcOverrideUrl = context.getString(R.string.flare_jupiter_rpc_url),
-        referralAccount = context.getString(R.string.flare_jupiter_referral_account),
+        workerBaseUrl = context.getString(R.string.calovan_jupiter_worker_url),
+        rpcOverrideUrl = context.getString(R.string.calovan_jupiter_rpc_url),
+        referralAccount = context.getString(R.string.calovan_jupiter_referral_account),
       ),
       PhoenixVenue(
-        apiBaseUrl = context.getString(R.string.flare_phoenix_api_url),
-        rpcOverrideUrl = context.getString(R.string.flare_phoenix_rpc_url),
-        builderAddress = context.getString(R.string.flare_phoenix_builder_address),
+        apiBaseUrl = context.getString(R.string.calovan_phoenix_api_url),
+        rpcOverrideUrl = context.getString(R.string.calovan_phoenix_rpc_url),
+        builderAddress = context.getString(R.string.calovan_phoenix_builder_address),
       ),
     )
 }
