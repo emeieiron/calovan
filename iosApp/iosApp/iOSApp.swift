@@ -76,14 +76,12 @@ struct iOSApp: App {
   @UIApplicationDelegateAdaptor(CalovanAppDelegate.self) private var appDelegate
   @Environment(\.scenePhase) private var scenePhase
   @State private var resignActiveOrBackground = false
-  @State private var screenCaptured = UIScreen.main.isCaptured
-
   init() {
     RoomVoiceBridge.shared.install()
   }
 
   private var obscured: Bool {
-    scenePhase != .active || resignActiveOrBackground || screenCaptured
+    scenePhase != .active || resignActiveOrBackground
   }
 
   var body: some Scene {
@@ -109,10 +107,6 @@ struct iOSApp: App {
       ) { _ in
         resignActiveOrBackground = false
       }
-      .onReceive(NotificationCenter.default.publisher(for: UIScreen.capturedDidChangeNotification))
-      { _ in
-        setScreenCapturedWithoutAnimation(UIScreen.main.isCaptured)
-      }
       .onOpenURL { url in
         _ = IosRoomInviteBridge.shared.handleUrl(urlString: url.absoluteString)
       }
@@ -129,14 +123,6 @@ struct iOSApp: App {
     transaction.disablesAnimations = true
     withTransaction(transaction) {
       resignActiveOrBackground = value
-    }
-  }
-
-  private func setScreenCapturedWithoutAnimation(_ value: Bool) {
-    var transaction = Transaction()
-    transaction.disablesAnimations = true
-    withTransaction(transaction) {
-      screenCaptured = value
     }
   }
 }
