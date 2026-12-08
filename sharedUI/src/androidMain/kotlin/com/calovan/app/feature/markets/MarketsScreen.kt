@@ -72,7 +72,7 @@ fun MarketsRoute(
   onMarketLongPress: (IntentTradeTarget) -> Unit = {},
   onPredictionClick: (eventId: String, marketId: String?) -> Unit = { _, _ -> },
   onPredictionBet: (PredictionBetTarget) -> Unit = {},
-  onJoinRoom: (marketAddress: String?, roomId: String) -> Unit = { _, _ -> },
+  onJoinRoom: (marketAddress: String?, roomId: String, venueId: String?) -> Unit = { _, _, _ -> },
   modifier: Modifier = Modifier,
   reselections: Flow<Unit> = emptyFlow(),
 ) {
@@ -99,6 +99,7 @@ fun MarketsRoute(
           roomId = roomId,
           marketId = prefs?.recentRoomMarketId,
           marketSymbol = prefs?.recentRoomMarketSymbol,
+          venueId = prefs?.recentRoomVenueId,
         )
       } else {
         null
@@ -130,7 +131,7 @@ fun MarketsRoute(
       val resolvedMarketId =
         resolveRoomMarketQuote(state.quotes, banner.marketId, banner.marketSymbol)?.market?.id
           ?: banner.marketId
-      onJoinRoom(resolvedMarketId, banner.roomId)
+      onJoinRoom(resolvedMarketId, banner.roomId, banner.venueId)
     },
     onDismissRecentRoom = { scope.launch { appPreferences.clearRecentRoom() } },
     modifier = modifier,
@@ -145,10 +146,10 @@ fun MarketsRoute(
           joinRoomError = "Enter a valid room code or invite link."
           return@JoinRoomSheet
         }
-        if (invite.marketId != null || roomClient == null) {
+        if ((invite.marketId != null && invite.venueId != null) || roomClient == null) {
           showJoinRoomSheet = false
           joinRoomError = null
-          onJoinRoom(invite.marketId, invite.roomId)
+          onJoinRoom(invite.marketId, invite.roomId, invite.venueId)
           return@JoinRoomSheet
         }
         joiningRoom = true
@@ -161,7 +162,7 @@ fun MarketsRoute(
               val resolvedMarketId =
                 resolveRoomMarketQuote(state.quotes, meta.marketId, meta.marketSymbol)?.market?.id
                   ?: meta.marketId
-              onJoinRoom(resolvedMarketId, meta.roomId)
+              onJoinRoom(resolvedMarketId, meta.roomId, invite.venueId ?: meta.venue)
             }
             .onFailure { error ->
               joiningRoom = false
@@ -183,6 +184,7 @@ data class RecentRoomBanner(
   val roomId: String,
   val marketId: String?,
   val marketSymbol: String?,
+  val venueId: String? = null,
 )
 
 @Composable

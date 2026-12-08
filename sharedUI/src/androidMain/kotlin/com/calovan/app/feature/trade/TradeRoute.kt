@@ -36,6 +36,8 @@ fun TradeRoute(
   venueOptions: List<TradeVenueOption> = emptyList(),
   activeVenueStatus: VenueSetupStatus = VenueSetupStatus.NOT_CONFIGURED,
   onSwitchVenue: ((TradeVenueOption) -> Unit)? = null,
+  onReturnToActiveRoom: ((TradeRoomState) -> Unit)? = null,
+  onJoinRoomInvite: ((rawInvite: String, fallbackJoin: (String) -> Unit) -> Unit)? = null,
   viewModel: TradeViewModel = koinViewModel(),
 ) {
   val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -80,6 +82,8 @@ fun TradeRoute(
     venueOptions = venueOptions,
     activeVenueStatus = activeVenueStatus,
     onSwitchVenue = onSwitchVenue,
+    onReturnToActiveRoom = onReturnToActiveRoom,
+    onJoinRoomInvite = onJoinRoomInvite,
   )
   val market = state.quote?.market
   if (showStrategies && market != null) {

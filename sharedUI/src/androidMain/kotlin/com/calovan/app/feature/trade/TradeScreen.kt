@@ -108,6 +108,8 @@ fun TradeScreen(
   venueOptions: List<TradeVenueOption> = emptyList(),
   activeVenueStatus: VenueSetupStatus = VenueSetupStatus.NOT_CONFIGURED,
   onSwitchVenue: ((TradeVenueOption) -> Unit)? = null,
+  onReturnToActiveRoom: ((TradeRoomState) -> Unit)? = null,
+  onJoinRoomInvite: ((rawInvite: String, fallbackJoin: (String) -> Unit) -> Unit)? = null,
 ) {
   val quote = state.quote
   val currentVenue = LocalVenue.current
@@ -820,6 +822,8 @@ fun TradeScreen(
     onIntent = onIntent,
     venueOptions = venueOptions,
     onSwitchVenue = onSwitchVenue,
+    onReturnToActiveRoom = onReturnToActiveRoom,
+    onJoinRoomInvite = onJoinRoomInvite,
     roomBaseUrl = roomBaseUrl,
     currentVenueId = currentVenueId,
     showVenuePickerState = showVenuePickerState,

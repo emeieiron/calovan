@@ -15,6 +15,8 @@ struct TradeSheetsModifier: ViewModifier {
   let isGuestMode: Bool
   @Binding var sharePayload: SharePayload?
   let onIntent: (TradeIntent) -> Void
+  var onJoinRoomInvite: ((String) -> Void)? = nil
+  var onReturnToActiveRoom: ((TradeRoomState) -> Void)? = nil
 
   func body(content: Content) -> some View {
     let activeAccount = state.tradingAccountAddress ?? state.tradingKeyAddress
@@ -109,12 +111,20 @@ struct TradeSheetsModifier: ViewModifier {
             roomBusy: state.roomBusy,
             roomError: state.roomError,
             onStartRoom: { onIntent(TradeIntentStartRoom.shared) },
-            onJoinRoom: { codeOrLink in onIntent(TradeIntentJoinRoom(codeOrLink: codeOrLink)) },
+            onJoinRoom: { codeOrLink in
+              if let onJoinRoomInvite {
+                onJoinRoomInvite(codeOrLink)
+              } else {
+                onIntent(TradeIntentJoinRoom(codeOrLink: codeOrLink))
+              }
+            },
             onLeaveRoom: { onIntent(TradeIntentLeaveRoom.shared) },
             onEndRoomForEveryone: { onIntent(TradeIntentEndRoomForEveryone.shared) },
             onReturnToActiveRoom: { other in
               showRoomSheet = false
-              if let marketId = other.marketId {
+              if let onReturnToActiveRoom {
+                onReturnToActiveRoom(other)
+              } else if let marketId = other.marketId {
                 onIntent(TradeIntentSelectMarket(marketAddress: marketId))
               }
             },

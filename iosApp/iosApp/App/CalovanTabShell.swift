@@ -47,8 +47,12 @@ private struct CalovanTabRoot: View {
           store.openCanonicalTrade(canonicalIdOrMarketId: canonicalId)
         },
         onPredictionClick: { store.openPrediction(eventId: $0, marketId: $1) },
-        onJoinRoom: { marketId, roomId in
-          store.openCanonicalTrade(canonicalIdOrMarketId: marketId, roomId: roomId)
+        onJoinRoom: { marketId, roomId, venueId in
+          store.openCanonicalTrade(
+            canonicalIdOrMarketId: marketId,
+            preferredVenueId: venueId,
+            roomId: roomId
+          )
         },
         onOpenSetup: { venueId in store.openSetupForVenue(venueId) },
         onFinishSetup: { venueId, need in store.finishSetup(venueId: venueId, need) },
@@ -97,7 +101,8 @@ private struct CalovanRouteDestination: View {
         onOpenSetup: { targetVenue in store.openSetupForVenue(targetVenue) },
         onOpenActivity: { store.openActivity() },
         onFinishSetup: { targetVenue, need in store.finishSetup(venueId: targetVenue, need) },
-        onOrderPlaced: { store.recordTrade(amountUsd: $0) }
+        onOrderPlaced: { store.recordTrade(amountUsd: $0) },
+        onVenueSwitched: { targetVenue in _ = store.focusVenue(targetVenue) }
       )
     case .predictionDetail(let eventId, let marketId):
       PredictionDetailView(

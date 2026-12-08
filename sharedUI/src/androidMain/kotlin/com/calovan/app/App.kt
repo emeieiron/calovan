@@ -163,29 +163,6 @@ fun App(
   var introDismissed by rememberSaveable { mutableStateOf(false) }
   val showingIntro = showFirstInstallIntro && !introDismissed
 
-  // Route cross-venue room invites to the room's venue before the venue shell consumes them.
-  val incomingInvite by
-    (pendingRoomInvite?.collectAsStateWithLifecycle() ?: remember { mutableStateOf(null) })
-  LaunchedEffect(incomingInvite, activeVenue.descriptor.id, venues) {
-    val invite = incomingInvite ?: return@LaunchedEffect
-    val explicitVenue =
-      invite.venueId?.takeIf { id -> venues.any { it.descriptor.id.equals(id, ignoreCase = true) } }
-    val targetVenueId =
-      explicitVenue
-        ?: if (venues.size > 1) {
-          runSuspendCatching { host.peekRoom(invite.roomId)?.venue }.getOrNull()
-        } else {
-          null
-        }
-    if (
-      targetVenueId != null &&
-        !targetVenueId.equals(activeVenue.descriptor.id, ignoreCase = true) &&
-        venues.any { it.descriptor.id.equals(targetVenueId, ignoreCase = true) }
-    ) {
-      onSelectVenue(targetVenueId.lowercase())
-    }
-  }
-
   val resolvedSummaries =
     remember(venueSummaries, venues) {
       venueSummaries.ifEmpty {
@@ -320,11 +297,23 @@ private fun CalovanAppFlow(
     }
   }
   val voiceController = rememberRoomVoiceController()
+  val roomVenue =
+    remember(activeRoomState?.activeVenueId, activeVenue, host) {
+      activeRoomState?.activeVenueId?.let { host.venueById(it) } ?: activeVenue
+    }
+  val roomVenueMarkets =
+    remember(roomVenue, markets, host) {
+      if (roomVenue.descriptor.id.equals(venueId, ignoreCase = true)) {
+        markets
+      } else {
+        host.peekContainer(roomVenue).koinApplication.koin.getOrNull<MarketsRepository>() ?: markets
+      }
+    }
   ActiveRoomAudio(
     room = activeRoomState,
-    venueId = venueId,
-    venueName = activeVenue.descriptor.displayName,
-    markets = markets,
+    venueId = roomVenue.descriptor.id,
+    venueName = roomVenue.descriptor.displayName,
+    markets = roomVenueMarkets,
     unifiedMarkets = host.unifiedMarketsRepository,
   )
   LaunchedEffect(activeRoom, voiceController) {

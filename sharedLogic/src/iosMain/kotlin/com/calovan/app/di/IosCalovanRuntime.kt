@@ -153,6 +153,7 @@ class IosCalovanRuntime(
   val host: CalovanAppHost,
   val venue: Venue,
   focusContainer: Boolean = true,
+  private val manageVoice: Boolean = true,
 ) {
   private val container: VenueContainer =
     if (focusContainer) host.containerFor(venue) else host.peekContainer(venue)
@@ -181,7 +182,8 @@ class IosCalovanRuntime(
   private val wallets: WalletRepository = koin.get()
   private val setupGate: AccountSetupGate = koin.get()
   private val roomClient: TradeRoomClient? = koin.getOrNull()
-  private val voiceController = IosRoomVoiceController()
+  private val voiceController: IosRoomVoiceController? =
+    if (manageVoice) IosRoomVoiceController() else null
 
   private val mutableForeground = MutableStateFlow(true)
   private val mutableUnlockError = MutableStateFlow<String?>(null)
@@ -229,9 +231,11 @@ class IosCalovanRuntime(
   fun setForeground(active: Boolean) {
     if (mutableForeground.value == active) return
     mutableForeground.value = active
-    activeRoomController.onBackgroundChanged(!active)
-    if (!active) {
-      host.onBackground()
+    if (manageVoice) {
+      activeRoomController.onBackgroundChanged(!active)
+      if (!active) {
+        host.onBackground()
+      }
     }
   }
 
@@ -290,7 +294,7 @@ class IosCalovanRuntime(
 
   /** Detaches this venue runtime without closing the shared [CalovanAppHost] or other venues. */
   fun detach() {
-    voiceController.disconnect()
+    voiceController?.disconnect()
     walletViewModelOwner.clear()
     scope.cancel()
   }
@@ -342,47 +346,50 @@ class IosCalovanRuntime(
       }
     }
 
-    scope.launch {
-      activeRoomController.voiceCommands.collect { command ->
-        when (command) {
-          is RoomVoiceCommand.Connect ->
-            voiceController.connect(command.authToken, command.startMuted)
-          is RoomVoiceCommand.SetMuted -> voiceController.setMuted(command.muted)
-          is RoomVoiceCommand.SelectAudioDevice ->
-            voiceController.selectAudioDevice(command.deviceId)
-          RoomVoiceCommand.Disconnect -> voiceController.disconnect()
+    val activeVoiceController = voiceController
+    if (activeVoiceController != null) {
+      scope.launch {
+        activeRoomController.voiceCommands.collect { command ->
+          when (command) {
+            is RoomVoiceCommand.Connect ->
+              activeVoiceController.connect(command.authToken, command.startMuted)
+            is RoomVoiceCommand.SetMuted -> activeVoiceController.setMuted(command.muted)
+            is RoomVoiceCommand.SelectAudioDevice ->
+              activeVoiceController.selectAudioDevice(command.deviceId)
+            RoomVoiceCommand.Disconnect -> activeVoiceController.disconnect()
+          }
         }
       }
-    }
 
-    scope.launch {
-      combine(
-          voiceController.status,
-          voiceController.micMuted,
-          voiceController.error,
-          voiceController.activeSpeakerId,
-          voiceController.unmutedParticipantIds,
-          voiceController.audioDevices,
-          voiceController.selectedAudioDeviceId,
-        ) { values ->
-          val status = values[0] as RoomVoiceStatus
-          val muted = values[1] as Boolean
-          val error = values[2] as String?
-          val speakerId = values[3] as String?
-          @Suppress("UNCHECKED_CAST") val unmuted = values[4] as Set<String>
-          @Suppress("UNCHECKED_CAST") val devices = values[5] as List<RoomAudioDevice>
-          val selectedDeviceId = values[6] as String?
-          activeRoomController.updateVoiceState(
-            status = status,
-            muted = muted,
-            error = error,
-            activeSpeakerId = speakerId,
-            unmutedParticipantIds = unmuted,
-            audioDevices = devices,
-            selectedAudioDeviceId = selectedDeviceId,
-          )
-        }
-        .collect {}
+      scope.launch {
+        combine(
+            activeVoiceController.status,
+            activeVoiceController.micMuted,
+            activeVoiceController.error,
+            activeVoiceController.activeSpeakerId,
+            activeVoiceController.unmutedParticipantIds,
+            activeVoiceController.audioDevices,
+            activeVoiceController.selectedAudioDeviceId,
+          ) { values ->
+            val status = values[0] as RoomVoiceStatus
+            val muted = values[1] as Boolean
+            val error = values[2] as String?
+            val speakerId = values[3] as String?
+            @Suppress("UNCHECKED_CAST") val unmuted = values[4] as Set<String>
+            @Suppress("UNCHECKED_CAST") val devices = values[5] as List<RoomAudioDevice>
+            val selectedDeviceId = values[6] as String?
+            activeRoomController.updateVoiceState(
+              status = status,
+              muted = muted,
+              error = error,
+              activeSpeakerId = speakerId,
+              unmutedParticipantIds = unmuted,
+              audioDevices = devices,
+              selectedAudioDeviceId = selectedDeviceId,
+            )
+          }
+          .collect {}
+      }
     }
 
     scope.launch {

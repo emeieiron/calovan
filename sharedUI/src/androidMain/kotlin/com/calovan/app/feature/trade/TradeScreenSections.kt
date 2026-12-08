@@ -222,6 +222,8 @@ internal fun TradeScreenSheets(
   onIntent: (TradeIntent) -> Unit,
   venueOptions: List<TradeVenueOption>,
   onSwitchVenue: ((TradeVenueOption) -> Unit)?,
+  onReturnToActiveRoom: ((TradeRoomState) -> Unit)?,
+  onJoinRoomInvite: ((rawInvite: String, fallbackJoin: (String) -> Unit) -> Unit)?,
   roomBaseUrl: String,
   currentVenueId: String,
   showVenuePickerState: MutableState<Boolean>,
@@ -300,7 +302,11 @@ internal fun TradeScreenSheets(
       },
       onJoinRoom = { codeOrLink ->
         autoDismissOnJoin = true
-        onIntent(TradeIntent.JoinRoom(codeOrLink))
+        if (onJoinRoomInvite != null) {
+          onJoinRoomInvite(codeOrLink) { fallback -> onIntent(TradeIntent.JoinRoom(fallback)) }
+        } else {
+          onIntent(TradeIntent.JoinRoom(codeOrLink))
+        }
       },
       onLeaveRoom = {
         autoDismissOnJoin = false
@@ -314,8 +320,13 @@ internal fun TradeScreenSheets(
       },
       onReturnToActiveRoom = {
         showRoomSheet = false
-        state.activeRoomElsewhere?.marketId?.let { targetMarket ->
-          onIntent(TradeIntent.SelectMarket(targetMarket))
+        val other = state.activeRoomElsewhere
+        if (other != null && onReturnToActiveRoom != null) {
+          onReturnToActiveRoom(other)
+        } else {
+          other?.marketId?.let { targetMarket ->
+            onIntent(TradeIntent.SelectMarket(targetMarket))
+          }
         }
       },
       onMoveRoomHere = {

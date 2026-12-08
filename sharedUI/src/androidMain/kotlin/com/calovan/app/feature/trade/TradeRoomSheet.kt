@@ -92,13 +92,19 @@ fun TradeRoomSheet(
   ) {
     if (room == null && activeRoomElsewhere != null) {
       val otherSymbol = activeRoomElsewhere.marketSymbol ?: activeRoomElsewhere.marketId ?: "other"
+      val otherVenueId =
+        (activeRoomElsewhere.activeVenueId ?: activeRoomElsewhere.hostVenueId)
+          ?.takeIf { it.isNotBlank() && !it.equals(currentVenueId, ignoreCase = true) }
+      val returnLabel =
+        if (otherVenueId != null) "Return to $otherSymbol on ${formatRoomVenueLabel(otherVenueId)}"
+        else "Return to $otherSymbol room"
       Text(
         "You’re currently in a live $otherSymbol room (${activeRoomElsewhere.roomId}).",
         color = CalovanColors.TextSecondary,
         style = MaterialTheme.typography.bodyMedium,
       )
       CalovanButton(
-        text = "Return to $otherSymbol room",
+        text = returnLabel,
         onClick = onReturnToActiveRoom,
         modifier = Modifier.fillMaxWidth().padding(top = 18.dp),
       )
@@ -170,9 +176,10 @@ fun TradeRoomSheet(
       val clipboard = LocalClipboardManager.current
       val sharer = rememberPlatformSharer()
       val venueId = LocalVenue.current.id
+      val shareVenueId = room.hostVenueId?.takeIf { it.isNotBlank() } ?: venueId
       val inviteUrl =
-        remember(room.roomId, roomBaseUrl, venueId) {
-          formatRoomInviteUrl(room.roomId, baseUrl = roomBaseUrl, venueId = venueId)
+        remember(room.roomId, roomBaseUrl, shareVenueId) {
+          formatRoomInviteUrl(room.roomId, baseUrl = roomBaseUrl, venueId = shareVenueId)
         }
       var copied by remember { mutableStateOf(false) }
       LaunchedEffect(copied) {
@@ -199,6 +206,16 @@ fun TradeRoomSheet(
             if (room.connected) "Connected · $peopleLabel$lockTag" else "Reconnecting…",
             color = CalovanColors.TextSecondary,
             style = MaterialTheme.typography.bodyMedium,
+          )
+        }
+        val hostVenueId = room.hostVenueId?.takeIf { it.isNotBlank() }
+        val localVenueId = currentVenueId.ifBlank { venueId }
+        if (hostVenueId != null && !hostVenueId.equals(localVenueId, ignoreCase = true)) {
+          Text(
+            "Hosted on ${formatRoomVenueLabel(hostVenueId)} · viewing on ${formatRoomVenueLabel(localVenueId)}",
+            color = CalovanColors.TextTertiary,
+            style = MaterialTheme.typography.labelSmall,
+            modifier = Modifier.padding(top = 6.dp),
           )
         }
 
@@ -601,3 +618,12 @@ fun JoinRoomSheet(
     )
   }
 }
+
+private fun formatRoomVenueLabel(venueId: String): String =
+  when (venueId.trim().lowercase()) {
+    "decibel" -> "Decibel"
+    "hyperliquid" -> "Hyperliquid"
+    "jupiter" -> "Jupiter"
+    "phoenix" -> "Phoenix"
+    else -> venueId.trim().replaceFirstChar { it.uppercaseChar() }
+  }

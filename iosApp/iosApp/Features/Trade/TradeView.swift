@@ -14,11 +14,13 @@ struct TradeView: View {
   let onFinishSetup: (_ venueId: String, _ need: SetupNeed) -> Void
   /// Called once when an order is confirmed, with the margin it put up.
   var onOrderPlaced: ((Double) -> Void)? = nil
+  var onVenueSwitched: ((String) -> Void)? = nil
 
   @Environment(\.openURL) private var openURL
 
   @State private var activeVenueId: String
   @State private var activeMarketAddress: String?
+  @State private var activeRoomId: String?
   @State private var showVenuePicker = false
   @State private var holder: ScopedViewModelHolder<TradeViewModel>? = nil
   @State private var preparedKey: String? = nil
@@ -54,7 +56,8 @@ struct TradeView: View {
     onOpenSetup: @escaping (_ venueId: String) -> Void,
     onOpenActivity: (() -> Void)? = nil,
     onFinishSetup: @escaping (_ venueId: String, _ need: SetupNeed) -> Void,
-    onOrderPlaced: ((Double) -> Void)? = nil
+    onOrderPlaced: ((Double) -> Void)? = nil,
+    onVenueSwitched: ((String) -> Void)? = nil
   ) {
     self.sessionHost = sessionHost
     self.initialVenueId = initialVenueId
@@ -67,8 +70,10 @@ struct TradeView: View {
     self.onOpenActivity = onOpenActivity
     self.onFinishSetup = onFinishSetup
     self.onOrderPlaced = onOrderPlaced
+    self.onVenueSwitched = onVenueSwitched
     _activeVenueId = State(initialValue: initialVenueId)
     _activeMarketAddress = State(initialValue: marketAddress)
+    _activeRoomId = State(initialValue: roomId)
   }
 
   var runtime: IosCalovanRuntime {
@@ -80,6 +85,8 @@ struct TradeView: View {
     guard let id = activeMarketAddress else { return nil }
     return sessionHost.canonicalMarketForVenueListing(venueId: activeVenueId, marketId: id)?
       .canonicalId
+      ?? sessionHost.resolveTradeTarget(canonicalIdOrMarketId: id, preferredVenueId: activeVenueId)?
+        .canonicalId
   }
 
   private var venueOptions: [TradeVenueOption] {
@@ -93,12 +100,13 @@ struct TradeView: View {
     })?.setupStatus ?? .notConfigured
   }
 
-  private func switchExecutionVenue(to option: TradeVenueOption) {
-    guard
-      option.venueId.caseInsensitiveCompare(activeVenueId) != .orderedSame
-        || option.marketId != activeMarketAddress
-    else { return }
-    _ = sessionHost.focusRuntime(venueId: option.venueId)
+  private func switchToVenueAndMarket(
+    venueId: String,
+    marketId: String?,
+    roomId nextRoomId: String?
+  ) {
+    _ = sessionHost.focusRuntime(venueId: venueId)
+    onVenueSwitched?(venueId)
     holder = nil
     preparedKey = nil
     state = nil
@@ -106,8 +114,73 @@ struct TradeView: View {
     reviewing = false
     exitsOpen = false
     chartWindow.reset()
-    activeVenueId = option.venueId
-    activeMarketAddress = option.marketId
+    activeVenueId = venueId
+    activeMarketAddress = marketId
+    activeRoomId = nextRoomId
+  }
+
+  private func switchExecutionVenue(to option: TradeVenueOption) {
+    guard
+      option.venueId.caseInsensitiveCompare(activeVenueId) != .orderedSame
+        || option.marketId != activeMarketAddress
+    else { return }
+    switchToVenueAndMarket(
+      venueId: option.venueId,
+      marketId: option.marketId,
+      roomId: activeRoomId
+    )
+  }
+
+  private func returnToActiveRoom(
+    _ other: TradeRoomState,
+    onIntent: (TradeIntent) -> Void
+  ) {
+    if let targetVenue = other.activeVenueId ?? other.hostVenueId,
+      let matchedVenue = sessionHost.venueDescriptors.first(where: {
+        $0.id.caseInsensitiveCompare(targetVenue) == .orderedSame
+      })?.id,
+      matchedVenue.caseInsensitiveCompare(activeVenueId) != .orderedSame
+    {
+      switchToVenueAndMarket(
+        venueId: matchedVenue,
+        marketId: other.marketId ?? other.marketSymbol,
+        roomId: other.roomId
+      )
+    } else if let marketId = other.marketId {
+      onIntent(TradeIntentSelectMarket(marketAddress: marketId))
+    }
+  }
+
+  private func joinRoomFromSheet(
+    _ rawInvite: String,
+    onIntent: @escaping (TradeIntent) -> Void
+  ) {
+    guard let invite = TradeRoomInviteKt.parseRoomInvite(raw: rawInvite) else {
+      onIntent(TradeIntentJoinRoom(codeOrLink: rawInvite))
+      return
+    }
+    Task { @MainActor in
+      let meta: RoomMetaDto? =
+        (invite.venueId == nil || invite.marketId == nil)
+        ? (try? await runtime.peekRoom(roomId: invite.roomId))
+        : nil
+      let rawTargetVenue = invite.venueId ?? meta?.venue
+      if let rawTargetVenue,
+        let matchedVenue = sessionHost.venueDescriptors.first(where: {
+          $0.id.caseInsensitiveCompare(rawTargetVenue) == .orderedSame
+        })?.id,
+        matchedVenue.caseInsensitiveCompare(activeVenueId) != .orderedSame
+      {
+        showRoomSheet = false
+        switchToVenueAndMarket(
+          venueId: matchedVenue,
+          marketId: meta?.marketId ?? meta?.marketSymbol ?? invite.marketId,
+          roomId: invite.roomId
+        )
+      } else {
+        onIntent(TradeIntentJoinRoom(codeOrLink: rawInvite))
+      }
+    }
   }
 
   private func currentStage(state: TradeUiState) -> TradeStage {
@@ -119,7 +192,9 @@ struct TradeView: View {
     return .market
   }
 
-  private var sessionKey: String { "\(activeVenueId)|\(activeMarketAddress ?? "")|\(roomId ?? "")" }
+  private var sessionKey: String {
+    "\(activeVenueId)|\(activeMarketAddress ?? "")|\(activeRoomId ?? "")"
+  }
 
   /// Runs before the first frame: selecting a known market fills the state at once, so the page
   /// slides in already showing it instead of a placeholder that swaps out mid-transition.
@@ -131,8 +206,8 @@ struct TradeView: View {
     preparedKey = sessionKey
     let vm = scoped.viewModel
     vm.onIntent(intent: TradeIntentSelectMarket(marketAddress: activeMarketAddress))
-    if let roomId {
-      vm.onIntent(intent: TradeIntentJoinRoom(codeOrLink: roomId))
+    if let activeRoomId {
+      vm.onIntent(intent: TradeIntentJoinRoom(codeOrLink: activeRoomId))
     }
     state = vm.uiState.value
     resolveAsset()
@@ -293,7 +368,13 @@ struct TradeView: View {
               hadRoomOnSheetOpen: $hadRoomOnSheetOpen,
               isGuestMode: isGuestMode,
               sharePayload: $sharePayload,
-              onIntent: vm.onIntent
+              onIntent: vm.onIntent,
+              onJoinRoomInvite: { rawInvite in
+                joinRoomFromSheet(rawInvite, onIntent: vm.onIntent)
+              },
+              onReturnToActiveRoom: { other in
+                returnToActiveRoom(other, onIntent: vm.onIntent)
+              }
             ))
         } else if state.error != nil {
           Spacer()

@@ -76,13 +76,25 @@ struct TradeRoomSheetView: View {
   @ViewBuilder
   private func activeElsewhereContent(other: TradeRoomState) -> some View {
     let otherSymbol = other.marketSymbol ?? other.marketId ?? "other"
+    let otherVenueId = (other.activeVenueId ?? other.hostVenueId).flatMap { venue in
+      let trimmed = venue.trimmingCharacters(in: .whitespacesAndNewlines)
+      return !trimmed.isEmpty && trimmed.caseInsensitiveCompare(currentVenueId) != .orderedSame
+        ? trimmed
+        : nil
+    }
+    let returnLabel =
+      if let otherVenueId {
+        "Return to \(otherSymbol) on \(Self.formatVenueLabel(otherVenueId))"
+      } else {
+        "Return to \(otherSymbol) room"
+      }
     VStack(alignment: .leading, spacing: 0) {
       Text("You’re currently in a live \(otherSymbol) room (\(other.roomId)).")
         .font(CalovanTypography.bodyMedium)
         .foregroundStyle(CalovanColors.textSecondary)
 
       CalovanButton(
-        text: "Return to \(otherSymbol) room",
+        text: returnLabel,
         action: {
           onReturnToActiveRoom(other)
         }
@@ -170,11 +182,21 @@ struct TradeRoomSheetView: View {
 
   @ViewBuilder
   private func connectedRoomContent(room: TradeRoomState) -> some View {
+    let shareVenueId =
+      room.hostVenueId?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false
+      ? room.hostVenueId!
+      : currentVenueId
     let inviteUrl = TradeRoomInviteKt.formatRoomInviteUrl(
-      roomId: room.roomId, baseUrl: roomBaseUrl, venueId: currentVenueId)
+      roomId: room.roomId, baseUrl: roomBaseUrl, venueId: shareVenueId)
     let count = max(1, room.participants.count)
     let peopleLabel = count == 1 ? "1 trader" : "\(count) traders"
     let lockTag = room.locked ? " · Locked" : ""
+    let hostVenueId = room.hostVenueId.flatMap { venue in
+      let trimmed = venue.trimmingCharacters(in: .whitespacesAndNewlines)
+      return !trimmed.isEmpty && trimmed.caseInsensitiveCompare(currentVenueId) != .orderedSame
+        ? trimmed
+        : nil
+    }
 
     VStack(alignment: .leading, spacing: 0) {
       VStack(alignment: .leading, spacing: 6) {
@@ -187,6 +209,14 @@ struct TradeRoomSheetView: View {
           Text(room.connected ? "Connected · \(peopleLabel)\(lockTag)" : "Reconnecting…")
             .font(CalovanTypography.bodyMedium)
             .foregroundStyle(CalovanColors.textSecondary)
+        }
+
+        if let hostVenueId {
+          Text(
+            "Hosted on \(Self.formatVenueLabel(hostVenueId)) · viewing on \(Self.formatVenueLabel(currentVenueId))"
+          )
+          .font(CalovanTypography.labelSmall)
+          .foregroundStyle(CalovanColors.textTertiary)
         }
       }
       .frame(maxWidth: .infinity, alignment: .leading)
@@ -571,6 +601,18 @@ struct TradeRoomSheetView: View {
         .buttonStyle(.calovanPress)
         .accessibilityLabel("Remove participant")
       }
+    }
+  }
+
+  private static func formatVenueLabel(_ venueId: String) -> String {
+    switch venueId.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
+    case "decibel": return "Decibel"
+    case "hyperliquid": return "Hyperliquid"
+    case "jupiter": return "Jupiter"
+    case "phoenix": return "Phoenix"
+    default:
+      let trimmed = venueId.trimmingCharacters(in: .whitespacesAndNewlines)
+      return trimmed.prefix(1).uppercased() + trimmed.dropFirst()
     }
   }
 }

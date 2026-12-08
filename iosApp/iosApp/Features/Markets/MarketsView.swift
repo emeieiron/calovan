@@ -5,6 +5,7 @@ struct RecentRoomBannerModel {
   let roomId: String
   let marketId: String?
   let marketSymbol: String?
+  let venueId: String?
 }
 
 struct MarketsView: View {
@@ -12,7 +13,7 @@ struct MarketsView: View {
   let reselectionCount: Int
   let onMarketClick: (String) -> Void
   let onPredictionClick: (_ eventId: String, _ marketId: String?) -> Void
-  let onJoinRoom: (_ marketAddress: String?, _ roomId: String) -> Void
+  let onJoinRoom: (_ marketAddress: String?, _ roomId: String, _ venueId: String?) -> Void
   let onOpenSetup: (_ venueId: String) -> Void
   let onFinishSetup: (_ venueId: String, _ need: SetupNeed) -> Void
   /// A trade placed from one of this screen's sheets, reported once the sheet has gone.
@@ -52,7 +53,7 @@ struct MarketsView: View {
     reselectionCount: Int,
     onMarketClick: @escaping (String) -> Void,
     onPredictionClick: @escaping (_ eventId: String, _ marketId: String?) -> Void,
-    onJoinRoom: @escaping (_ marketAddress: String?, _ roomId: String) -> Void,
+    onJoinRoom: @escaping (_ marketAddress: String?, _ roomId: String, _ venueId: String?) -> Void,
     onOpenSetup: @escaping (_ venueId: String) -> Void,
     onFinishSetup: @escaping (_ venueId: String, _ need: SetupNeed) -> Void,
     onTradePlaced: @escaping (Double) -> Void = { _ in }
@@ -85,7 +86,8 @@ struct MarketsView: View {
     return RecentRoomBannerModel(
       roomId: roomId,
       marketId: prefs.recentRoomMarketId,
-      marketSymbol: prefs.recentRoomMarketSymbol
+      marketSymbol: prefs.recentRoomMarketSymbol,
+      venueId: prefs.recentRoomVenueId
     )
   }
 
@@ -371,7 +373,7 @@ struct MarketsView: View {
             marketId: banner.marketId,
             marketSymbol: banner.marketSymbol
           )?.market.id ?? banner.marketId
-        onJoinRoom(resolvedMarketId, banner.roomId)
+        onJoinRoom(resolvedMarketId, banner.roomId, banner.venueId)
       } label: {
         HStack(spacing: 10) {
           Circle()
@@ -470,10 +472,10 @@ struct MarketsView: View {
       joinRoomError = "Enter a valid room code or invite link."
       return
     }
-    if invite.marketId != nil || !runtime.hasRoomClient {
+    if (invite.marketId != nil && invite.venueId != nil) || !runtime.hasRoomClient {
       showJoinRoomSheet = false
       joinRoomError = nil
-      onJoinRoom(invite.marketId, invite.roomId)
+      onJoinRoom(invite.marketId, invite.roomId, invite.venueId)
       return
     }
     joiningRoom = true
@@ -489,7 +491,7 @@ struct MarketsView: View {
             marketId: meta?.marketId,
             marketSymbol: meta?.marketSymbol
           )?.market.id ?? meta?.marketId
-        onJoinRoom(resolvedMarketId, meta?.roomId ?? invite.roomId)
+        onJoinRoom(resolvedMarketId, meta?.roomId ?? invite.roomId, invite.venueId ?? meta?.venue)
       } catch {
         joiningRoom = false
         joinRoomError =

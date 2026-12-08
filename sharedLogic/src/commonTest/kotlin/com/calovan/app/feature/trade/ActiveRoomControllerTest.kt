@@ -420,8 +420,147 @@ class ActiveRoomControllerTest {
     }
   }
 
+  @Test
+  fun rebindVenueContextKeepsRoomAliveResolvesNewVenueMarketAndResyncsSelfPosition() {
+    runBlocking {
+      val engine = MockEngine { request ->
+        when (request.url.encodedPath) {
+          "/rooms/v1/PHX001/join" ->
+            respond(
+              content = PHOENIX_HOSTED_JOIN_RESPONSE,
+              status = HttpStatusCode.OK,
+              headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+            )
+          "/rooms/v1/PHX001/voice" ->
+            respond(
+              content = """{"token":"rtk-tok","expiresOn":"2099-01-01T00:00:00Z"}""",
+              status = HttpStatusCode.OK,
+              headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+            )
+          else -> respond("{}", HttpStatusCode.OK)
+        }
+      }
+      val http =
+        HttpClient(engine) {
+          install(ContentNegotiation) {
+            json(
+              Json {
+                ignoreUnknownKeys = true
+                explicitNulls = false
+              },
+            )
+          }
+        }
+      val client = TradeRoomClient(http = http, wsHttp = http, baseUrl = "https://live.mcxross.xyz")
+
+      val decibelSol =
+        Market("0xdecibel_sol", "SOL", "SOL-PERP", MarketKind.PERP, "crypto", 2, 3, 50, false, AcceptingOrderRules)
+      val decibelMarkets = FakeMarketsRepository(listOf(MarketQuote(decibelSol, 150.0, 1.0, 1_000.0, 500.0)))
+      val decibelSnap =
+        MutableStateFlow(
+          AccountSnapshot(
+            account = "decibel-acc",
+            stale = false,
+            positions = listOf(Position("0xdecibel_sol", "10.0", 5, 148.0, isolated = false)),
+          ),
+        )
+      val decibelAccounts = object : SetupAccounts() {
+        override val snapshot = decibelSnap
+      }
+      val decibelPrefs = AppPreferences(MemoryPreferences())
+      val decibelWallets = SetupWallets(decibelPrefs)
+
+      val phoenixSol =
+        Market("SOL-PERP", "SOL", "SOL-PERP", MarketKind.PERP, "crypto", 2, 3, 50, false, AcceptingOrderRules)
+      val phoenixMarkets = FakeMarketsRepository(listOf(MarketQuote(phoenixSol, 151.0, 1.0, 2_000.0, 900.0)))
+      val phoenixSnap =
+        MutableStateFlow(
+          AccountSnapshot(
+            account = "phoenix-acc",
+            stale = false,
+            positions = listOf(Position("SOL-PERP", "-4.0", 8, 152.5, isolated = false)),
+          ),
+        )
+      val phoenixAccounts = object : SetupAccounts() {
+        override val snapshot = phoenixSnap
+      }
+      val phoenixPrefs = AppPreferences(MemoryPreferences())
+      val phoenixWallets = SetupWallets(phoenixPrefs)
+
+      val controller =
+        ActiveRoomController(
+          roomClient = client,
+          markets = decibelMarkets,
+          accounts = decibelAccounts,
+          wallets = decibelWallets,
+          preferences = decibelPrefs,
+          venue = testVenue().copy(id = "decibel", displayName = "Decibel"),
+        )
+      try {
+        controller.joinRoom("PHX001")
+        val onDecibel =
+          withTimeout(3_000) { controller.room.first { it != null && it.positions.isNotEmpty() } }!!
+        assertEquals("0xdecibel_sol", onDecibel.marketId)
+        assertEquals("SOL", onDecibel.marketSymbol)
+        assertEquals("phoenix", onDecibel.hostVenueId)
+        assertEquals("decibel", onDecibel.activeVenueId)
+        assertTrue(onDecibel.positions.single { it.isSelf }.isLong)
+
+        val sharedLine = SyncedChartDrawing.HorizontalLevel("lvl-1", 150.5, "host:9999", 10L, 1L)
+        controller.handleRoomSocketEvent("PHX001", RoomSocketEvent.DrawingUpserted(sharedLine))
+
+        // Switching execution venue to Phoenix keeps the room & drawings alive, re-resolves
+        // marketId to SOL-PERP, and switches self-position sync to Phoenix's AccountRepository.
+        controller.bindVenueContext(
+          RoomVenueContext(
+            venue = testVenue().copy(id = "phoenix", displayName = "Phoenix"),
+            markets = phoenixMarkets,
+            accounts = phoenixAccounts,
+            wallets = phoenixWallets,
+            preferences = phoenixPrefs,
+          ),
+        )
+        val onPhoenix =
+          withTimeout(3_000) {
+            controller.room.first {
+              it != null &&
+                it.activeVenueId == "phoenix" &&
+                it.marketId == "SOL-PERP" &&
+                it.positions.any { pos -> pos.isSelf && !pos.isLong && pos.leverage == 8 }
+            }
+          }!!
+        assertEquals("PHX001", onPhoenix.roomId)
+        assertEquals("phoenix", onPhoenix.hostVenueId)
+        assertEquals(listOf<SyncedChartDrawing>(sharedLine), onPhoenix.drawings)
+
+        // Switching to a venue that does NOT list the room's symbol preserves last matched venue.
+        val btcOnly =
+          Market("0xbtc_only", "BTC", "BTC-PERP", MarketKind.PERP, "crypto", 2, 3, 50, false, AcceptingOrderRules)
+        controller.bindVenueContext(
+          RoomVenueContext(
+            venue = testVenue().copy(id = "hyperliquid", displayName = "Hyperliquid"),
+            markets = FakeMarketsRepository(listOf(MarketQuote(btcOnly, 90_000.0, 0.5, 5_000.0, 1_000.0))),
+            accounts = object : SetupAccounts() {},
+            wallets = SetupWallets(),
+            preferences = AppPreferences(MemoryPreferences()),
+          ),
+        )
+        assertEquals("SOL-PERP", controller.room.value?.marketId)
+        assertEquals("phoenix", controller.room.value?.activeVenueId)
+
+        controller.leaveRoom()
+        withTimeout(3_000) { decibelPrefs.values.first { it.recentRoomId == null } }
+        withTimeout(3_000) { phoenixPrefs.values.first { it.recentRoomId == null } }
+      } finally {
+        controller.close()
+      }
+    }
+  }
+
   private companion object {
     const val OWNER_JOIN_RESPONSE =
       """{"roomId":"TST001","marketId":"SOL-PERP","marketSymbol":"SOL","participantId":"self:1111","participantToken":"tok-1","role":"owner","endsAt":9999999999999,"snapshot":{"roomId":"TST001","marketId":"SOL-PERP","marketSymbol":"SOL","ownerId":"self:1111","presenterId":"self:1111","settings":{"hostOnlyDraw":false,"locked":false},"viewport":{"timeframe":"ONE_MINUTE","updatedAtMs":1},"participants":[{"id":"self:1111","avatarSeed":1,"role":"owner"}],"drawings":[],"positions":[]}}"""
+    const val PHOENIX_HOSTED_JOIN_RESPONSE =
+      """{"roomId":"PHX001","marketId":"SOL","marketSymbol":"SOL","participantId":"self:2222","participantToken":"tok-2","role":"editor","endsAt":9999999999999,"snapshot":{"roomId":"PHX001","marketId":"SOL","marketSymbol":"SOL","ownerId":"host:9999","presenterId":"host:9999","settings":{"hostOnlyDraw":false,"locked":false},"viewport":{"timeframe":"FIVE_MINUTES","updatedAtMs":1},"participants":[{"id":"host:9999","avatarSeed":9,"venue":"phoenix","role":"owner"},{"id":"self:2222","avatarSeed":2,"venue":"decibel","role":"editor"}],"drawings":[],"positions":[]}}"""
   }
 }

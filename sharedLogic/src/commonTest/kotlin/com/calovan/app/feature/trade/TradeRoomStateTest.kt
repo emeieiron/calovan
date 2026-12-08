@@ -1,5 +1,9 @@
 package com.calovan.app.feature.trade
 
+import com.calovan.app.data.MarketQuote
+import com.calovan.app.testing.AcceptingOrderRules
+import com.calovan.app.venue.model.Market
+import com.calovan.app.venue.model.MarketKind
 import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.test.Test
@@ -395,5 +399,54 @@ class TradeRoomStateTest {
         as SyncedChartDrawing.TrendLine
     assertEquals(1_200_000L, moved.startTimeMs)
     assertEquals(2_400_000L, moved.endTimeMs)
+  }
+
+  @Test
+  fun matchesRoomMarketAndTargetWorkAcrossVenueSpecificIdsAndSymbols() {
+    val decibelSolQuote =
+      MarketQuote(
+        Market("0xdecibel_sol", "SOL", "SOL-PERP", MarketKind.PERP, "crypto", 2, 3, 50, false, AcceptingOrderRules),
+        150.0,
+        1.0,
+        1_000.0,
+        500.0,
+      )
+    val phoenixSolQuote =
+      MarketQuote(
+        Market("SOL-PERP", "SOL", "SOL-PERP", MarketKind.PERP, "crypto", 2, 3, 50, false, AcceptingOrderRules),
+        150.2,
+        1.0,
+        2_000.0,
+        900.0,
+      )
+    val btcQuote =
+      MarketQuote(
+        Market("BTC-PERP", "BTC", "BTC-PERP", MarketKind.PERP, "crypto", 2, 3, 50, false, AcceptingOrderRules),
+        90_000.0,
+        0.5,
+        10_000.0,
+        5_000.0,
+      )
+
+    val room =
+      TradeRoomState(
+        roomId = "VL8F8H",
+        marketId = "0xdecibel_sol",
+        marketSymbol = "SOL",
+        hostVenueId = "phoenix",
+        activeVenueId = "decibel",
+      )
+
+    assertTrue(matchesRoomMarket(room, decibelSolQuote))
+    assertTrue(matchesRoomMarket(room, phoenixSolQuote))
+    assertTrue(matchesRoomMarket(room, null))
+    assertFalse(matchesRoomMarket(room, btcQuote))
+
+    assertTrue(matchesRoomTarget(room, "0xdecibel_sol"))
+    assertTrue(matchesRoomTarget(room, "SOL-PERP"))
+    assertTrue(matchesRoomTarget(room, "perp:SOL"))
+    assertTrue(matchesRoomTarget(room, "SOL"))
+    assertFalse(matchesRoomTarget(room, "0xother_address"))
+    assertFalse(matchesRoomTarget(room, "BTC-PERP"))
   }
 }

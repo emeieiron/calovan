@@ -16,6 +16,7 @@ import com.calovan.app.data.WalletRepository
 import com.calovan.app.feature.auto.AutoTradingRuntime
 import com.calovan.app.feature.trade.ActiveRoomController
 import com.calovan.app.feature.trade.RoomMetaDto
+import com.calovan.app.feature.trade.RoomVenueContext
 import com.calovan.app.feature.trade.TradeRoomClient
 import com.calovan.app.security.ForegroundWalletVault
 import com.calovan.app.security.VaultPrompt
@@ -132,18 +133,24 @@ class CalovanAppHost(
 
   /**
    * Focuses [venue] as the active execution container (e.g. when entering Trade on that venue).
-   * Pauses any active voice room / auto-trading on the previous venue while keeping the foreground
-   * vault unlocked for this foreground visit.
+   * Pauses any auto-trading on the previous venue while re-binding the process-scoped
+   * [ActiveRoomController] to [venue] so live rooms and voice survive venue switches uninterrupted,
+   * and keeping the foreground vault unlocked for this foreground visit.
    */
   fun containerFor(venue: Venue): VenueContainer {
     val container = peekContainer(venue)
     val previous = activeContainer
     if (previous != null && previous !== container) {
-      deactivateContainer(previous, pauseReason = "Switched venue")
+      deactivateContainer(previous, pauseReason = "Switched venue", pauseRoom = false)
     }
     activeContainer = container
+    bindActiveRoomTo(container)
     return container
   }
+
+  fun activeRoomControllerOrNull(): ActiveRoomController? =
+    registry.sharedActiveRoomOrNull()
+      ?: activeContainer?.koinApplication?.koin?.getOrNull<ActiveRoomController>()
 
   fun isNetworkAdopted(container: VenueContainer, network: Network): Boolean =
     adoptedNetworks[container.namespace] == network
@@ -153,25 +160,26 @@ class CalovanAppHost(
   }
 
   fun toggleActiveRoomMic() {
-    activeContainer?.koinApplication?.koin?.getOrNull<ActiveRoomController>()?.toggleMic()
+    activeRoomControllerOrNull()?.toggleMic()
   }
 
   fun leaveActiveRoom() {
-    activeContainer?.koinApplication?.koin?.getOrNull<ActiveRoomController>()?.leaveRoom()
+    activeRoomControllerOrNull()?.leaveRoom()
   }
 
   /**
-   * Synchronously pauses rooms/auto-trading across EVERY initialized venue container and locks the
-   * foreground vault when the app enters the background.
+   * Synchronously pauses the active room and auto-trading across EVERY initialized venue container
+   * and locks the foreground vault when the app enters the background.
    */
   fun onBackground() {
+    activeRoomControllerOrNull()?.onBackgroundChanged(true)
     val cached = registry.cachedContainers()
     if (cached.isEmpty()) {
       walletVault.lock()
       return
     }
     for (container in cached) {
-      deactivateContainer(container, pauseReason = "Paused in background")
+      deactivateContainer(container, pauseReason = "Paused in background", pauseRoom = false)
     }
     walletVault.lock()
   }
@@ -212,7 +220,7 @@ class CalovanAppHost(
   suspend fun warmAssetCatalog() {
     val primary = venues.firstOrNull() ?: return
     runSuspendCatching {
-      containerFor(primary).koinApplication.koin.getOrNull<AssetCatalogRepository>()?.refresh()
+      peekContainer(primary).koinApplication.koin.getOrNull<AssetCatalogRepository>()?.refresh()
     }
   }
 
@@ -623,9 +631,34 @@ class CalovanAppHost(
     registry.close()
   }
 
-  private fun deactivateContainer(container: VenueContainer, pauseReason: String) {
+  private fun bindActiveRoomTo(container: VenueContainer) {
     val koin = container.koinApplication.koin
-    koin.getOrNull<ActiveRoomController>()?.onBackgroundChanged(true)
+    val controller =
+      registry.sharedActiveRoomOrNull() ?: koin.getOrNull<ActiveRoomController>() ?: return
+    val markets = koin.getOrNull<MarketsRepository>() ?: return
+    val accounts = koin.getOrNull<AccountRepository>() ?: return
+    val wallets = koin.getOrNull<WalletRepository>() ?: return
+    val prefs = koin.getOrNull<AppPreferences>() ?: return
+    controller.bindVenueContext(
+      RoomVenueContext(
+        venue = container.venue.descriptor,
+        markets = markets,
+        accounts = accounts,
+        wallets = wallets,
+        preferences = prefs,
+      ),
+    )
+  }
+
+  private fun deactivateContainer(
+    container: VenueContainer,
+    pauseReason: String,
+    pauseRoom: Boolean = true,
+  ) {
+    val koin = container.koinApplication.koin
+    if (pauseRoom) {
+      koin.getOrNull<ActiveRoomController>()?.onBackgroundChanged(true)
+    }
     koin.getOrNull<AutoTradingRuntime>()?.pause(pauseReason)
     koin.getOrNull<AccountRepository>()?.setForeground(false)
     walletVault.evictApiKeys(keep = null)

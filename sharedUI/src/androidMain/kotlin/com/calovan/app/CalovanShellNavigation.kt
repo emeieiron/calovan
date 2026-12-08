@@ -21,6 +21,7 @@ import com.calovan.app.di.VenueSummary
 import com.calovan.app.feature.settings.UnifiedSettingsUiState
 import com.calovan.app.feature.trade.TradeVenueResolver
 import com.calovan.app.store.DEFAULT_ENABLED_VENUE_IDS
+import com.calovan.app.venue.model.MarketKind
 
 internal fun navigateToTradeTarget(
   navController: NavController,
@@ -33,12 +34,16 @@ internal fun navigateToTradeTarget(
   preferredVenueId: String?,
   roomId: String?,
 ) {
+  val cleanPreferredVenue =
+    preferredVenueId?.trim()?.lowercase()?.takeIf { id ->
+      id.isNotEmpty() && host.venueById(id) != null
+    }
   if (canonicalIdOrMarketId.isNullOrBlank()) {
     navController.navigate(
       TradeDestination(
         marketAddress = canonicalIdOrMarketId,
         roomId = roomId,
-        venueId = preferredVenueId ?: venueId,
+        venueId = cleanPreferredVenue ?: venueId,
       ),
     ) {
       launchSingleTop = true
@@ -48,16 +53,21 @@ internal fun navigateToTradeTarget(
   val catalog = host.unifiedMarketsRepository.catalog.value
   val market =
     catalog.marketByCanonicalId(canonicalIdOrMarketId)
-      ?: preferredVenueId?.let { catalog.marketForVenueListing(it, canonicalIdOrMarketId) }
+      ?: cleanPreferredVenue?.let { catalog.marketForVenueListing(it, canonicalIdOrMarketId) }
       ?: catalog.markets.firstOrNull { m ->
         m.listings.any { it.marketId.equals(canonicalIdOrMarketId, ignoreCase = true) }
       }
+      ?: catalog.markets
+        .filter { it.symbol.equals(canonicalIdOrMarketId.trim(), ignoreCase = true) }
+        .let { matches ->
+          matches.firstOrNull { it.kind == MarketKind.PERP } ?: matches.firstOrNull()
+        }
   if (market == null) {
     navController.navigate(
       TradeDestination(
         marketAddress = canonicalIdOrMarketId,
         roomId = roomId,
-        venueId = preferredVenueId ?: unifiedSettingsState.defaultVenueId,
+        venueId = cleanPreferredVenue ?: unifiedSettingsState.defaultVenueId,
       ),
     ) {
       launchSingleTop = true
@@ -65,20 +75,24 @@ internal fun navigateToTradeTarget(
     return
   }
   val enabled = unifiedSettingsState.enabledVenueIds.ifEmpty { DEFAULT_ENABLED_VENUE_IDS }
-  val explicit = preferredVenueId?.let { market.listingFor(it) }
+  val explicit = cleanPreferredVenue?.let { market.listingFor(it) }
   val target =
-    if (explicit != null) {
-      Triple(market.canonicalId, explicit.venueId.lowercase(), explicit.marketId)
-    } else {
-      val resolved =
-        TradeVenueResolver.resolveInitialTarget(
-          market = market,
-          defaultVenueId = unifiedSettingsState.defaultVenueId,
-          enabledVenueIds = enabled,
-          summaries = venueSummaries,
-          snapshots = venueSnapshots,
-        )
-      Triple(resolved.canonicalId, resolved.venueId, resolved.marketId)
+    when {
+      explicit != null ->
+        Triple(market.canonicalId, explicit.venueId.lowercase(), explicit.marketId)
+      cleanPreferredVenue != null ->
+        Triple(market.canonicalId, cleanPreferredVenue, market.symbol)
+      else -> {
+        val resolved =
+          TradeVenueResolver.resolveInitialTarget(
+            market = market,
+            defaultVenueId = unifiedSettingsState.defaultVenueId,
+            enabledVenueIds = enabled,
+            summaries = venueSummaries,
+            snapshots = venueSnapshots,
+          )
+        Triple(resolved.canonicalId, resolved.venueId, resolved.marketId)
+      }
     }
   navController.navigate(
     TradeDestination(

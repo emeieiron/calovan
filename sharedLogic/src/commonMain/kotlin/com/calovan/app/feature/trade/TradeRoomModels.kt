@@ -261,6 +261,8 @@ data class TradeRoomState(
   val audioDevices: List<RoomAudioDevice> = emptyList(),
   val selectedAudioDeviceId: String? = null,
   val notice: String? = null,
+  val hostVenueId: String? = null,
+  val activeVenueId: String? = null,
 ) {
   val isPresenter: Boolean
     get() = presenterId.isNotBlank() && presenterId == participantId

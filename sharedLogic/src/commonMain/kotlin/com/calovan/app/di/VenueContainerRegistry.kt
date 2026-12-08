@@ -4,6 +4,7 @@ import com.calovan.app.core.CalovanRuntimeConfig
 import com.calovan.app.data.DefaultAssetCatalogRepository
 import com.calovan.app.feature.settings.DirectJevKeyChecker
 import com.calovan.app.feature.settings.JevKeyChecker
+import com.calovan.app.feature.trade.ActiveRoomController
 import com.calovan.app.jev.JevClient
 import com.calovan.app.security.ForegroundWalletVault
 import com.calovan.app.store.AppStatePreferences
@@ -102,6 +103,9 @@ class VenueContainerRegistry(
 ) {
   private val containers = mutableMapOf<VenueStorageNamespace, VenueContainer>()
   private var sharedAssetCatalog: DefaultAssetCatalogRepository? = null
+  private var sharedActiveRoom: ActiveRoomController? = null
+
+  fun sharedActiveRoomOrNull(): ActiveRoomController? = sharedActiveRoom
 
   fun cachedContainerOrNull(namespace: VenueStorageNamespace): VenueContainer? =
     containers[namespace]
@@ -129,6 +133,9 @@ class VenueContainerRegistry(
             resolveSharedAssetCatalog = { create ->
               sharedAssetCatalog ?: create().also { sharedAssetCatalog = it }
             },
+            resolveSharedActiveRoom = { create ->
+              sharedActiveRoom ?: create().also { sharedActiveRoom = it }
+            },
           ),
         )
       }
@@ -137,6 +144,8 @@ class VenueContainerRegistry(
   }
 
   fun close() {
+    sharedActiveRoom?.close()
+    sharedActiveRoom = null
     sharedAssetCatalog?.close()
     sharedAssetCatalog = null
     containers.values.forEach(VenueContainer::close)

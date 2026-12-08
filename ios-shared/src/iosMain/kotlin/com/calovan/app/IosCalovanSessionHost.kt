@@ -16,8 +16,12 @@ import com.calovan.app.feature.markets.MarketsViewModel
 import com.calovan.app.feature.orders.UnifiedOrdersViewModel
 import com.calovan.app.feature.portfolio.UnifiedPortfolioViewModel
 import com.calovan.app.feature.settings.UnifiedSettingsViewModel
+import com.calovan.app.feature.trade.IosRoomVoiceController
 import com.calovan.app.feature.trade.ResolvedTradeTarget
+import com.calovan.app.feature.trade.RoomAudioDevice
 import com.calovan.app.feature.trade.RoomInvite
+import com.calovan.app.feature.trade.RoomVoiceCommand
+import com.calovan.app.feature.trade.RoomVoiceStatus
 import com.calovan.app.feature.trade.TradeVenueOption
 import com.calovan.app.feature.trade.TradeVenueResolver
 import com.calovan.app.security.IosWalletVault
@@ -32,6 +36,7 @@ import com.calovan.app.store.iosDatabaseBuilder
 import com.calovan.app.store.iosPreferencesDataStore
 import com.calovan.app.venue.Venue
 import com.calovan.app.venue.VenueDescriptor
+import com.calovan.app.venue.model.MarketKind
 import com.calovan.app.venue.decibel.DecibelRuntimeConfig
 import com.calovan.app.venue.decibel.DecibelVenue
 import com.calovan.app.venue.hyperliquid.HyperliquidVenue
@@ -46,6 +51,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
@@ -121,6 +127,7 @@ internal constructor(
 
   private val runtimes = mutableMapOf<String, IosCalovanRuntime>()
   private val mutableForeground = MutableStateFlow(true)
+  private val voiceController = IosRoomVoiceController()
   private var primaryRuntime: IosCalovanRuntime =
     getOrCreateRuntime(venueFor(mutableDefaultVenueId.value), focus = true)
 
@@ -194,6 +201,48 @@ internal constructor(
         host.syncAllVenueAlerts(token)
       }
     }
+    val sharedRoom = primaryRuntime.activeRoomController
+    scope.launch {
+      sharedRoom.voiceCommands.collect { command ->
+        when (command) {
+          is RoomVoiceCommand.Connect ->
+            voiceController.connect(command.authToken, command.startMuted)
+          is RoomVoiceCommand.SetMuted -> voiceController.setMuted(command.muted)
+          is RoomVoiceCommand.SelectAudioDevice ->
+            voiceController.selectAudioDevice(command.deviceId)
+          RoomVoiceCommand.Disconnect -> voiceController.disconnect()
+        }
+      }
+    }
+    scope.launch {
+      combine(
+          voiceController.status,
+          voiceController.micMuted,
+          voiceController.error,
+          voiceController.activeSpeakerId,
+          voiceController.unmutedParticipantIds,
+          voiceController.audioDevices,
+          voiceController.selectedAudioDeviceId,
+        ) { values ->
+          val status = values[0] as RoomVoiceStatus
+          val muted = values[1] as Boolean
+          val error = values[2] as String?
+          val speakerId = values[3] as String?
+          @Suppress("UNCHECKED_CAST") val unmuted = values[4] as Set<String>
+          @Suppress("UNCHECKED_CAST") val devices = values[5] as List<RoomAudioDevice>
+          val selectedDeviceId = values[6] as String?
+          sharedRoom.updateVoiceState(
+            status = status,
+            muted = muted,
+            error = error,
+            activeSpeakerId = speakerId,
+            unmutedParticipantIds = unmuted,
+            audioDevices = devices,
+            selectedAudioDeviceId = selectedDeviceId,
+          )
+        }
+        .collect {}
+    }
   }
 
   fun currentRuntime(): IosCalovanRuntime = primaryRuntime
@@ -255,24 +304,33 @@ internal constructor(
     canonicalIdOrMarketId: String,
     preferredVenueId: String? = null,
   ): ResolvedTradeTarget? {
+    val cleanPreferredVenue =
+      preferredVenueId?.trim()?.lowercase()?.takeIf { id ->
+        id.isNotEmpty() && host.venueById(id) != null
+      }
     val catalog = host.unifiedMarketsRepository.catalog.value
     val market =
       catalog.marketByCanonicalId(canonicalIdOrMarketId)
-        ?: preferredVenueId?.let { catalog.marketForVenueListing(it, canonicalIdOrMarketId) }
+        ?: cleanPreferredVenue?.let { catalog.marketForVenueListing(it, canonicalIdOrMarketId) }
         ?: catalog.markets.firstOrNull { m ->
           m.listings.any { it.marketId.equals(canonicalIdOrMarketId, ignoreCase = true) }
         }
+        ?: catalog.markets
+          .filter { it.symbol.equals(canonicalIdOrMarketId.trim(), ignoreCase = true) }
+          .let { matches ->
+            matches.firstOrNull { it.kind == MarketKind.PERP } ?: matches.firstOrNull()
+          }
         ?: return null
 
     val appState = appStatePreferences.latestValues
     val enabled =
       appState?.enabledVenueIds?.ifEmpty { DEFAULT_ENABLED_VENUE_IDS } ?: DEFAULT_ENABLED_VENUE_IDS
 
-    if (!preferredVenueId.isNullOrBlank()) {
-      val explicit = market.listingFor(preferredVenueId)
+    if (cleanPreferredVenue != null) {
+      val visibleListings =
+        market.listings.filter { it.venueId.lowercase() in enabled }.ifEmpty { market.listings }
+      val explicit = market.listingFor(cleanPreferredVenue)
       if (explicit != null) {
-        val visibleListings =
-          market.listings.filter { it.venueId.lowercase() in enabled }.ifEmpty { market.listings }
         return ResolvedTradeTarget(
           canonicalId = market.canonicalId,
           symbol = market.symbol,
@@ -281,6 +339,13 @@ internal constructor(
           listings = visibleListings,
         )
       }
+      return ResolvedTradeTarget(
+        canonicalId = market.canonicalId,
+        symbol = market.symbol,
+        venueId = cleanPreferredVenue,
+        marketId = market.symbol,
+        listings = visibleListings,
+      )
     }
 
     return TradeVenueResolver.resolveInitialTarget(
@@ -334,6 +399,7 @@ internal constructor(
   }
 
   fun close() {
+    voiceController.disconnect()
     runtimes.values.forEach { it.detach() }
     runtimes.clear()
     unifiedMarketsAdapter.close()
@@ -358,6 +424,7 @@ internal constructor(
         host = host,
         venue = venue,
         focusContainer = focus,
+        manageVoice = false,
       )
     if (!mutableForeground.value) {
       created.setForeground(false)

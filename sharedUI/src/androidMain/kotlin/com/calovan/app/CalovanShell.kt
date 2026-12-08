@@ -26,6 +26,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -95,10 +96,13 @@ import com.calovan.app.feature.trade.RoomInvite
 import com.calovan.app.feature.trade.TradeRoomClient
 import com.calovan.app.feature.trade.TradeRoute
 import com.calovan.app.feature.trade.TradeVenueResolver
+import com.calovan.app.feature.trade.matchesRoomTarget
+import com.calovan.app.feature.trade.parseRoomInvite
 import com.calovan.app.feature.trade.resolveRoomMarketQuote
 import com.calovan.app.store.AppPreferences
 import com.calovan.app.store.DEFAULT_ENABLED_VENUE_IDS
 import com.calovan.app.venue.Venue
+import com.calovan.app.venue.model.MarketKind
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -106,6 +110,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import org.koin.compose.KoinIsolatedContext
 import org.koin.compose.currentKoinScope
 import org.koin.compose.koinInject
@@ -143,6 +148,8 @@ internal fun CalovanShell(
   val assetCatalog: AssetCatalogRepository = koinInject()
   val activeRoomController: ActiveRoomController = koinInject()
   val currentRoom by activeRoomController.room.collectAsStateWithLifecycle()
+  val shellScope = rememberCoroutineScope()
+  var liveTradeTarget by remember { mutableStateOf<Pair<String, String?>?>(null) }
   val venueSnapshots by
     remember(host) { host.observeVenueAccountSnapshots(venues) }
       .collectAsStateWithLifecycle(initialValue = emptyMap())
@@ -191,13 +198,6 @@ internal fun CalovanShell(
     (pendingRoomInvite?.collectAsStateWithLifecycle() ?: remember { mutableStateOf(null) })
   LaunchedEffect(incomingInvite, venueId) {
     val invite = incomingInvite ?: return@LaunchedEffect
-    if (
-      invite.venueId != null &&
-        !invite.venueId.equals(venueId, ignoreCase = true) &&
-        venues.any { it.descriptor.id.equals(invite.venueId, ignoreCase = true) }
-    ) {
-      return@LaunchedEffect
-    }
     // Returning via a Live Update deep link while already in this room avoids stacking a duplicate
     // Trade route or re-peeking the room over the network.
     val currentActiveRoom = activeRoomController.room.value
@@ -208,51 +208,47 @@ internal fun CalovanShell(
         navController.currentBackStackEntry?.let { entry ->
           if (entry.destination.hasRoute<TradeDestination>()) {
             val dest = runCatching { entry.toRoute<TradeDestination>() }.getOrNull()
-            dest?.roomId?.equals(currentActiveRoom.roomId, ignoreCase = true) == true ||
-              (dest?.marketAddress != null && dest.marketAddress == currentActiveRoom.marketId)
+            val shownMarket = liveTradeTarget?.second ?: dest?.marketAddress
+            matchesRoomTarget(currentActiveRoom, shownMarket) ||
+              (liveTradeTarget == null &&
+                dest?.roomId?.equals(currentActiveRoom.roomId, ignoreCase = true) == true)
           } else {
             false
           }
         } == true
       if (!onActiveRoomTrade) {
-        val resolvedMarketId =
-          resolveRoomMarketQuote(
-              markets.catalog.value.quotes,
-              currentActiveRoom.marketId,
-              currentActiveRoom.marketSymbol,
-            )
-            ?.market
-            ?.id ?: currentActiveRoom.marketId
-        navController.navigate(TradeDestination(resolvedMarketId, currentActiveRoom.roomId)) {
-          launchSingleTop = true
-        }
+        navigateToCanonicalTrade(
+          canonicalIdOrMarketId = currentActiveRoom.marketId ?: currentActiveRoom.marketSymbol,
+          preferredVenueId =
+            currentActiveRoom.activeVenueId ?: currentActiveRoom.hostVenueId ?: venueId,
+          roomId = currentActiveRoom.roomId,
+        )
       }
       onConsumeRoomInvite()
       return@LaunchedEffect
     }
     val meta =
-      if (invite.marketId == null) runSuspendCatching { roomClient?.peekRoom(invite.roomId) }.getOrNull()
-      else null
-    val metaVenue = meta?.venue
-    if (
-      metaVenue != null &&
-        !metaVenue.equals(venueId, ignoreCase = true) &&
-        venues.any { it.descriptor.id.equals(metaVenue, ignoreCase = true) }
-    ) {
-      return@LaunchedEffect
-    }
-    val rawMarketId = meta?.marketId ?: invite.marketId
+      if (invite.marketId == null || invite.venueId == null) {
+        runSuspendCatching { roomClient?.peekRoom(invite.roomId) ?: host.peekRoom(invite.roomId) }
+          .getOrNull()
+      } else {
+        null
+      }
+    val targetVenueId = invite.venueId ?: meta?.venue
+    val rawMarketId = meta?.marketId ?: invite.marketId ?: meta?.marketSymbol
     val resolvedMarketId =
-      resolveRoomMarketQuote(
-          markets.catalog.value.quotes,
-          rawMarketId,
-          meta?.marketSymbol,
-        )
-        ?.market
-        ?.id ?: rawMarketId
-    navController.navigate(TradeDestination(resolvedMarketId, invite.roomId)) {
-      launchSingleTop = true
-    }
+      if (targetVenueId == null || targetVenueId.equals(venueId, ignoreCase = true)) {
+        resolveRoomMarketQuote(markets.catalog.value.quotes, rawMarketId, meta?.marketSymbol)
+          ?.market
+          ?.id ?: rawMarketId
+      } else {
+        rawMarketId
+      }
+    navigateToCanonicalTrade(
+      canonicalIdOrMarketId = resolvedMarketId,
+      preferredVenueId = targetVenueId,
+      roomId = invite.roomId,
+    )
     onConsumeRoomInvite()
   }
   val backStack by navController.currentBackStackEntryAsState()
@@ -264,7 +260,16 @@ internal fun CalovanShell(
   LaunchedEffect(activeRoomController, navController) {
     activeRoomController.marketNavigationEvents.collect { (marketId, roomId) ->
       if (navController.currentDestination?.hasRoute<TradeDestination>() == true) {
-        navController.navigate(TradeDestination(marketId, roomId)) { launchSingleTop = true }
+        val targetVenueId =
+          activeRoomController.room.value?.activeVenueId
+            ?: liveTradeTarget?.first
+            ?: currentTradeDest?.venueId
+            ?: venueId
+        navigateToCanonicalTrade(
+          canonicalIdOrMarketId = marketId,
+          preferredVenueId = targetVenueId,
+          roomId = roomId,
+        )
       }
     }
   }
@@ -530,8 +535,12 @@ internal fun CalovanShell(
                 }
               },
               onPredictionBet = { target -> predictionBetTarget = target },
-              onJoinRoom = { marketAddress, roomId ->
-                navigateToCanonicalTrade(marketAddress, roomId = roomId)
+              onJoinRoom = { marketAddress, roomId, roomVenueId ->
+                navigateToCanonicalTrade(
+                  canonicalIdOrMarketId = marketAddress,
+                  preferredVenueId = roomVenueId,
+                  roomId = roomId,
+                )
               },
               modifier = Modifier.padding(bottom = CalovanBottomBarHeight),
               viewModel = unifiedMarketsViewModel,
@@ -570,6 +579,14 @@ internal fun CalovanShell(
               rememberSaveable(dest.venueId, dest.canonicalId, dest.marketAddress) {
                 mutableStateOf(dest.marketAddress)
               }
+            var activeTradeRoomId by
+              rememberSaveable(dest.venueId, dest.canonicalId, dest.marketAddress, dest.roomId) {
+                mutableStateOf(dest.roomId)
+              }
+            LaunchedEffect(activeTradeVenueId, activeTradeMarketId) {
+              liveTradeTarget = activeTradeVenueId to activeTradeMarketId
+            }
+            DisposableEffect(Unit) { onDispose { liveTradeTarget = null } }
             val targetVenue = host.venueById(activeTradeVenueId) ?: venues.first()
             val targetContainer =
               remember(host, targetVenue.descriptor.id) { host.containerFor(targetVenue) }
@@ -620,6 +637,12 @@ internal fun CalovanShell(
                     dest.canonicalId?.let { catalog.marketByCanonicalId(it) }
                       ?: activeTradeMarketId?.let {
                         catalog.marketForVenueListing(activeTradeVenueId, it)
+                          ?: catalog.markets
+                            .filter { m -> m.symbol.equals(it.trim(), ignoreCase = true) }
+                            .let { matches ->
+                              matches.firstOrNull { m -> m.kind == MarketKind.PERP }
+                                ?: matches.firstOrNull()
+                            }
                       }
                   }
                 }
@@ -667,7 +690,7 @@ internal fun CalovanShell(
                       navController.navigate(OrdersDestination) { launchSingleTop = true }
                     },
                     marketAddress = activeTradeMarketId,
-                    roomId = dest.roomId,
+                    roomId = activeTradeRoomId,
                     onBack = { navController.popBackStack() },
                     onOpenSetup = { openSetupForVenue(activeTradeVenueId) },
                     venueOptions = venueOptions,
@@ -675,6 +698,54 @@ internal fun CalovanShell(
                     onSwitchVenue = { option ->
                       activeTradeVenueId = option.venueId
                       activeTradeMarketId = option.marketId
+                    },
+                    onReturnToActiveRoom = { otherRoom ->
+                      val targetRoomVenue =
+                        otherRoom.activeVenueId ?: otherRoom.hostVenueId ?: activeTradeVenueId
+                      if (
+                        !targetRoomVenue.equals(activeTradeVenueId, ignoreCase = true) &&
+                          host.venueById(targetRoomVenue) != null
+                      ) {
+                        activeTradeVenueId = targetRoomVenue.lowercase()
+                        activeTradeMarketId = otherRoom.marketId ?: otherRoom.marketSymbol
+                        activeTradeRoomId = otherRoom.roomId
+                      } else {
+                        otherRoom.marketId?.let { activeTradeMarketId = it }
+                      }
+                    },
+                    onJoinRoomInvite = { rawInvite, fallbackJoin ->
+                      val invite = parseRoomInvite(rawInvite)
+                      if (invite == null) {
+                        fallbackJoin(rawInvite)
+                      } else {
+                        shellScope.launch {
+                          val meta =
+                            if (invite.venueId == null || invite.marketId == null) {
+                              runSuspendCatching {
+                                  roomClient?.peekRoom(invite.roomId) ?: host.peekRoom(invite.roomId)
+                                }
+                                .getOrNull()
+                            } else {
+                              null
+                            }
+                          val targetRoomVenue =
+                            (invite.venueId ?: meta?.venue)
+                              ?.trim()
+                              ?.lowercase()
+                              ?.takeIf { id -> id.isNotEmpty() && host.venueById(id) != null }
+                          if (
+                            targetRoomVenue != null &&
+                              !targetRoomVenue.equals(activeTradeVenueId, ignoreCase = true)
+                          ) {
+                            activeTradeVenueId = targetRoomVenue
+                            activeTradeMarketId =
+                              meta?.marketId ?: meta?.marketSymbol ?: invite.marketId
+                            activeTradeRoomId = invite.roomId
+                          } else {
+                            fallbackJoin(rawInvite)
+                          }
+                        }
+                      }
                     },
                   )
                 }
@@ -754,17 +825,22 @@ internal fun CalovanShell(
         val viewingActiveRoomMarket =
           currentTradeDest != null &&
             roomForPill != null &&
-            (currentTradeDest.roomId == roomForPill.roomId ||
-              currentTradeDest.marketAddress == null ||
-              currentTradeDest.marketAddress == roomForPill.marketId)
+            (matchesRoomTarget(
+              roomForPill,
+              liveTradeTarget?.second ?: currentTradeDest.marketAddress,
+            ) ||
+              (liveTradeTarget == null &&
+                currentTradeDest.roomId.equals(roomForPill.roomId, ignoreCase = true)))
         if (roomForPill != null && !viewingActiveRoomMarket) {
           FloatingActiveRoomPill(
             room = roomForPill,
             onToggleMic = { activeRoomController.toggleMic() },
             onClick = {
-              navController.navigate(TradeDestination(roomForPill.marketId, roomForPill.roomId)) {
-                launchSingleTop = true
-              }
+              navigateToCanonicalTrade(
+                canonicalIdOrMarketId = roomForPill.marketId ?: roomForPill.marketSymbol,
+                preferredVenueId = roomForPill.activeVenueId ?: roomForPill.hostVenueId ?: venueId,
+                roomId = roomForPill.roomId,
+              )
             },
             modifier =
               Modifier.align(Alignment.BottomCenter).padding(bottom = roomPillBottomPadding),

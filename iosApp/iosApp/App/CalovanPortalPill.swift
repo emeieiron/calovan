@@ -24,8 +24,8 @@ struct CalovanPortalDock: View {
           onToggleMic: store.toggleActiveRoomMic,
           onOpen: {
             store.openCanonicalTrade(
-              canonicalIdOrMarketId: room.marketId,
-              preferredVenueId: store.activeVenueId,
+              canonicalIdOrMarketId: room.marketId ?? room.marketSymbol,
+              preferredVenueId: room.activeVenueId ?? room.hostVenueId ?? store.activeVenueId,
               roomId: room.roomId
             )
           }

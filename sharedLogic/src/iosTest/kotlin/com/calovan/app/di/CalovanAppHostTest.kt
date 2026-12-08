@@ -8,6 +8,7 @@ import com.calovan.app.data.RewardsRepository
 import com.calovan.app.data.TradingRepository
 import com.calovan.app.data.VaultsRepository
 import com.calovan.app.data.WalletRepository
+import com.calovan.app.feature.trade.ActiveRoomController
 import com.calovan.app.security.VaultPrompt
 import com.calovan.app.security.VenueWalletVault
 import com.calovan.app.security.WalletSecretSlot
@@ -95,6 +96,14 @@ class CalovanAppHostTest {
       accountsA.setForeground(true)
       val containerB = host.containerFor(venueB)
       assertNotSame(containerA1, containerB)
+      assertSame(
+        containerA1.koinApplication.koin.get<ActiveRoomController>(),
+        containerB.koinApplication.koin.get<ActiveRoomController>(),
+      )
+      assertSame(
+        containerB.koinApplication.koin.get<ActiveRoomController>(),
+        host.activeRoomControllerOrNull(),
+      )
       assertTrue(host.walletVault.unlocked.value)
       assertEquals(listOf(true, false), accountsA.foregroundCalls)
 

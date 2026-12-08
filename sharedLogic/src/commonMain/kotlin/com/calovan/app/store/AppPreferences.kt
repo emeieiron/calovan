@@ -135,6 +135,7 @@ data class CalovanPreferences(
   val recentRoomMarketSymbol: String? = null,
   val recentRoomToken: String? = null,
   val recentRoomEndsAtMs: Long = 0L,
+  val recentRoomVenueId: String? = null,
 )
 
 /**
@@ -195,6 +196,7 @@ class AppPreferences(private val dataStore: DataStore<Preferences>) {
           recentRoomMarketSymbol = preferences[RecentRoomMarketSymbolKey],
           recentRoomToken = preferences[RecentRoomTokenKey],
           recentRoomEndsAtMs = preferences[RecentRoomEndsAtKey] ?: 0L,
+          recentRoomVenueId = preferences[RecentRoomVenueIdKey],
         )
       }
       .onEach { lastEmitted.value = it }
@@ -369,6 +371,7 @@ class AppPreferences(private val dataStore: DataStore<Preferences>) {
     marketSymbol: String?,
     participantToken: String,
     endsAtMs: Long,
+    venueId: String? = null,
   ) {
     dataStore.edit {
       it[RecentRoomIdKey] = roomId
@@ -377,6 +380,9 @@ class AppPreferences(private val dataStore: DataStore<Preferences>) {
       else it[RecentRoomMarketSymbolKey] = marketSymbol
       it[RecentRoomTokenKey] = participantToken
       it[RecentRoomEndsAtKey] = endsAtMs
+      val cleanVenue = venueId?.trim()?.lowercase()?.takeIf { v -> v.isNotEmpty() }
+      if (cleanVenue == null) it.remove(RecentRoomVenueIdKey)
+      else it[RecentRoomVenueIdKey] = cleanVenue
     }
   }
 
@@ -387,6 +393,7 @@ class AppPreferences(private val dataStore: DataStore<Preferences>) {
       it.remove(RecentRoomMarketSymbolKey)
       it.remove(RecentRoomTokenKey)
       it.remove(RecentRoomEndsAtKey)
+      it.remove(RecentRoomVenueIdKey)
     }
   }
 
@@ -702,6 +709,7 @@ class AppPreferences(private val dataStore: DataStore<Preferences>) {
     val RecentRoomMarketSymbolKey = stringPreferencesKey("recent_room_market_symbol")
     val RecentRoomTokenKey = stringPreferencesKey("recent_room_token")
     val RecentRoomEndsAtKey = longPreferencesKey("recent_room_ends_at")
+    val RecentRoomVenueIdKey = stringPreferencesKey("recent_room_venue_id")
   }
 }
 

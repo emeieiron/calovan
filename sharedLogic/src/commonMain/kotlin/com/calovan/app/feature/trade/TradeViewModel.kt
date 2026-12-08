@@ -7,6 +7,7 @@ import com.calovan.app.data.AccountRepository
 import com.calovan.app.data.AccountSetupGate
 import com.calovan.app.data.ChartRepository
 import com.calovan.app.data.MarketDetailsRepository
+import com.calovan.app.data.MarketQuote
 import com.calovan.app.data.MarketsRepository
 import com.calovan.app.data.PriceAlertMonitor
 import com.calovan.app.data.TradingRepository
@@ -99,11 +100,18 @@ class TradeViewModel(
     }
     viewModelScope.launch {
       markets.catalog.collect { catalog ->
-        val quote =
-          requestedMarket?.let { address ->
-            catalog.quotes.firstOrNull { it.market.id == address }
-          } ?: catalog.quotes.firstOrNull()
+        val quote = resolveQuoteForMarket(catalog.quotes, requestedMarket)
         val changed = quote?.market?.id != mutableUiState.value.quote?.market?.id
+        val rawRoom = activeRoom?.room?.value
+        val matches = rawRoom != null && matchesRoomMarket(rawRoom, quote)
+        val activeHere = if (matches) rawRoom else null
+        val activeElsewhere = if (rawRoom != null && !matches) rawRoom else null
+        val targetTimeframe =
+          if (activeHere != null && !activeHere.isPresenter && activeHere.followingPresenter) {
+            activeHere.presenterViewport?.timeframe
+          } else null
+        val nextTimeframe = targetTimeframe ?: mutableUiState.value.timeframe
+        val timeframeChanged = nextTimeframe != mutableUiState.value.timeframe
         mutableUiState.update {
           it.copy(
             quote = quote,
@@ -111,13 +119,18 @@ class TradeViewModel(
             quoteUpdatedAtMs = catalog.updatedAtMs ?: it.quoteUpdatedAtMs,
             error = if (quote == null) catalog.error else it.error,
             leverage = if (changed) 1 else it.leverage,
+            room = activeHere,
+            activeRoomElsewhere = activeElsewhere,
+            timeframe = nextTimeframe,
           )
         }
         if (changed) {
           orders.invalidateFeeReview()
           syncPositionLeverage()
           syncBalances()
-          if (quote != null) chart.loadCandles(quote, mutableUiState.value.timeframe)
+          if (quote != null) chart.loadCandles(quote, nextTimeframe)
+        } else if (timeframeChanged && quote != null) {
+          chart.loadCandles(quote, nextTimeframe)
         }
       }
     }
@@ -219,8 +232,7 @@ class TradeViewModel(
       viewModelScope.launch {
         controller.room.collect { rawRoom ->
           val currentQuote = mutableUiState.value.quote
-          val matches =
-            rawRoom != null && (currentQuote == null || rawRoom.marketId == currentQuote.market.id)
+          val matches = rawRoom != null && matchesRoomMarket(rawRoom, currentQuote)
           val activeHere = if (matches) rawRoom else null
           val activeElsewhere = if (rawRoom != null && !matches) rawRoom else null
           val targetTimeframe =
@@ -371,21 +383,18 @@ class TradeViewModel(
     when (intent) {
       is TradeIntent.SelectMarket -> {
         viewModelScope.launch {
-          if (
-            intent.marketAddress == null &&
-              (mutableUiState.value.room != null || activeRoom?.room?.value != null)
-          ) {
+          val liveRoom = mutableUiState.value.room ?: activeRoom?.room?.value
+          if (intent.marketAddress == null && liveRoom != null && mutableUiState.value.quote != null) {
             return@launch
           }
-          val marketAddress = intent.marketAddress ?: preferences.values.first().selectedMarket
+          val marketAddress =
+            intent.marketAddress
+              ?: liveRoom?.let { it.marketId ?: it.marketSymbol }
+              ?: preferences.values.first().selectedMarket
           requestedMarket = marketAddress
-          val quote =
-            marketAddress?.let { address ->
-              markets.catalog.value.quotes.firstOrNull { it.market.id == address }
-            } ?: markets.catalog.value.quotes.firstOrNull()
+          val quote = resolveQuoteForMarket(markets.catalog.value.quotes, marketAddress)
           val rawRoom = activeRoom?.room?.value
-          val matchesRoom =
-            rawRoom != null && (quote == null || rawRoom.marketId == quote.market.id)
+          val matchesRoom = rawRoom != null && matchesRoomMarket(rawRoom, quote)
           mutableUiState.update {
             it.copy(
               quote = quote,
@@ -655,6 +664,15 @@ class TradeViewModel(
   }
 
   suspend fun followLiveChart() = chart.followLiveChart()
+
+  private fun resolveQuoteForMarket(quotes: List<MarketQuote>, target: String?): MarketQuote? {
+    if (quotes.isEmpty()) return null
+    if (!target.isNullOrBlank()) {
+      quotes.firstOrNull { it.market.id == target }?.let { return it }
+      resolveRoomMarketQuote(quotes, target, target)?.let { return it }
+    }
+    return quotes.firstOrNull()
+  }
 }
 
 /**

@@ -59,6 +59,7 @@ fun calovanVenueModule(
   reusablePhraseProvider: ReusablePhraseProvider? = null,
   resolveSharedAssetCatalog: ((() -> DefaultAssetCatalogRepository) -> AssetCatalogRepository)? =
     null,
+  resolveSharedActiveRoom: ((() -> ActiveRoomController) -> ActiveRoomController)? = null,
 ): Module = module {
   single { root.httpClient }
   single(named("ws")) { root.wsHttpClient }
@@ -77,6 +78,7 @@ fun calovanVenueModule(
       databaseOverride = storage.databaseOverride,
       preferences = storage.preferences,
       resolveSharedAssetCatalog = resolveSharedAssetCatalog,
+      resolveSharedActiveRoom = resolveSharedActiveRoom,
     ),
   )
   includes(venue.module())
@@ -88,6 +90,7 @@ private fun venueStorageAndFeatureModule(
   databaseOverride: CalovanDatabase? = null,
   resolveSharedAssetCatalog: ((() -> DefaultAssetCatalogRepository) -> AssetCatalogRepository)? =
     null,
+  resolveSharedActiveRoom: ((() -> ActiveRoomController) -> ActiveRoomController)? = null,
 ) = module {
   single { VenueWalletVault(get(), get()) }
   single {
@@ -145,16 +148,31 @@ private fun venueStorageAndFeatureModule(
   single {
     AutoTradingRuntime(get(), get(), get(), get(), get(), get(), get(), get(), get())
   } onClose { it?.close() }
-  single {
-    ActiveRoomController(
-      roomClient = getOrNull(),
-      markets = get(),
-      accounts = get(),
-      wallets = get(),
-      preferences = get(),
-      venue = get(),
-    )
-  } onClose { it?.close() }
+  if (resolveSharedActiveRoom != null) {
+    single<ActiveRoomController> {
+      resolveSharedActiveRoom {
+        ActiveRoomController(
+          roomClient = getOrNull(),
+          markets = get(),
+          accounts = get(),
+          wallets = get(),
+          preferences = get(),
+          venue = get(),
+        )
+      }
+    }
+  } else {
+    single {
+      ActiveRoomController(
+        roomClient = getOrNull(),
+        markets = get(),
+        accounts = get(),
+        wallets = get(),
+        preferences = get(),
+        venue = get(),
+      )
+    } onClose { it?.close() }
+  }
   viewModelOf(::AutoTradingViewModel)
   viewModel { StrategiesViewModel(get(), get(), get(), get(), get(), get()) }
   single { AccountSetupGate(get(), get()) }

@@ -12,6 +12,7 @@ import kotlin.time.Clock
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
@@ -25,6 +26,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -42,18 +44,55 @@ internal sealed interface RoomUndoEntry {
 private val UnsafeIdentityChars = Regex("[^A-Za-z0-9_-]")
 
 /**
- * Venue-scoped owner for the active collaborative trading room so WebSocket sync, RealtimeKit
- * voice, undo history, and presenter state survive navigating between tabs and brief background
- * transitions such as opening the system share sheet.
+ * Live venue dependencies bound to the process-scoped [ActiveRoomController]. Re-binding this
+ * context when the trader switches venues keeps the single room WebSocket and voice session alive
+ * while re-targeting market resolution and self-position sync to the newly focused venue.
+ */
+data class RoomVenueContext(
+  val venue: VenueDescriptor,
+  val markets: MarketsRepository,
+  val accounts: AccountRepository,
+  val wallets: WalletRepository,
+  val preferences: AppPreferences,
+)
+
+/**
+ * Process-scoped owner for the active collaborative trading room so WebSocket sync, RealtimeKit
+ * voice, undo history, and presenter state survive navigating between tabs, switching execution
+ * venues on Trade, and brief background transitions such as opening the system share sheet.
  */
 class ActiveRoomController(
   private val roomClient: TradeRoomClient?,
-  private val markets: MarketsRepository,
-  private val accounts: AccountRepository,
-  private val wallets: WalletRepository,
-  private val preferences: AppPreferences,
-  private val venue: VenueDescriptor,
+  markets: MarketsRepository,
+  accounts: AccountRepository,
+  wallets: WalletRepository,
+  preferences: AppPreferences,
+  venue: VenueDescriptor,
 ) {
+  private val initialContext =
+    RoomVenueContext(
+      venue = venue,
+      markets = markets,
+      accounts = accounts,
+      wallets = wallets,
+      preferences = preferences,
+    )
+  private val venueContextFlow = MutableStateFlow(initialContext)
+  private val touchedPreferences = MutableStateFlow(listOf(preferences))
+
+  private val currentContext: RoomVenueContext
+    get() = venueContextFlow.value
+  private val markets: MarketsRepository
+    get() = currentContext.markets
+  private val accounts: AccountRepository
+    get() = currentContext.accounts
+  private val wallets: WalletRepository
+    get() = currentContext.wallets
+  private val preferences: AppPreferences
+    get() = currentContext.preferences
+  private val venue: VenueDescriptor
+    get() = currentContext.venue
+
   private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
   private val mutableRoom = MutableStateFlow<TradeRoomState?>(null)
@@ -109,31 +148,87 @@ class ActiveRoomController(
   private val leftRoomTokens = MutableStateFlow<Map<String, String>>(emptyMap())
 
   init {
+    startContextObserver()
+  }
+
+  /**
+   * Re-binds this process-scoped controller to [context] when the trader focuses another venue on
+   * Trade, keeping the active room WebSocket and voice session alive uninterrupted.
+   */
+  fun bindVenueContext(context: RoomVenueContext) {
+    val previous = venueContextFlow.value
+    if (
+      previous.venue.id.equals(context.venue.id, ignoreCase = true) &&
+        previous.markets === context.markets &&
+        previous.accounts === context.accounts
+    ) {
+      return
+    }
+    touchedPreferences.update { list ->
+      if (list.any { it === context.preferences }) list else list + context.preferences
+    }
+    venueContextFlow.value = context
+    rebindActiveRoomToContext(context)
+  }
+
+  private fun rebindActiveRoomToContext(context: RoomVenueContext) {
+    val active = mutableRoom.value ?: return
+    val quotes = context.markets.catalog.value.quotes
+    val resolvedQuote = resolveRoomMarketQuote(quotes, active.marketId, active.marketSymbol) ?: return
+    val nextVenueId = context.venue.id.lowercase()
+    mutableRoom.update { state ->
+      val current = state?.takeIf { it.roomId == active.roomId } ?: return@update state
+      current.copy(
+        marketId = resolvedQuote.market.id,
+        marketSymbol = resolvedQuote.market.symbol,
+        activeVenueId = nextVenueId,
+      )
+    }
+  }
+
+  @OptIn(ExperimentalCoroutinesApi::class)
+  private fun startContextObserver() {
     scope.launch {
-      combine(
-          accounts.snapshot,
-          preferences.values,
-          mutableRoom.map { it?.roomId to it?.marketId }.distinctUntilChanged(),
-        ) { _, prefs, roomKey ->
-          prefs to roomKey
+      venueContextFlow
+        .flatMapLatest { ctx ->
+          combine(
+            ctx.accounts.snapshot,
+            ctx.markets.catalog,
+            ctx.preferences.values,
+            mutableRoom.map { it?.roomId to it?.marketId }.distinctUntilChanged(),
+          ) { _, catalog, prefs, roomKey ->
+            Triple(ctx, catalog, prefs to roomKey)
+          }
         }
-        .collect { (prefs, roomKey) ->
+        .collect { (ctx, catalog, prefsAndKey) ->
+          val (prefs, roomKey) = prefsAndKey
           val active = mutableRoom.value ?: return@collect
           if (active.roomId != roomKey.first) return@collect
-          val resolvedMarketId =
+          val resolvedQuote =
             resolveRoomMarketQuote(
-                markets.catalog.value.quotes,
-                active.marketId,
-                active.marketSymbol,
-              )
-              ?.market
-              ?.id ?: active.marketId
+              catalog.quotes,
+              active.marketId,
+              active.marketSymbol,
+            )
+          val nextVenueId = ctx.venue.id.lowercase()
+          // If this venue's catalog is loaded and does not list the room's market, leave the room
+          // anchored to its last matched venue so viewing an unrelated market never clears self pos.
+          if (catalog.quotes.isNotEmpty() && resolvedQuote == null) {
+            return@collect
+          }
+          val resolvedMarketId =
+            resolvedQuote?.market?.id
+              ?: active.marketId?.takeIf {
+                active.activeVenueId == null ||
+                  active.activeVenueId.equals(nextVenueId, ignoreCase = true)
+              }
           val nextSelfPos =
             if (prefs.roomSharePosition && resolvedMarketId != null) {
               buildSelfRoomPosition(
                 marketId = resolvedMarketId,
                 selfId = active.participantId,
                 hideSize = prefs.roomHidePositionSize,
+                ctx = ctx,
               )
             } else {
               null
@@ -143,9 +238,12 @@ class ActiveRoomController(
             val others = current.positions.filterNot { it.isSelf }
             val nextPositions = if (nextSelfPos != null) listOf(nextSelfPos) + others else others
             current.copy(
+              marketId = resolvedQuote?.market?.id ?: current.marketId,
+              marketSymbol = resolvedQuote?.market?.symbol ?: current.marketSymbol,
+              activeVenueId = if (resolvedQuote != null) nextVenueId else current.activeVenueId,
               sharePosition = prefs.roomSharePosition,
               hidePositionSize = prefs.roomHidePositionSize,
-              selfDisplayName = prefs.roomDisplayName,
+              selfDisplayName = prefs.roomDisplayName ?: current.selfDisplayName,
               positions = nextPositions,
             )
           }
@@ -225,10 +323,7 @@ class ActiveRoomController(
       val participantId = resolveParticipantId()
       val prefs = preferences.values.first()
       val avatarSeed = participantId.hashCode()
-      val existingToken =
-        prefs.recentRoomToken?.takeIf {
-          prefs.recentRoomId.equals(invite.roomId, ignoreCase = true)
-        } ?: leftToken
+      val existingToken = resolveSavedRoomToken(invite.roomId, prefs) ?: leftToken
       runSuspendCatching {
         client.joinRoom(
           invite.roomId,
@@ -300,6 +395,15 @@ class ActiveRoomController(
 
     val snapshot = joined.snapshot
     val isHost = joined.role == "owner" || snapshot.ownerId == joined.participantId
+    val resolvedOwnerId = snapshot.ownerId.ifBlank { if (isHost) joined.participantId else "" }
+    val activeVenueId = venue.id.lowercase()
+    val hostVenueId =
+      resolveHostVenueId(
+        explicitVenue = joined.venue ?: snapshot.venue,
+        participants = snapshot.participants,
+        ownerId = resolvedOwnerId,
+        fallbackVenueId = if (isHost) activeVenueId else null,
+      )
     val viewport = snapshot.viewport.toDomain()
     val initialSelfPos =
       if (prefs.roomSharePosition) {
@@ -323,7 +427,7 @@ class ActiveRoomController(
         marketSymbol = resolvedSymbol ?: joined.marketSymbol,
         participantId = joined.participantId,
         participantToken = joined.participantToken,
-        ownerId = snapshot.ownerId.ifBlank { if (isHost) joined.participantId else "" },
+        ownerId = resolvedOwnerId,
         presenterId = snapshot.presenterId.ifBlank { snapshot.ownerId },
         isHost = isHost,
         connected = false,
@@ -352,17 +456,20 @@ class ActiveRoomController(
         positions = combinedPositions,
         micMuted = true,
         voiceStatus = RoomVoiceStatus.IDLE,
+        hostVenueId = hostVenueId,
+        activeVenueId = activeVenueId,
       )
     mutableBusy.value = false
     mutableError.value = null
     leftRoomTokens.update { it - joined.roomId.uppercase() }
     scope.launch {
-      preferences.setRecentRoom(
+      persistRecentRoom(
         roomId = joined.roomId,
         marketId = resolvedMarketId,
         marketSymbol = resolvedSymbol ?: joined.marketSymbol,
         participantToken = joined.participantToken,
         endsAtMs = joined.endsAt,
+        venueId = hostVenueId ?: activeVenueId,
       )
     }
 
@@ -440,17 +547,17 @@ class ActiveRoomController(
         if (mutableRoom.value?.roomId != roomId) return@launch
         when (closeReason) {
           RoomSessionCloseReason.RoomEnded -> {
-            scope.launch { preferences.clearRecentRoom() }
+            scope.launch { clearAllRecentRooms() }
             teardownLocally("This live room has ended.")
             return@launch
           }
           RoomSessionCloseReason.Kicked -> {
-            scope.launch { preferences.clearRecentRoom() }
+            scope.launch { clearAllRecentRooms() }
             teardownLocally("You were removed from the room by the host.")
             return@launch
           }
           RoomSessionCloseReason.Unauthorized -> {
-            scope.launch { preferences.clearRecentRoom() }
+            scope.launch { clearAllRecentRooms() }
             teardownLocally("Your room session expired.")
             return@launch
           }
@@ -503,6 +610,13 @@ class ActiveRoomController(
         val shouldFollow = !isHost && current.followingPresenter
         mutableRoom.update { state ->
           val room = state?.takeIf { it.roomId == roomId } ?: return@update state
+          val nextHostVenueId =
+            resolveHostVenueId(
+              explicitVenue = snap.venue,
+              participants = snap.participants,
+              ownerId = snap.ownerId,
+              fallbackVenueId = room.hostVenueId,
+            )
           room.copy(
             connected = true,
             ownerId = snap.ownerId,
@@ -516,6 +630,7 @@ class ActiveRoomController(
             positions = snap.positions.map { it.toDomain(selfId) },
             editingDrawings =
               if (snap.settings.hostOnlyDraw && !isHost) false else room.editingDrawings,
+            hostVenueId = nextHostVenueId,
           )
         }
 
@@ -618,6 +733,14 @@ class ActiveRoomController(
         mutableRoom.update { state ->
           val room = state?.takeIf { it.roomId == roomId } ?: return@update state
           val lockedOutOfEdit = event.settings.hostOnlyDraw && !nextIsHost
+          val updatedParticipants = room.participants.map { p -> p.copy(isHost = p.id == event.ownerId) }
+          val nextHostVenueId =
+            updatedParticipants
+              .firstOrNull { it.id == event.ownerId }
+              ?.venue
+              ?.trim()
+              ?.lowercase()
+              ?.takeIf { it.isNotEmpty() } ?: room.hostVenueId
           room.copy(
             ownerId = event.ownerId,
             presenterId = event.presenterId.ifBlank { event.ownerId },
@@ -625,7 +748,8 @@ class ActiveRoomController(
             hostOnlyDraw = event.settings.hostOnlyDraw,
             locked = event.settings.locked,
             editingDrawings = if (lockedOutOfEdit) false else room.editingDrawings,
-            participants = room.participants.map { p -> p.copy(isHost = p.id == event.ownerId) },
+            participants = updatedParticipants,
+            hostVenueId = nextHostVenueId,
           )
         }
         if (!prevIsHost && nextIsHost) {
@@ -769,7 +893,7 @@ class ActiveRoomController(
 
       RoomSocketEvent.RoomEnded -> {
         mutableRoom.value?.let { recordRoomRecap(it) }
-        scope.launch { preferences.clearRecentRoom() }
+        scope.launch { clearAllRecentRooms() }
         teardownLocally("This live room has ended.")
       }
 
@@ -1025,7 +1149,11 @@ class ActiveRoomController(
 
   fun updateDisplayName(name: String) {
     val clean = name.trim().take(32).takeIf { it.isNotEmpty() }
-    scope.launch { preferences.setRoomDisplayName(clean) }
+    scope.launch {
+      for (prefs in touchedPreferences.value) {
+        runSuspendCatching { prefs.setRoomDisplayName(clean) }
+      }
+    }
     mutableRoom.update { it?.copy(selfDisplayName = clean) }
     if (mutableRoom.value != null) {
       roomOutgoing.tryEmit(RoomSocketCommand.UpdateProfile(clean))
@@ -1033,11 +1161,19 @@ class ActiveRoomController(
   }
 
   fun setSharePosition(enabled: Boolean) {
-    scope.launch { preferences.setRoomSharePosition(enabled) }
+    scope.launch {
+      for (prefs in touchedPreferences.value) {
+        runSuspendCatching { prefs.setRoomSharePosition(enabled) }
+      }
+    }
   }
 
   fun setHidePositionSize(hidden: Boolean) {
-    scope.launch { preferences.setRoomHidePositionSize(hidden) }
+    scope.launch {
+      for (prefs in touchedPreferences.value) {
+        runSuspendCatching { prefs.setRoomHidePositionSize(hidden) }
+      }
+    }
   }
 
   fun toggleMic() = voice.toggleMic()
@@ -1074,7 +1210,7 @@ class ActiveRoomController(
     val active = mutableRoom.value
     val client = roomClient
     if (active != null) recordRoomRecap(active)
-    scope.launch { preferences.clearRecentRoom() }
+    scope.launch { clearAllRecentRooms() }
     teardownLocally(notice = null)
     if (active?.participantToken != null) {
       val key = active.roomId.uppercase()
@@ -1100,7 +1236,7 @@ class ActiveRoomController(
       return
     }
     recordRoomRecap(active)
-    scope.launch { preferences.clearRecentRoom() }
+    scope.launch { clearAllRecentRooms() }
     teardownLocally(notice = null)
     if (active.participantToken != null && client != null) {
       scope.launch {
@@ -1268,13 +1404,75 @@ class ActiveRoomController(
     }
   }
 
+  private suspend fun resolveSavedRoomToken(
+    roomId: String,
+    activePrefs: com.calovan.app.store.CalovanPreferences,
+  ): String? {
+    activePrefs.recentRoomToken
+      ?.takeIf { activePrefs.recentRoomId.equals(roomId, ignoreCase = true) }
+      ?.let { return it }
+    for (prefs in touchedPreferences.value) {
+      val values = runSuspendCatching { prefs.values.first() }.getOrNull() ?: continue
+      values.recentRoomToken
+        ?.takeIf { values.recentRoomId.equals(roomId, ignoreCase = true) }
+        ?.let { return it }
+    }
+    return null
+  }
+
+  private suspend fun persistRecentRoom(
+    roomId: String,
+    marketId: String,
+    marketSymbol: String?,
+    participantToken: String,
+    endsAtMs: Long,
+    venueId: String?,
+  ) {
+    for (prefs in touchedPreferences.value) {
+      runSuspendCatching {
+        prefs.setRecentRoom(
+          roomId = roomId,
+          marketId = marketId,
+          marketSymbol = marketSymbol,
+          participantToken = participantToken,
+          endsAtMs = endsAtMs,
+          venueId = venueId,
+        )
+      }
+    }
+  }
+
+  private suspend fun clearAllRecentRooms() {
+    for (prefs in touchedPreferences.value) {
+      runSuspendCatching { prefs.clearRecentRoom() }
+    }
+  }
+
+  private fun resolveHostVenueId(
+    explicitVenue: String?,
+    participants: List<RoomParticipantDto>,
+    ownerId: String,
+    fallbackVenueId: String?,
+  ): String? {
+    explicitVenue?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }?.let { return it }
+    participants
+      .firstOrNull { (ownerId.isNotBlank() && it.id == ownerId) || it.role == "owner" }
+      ?.venue
+      ?.trim()
+      ?.lowercase()
+      ?.takeIf { it.isNotEmpty() }
+      ?.let { return it }
+    return fallbackVenueId?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
+  }
+
   internal fun buildSelfRoomPosition(
     marketId: String,
     selfId: String,
     hideSize: Boolean,
+    ctx: RoomVenueContext = currentContext,
   ): SyncedRoomPosition? {
     val position =
-      accounts.snapshot.value.positions.firstOrNull { it.marketId == marketId } ?: return null
+      ctx.accounts.snapshot.value.positions.firstOrNull { it.marketId == marketId } ?: return null
     val signedSize = position.size.toDoubleOrNull()
     if (signedSize == null || signedSize == 0.0) return null
     val draft =
@@ -1289,7 +1487,7 @@ class ActiveRoomController(
         isSelf = true,
       )
     val markPrice =
-      markets.catalog.value.quotes.firstOrNull { it.market.id == marketId }?.markPrice ?: 0.0
+      ctx.markets.catalog.value.quotes.firstOrNull { it.market.id == marketId }?.markPrice ?: 0.0
     return draft.copy(roePercent = computePositionRoePercent(draft, markPrice))
   }
 

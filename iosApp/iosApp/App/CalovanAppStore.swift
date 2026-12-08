@@ -214,10 +214,15 @@ final class CalovanAppStore {
         marketSymbol: active.marketSymbol
       )
     }
+    let resolvedVenueId = room?.activeVenueId ?? activeVenueId
+    let resolvedVenueName =
+      sessionHost.venueDescriptors.first(where: {
+        $0.id.caseInsensitiveCompare(resolvedVenueId) == .orderedSame
+      })?.displayName ?? runtime.venue.descriptor.displayName
     CalovanRoomLiveActivityManager.shared.sync(
       room: room,
-      venueId: activeVenueId,
-      venueName: runtime.venue.descriptor.displayName,
+      venueId: resolvedVenueId,
+      venueName: resolvedVenueName,
       quote: quote
     )
   }
@@ -262,7 +267,12 @@ final class CalovanAppStore {
       )
       return
     }
-    let fallbackVenue = preferredVenueId ?? defaultVenueId
+    let validatedPreferred = preferredVenueId.flatMap { id in
+      sessionHost.venueDescriptors.first(where: {
+        $0.id.caseInsensitiveCompare(id) == .orderedSame
+      })?.id
+    }
+    let fallbackVenue = validatedPreferred ?? defaultVenueId
     _ = focusVenue(fallbackVenue)
     navigationPath.append(
       .trade(
@@ -431,9 +441,6 @@ final class CalovanAppStore {
   }
 
   private func handleIncomingInvite(_ invite: RoomInvite) async {
-    let targetVenue =
-      (try? await sessionHost.resolveInviteVenueId(invite: invite)) ?? defaultVenueId
-    let rt = focusVenue(targetVenue)
     if shellState.stage == .ready {
       // Returning via Live Activity deep link while already in this room avoids stacking a duplicate Trade route.
       if let active = shellState.activeRoom,
@@ -442,7 +449,10 @@ final class CalovanAppStore {
         let alreadyOnActiveRoomTrade: Bool =
           if case .trade(_, _, let addr, let routeRoomId) = navigationPath.last {
             routeRoomId?.caseInsensitiveCompare(active.roomId) == .orderedSame
-              || (addr != nil && addr == active.marketId)
+              || RoomMarketQuotesKt.matchesRoomTarget(
+                room: active,
+                targetMarketIdOrSymbol: addr
+              )
           } else {
             false
           }
@@ -450,12 +460,15 @@ final class CalovanAppStore {
         if !alreadyOnActiveRoomTrade {
           openCanonicalTrade(
             canonicalIdOrMarketId: active.marketId ?? active.marketSymbol,
-            preferredVenueId: activeVenueId,
+            preferredVenueId: active.activeVenueId ?? active.hostVenueId ?? activeVenueId,
             roomId: active.roomId
           )
         }
         return
       }
+      let targetVenue =
+        (try? await sessionHost.resolveInviteVenueId(invite: invite)) ?? defaultVenueId
+      let rt = focusVenue(targetVenue)
       let resolved = try? await rt.resolveRoomInviteMarketId(invite: invite)
       openCanonicalTrade(
         canonicalIdOrMarketId: resolved,
