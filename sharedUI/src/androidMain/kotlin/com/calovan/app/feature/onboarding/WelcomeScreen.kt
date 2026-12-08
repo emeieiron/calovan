@@ -71,12 +71,12 @@ internal data class WalletIntroVenueRow(
  */
 @Composable
 internal fun WalletIntroSurface(
-  eyebrow: String,
-  eyebrowColor: Color,
-  subtitle: String,
   venueRows: List<WalletIntroVenueRow>,
   modifier: Modifier = Modifier,
   error: String? = null,
+  eyebrow: String? = null,
+  eyebrowColor: Color = CalovanColors.TextTertiary,
+  subtitle: String? = null,
   topBar: @Composable () -> Unit,
   actions: @Composable ColumnScope.() -> Unit,
 ) {
@@ -89,44 +89,48 @@ internal fun WalletIntroSurface(
         .verticalScroll(rememberScrollState())
         .padding(horizontal = 24.dp),
     ) {
-      Row(
-        Modifier.padding(top = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-      ) {
-        Icon(
-          CalovanIcons.Shield,
-          contentDescription = null,
-          modifier = Modifier.size(14.dp),
-          tint = CalovanColors.Positive,
-        )
-        Text(
-          eyebrow,
-          style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.8.sp),
-          color = eyebrowColor,
-          maxLines = 1,
-        )
+      if (eyebrow != null) {
+        Row(
+          Modifier.padding(top = 16.dp),
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+          Icon(
+            CalovanIcons.Shield,
+            contentDescription = null,
+            modifier = Modifier.size(14.dp),
+            tint = CalovanColors.Positive,
+          )
+          Text(
+            eyebrow,
+            style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.8.sp),
+            color = eyebrowColor,
+            maxLines = 1,
+          )
+        }
       }
 
       Text(
         "One wallet.\nEvery venue.",
-        Modifier.padding(top = 10.dp),
+        Modifier.padding(top = if (eyebrow == null) 40.dp else 10.dp),
         style = MaterialTheme.typography.headlineLarge,
         color = CalovanColors.TextPrimary,
       )
 
-      Text(
-        subtitle,
-        Modifier.padding(top = 10.dp),
-        style = MaterialTheme.typography.bodyMedium,
-        color = CalovanColors.TextSecondary,
-      )
+      if (subtitle != null) {
+        Text(
+          subtitle,
+          Modifier.padding(top = 10.dp),
+          style = MaterialTheme.typography.bodyMedium,
+          color = CalovanColors.TextSecondary,
+        )
+      }
 
       if (venueRows.isNotEmpty()) {
         val cardShape = RoundedCornerShape(CalovanRadius.Md)
         Column(
           Modifier.fillMaxWidth()
-            .padding(top = 24.dp)
+            .padding(top = if (subtitle == null) 56.dp else 24.dp)
             .clip(cardShape)
             .background(CalovanColors.Surface)
             .border(BorderStroke(1.dp, CalovanColors.BorderSubtle), cardShape),

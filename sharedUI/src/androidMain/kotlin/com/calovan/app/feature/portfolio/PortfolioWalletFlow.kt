@@ -191,9 +191,6 @@ internal fun PortfolioNoWalletContent(
       }
     }
   WalletIntroSurface(
-    eyebrow = "SELF-CUSTODY WALLET",
-    eyebrowColor = CalovanColors.Positive,
-    subtitle = "Create or import a single recovery phrase to trade across Calovan.",
     venueRows = rows,
     topBar = {
       Row(
