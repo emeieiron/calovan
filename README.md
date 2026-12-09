@@ -10,6 +10,21 @@ Calovan is a mobile trading app for Android and iOS. It brings several onchain
 venues into one app behind a single wallet, and lets people open a live room on
 any chart to trade it together.
 
+## Solana Perps Hackathon week
+
+Built during the hackathon week:
+
+- **Phoenix and Jupiter.** Phoenix Perpetuals and Jupiter joined Decibel and
+  Hyperliquid in the one app, on a shared Solana core (`solana-core`,
+  `phoenix`, `venue-phoenix`, `jupiter`, `venue-jupiter`).
+- **Live rooms.** Shared charts, drawings, positions and trade callouts with
+  optional voice, joined by code or link, with Live Activities on iOS and Live
+  Updates on Android.
+- **Native iOS app.** A SwiftUI app on top of the shared Kotlin framework
+  (`iosApp`).
+- **Browser extension.** Calovan Live for Chrome joins live rooms from the
+  desktop: [emeieiron/calovan-extension](https://github.com/emeieiron/calovan-extension).
+
 ## What it does
 
 - **Every venue in one app.** Markets from Decibel (Aptos), Hyperliquid,
